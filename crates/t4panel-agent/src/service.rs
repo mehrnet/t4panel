@@ -123,7 +123,7 @@ pub(crate) struct FileAccess {
     pub(crate) worktrees: std::collections::HashMap<String, std::fs::File>,
 }
 fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Result<Router> {
-    let worktrees = crate::worktree::from_env()?;
+    let worktrees = crate::worktree_registry::from_env()?;
     let edits = std::env::var_os("T4PANEL_AGENT_EDIT_ROOT")
         .map(|path| crate::file_edits::Edits::new(path.into()));
     Ok(Router::new()

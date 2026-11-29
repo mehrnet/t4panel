@@ -58,10 +58,13 @@ previous text and reject a stale edit.
 
 The pilot can map several working trees with the root-owned
 `T4PANEL_AGENT_WORKTREES` JSON object. Keys are decimal bot IDs and each value
-is that bot's absolute working-tree directory, for example
+is exactly that bot's direct child directory under
+`T4PANEL_AGENT_WORKTREE_PARENT`, for example
 `{"8863203143":"/t4panel/8863203143","8973044179":"/t4panel/8973044179"}`.
-At startup, the agent requires distinct existing canonical directories,
-rejects symlink roots, and holds a directory descriptor per bot. The older
+The parent defaults to `/t4panel`. Each configured path must be exactly the
+parent joined with its bot ID. At startup, the agent opens the parent and each
+bot directory without following symlinks, rejects duplicate directory
+identities, and holds a directory descriptor per bot. The older
 `T4PANEL_AGENT_PILOT_WORKTREE` setting still maps to `8863203143`; when both
 settings name that bot, their paths must agree. The reviewed-snapshot mode
 through `T4PANEL_AGENT_FILE_ROOT` remains available separately.

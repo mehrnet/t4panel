@@ -21,6 +21,7 @@ mod scheduler;
 mod scheduler_state;
 mod service;
 mod worktree;
+mod worktree_registry;
 mod worktree_actions;
 mod worktree_copy;
 mod worktree_save;

@@ -28,8 +28,8 @@ check. Verify actual services, versions, grants and ownership before acting.
 - [x] File and database browsing and selected write operations exist for the
   first pilot. The recorded Pizza pilot includes a live working tree for
   `8863203143`; verify its present contents and runtime owner before use.
-- [ ] The agent source now supports an explicit per-bot working-tree registry
-  with distinct canonical roots and a legacy mapping for 8863203143. Verify
+- [ ] The agent source now supports a bounded per-bot working-tree registry
+  beneath a configured parent and a legacy mapping for 8863203143. Verify
   the CI candidate before staging a second bot; it is not yet deployed.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.
