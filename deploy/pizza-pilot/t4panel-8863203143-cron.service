@@ -1,0 +1,22 @@
+[Unit]
+Description=t4panel cron for test bot 8863203143
+After=mariadb.service
+
+[Service]
+Type=oneshot
+User=t4pilot886320
+Group=t4pilot886320
+WorkingDirectory=/t4panel/8863203143
+EnvironmentFile=/etc/t4panel-pizza-pilot/php-version.env
+Environment=BOTSAZ_INSTANCE_DIR=/t4panel/8863203143
+Environment=BOTSAZ_RELEASE_DIR=/t4panel/8863203143
+Environment=BOTSAZ_TENANT_ROOT=/t4panel
+Environment=BOTSAZ_LOCAL_TELEGRAM=1
+ExecStart=/etc/t4panel-pizza-pilot/run-cron.sh
+TimeoutStartSec=infinity
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+InaccessiblePaths=/var/lib/botsaz-zone /run/botsaz-zone
+ReadWritePaths=/t4panel/8863203143

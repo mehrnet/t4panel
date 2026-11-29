@@ -1,0 +1,24 @@
+[Unit]
+Description=T4Panel owner API
+After=network.target
+
+[Service]
+Type=exec
+User=t4panel-api
+Group=t4panel-api
+EnvironmentFile=/etc/t4panel-api/api.env
+Environment=T4PANEL_LISTEN_PORT=7443
+Environment=T4PANEL_ACCESS_DB=/var/lib/t4panel-api/access.db
+Environment=T4PANEL_PLACEMENT_SNAPSHOT=/var/lib/t4panel-placement/snapshot.json
+ExecStart=/usr/bin/node /opt/t4panel/current/api/dist/main.js
+StateDirectory=t4panel-api
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

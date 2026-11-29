@@ -1,0 +1,22 @@
+{$T4PANEL_PILOT_SITE} {
+	bind {$T4PANEL_PILOT_BIND:127.0.0.1}
+	@owner path /api/v1/bot-session /api/t4panel /api/t4panel/filemanager /api/t4panel/database
+	handle @owner {
+		uri strip_prefix /api
+		reverse_proxy https://127.0.0.1:7443 {
+			transport http {
+				tls_trust_pool file {$T4PANEL_UPSTREAM_CA}
+			}
+		}
+	}
+	@private path /api /api/* /v1 /v1/*
+	handle @private {
+		respond 404
+	}
+	handle {
+		root * {$T4PANEL_WEB_ROOT}
+		@workspace path / /t4panel /t4panel/filemanager /t4panel/database
+		rewrite @workspace /index.html
+		file_server
+	}
+}

@@ -1,0 +1,82 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const ts = require('typescript');
+
+// Compile the real browser session module to a disposable CommonJS fixture.
+const fixture = fs.mkdtempSync(path.join(__dirname, '../../node_modules/.session-test-'));
+for (const name of ['api', 'http', 'table-search']) {
+  let source = fs.readFileSync(path.join(__dirname, '../src', name + '.ts'), 'utf8');
+  source = source.replace('from "./http"', 'from "./http.cjs"');
+  source = source.replace('from "./api"', 'from "./api.cjs"');
+  const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  fs.writeFileSync(path.join(fixture, name + '.cjs'), output);
+}
+const stored = JSON.stringify({ accounts: [
+  { botId: '12345', zoneId: 'test', zoneEndpoint: 'https://synthetic.invalid', accessToken: 'old', expiresAt: Date.now() + 60000 },
+  { botId: '67890', zoneId: 'test', zoneEndpoint: 'https://synthetic.invalid', accessToken: 'other', expiresAt: Date.now() + 3600000 },
+], activeBot: '12345' });
+global.sessionStorage = { getItem: () => stored, setItem: () => {} };
+global.location = { pathname: '/' };
+const api = require(path.join(fixture, 'api.cjs'));
+
+test('management requests share refresh and cannot save to a newly selected account', async () => {
+  const calls = [];
+  global.fetch = async (url, init) => {
+    calls.push({ url, authorization: init.headers.Authorization });
+    if (url.endsWith('/v1/session/refresh')) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return Response.json({ accessToken: 'fresh', expiresAt: Date.now() + 3600000 });
+    }
+    return Response.json({ ok: true });
+  };
+  const [file, cell] = await Promise.all([
+    api.fileAction('12345', { action: 'mkdir', path: 'fixture' }),
+    api.saveDatabaseCell('12345', { table: 'test', column: 'v', key: '1', expected: 'a', value: 'b' }),
+  ]);
+  assert.ok(file.ok && cell.ok);
+  assert.equal(calls.filter(call => call.url.endsWith('/v1/session/refresh')).length, 1);
+  assert.deepEqual(calls.slice(1).map(call => call.authorization), ['Bearer fresh', 'Bearer fresh']);
+  api.currentSession().expiresAt = Date.now() + 60000;
+  let release;
+  global.fetch = async url => {
+    calls.push({ url });
+    await new Promise(resolve => { release = resolve; });
+    return Response.json({ accessToken: 'fresh-again', expiresAt: Date.now() + 3600000 });
+  };
+  const saving = api.saveSnapshotFile('12345', 'config.php', 'old', 'new');
+  for (let i = 0; !release && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 1));
+  assert.ok(release, 'refresh must start');
+  api.selectAccount('67890');
+  release();
+  assert.deepEqual(await saving, { ok: false, status: 0 });
+  assert.equal(calls.filter(call => call.url.includes('/v1/files/12345/')).length, 0);
+  api.currentSession().expiresAt = Date.now() + 60000;
+  global.fetch = async () => { throw new Error('network down'); };
+  const fallback = await api.freshSession('67890');
+  assert.ok(fallback.ok);
+  assert.equal(fallback.data.accessToken, 'other');
+  global.fetch = async () => new Response('{}', { status: 401 });
+  assert.deepEqual(await api.freshSession('67890'), { ok: false, status: 401, error: undefined });
+});
+test('table search falls back safely when an older agent rejects search', async () => {
+  api.currentSession().expiresAt = Date.now() + 3600000;
+  const { readTablePage } = require(path.join(fixture, 'table-search.cjs'));
+  const calls = [];
+  global.fetch = async url => {
+    calls.push(String(url));
+    if (new URL(url).searchParams.has('q')) return new Response('{}', { status: 400 });
+    return Response.json({ tables: ['alpha'], total: 1, nextOffset: null });
+  };
+  const result = await readTablePage('limit=25&offset=0&q=alpha', new AbortController().signal);
+  assert.ok(result.ok);
+  assert.equal(result.data.searchScope, 'page');
+  assert.equal(calls.length, 2);
+  assert.equal(new URL(calls[1]).searchParams.has('q'), false);
+  global.fetch = async () => Response.json({ tables: ['alpha'], total: 1, nextOffset: null });
+  const supported = await readTablePage('limit=25&offset=0&q=alpha', new AbortController().signal);
+  assert.ok(supported.ok);
+  assert.equal(supported.data.searchScope, 'database');
+});
+test.after(() => fs.rmSync(fixture, { recursive: true, force: true }));

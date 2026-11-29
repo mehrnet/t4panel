@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: npm ci
+      - run: npm run check
+      - name: Test cron and PHP version lock coordination
+        run: python3 scripts/test-cron-lock.py
+      - name: Test shared scheduler PHP switching and rollback
+        run: python3 scripts/test-shared-php-switch.py
+      - name: Test scheduler restart with a surviving cron
+        timeout-minutes: 4
+        run: sh scripts/test-scheduler-container.sh
+      - name: Install MariaDB for isolated integration tests
+        run: sudo apt-get update && sudo apt-get install -y mariadb-server mariadb-client
+      - name: Test database operations against disposable MariaDB
+        run: python3 scripts/test-mariadb.py
+      - name: Verify agent bundles
+        run: |
+          sh scripts/package-agent.sh "$RUNNER_TEMP/agent"
+          cd "$RUNNER_TEMP/agent"
+          sha256sum --check ./*.sha256
+          mkdir extracted
+          tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted
+          mkdir binary
+          tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
+          ./binary/t4panel-agent --version
+          ./binary/t4panel-agent capabilities
+          cargo test --manifest-path extracted/Cargo.toml --workspace --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-agent-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/agent/*.tar.gz
+            ${{ runner.temp }}/agent/*.sha256
+          if-no-files-found: error

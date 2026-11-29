@@ -1,0 +1,14 @@
+{
+  "name": "t4panel",
+  "private": true,
+  "type": "module",
+  "workspaces": ["contracts", "api", "web"],
+  "scripts": {
+    "dev": "npm run dev --workspace t4panel-web",
+    "build": "npm run build --workspaces",
+    "check": "npm run check --workspaces && node scripts/check-source.mjs && sh scripts/check-rust.sh"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

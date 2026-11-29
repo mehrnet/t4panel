@@ -1,0 +1,14 @@
+{
+  "name": "t4panel",
+  "account_id": "94eee55a09ab74b34c825f704aa6b4cf",
+  "compatibility_date": "2026-11-28",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "t4panel.mehrnet.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

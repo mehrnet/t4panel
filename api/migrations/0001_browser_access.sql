@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS bot_credentials (
+  bot TEXT PRIMARY KEY,
+  digest TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bot_placements (
+  bot TEXT PRIMARY KEY,
+  zone TEXT NOT NULL
+);

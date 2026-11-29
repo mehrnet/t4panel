@@ -1,0 +1,10 @@
+[Unit]
+Description=t4panel cron schedule for test bot 8863203143
+
+[Timer]
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=1s
+Unit=t4panel-8863203143-cron.service
+
+[Install]
+WantedBy=timers.target

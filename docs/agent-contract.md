@@ -1,0 +1,99 @@
+# Agent contract v1
+
+The API and agent exchange JSON objects with numeric `version` and string `kind` fields. Validate the envelope before dispatch. Version 1 accepts the following messages.
+
+| Direction | Kind | Additional fields |
+| --- | --- | --- |
+| API to agent | `capabilities_request` | None |
+| Agent to API | `capabilities` | `readOnly: true` |
+| API to agent | `workspace_read` | `botId`, `view` (files or tables), `limit` (1–100), optional `cursor` |
+| Agent to API | `workspace_page` | Up to 100 nonempty strings in `names`, optional `nextCursor` |
+| Agent to API | `error` | `code` (unsupported_version, invalid_request, not_found, or unavailable) |
+
+An absent next cursor means the listing has ended. Cursors are opaque URL-safe tokens. When serving requests, scope cursors to the bot and view and enforce the requested limit. File previews and table rows will get their own message shapes when implemented. Reject unknown fields and versions.
+
+A valid message alone gives no access. The future transport must authenticate the API and verify its bot-scoped grant before any read. Both runtimes test the same [fixtures](../contracts/fixtures/agent-messages.json).
+
+## Local capability service
+
+Run `t4panel-agent serve` with `T4PANEL_AGENT_TOKEN` set to a randomly generated 64-character hexadecimal value. The default listener is `127.0.0.1:7310`. Set `T4PANEL_AGENT_LISTEN` to override the address or port. The service rejects non-loopback addresses.
+
+Send `GET /v1/capabilities` with an `Authorization: Bearer …` header. Missing or invalid credentials return HTTP 401. The capability response uses contract v1. Workspace reads and per-bot grants are still pending.
+
+## Read access grants
+
+For the isolated pilot rehearsal, set `T4PANEL_AGENT_ZONE` and
+`T4PANEL_AGENT_GRANT_KEY` together on the agent. Use a unique random
+32-byte key per zone and encode it as 64 hexadecimal characters. On the API,
+`T4PANEL_AGENT_ROUTES` maps a zone ID to an HTTPS `endpoint` and the matching
+hex `key`. Keep these values server-side.
+
+After verifying the owner and current placement, the API signs a 30-second
+HMAC-SHA256 bearer grant scoped to one bot, zone, and read view. The API rejects
+redirects and applies a two-second request deadline. The agent checks the
+signature, expiry, scope, and pilot bot allowlist on
+`GET /v1/read-access/{bot}/{view}`. HTTP 204 confirms authorization only.
+The API returns 503 when a configured agent route fails the check.
+
+The agent continues to bind loopback. A pilot host needs a private,
+certificate-verified HTTPS route from the API to that listener. File and
+database handlers are still pending. The capability and workspace metadata
+rehearsal can run without enabling agent routes.
+
+## File listing and previews
+
+Set `T4PANEL_AGENT_FILE_ROOT` to a trusted, operator-prepared tree to enable
+the file routes on Linux. For each bot, put a `manifest.json` under its bot ID
+directory. The manifest maps relative source paths to `shared` or `private`.
+Place the selected files under the matching origin directory. Each manifest
+contains the effective view, so an override appears once with private origin.
+
+`GET /v1/files/{bot}` lists up to 100 entries. A
+`GET /v1/files/{bot}/{path}` call returns an allowlisted UTF-8 source preview
+up to 64 KiB. Both require a valid files grant for the bot and zone. The agent
+opens files relative to a retained directory descriptor, with kernel-enforced
+constraints against symlink traversal and mount crossings. Hidden paths and
+common credential filenames are rejected. The manifest publisher must review
+source for embedded secrets and keep generated config and runtime files out
+of the tree.
+
+
+Run the API workspace's `publish-files` command with the approved bot ID,
+Botsaz state root, deployment JSON path, review JSON path, and existing export
+root. The review is an array of `{path, origin, sha256}` entries. Review the
+actual bytes and select the effective origin for each path. This initial
+publisher reads paths relative to the recorded release or instance directory.
+Use a trusted state snapshot and a service-controlled export root. A digest
+mismatch aborts publication. Give the agent's group read access to the export.
+Publish to a fresh export root for replacement snapshots, then restart the
+agent with the new root.
+
+With agent routes configured, the owner API returns the file listing from
+`/t4panel/filemanager?botId=…`. Add `path=…` to request a preview. The API
+rechecks authorization and placement before returning the agent response.
+
+## Database browsing
+
+Set `T4PANEL_AGENT_DATABASES` in the agent's protected environment file.
+The JSON object maps an approved bot ID to an array containing its absolute
+MariaDB socket path, schema name, username, and password, in that order.
+Provision a dedicated MariaDB account per bot with SELECT on its schema.
+Keep the credential on the zone. Use a local socket accessible to the agent.
+
+`GET /v1/database/{bot}` requires a database read grant for that bot and zone.
+It lists base tables in name order. Add `table` to read rows and receive column
+names. Row browsing requires a primary key and orders by that key. A table
+without a primary key, with unsupported identifiers, or with more than 16
+columns returns HTTP 422. Cells are text previews truncated to 64 characters.
+SQL NULL stays JSON null. Use `limit` (1–25) and `offset` (0–10000).
+`nextOffset: null` marks the end of the browse window.
+
+The agent runs structured reads with a two-second deadline and at most four
+concurrent database requests. Live account provisioning is tracked separately.
+
+The database agent reports exact table and row totals. Inline edits are opt-in
+through `T4PANEL_AGENT_DATABASE_EDIT_BOT` and require an owner browser session
+and a database account with `UPDATE` on that bot’s permitted columns. The
+pilot supports short text cells in tables with a single integer primary key.
+The update compares the previous cell value atomically and returns HTTP 409
+when it has changed.

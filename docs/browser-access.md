@@ -1,0 +1,69 @@
+# Direct browser access
+
+The static frontend sends bot IDs and generated passwords only to
+`https://t4panel-api.mehrnet.com/v1/bot-session`. The Worker verifies
+the stored digest in D1 and looks up the bot's assigned zone. It sends
+a signed 30-second exchange grant to the zone and returns the zone
+endpoint, bot ID, and zone-issued access token to the browser.
+
+The browser keeps the token in session storage and sends it to the
+assigned zone for file previews, snapshot edits, and read-only database access. Access tokens
+last up to 60 minutes. The browser tries to refresh directly with
+the zone when fewer than five minutes remain. Refresh requires an
+unexpired token, and each login can renew for up to eight hours.
+Changing a central login password blocks sign-in with the old
+password. Previously issued credentials remain usable up to their
+zone renewal limit. Removing the bot's access on the old zone is
+part of any reassignment.
+
+The zone proxy exposes only file reads and snapshot edits, database reads, and token
+refresh. Use the dedicated HTTPS site in
+[`Caddyfile.zone-browser`](../deploy/Caddyfile.zone-browser). Configure
+the same zone ID and grant key in the agent and the central Worker's
+`ZONE_ROUTES` secret. Its JSON is keyed by zone ID, with an HTTPS
+origin `endpoint` and a 64-character hex `key` per entry. Confirm
+placement before inserting a bot into the D1 `bot_placements` table.
+
+The initial inventory was copied from the Botsaz D1 zones and current bot
+deployments. Import includes zone and placement metadata, package versions,
+and source timestamps. Deleted deployments are skipped. Inventory entries
+do not create credentials or register a browser-facing agent route. The
+Botsaz endpoint stored with inventory is for reference. Register the actual
+agent origin in `ZONE_ROUTES` after the zone has been configured.
+
+To preserve existing generated passwords, run the compiled
+`export-bot-credentials-main.js SOURCE_SQLITE OUTPUT_SQL` on the
+verified existing API store. Import the protected SQL into the existing
+`t8panel` D1 database after applying its migrations. The t4panel Worker
+uses that database to preserve bot credentials and placement. The export contains
+digests and leaves any existing destination credential intact.
+It does not export one-use codes or legacy session cookies.
+
+## Pizza sign-in pilot
+
+The pilot browser origin for the zone is `https://t4panel-pizza.mehrnet.com`.
+The existing `t8panel-pilot-tunnel.service` connects to
+`t8panel-pilot-proxy.service` on loopback port 7311. That proxy exposes
+session exchange, refresh, and workspace requests from the existing `t8panel-agent.service` on port 7310.
+The pilot agent serves a two-file reviewed snapshot and database access for bot `8863203143`. Its MariaDB account has schema-scoped SELECT and column-scoped UPDATE for eligible inline text edits. To pause pilot
+sign-in, stop the tunnel service. Botsaz uses its existing services and
+routes independently.
+
+The pilot can edit files already listed in its reviewed snapshot. The
+agent stores changes in its dedicated `T4PANEL_AGENT_EDIT_ROOT`
+directory. Give that directory to the agent account with mode `0700`
+and add it to the service's writable paths. The original snapshot and
+the running bot's files remain separate. Saves compare against the
+previous text and reject a stale edit.
+
+For bot `8863203143`, Pizza sets `T4PANEL_AGENT_PILOT_WORKTREE` to
+`/t4panel/8863203143`. The agent uses its manifest for snapshot mode only. Working-tree browsing opens regular files and lists
+directories directly under the bot root, independently of the public web
+router's path policy. Symlinks, hardlinks and special files cannot be opened.
+UTF-8 text files up to 1 MiB can be saved directly in the working tree,
+provided the agent has write access to their parent directory and the service
+allows writes there. Saves compare the original contents, reject stale edits,
+and replace the file atomically while retaining its mode and POSIX access ACL.
+The replacement is owned by the agent; other extended attributes and the
+original ownership are not preserved. This mode does not yet support creating,
+deleting, moving or uploading files. Snapshot editing remains separate.

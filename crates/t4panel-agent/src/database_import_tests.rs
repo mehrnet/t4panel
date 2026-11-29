@@ -1,0 +1,70 @@
+use super::*;
+#[test]
+fn parser_accepts_only_expected_table_columns_and_hex_values() {
+    let columns = vec!["id".into(), "value".into()];
+    let good = crate::database_integrity::seal(
+        &format!(
+            "{HEADER}CREATE TABLE ignored;\nINSERT INTO `x` (`id`,`value`) VALUES (UNHEX('31'),NULL);\n"
+        ),
+        1,
+    );
+    assert_eq!(parse(&good, "x", &columns).unwrap().len(), 1);
+    assert!(parse(&good, "other", &columns).is_err());
+    assert!(parse(&good.replace("rows=1", "rows=0"), "x", &columns).is_err());
+    assert!(parse(good.trim_end(), "x", &columns).is_err());
+    assert!(
+        parse(
+            &crate::database_integrity::seal(&format!("{HEADER}CREATE TABLE ignored;\nINSERT INTO `x` (`id`,`value`) VALUES (1); DROP TABLE `x`; SELECT (1,NULL);\n"), 1),
+            "x",
+            &columns
+        )
+        .is_err()
+    );
+    assert!(parse(&crate::database_integrity::seal(&format!("{HEADER}CREATE TABLE ignored;\nINSERT INTO `x` (`id`,`value`) VALUES (UNHEX('3Z'),NULL);\n"), 1), "x", &columns).is_err());
+    assert!(
+        parse(
+            "INSERT INTO `x` (`id`,`value`) VALUES (NULL,NULL);",
+            "x",
+            &columns
+        )
+        .is_err()
+    );
+}
+#[test]
+fn import_rolls_back_conflicting_rows() {
+    let Ok(socket) = std::env::var("T4PANEL_TEST_MYSQL_SOCKET") else {
+        return;
+    };
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let opts = sqlx::mysql::MySqlConnectOptions::new().socket(socket).username("root").database("test");
+        let mut db = MySqlConnection::connect_with(&opts).await.unwrap();
+        sqlx::query("CREATE TABLE import_test (id INT PRIMARY KEY, value TEXT) ENGINE=InnoDB").execute(&mut db).await.unwrap();
+        let sql = crate::database_integrity::seal(&format!("{HEADER}CREATE TABLE ignored;\nINSERT INTO `import_test` (`id`,`value`) VALUES (UNHEX('31'),UNHEX('61'));\nINSERT INTO `import_test` (`id`,`value`) VALUES (UNHEX('32'),NULL);\n"), 2);
+        let mut request = Import { table: "import_test".into(), sql, apply: false };
+        assert_eq!(process(&mut db, &request).await.unwrap()["rows"], 2);
+        assert_eq!(process(&mut db, &request).await.unwrap()["existingKeyConflicts"], 0);
+        sqlx::query("INSERT INTO import_test VALUES (2, 'existing')").execute(&mut db).await.unwrap();
+        assert_eq!(process(&mut db, &request).await.unwrap()["existingKeyConflicts"], 1);
+        request.apply = true;
+        assert_eq!(process(&mut db, &request).await, Err(StatusCode::CONFLICT));
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM import_test").fetch_one(&mut db).await.unwrap();
+        assert_eq!(count, 1);
+        sqlx::query("DELETE FROM import_test").execute(&mut db).await.unwrap();
+        assert_eq!(process(&mut db, &request).await.unwrap()["rows"], 2);
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM import_test").fetch_one(&mut db).await.unwrap();
+        assert_eq!(count, 2);
+        let exported = crate::database_export::export(&mut db, "import_test").await.unwrap();
+        sqlx::query("DELETE FROM import_test").execute(&mut db).await.unwrap();
+        request.sql = exported;
+        request.apply = false;
+        assert_eq!(process(&mut db, &request).await.unwrap()["schemaVerified"], true);
+        sqlx::query("ALTER TABLE import_test MODIFY value VARCHAR(10)").execute(&mut db).await.unwrap();
+        assert_eq!(process(&mut db, &request).await, Err(StatusCode::PRECONDITION_FAILED));
+        sqlx::query("ALTER TABLE import_test MODIFY value TEXT").execute(&mut db).await.unwrap();
+        request.apply = true;
+        assert_eq!(process(&mut db, &request).await.unwrap()["rows"], 2);
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM import_test").fetch_one(&mut db).await.unwrap();
+        assert_eq!(count, 2);
+        sqlx::query("DROP TABLE import_test").execute(&mut db).await.unwrap();
+    });
+}

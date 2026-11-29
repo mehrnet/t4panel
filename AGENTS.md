@@ -1,0 +1,82 @@
+# t4panel repository guidance
+
+## Architecture and current scope
+
+This monorepo contains the SolidJS owner workspace in `web/`, the TypeScript
+central API and Cloudflare login Worker in `api/`, the Rust zone agent in
+`crates/t4panel-agent/`, and shared types and routes in `contracts/`. The web
+Worker is served from `t4panel.mehrnet.com`; the login Worker is served from
+`t4panel-api.mehrnet.com`. Its configured D1 database is still named `t8panel`.
+Do not assume the database, installed service paths, or binary names were
+renamed merely because the project is now called t4panel.
+
+The browser signs in centrally, receives a bot-scoped zone session, and talks
+directly to the assigned zone. Maintain bot and zone authorization at each
+agent endpoint. Do not route ordinary file or database operations through the
+central Worker unless the contract is deliberately changed.
+
+The target is one bot-owned non-bare Git working tree at `/t4panel/<botId>/`,
+one bot-scoped MariaDB database, and a zone-assigned domain. The file manager,
+PHP-FPM and CLI jobs use the same live tree; file changes are live, while Git
+history and package updates are separate operations. Keep the public router's
+mandatory blocked-path policy outside the tree, and keep the authenticated file
+manager's view independent of the public policy.
+
+Previous work deployed parts of a writable pilot for `8863203143`; it is not a
+complete multi-tenant implementation. The source still contains pilot-specific
+paths, allowlists and service names. Consult `TODO.md` and
+`docs/workspace-operations.md` for scope and limits. Do not present a single
+table export as a complete database or bot backup.
+
+The intended runtime uses t4panel-wide management services and a shared
+scheduler, with bot-specific runtime identities, PHP version selection, and
+execution isolation. Do not introduce a permanent systemd service or timer per
+bot as the target design. The experimental shared scheduler is not activated;
+follow `docs/shared-scheduler-pilot.md` and do not start it alongside an active
+legacy timer for the same bot.
+
+## Live safety
+
+Only `8863203143` (@aex_test_2_bot) and `8973044179` (@aex_test_1_bot) may be
+inspected or changed for live development and testing. Preserve all other
+Botsaz customer deployments. Reject unknown or empty bot IDs before dispatch,
+and verify the exact bot ID, current zone, runtime ownership, and action scope
+before any live action. Only the designated test bots may have downtime for a
+cold migration. Do not send Telegram messages to users as a test without an
+explicit instruction to do so.
+
+Run shared-service changes, service restarts, load tests,
+destructive tests, and failure injection on isolated infrastructure. For a
+live rollout, preserve other bots, establish the current owner and recovery
+path, validate the exact candidate, and verify the affected test bot after the
+change. Never treat a staged artifact or a local test as proof of deployment.
+Preserve Telegram pending updates by default and avoid two active webhook or
+scheduler owners. Do not put credentials or bot data into logs, fixtures,
+documentation, commits, or tool output.
+
+## Development and verification
+
+Do not build t4panel on this machine. Use GitHub Actions for builds, checks,
+database integration tests, scheduler tests, and agent artifact packaging;
+see `.github/workflows/ci.yml`. Inspect the actual run result and artifact
+checksums before treating a build as verified. Read-only inspection and edits
+are fine locally. Run any remaining isolated deployment rehearsals on separate
+infrastructure without compiling on this machine.
+
+TypeScript uses strict checking. The source checker enforces a 250-line source
+file limit and 50-line function limit. Rust source files are limited to 250
+lines; unsafe Rust is forbidden and Clippy enforces the configured function
+length and complexity limits. Keep lockfiles in sync with dependency changes.
+Use scoped, deterministic fixtures and exercise authorization, cross-bot
+denial, conflict handling and rollback where applicable.
+
+## Deployment and records
+
+Build and deploy the web, central API, and zone agent independently. Their
+current source may be ahead of what is live: in particular, database-wide table
+search, extended schema metadata and the shared scheduler have not been
+verified as active in the Pizza agent. Verify the actual deployed version and
+bindings before relying on a capability. After deploying, verify the specific
+service and record what changed, what was tested, and any unactivated pieces.
+Never mark a TODO item complete solely because an implementation exists in the
+repository; distinguish local tests, pilot deployment and full rollout.

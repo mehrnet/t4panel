@@ -1,0 +1,20 @@
+[Unit]
+Description=T4Panel agent capability service
+
+[Service]
+Type=exec
+User=t4panel-agent
+Group=t4panel-agent
+EnvironmentFile=/etc/t4panel-agent/agent.env
+ExecStart=/opt/t4panel-agent/current/t4panel-agent serve
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=10s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

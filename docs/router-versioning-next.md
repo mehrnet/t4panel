@@ -1,0 +1,23 @@
+# Router rules and version control
+
+The zone agent offers an authenticated `POST /v1/router/{bot}/preview` endpoint
+for the pilot bot. It validates literal, absolute blocked paths and returns
+Caddy matchers. It never persists or applies rules. Public routing still uses
+the operator-owned Caddy configuration. Before allowing application, normalize
+request paths consistently with Caddy, retain mandatory secret and Git denials,
+serialize concurrent updates, validate the complete candidate configuration,
+and atomically reload with rollback. The helper must only control one bot and
+must not execute user-provided Caddy configuration. The rule preview is not an
+access-control enforcement mechanism.
+
+The pilot bot's Git repository has the upstream Mirzabot 0.9 commit
+`6c0944b2cad444bc7c83e7882c012cc7ef75a070` at
+`refs/t4panel/upstream/mirzabot-0.9`. The live working tree is untracked and
+has no HEAD commit. Do not run `git reset --hard` or `git pull` there: either
+can overwrite the tenant's configuration, runtime files or working queue.
+A usable update flow needs an initial baseline, a separate record of local
+changes, a backup, and an explicit three-way merge preview. Handle Git hooks,
+filters, credentials and untrusted repository configuration before exposing
+Git operations through the agent. Tests should cover conflicts, interrupted
+updates and concurrent file edits. This documentation does not claim a Git
+management API or UI is implemented.

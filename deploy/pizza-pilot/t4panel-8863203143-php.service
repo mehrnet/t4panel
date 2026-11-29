@@ -1,0 +1,31 @@
+[Unit]
+Description=t4panel PHP worker for Pizza test bot 8863203143
+After=mariadb.service
+
+[Service]
+User=t4pilot886320
+Group=t4pilot886320
+RuntimeDirectory=t4panel-8863203143
+RuntimeDirectoryMode=0750
+LogsDirectory=t4panel-8863203143
+LogsDirectoryMode=0700
+WorkingDirectory=/t4panel/8863203143
+EnvironmentFile=/etc/t4panel-pizza-pilot/php-version.env
+Environment=BOTSAZ_INSTANCE_DIR=/t4panel/8863203143
+Environment=BOTSAZ_RELEASE_DIR=/t4panel/8863203143
+Environment=BOTSAZ_TENANT_ROOT=/t4panel
+Environment=BOTSAZ_LOCAL_TELEGRAM=1
+ExecStartPre=/etc/t4panel-pizza-pilot/run-fpm.sh --check
+ExecStart=/etc/t4panel-pizza-pilot/run-fpm.sh --serve
+ExecStartPost=/bin/sh -c "for i in 1 2 3 4 5 6 7 8 9 10; do if test -S /run/t4panel-8863203143/web.sock; then exec /usr/bin/setfacl -m u:caddy:rw /run/t4panel-8863203143/web.sock; fi; sleep 0.2; done; exit 1"
+ExecStartPost=/usr/bin/setfacl -m u:caddy:x /run/t4panel-8863203143
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+InaccessiblePaths=/var/lib/botsaz-zone /run/botsaz-zone
+ReadWritePaths=/t4panel/8863203143
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+[
+  {
+    "bot_id": "1000000001",
+    "package_key": "mirzabot",
+    "version": "0.9",
+    "status": "live",
+    "instance_dir": "/var/lib/botsaz-zone/tenants/1000000001",
+    "release_dir": "/var/lib/botsaz-zone/releases/mirzabot/0.9/current",
+    "config": {
+      "db_name": "bot_1000000001"
+    }
+  },
+  {
+    "bot_id": "1000000002",
+    "package_key": "faoxima",
+    "version": "1.2.0",
+    "status": "live",
+    "instance_dir": "/var/lib/botsaz-zone/tenants/1000000002",
+    "release_dir": "/var/lib/botsaz-zone/releases/faoxima/1.2.0/current",
+    "config": {
+      "db_name": "bot_1000000002"
+    }
+  }
+]

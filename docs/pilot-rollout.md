@@ -1,0 +1,210 @@
+# Read-only pilot rollout
+
+The public pilot now uses the [direct browser access flow](browser-access.md).
+The loopback owner API and Caddy ingress described below remain available
+for offline rehearsals.
+
+## Topology
+
+Use a dedicated t4panel ingress host for the web build, owner API, and
+placement refresh. On the assigned zone, run the agent on loopback under
+its dedicated account. Run [the agent Caddy configuration](../deploy/Caddyfile.agent)
+as a separate instance bound to a private interface reachable only from
+the owner API host. Use a certificate matching that endpoint and install
+its issuing CA in the API trust store. Keep the existing Botsaz listeners
+and reverse proxies outside this deployment.
+
+## Stage the pilot
+
+1. Record placement, bot health, public route health, and latest cron
+   outcomes for the two approved bot IDs. Confirm the intended zone from
+   scoped inventory before every setup or enrollment action.
+2. Stage the verified release at `/opt/t4panel/current` with the compiled
+   Node API and the web build. Use [the API unit](../deploy/t4panel-api.service)
+   under `t4panel-api` and the [refresh service](../deploy/t4panel-placement.service)
+   under `t4panel-placement`. Both use the `t4panel-api` group. Install
+   root-owned mode 0600 API and placement env files under `/etc/t4panel-api`.
+   Give the refresh service alone the D1 Read token. Start one refresh and
+   verify the snapshot contains only the expected bots before enabling the
+   [timer](../deploy/t4panel-placement.timer).
+3. Create separate SELECT-only MariaDB accounts for the two approved schemas.
+   Verify each account can list and read its own schema. Verify its grants
+   exclude other schemas and write privileges. Keep credentials in the
+   agent environment file. Review and hash-pin any source exports before
+   the agent can serve them.
+4. Start the agent and its private TLS proxy. Configure the latter with
+   `T4PANEL_AGENT_PRIVATE_BIND`, `T4PANEL_AGENT_TLS_SITE` (host and port),
+   `T4PANEL_AGENT_TLS_CERT`, and `T4PANEL_AGENT_TLS_KEY`. Verify certificates,
+   probe the private route, and confirm the proxy rejects writes and the
+   capability route. Use the same endpoint in `T4PANEL_AGENT_ROUTES` on the API.
+5. Start the owner API and [public ingress](../deploy/Caddyfile.pilot).
+   Verify the workspace and that the operator and inventory endpoints
+   remain private. Issue one credential at a
+   time after verifying ownership and repeat the two-bot file and database
+   isolation checks. Recheck the baseline after
+   installation and correlate successful reads with the audit records.
+
+## Bot credentials
+
+Each session opens one bot workspace. The username is its decimal bot ID.
+On the ingress host, run the built credential command under the API
+service identity with the same `T4PANEL_ACCESS_DB` as the running API.
+
+```sh
+T4PANEL_ACCESS_DB=/var/lib/t4panel-api/access.db node api/dist/bot-password-main.js rotate 8863203143
+```
+
+The command prints the generated 64-character password once. Deliver it
+privately after verifying the owner, and keep command output out of service
+logs. The database stores the digest. Running `rotate` again signs out
+previous sessions and invalidates the previous password. Use `revoke` to
+disable access. The pilot ingress only exposes the bot-session login and
+read-only workspace endpoints.
+
+## Pause or roll back
+
+Revoke the affected bot credentials to stop access. If the failure affects the whole
+pilot, stop the t4panel ingress, owner API, refresh timer, private proxy, and
+agent. Preserve access state, audit logs, and the previous release for
+diagnosis. Recover the agent using the [upgrade runbook](agent-upgrade.md).
+The pilot units have no dependency from Botsaz services.
+
+## Exact MariaDB schema grants
+
+Confirm the schema name in the approved bot's deployment metadata. Create a
+new localhost account for each bot. If the account name already exists,
+stop and verify ownership before proceeding. Use a distinct random password
+and store it only in the agent's protected configuration.
+
+Escape underscores in a database-level GRANT. MariaDB treats them as
+wildcards at that scope. For example, the following is for synthetic
+schema `bot_101`. Use the unescaped schema name in the agent connection
+configuration. [MariaDB privilege matching](https://mariadb.com/docs/maxscale/maxscale-security/authentication-modules)
+
+```sql
+CREATE USER 't4panel_101'@'localhost' IDENTIFIED BY '<generated password>';
+GRANT SELECT ON `bot\_101`.* TO 't4panel_101'@'localhost';
+SHOW GRANTS FOR 't4panel_101'@'localhost';
+```
+
+Before enrollment, verify that the account can read an approved table and
+that its grant is confined to the exact schema. Test cross-schema reads and
+write denial against disposable fixture data. If setup fails, remove only
+the new account created for that attempt. During rollback, stop the agent
+before removing the dedicated accounts.
+
+## Pizza cold-cutover rehearsal for bot 8863203143
+
+A disposable copy of the Mirzabot 0.9 working tree ran under a dedicated
+PHP 8.2 FPM process on Pizza. The transient service had a private network
+namespace and Unix-only sockets. A FastCGI probe reached a separate
+MariaDB instance restored from the pilot backup (29 tables), wrote to its
+own temporary directory, and could not read the Botsaz peer config or
+reach the live TCP database listener.
+
+A one-shot systemd service executed `cronbot/run.php` against the
+disposable database with outbound TCP disabled. In the copied tree,
+`cronbot/uptime_node.php` needed its old root-level Marzban include
+changed to `panels/Api/Marzban.php`. With that job made due in the fixture,
+seven jobs ran without recorded errors. The fixture services stopped
+after testing. The test did not exercise the recurring timer or real
+Telegram and panel requests.
+
+Before cutover, carry the verified include fix into the candidate and
+verify the recurring timer, scoped production egress, public routing
+rules, and a bot-only Botsaz drain and rollback. Keep the live database
+and webhook attached to Botsaz until those checks pass.
+
+The Marzban include fix is now in the staged Pizza working tree. A
+disposable systemd timer triggered the dispatcher on a UTC minute
+boundary. The run recorded eight jobs with no errors. Botsaz's legacy
+scheduler skips a tenant with a drain marker without stopping its shared
+service.
+
+Pizza still generates the public host and exact Telegram webhook route
+into its shared Botsaz router. The available pin command reloads shared
+runtime services and its worker isolation gate applies to the shared FPM
+unit. The standalone t4panel Nginx owner is a loopback rehearsal
+controller. A live cutover needs a durable per-bot route handoff to its
+dedicated runtime that survives Botsaz config regeneration, plus scoped
+Telegram egress and a rollback check. The live bot remains with Botsaz.
+
+### Dedicated ingress on Pizza
+
+The pilot Nginx unit in `deploy/pizza-pilot/` listens on
+`127.0.0.1:8443` and accepts only `8863203143.135818.xyz`. It uses a
+short-lived self-signed certificate for local validation. Health and
+protected-path probes passed over verified TLS. The listener does not
+yet have a production FastCGI worker at `/run/t4panel-8863203143/web.sock`
+or an external route. Leave port 443 and other Botsaz services with their
+existing owners. To stop this listener, disable and stop
+`t4panel-pizza-pilot-router.service`.
+
+Before an edge or Telegram handoff, connect the dedicated worker, test
+public and webhook requests over this listener, and verify that the
+temporary certificate is replaced or explicitly trusted by the ingress
+transport.
+
+A disposable instance of the dedicated listener configuration completed
+the private TLS-to-FastCGI rehearsal on loopback port 18443. The actual
+Mirzabot root and Mini App returned HTTP 200. The probe confirmed that
+PHP reached the restored database and could write its own temporary
+files. The router returned 404 for configuration, Git metadata, runtime
+state, and direct cron access. The UTC timer ran ten jobs with external
+network calls disabled. The disposable services stopped after verification.
+
+The persistent listener on 8443 still serves the health check only until
+its live worker is wired. Its FastCGI socket and bot-scoped connection to
+Pizza's local Telegram Bot API are cutover prerequisites. The live
+Botsaz webhook and cron stay attached until those checks pass.
+
+### Public t4panel port on Pizza
+
+The dedicated `t4panel-pizza-pilot-caddy.service` now terminates HTTPS on
+`8443` for `135818.xyz` and its wildcard. It forwards to t4panel Nginx
+over HTTP on `127.0.0.1:18443`. The Nginx backend registers the pilot
+bot hostname and returns 421 for unassigned hosts. Future bots need
+only a t4panel backend host registration. The Caddy wildcard already
+covers them.
+
+The existing Caddy process on `443` has its admin API disabled. The
+separate service avoids restarting it and uses the same origin CA.
+The pilot still needs its persistent PHP worker before it can handle
+bot traffic on the new port.
+
+The persistent `t4panel-8863203143-php.service` is enabled on Pizza. It
+serves the staged tree through its private FastCGI socket and uses the
+live bot database over the MariaDB Unix socket. A socket-only probe
+verified the expected schema, denied source writes and peer reads, and
+wrote and removed a private temporary file. The staged configuration
+uses `localhost` to select the database Unix socket.
+
+The t4panel router gates public application requests with the
+root-controlled `8863203143-public-ready` marker in
+`/etc/t4panel-pizza-pilot`. The marker is absent during staging.
+Health and denied paths remain testable. The local Bot API connector
+and the webhook and timer handoff are still required before activation.
+
+### Direct Caddy FastCGI on port 8443
+
+The t4panel Caddy service now serves static files and forwards PHP
+directly to `/run/t4panel-8863203143/web.sock`. The test bot's public path
+rules run before FastCGI and static handling. The PHP service renews
+Caddy's socket access on startup. The old t4panel Nginx service is
+disabled. The shared Caddy service on port 443 was untouched.
+
+Rollback files are in `/root/t4panel-caddy-direct.7z2Sjs/previous` on
+Pizza. Restore the Caddy and FPM config, both service files and the tree
+ACL, then start the old t4panel Nginx service before restarting the
+reverted t4panel Caddy service.
+
+Each benchmark issued five warmup requests and 40 timed requests
+per path over a reused HTTPS connection to loopback, reading the
+full response. The same PHP version, worker and database were used.
+This measures light-load latency without Cloudflare or the WAN.
+
+| Request | Before p50 / p95 | Direct p50 / p95 |
+| --- | --- | --- |
+| Mini App JavaScript | 0.74 / 1.02 ms | 0.58 / 0.69 ms |
+| Bot root | 31.22 / 36.60 ms | 30.34 / 38.29 ms |
+| Unauthenticated settings API | 6.83 / 8.61 ms | 6.75 / 8.29 ms |

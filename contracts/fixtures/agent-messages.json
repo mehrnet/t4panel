@@ -1,0 +1,165 @@
+[
+  {
+    "name": "capabilities request",
+    "valid": true,
+    "message": {
+      "version": 1,
+      "kind": "capabilities_request"
+    }
+  },
+  {
+    "name": "capabilities response",
+    "valid": true,
+    "message": {
+      "version": 1,
+      "kind": "capabilities",
+      "readOnly": true
+    }
+  },
+  {
+    "name": "workspace request",
+    "valid": true,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 25
+    }
+  },
+  {
+    "name": "next page request",
+    "valid": true,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 25,
+      "cursor": "page_2"
+    }
+  },
+  {
+    "name": "page response",
+    "valid": true,
+    "message": {
+      "version": 1,
+      "kind": "workspace_page",
+      "names": [
+        "index.php"
+      ],
+      "nextCursor": "page_2"
+    }
+  },
+  {
+    "name": "error response",
+    "valid": true,
+    "message": {
+      "version": 1,
+      "kind": "error",
+      "code": "unsupported_version"
+    }
+  },
+  {
+    "name": "future version",
+    "valid": false,
+    "message": {
+      "version": 2,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 25
+    }
+  },
+  {
+    "name": "unknown operation",
+    "valid": false,
+    "message": {
+      "version": 1,
+      "kind": "workspace_write",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 25
+    }
+  },
+  {
+    "name": "unsupported view",
+    "valid": false,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "database",
+      "limit": 25
+    }
+  },
+  {
+    "name": "invalid bot ID",
+    "valid": false,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "0",
+      "view": "files",
+      "limit": 25
+    }
+  },
+  {
+    "name": "oversized page",
+    "valid": false,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 101
+    }
+  },
+  {
+    "name": "fractional limit",
+    "valid": false,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 1.5
+    }
+  },
+  {
+    "name": "null cursor",
+    "valid": false,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 25,
+      "cursor": null
+    }
+  },
+  {
+    "name": "invalid cursor",
+    "valid": false,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 25,
+      "cursor": "page\n"
+    }
+  },
+  {
+    "name": "unexpected field",
+    "valid": false,
+    "message": {
+      "version": 1,
+      "kind": "workspace_read",
+      "botId": "1000000001",
+      "view": "files",
+      "limit": 25,
+      "zoneId": "example"
+    }
+  }
+]

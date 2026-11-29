@@ -1,0 +1,24 @@
+[Unit]
+Description=t4panel Pizza test bot router on loopback port 18443
+After=network.target
+
+[Service]
+User=t4pilot886320
+Group=t4pilot886320
+RuntimeDirectory=t4panel-pizza-pilot
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/t4panel-pizza-pilot
+ExecStartPre=/usr/sbin/nginx -t -p /run/t4panel-pizza-pilot/ -c /etc/t4panel-pizza-pilot/nginx.conf
+ExecStart=/usr/sbin/nginx -p /run/t4panel-pizza-pilot/ -c /etc/t4panel-pizza-pilot/nginx.conf -g "daemon off;"
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+InaccessiblePaths=/var/lib/botsaz-zone
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

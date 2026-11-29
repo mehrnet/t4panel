@@ -1,0 +1,27 @@
+{
+  "name": "t4panel-api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@t4panel/contracts": "0.1.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test",
+    "check": "npm test",
+    "start": "node dist/main.js",
+    "refresh-placement": "node dist/refresh-main.js",
+    "publish-files": "node dist/publish-main.js",
+    "import-baseline": "node dist/import-baseline-main.js",
+    "release-manifest": "node dist/release-manifest-main.js",
+    "materialize-release": "node dist/materialize-main.js",
+    "activate-release": "node dist/activate-main.js",
+    "deploy-runtime": "node dist/deploy-runtime-main.js",
+    "reconcile-zone-scheduler": "node dist/reconcile-zone-scheduler-main.js",
+    "check-native-workers": "node dist/check-native-workers-main.js",
+    "bot-password": "node dist/bot-password-main.js"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5"
+  }
+}

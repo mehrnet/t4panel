@@ -1,0 +1,64 @@
+mod audit;
+mod browser_grant;
+mod database;
+mod database_edit;
+mod database_export;
+mod database_import;
+mod database_import_preview;
+mod database_integrity;
+mod database_query;
+mod database_rows;
+mod database_rows_batch;
+mod database_schema;
+mod database_schema_fingerprint;
+mod database_schema_relations;
+mod database_tables;
+mod file_download;
+mod file_edits;
+mod files;
+mod php_versions;
+mod scheduler;
+mod scheduler_state;
+mod service;
+mod worktree;
+mod worktree_actions;
+mod worktree_copy;
+mod worktree_save;
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    match args.as_slice() {
+        [flag] if flag == "--version" => {
+            println!("t4panel-agent {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        [flag] if flag == "capabilities" => {
+            println!("{}", service::capabilities());
+            ExitCode::SUCCESS
+        }
+        [flag] if flag == "scheduler-pilot" => match scheduler::run() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Scheduler: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        [flag] if flag == "serve" => match service::serve() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Agent service: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        _ => {
+            eprintln!("Usage: t4panel-agent [--version | capabilities | serve | scheduler-pilot]");
+            ExitCode::from(2)
+        }
+    }
+}
+
+mod read_grant;
+mod router_policy;
+mod runtime_status;

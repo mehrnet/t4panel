@@ -1,0 +1,11 @@
+{
+  "name": "@t4panel/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./dist/workspace.js", "./agent": "./dist/agent.js" },
+  "scripts": {
+    "build": "tsc",
+    "check": "npm run build && node --test"
+  }
+}

@@ -1,0 +1,25 @@
+[package]
+name = "t4panel-agent"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+cognitive_complexity = "deny"
+too_many_lines = "deny"
+
+[dependencies]
+serde_json = "1"
+base64 = "0.22"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+subtle = "2"
+tokio = { version = "1", features = ["rt", "net", "time", "sync"] }
+hmac = "0.12"
+futures-util = "0.3"
+sha2 = "0.10"
+rustix = { version = "1", features = ["fs"] }
+sqlx = { version = "0.8.6", default-features = false, features = ["mysql", "runtime-tokio"] }
+serde = { version = "1.0.229", features = ["derive"] }

@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/t4panel-agent"]
+resolver = "3"

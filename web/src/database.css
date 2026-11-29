@@ -1,0 +1,156 @@
+.database-explorer {
+  --database-control: 2rem;
+  --database-rule: color-mix(in srgb, var(--border) 55%, var(--panel));
+}
+
+.database-explorer .explorer-items .explorer-meta { overflow: visible; }
+
+.database-explorer :is(.explorer-search-button, .database-refresh),
+.database-explorer .explorer-pagination :is(a, button) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--database-control);
+  height: var(--database-control);
+  min-height: var(--database-control);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: .375rem;
+  background: var(--bg);
+  color: var(--muted);
+  line-height: 1;
+}
+
+.database-explorer :is(.explorer-search-button, .database-refresh, .explorer-pagination a):hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.database-explorer .explorer-search-button[aria-expanded="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+
+.database-explorer :is(.explorer-search-button, .database-refresh) .icon { color: inherit; }
+
+.database-explorer .database-modes {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  gap: 2px;
+  height: var(--database-control);
+  border: 1px solid var(--border);
+  border-radius: .375rem;
+  background: var(--bg);
+}
+
+.database-explorer .database-modes button {
+  min-height: 0;
+  padding: 0 .55rem;
+  border: 0;
+  border-radius: .25rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.database-explorer .database-modes button:hover { color: var(--text); }
+
+.database-explorer .database-modes button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+
+.database-explorer .explorer-main .table-scroll { border-radius: 0; }
+
+.database-explorer .explorer-main .table-scroll :is(th, td) {
+  padding: .4rem 1rem;
+}
+
+.database-explorer .table-scroll th {
+  background: var(--raised);
+  box-shadow: inset 0 -1px var(--border);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.database-explorer .table-scroll td { border-top: 0; }
+.database-explorer .table-scroll tr + tr td { border-top: 1px solid var(--database-rule); }
+.database-explorer .table-scroll tbody tr:hover {
+  background: color-mix(in srgb, var(--raised) 65%, var(--panel));
+}
+.database-explorer .table-scroll tbody tr.database-row-selected { background: var(--active); }
+.database-selection { display: flex; align-items: center; gap: .75rem; padding: .4rem .8rem; border-bottom: 1px solid var(--border); font-size: .8rem; }
+.database-selection span { color: var(--muted); }
+.database-selection button { min-height: 2rem; padding: .2rem .65rem; }
+.database-selection .database-delete-row { color: var(--danger); }
+.database-edit-status { padding: .4rem .8rem; border-bottom: 1px solid var(--border); font-size: .8rem; }
+.database-explorer .table-scroll .database-select-column {
+  position: sticky; inset-inline-start: 0; z-index: 2; width: 3.5rem; min-width: 3.5rem;
+  padding: 0; text-align: center; background: var(--panel); box-shadow: 1px 0 var(--border);
+}
+.database-explorer .table-scroll th.database-select-column { z-index: 3; background: var(--raised); font-size: .7rem; white-space: nowrap; overflow-wrap: normal; }
+.database-explorer .table-scroll tr.database-row-selected .database-select-column { background: var(--active); }
+.database-row-selector { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; cursor: pointer; }
+.database-row-selector input { width: 1.2rem; height: 1.2rem; min-height: 0; margin: 0; accent-color: var(--accent); }
+
+.database-explorer .explorer-pagination {
+  justify-content: center;
+  gap: .5rem;
+  padding: .25rem .5rem;
+  height: 2.65rem;
+  font-size: .8rem;
+}
+
+.database-explorer .explorer-pagination button:disabled {
+  background: transparent;
+  border-color: var(--database-rule);
+  opacity: .55;
+}
+
+@media (max-width: 44rem) {
+  .database-explorer .explorer-main .panel-head { gap: .45rem; }
+}
+
+.database-explorer .explorer-main .table-scroll table {
+  table-layout: fixed;
+  min-width: calc(var(--database-columns) * 8rem);
+}
+
+.database-explorer .explorer-main .table-scroll th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.database-explorer .database-cell {
+  width: auto;
+  max-width: none;
+  white-space: pre-wrap;
+}
+
+.database-explorer .database-cell-input {
+  width: 100%;
+  min-width: 0;
+  font-family: inherit;
+}
+.database-explorer .database-cell-null { margin-top: .25rem; font-size: .75rem; }
+
+.database-query { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.database-query form { display: grid; gap: .5rem; padding: .8rem; border-bottom: 1px solid var(--border); }
+.database-query textarea { min-height: 7rem; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: .4rem; padding: .65rem; font: .85rem/1.5 var(--mono); }
+.database-query form > div { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.database-query small { color: var(--muted); }
+.database-query p[role="alert"] { color: var(--danger); }
+
+
+.schema-section-title {
+  margin: 0;
+  padding: .8rem 1rem .45rem;
+  border-top: 1px solid var(--database-rule);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+}

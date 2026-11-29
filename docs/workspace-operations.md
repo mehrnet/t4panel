@@ -1,0 +1,118 @@
+# Workspace operations in development
+
+The pilot agent exposes `GET /v1/download/{bot}/{path}` for the pilot working
+tree. It returns up to 10 MiB of binary content with attachment and no-cache
+headers. The browser file-action dialog can download a selected file. The
+existing path traversal, symlink and hard-link checks apply. The Pizza zone proxy allows `/v1/download/*` for the pilot.
+
+`GET /v1/database/{bot}/export?table=...` downloads SQL for one selected
+InnoDB table with a consistent data snapshot, up to 16 MiB and 10,000 rows. It includes the
+table definition and rows, but excludes triggers, routines, events, views,
+other tables, files, and Git history. Tables with generated columns or column
+types outside the supported text, binary, integer, decimal, date, datetime and
+time types are rejected. Restoring may require referenced tables to exist.
+This is a table export, not a complete bot or database backup.
+
+`POST /v1/database/{bot}/table-import` accepts an authenticated owner's
+single-table t4panel SQL export, at most 16 MiB and 10,000 rows. Preview
+validates the selected table, its column names, each row's data syntax, and an
+integrity footer containing the row count and a SHA-256 digest. Older exports
+without the footer cannot be imported through the panel. The digest detects
+accidental changes; it does not authenticate who created the file.
+New exports also include a fingerprint of column types, nullability, character
+sets, collations and extra attributes. Import rejects mismatched fingerprints.
+Older exports with an integrity footer but no schema fingerprint remain
+importable with a warning; indexes, triggers and constraints are not compared.
+An explicit apply inserts into an existing InnoDB table in one transaction;
+it does not execute uploaded schema or other SQL and does not overwrite rows.
+Conflicts roll back transactional changes. Triggers may still cause external or
+nontransactional side effects. Preview reports imported rows whose primary
+keys already exist at preview time; it cannot detect duplicate rows within the
+file, other unique constraints or later changes, and does not simulate
+triggers. Tables without primary keys cannot be checked. A timeout can leave
+the outcome unknown.
+This is a limited row import, not a general SQL import or complete bot restore.
+
+CI runs the agent's database integration tests against a disposable MariaDB
+server using `python3 scripts/test-mariadb.py`. The server uses a temporary
+data directory and Unix socket, with networking disabled. The normal Rust test
+command can run without MariaDB, in which case those database-backed cases do
+not exercise a database.
+
+The updated agent accepts an optional `q` parameter on the database table-list
+endpoint. It performs a case-insensitive literal substring search across the
+bot's database and returns exact filtered totals and pagination. The term is
+limited to 512 UTF-8 bytes and cannot contain NUL. On older agents the web UI
+falls back to filtering the current page and says so. The updated agent has not
+yet been activated on Pizza; global search requires that rollout.
+
+The updated schema response includes index columns and foreign-key columns in
+addition to column definitions. It reports referential actions as unavailable
+when the database account cannot read them. Results are bounded to 256 columns
+and 512 index or foreign-key entries; larger results are rejected rather than
+silently truncated. The web view remains compatible with older agents. The
+extended schema response has not yet been activated on Pizza.
+
+`POST /v1/database/{bot}/query` accepts a JSON object with `sql` and requires
+an authenticated zone session belonging to that bot. It accepts a single
+SELECT, INSERT, UPDATE or DELETE statement without comments and permits one trailing semicolon.
+SELECT results are limited to 100 rows, 256 columns, and 1 MiB of cell content.
+The database driver still receives each individual database row before the
+agent can check that limit. Writes require explicit confirmation,
+the pilot edit gate, and the bot account's database privileges; it runs with
+strict SQL mode. A timed-out write can have an unknown outcome, and rollback
+depends on the table's storage engine. SELECT uses a
+read-only transaction; database privileges remain the enforcement boundary.
+This is not a complete SQL sandbox: server functions and allowed cross-schema
+access depend on the configured database identity. Results are converted to
+UTF-8 text; binary values may be rejected. Five-second timeouts do not guarantee
+immediate termination of work already executing in the database server.
+
+Both endpoints are deployed to the Pizza pilot. The Pizza pilot agent has a deployed `POST /v1/database/{bot}/rows` endpoint for transactional inserts
+and optimistic, full-row conditional deletes. It requires an owner session, the
+pilot edit gate, and database permissions. The database UI has SQL insertion
+and a delete confirmation; the pilot database account has schema-scoped INSERT
+and DELETE grants. Backup, restore, durable jobs,
+management API credentials, and secure
+cross-tenant provisioning remain open. Do not treat the SELECT endpoint as a
+complete database manager or use it with a broad privileged account.
+
+The Pizza pilot enables MariaDB strict mode for individual cell edits and row
+changes, so malformed or out-of-range values are rejected rather than silently
+coerced. The inline editor offers an explicit NULL action for nullable columns;
+opening an existing NULL without editing it does not change the value. These
+operations were tested against a disposable MariaDB instance.
+
+`POST /v1/database/{bot}/rows/batch-delete` deletes up to 100 selected rows
+from one InnoDB table in a single transaction. It checks the original values
+of every row and rolls back if one is missing or changed. A timeout or lost
+response can leave the commit outcome unknown, so refresh before retrying.
+Database triggers may have nontransactional or external side effects.
+
+The Pizza pilot file-action implementation also supports moving or renaming a
+directory using `move_directory`. Moves are restricted beneath the bot's
+working tree, refuse overwrites and reject symlink targets. The UI follows an
+open file when its parent directory is moved and blocks the move while that
+file has unsaved changes.
+
+The file manager also supports copying folders, with a 50 MiB / 10,000-entry
+limit. The operation stages the copy before publishing it and rejects symbolic
+links, hard-linked files, mount crossings and changes observed during copying.
+It preserves file modes and POSIX ACLs, but not original ownership or arbitrary
+extended attributes. Directories without owner read/write/execute permissions
+are rejected. This is a file operation, not a consistent bot backup.
+
+Single-file copies are limited to 10 MiB. They are staged before publication,
+do not overwrite existing paths, and preserve file modes and POSIX access ACLs.
+Symbolic links, hard links, and source changes detected during a copy are
+rejected. Ownership and other extended attributes are not preserved.
+
+The pilot overview reports PHP socket reachability and the tail of the bot's
+PHP error log where the agent has permission. A failed socket check is reported
+as unknown because it can mean a permissions failure. For the first pilot, the
+agent has explicit access to the test bot's PHP socket and its parent directory;
+the PHP unit reapplies that ACL when the socket is recreated. Webhook delivery and
+scheduler health remain unknown until the agent collects bot-level telemetry.
+The endpoint does not start, stop, or reconcile services. The pilot still uses
+per-bot systemd units until an agent-managed supervisor and scheduler have been
+implemented and tested.

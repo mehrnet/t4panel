@@ -1,0 +1,174 @@
+# t4panel: remaining work and rollout
+
+The goal is to replace Botsaz with t4panel, while preserving each bot's ID,
+URLs, database, files, Telegram updates and scheduled work. The repository
+contains a SolidJS web workspace, a TypeScript central API, and a Rust zone
+agent. The browser authenticates centrally and then communicates directly
+with its assigned agent using a bot-scoped session.
+
+Only `8863203143` (@aex_test_2_bot) and `8973044179` (@aex_test_1_bot) are
+in scope for live development and testing. The user has allowed cold-migration
+downtime for these test bots only. Keep all other Botsaz customers untouched;
+run shared-service changes, destructive tests, restarts, load tests and failure
+injection on isolated infrastructure. Validate the exact bot ID and current
+runtime owner before any live action. Do not send test messages to other users.
+
+A checked box describes the exact work stated in that box; it does not imply
+that an entire feature, production deployment or migration is complete.
+Deployment observations below are the last recorded state, not a fresh health
+check. Verify actual services, versions, grants and ownership before acting.
+
+## Current state
+
+- [x] Monorepo, workspace contracts, code-size checks and CI are in place.
+- [x] The web and central login Workers have separate custom domains;
+  the central Worker uses D1 `t8panel` for credentials and placement.
+- [x] The browser supports bot-scoped sign-in, multiple accounts and direct
+  zone token refresh. File saves are bound to the account that opened them.
+- [x] File and database browsing and selected write operations exist for the
+  first pilot. The recorded Pizza pilot includes a live working tree for
+  `8863203143`; verify its present contents and runtime owner before use.
+- [x] The repository contains database-wide table search and expanded index
+  and foreign-key metadata. The web view has an older-agent fallback.
+- [ ] Deploy and verify the agent changes for table search and schema metadata
+  through an isolated rehearsal and a scoped rollout. These changes were not
+  recorded as active on Pizza.
+- [x] A shared scheduler pilot exists with a selected-PHP CLI runner, UTC
+  minute scheduling, overlap locking, and bounded status reporting.
+- [ ] Complete the scheduler handoff and full runtime supervision. The shared
+  scheduler pilot is not activated; the recorded test-bot runtime still uses
+  per-bot systemd units. See [scheduler pilot](docs/shared-scheduler-pilot.md).
+- [ ] Reconcile older README and runbook descriptions with the actual live
+  pilot; several still describe a read-only or pre-cutover design.
+
+## 1. Authentication, placement and pilot isolation
+
+- [x] Implement scoped owner sessions, zone grants and direct browser refresh;
+  test invalid credentials, token expiry and cross-account access.
+- [x] Exercise owner authorization and placement failure using synthetic
+  fixtures. Preserve the no-secret audit logging checks.
+- [ ] Verify current zone placement and direct HTTPS access for each approved
+  test bot, including grant revocation and cross-bot denial.
+- [ ] Verify account rotation and revocation semantics end to end, including
+  existing zone tokens and refresh deadlines; document any bounded revocation
+  window.
+- [ ] Remove pilot-specific allowlists and hard-coded paths only after a
+  bot-scoped registry and isolation have been implemented and tested. Do not
+  widen the live test scope as part of this cleanup.
+
+**Exit gate:** both approved test bots have independently authorized access;
+revocation and stale placement fail safely without affecting other bots.
+
+## 2. Live files, public routing and Git
+
+- [x] Implement pilot file listing, bounded previews and downloads, atomic text
+  saves with conflict checks, and scoped create, upload, copy, move and delete.
+  See [workspace operations](docs/workspace-operations.md) for limits.
+- [x] Keep the bot working tree separate from the public blocked-path policy;
+  implement route-rule validation and preview.
+- [ ] Implement persistent route-rule editing and safe apply: preserve
+  mandatory secret and Git metadata blocks, validate generated config, reload
+  the shared router safely, and recover the previous valid configuration on
+  failure. Test encoded paths, PHP fallback and concurrent edits.
+- [ ] Finish general bot-scoped working-tree provisioning and ownership. Verify
+  PHP, cron, the file manager and the public route all use the same live tree,
+  and prove peer filesystem and process isolation with disposable bots.
+- [ ] Verify live edits and OPcache revalidation without per-edit restarts;
+  handle external concurrent writers and preserve file permissions safely.
+- [ ] Add owner-visible Git history and recoverable snapshots, followed by
+  authenticated Git Smart HTTPS. Define conflict handling, access controls and
+  safe behavior for uncommitted edits before enabling pushes.
+- [ ] Implement pinned upstream package imports and a reviewed three-way
+  merge. Provide a pre-change recovery point and handle interrupted updates.
+
+**Exit gate:** a pilot owner can safely edit and recover a file in the live
+tree; public paths, Git metadata, secrets and peer trees remain protected.
+
+## 3. Database, backup and package migration
+
+- [x] Implement pilot table browsing, inline cell updates, scoped query
+  execution, transactional row operations and batch deletion. SQL writes need
+  confirmation and the bot's database privileges.
+- [x] Implement bounded single-InnoDB-table export and verified row import
+  preview. These exclude other tables and database objects, are not a full
+  database or bot backup, and do not run arbitrary uploaded SQL.
+- [x] Test the database operations against a disposable MariaDB instance,
+  including restricted metadata access and schema mismatch handling.
+- [ ] Complete the database-management contract and UI for supported schema,
+  row and query operations. Address timeouts, large tables, constraints,
+  triggers and engine limitations without misrepresenting unknown outcomes.
+- [ ] Implement a full bot backup containing the working tree, Git history,
+  required private files, SQL and a manifest. Bound resources, authenticate
+  downloads, expire temporary artifacts and record audit events.
+- [ ] Restore a full backup into an isolated fresh instance and verify file,
+  Git, database and configuration integrity before offering live restore.
+- [ ] Implement SQL-only owner import with size and content validation,
+  isolated staging, preview, explicit confirmation and a restore report.
+  Keep trusted whole-bot transfer separate from owner SQL uploads.
+- [ ] Implement package compatibility rules, migration notes, dry runs,
+  backup-before-upgrade, forced unsafe downgrades and rollback. Test supported
+  Mirzabot and Faoxima upgrade and downgrade chains using restored databases.
+
+**Exit gate:** recover a complete bot on a disposable instance and demonstrate
+package upgrade plus recovery from a failed schema change.
+
+## 4. Agent-managed runtime and telemetry
+
+- [ ] Implement durable, bot-scoped provisioning, start, stop, rebuild and
+  delete commands with idempotency, progress, retries and confirmed results.
+- [ ] Replace the pilot's per-bot systemd services and timers with
+  t4panel-wide services. Keep PHP and cron execution isolated per bot and use
+  the bot's selected PHP version. Reconcile desired and observed Caddy,
+  PHP-FPM, database and local Telegram Bot API state.
+- [ ] Complete CLI and FastCGI scheduling, UTC timing, per-job counters and
+  logs, manual execution, stop/drain behavior, and restart recovery. Preserve
+  the user's no forced timeout requirement for the current pilot unless it is
+  deliberately changed.
+- [ ] Rehearse the shared scheduler unit, sandbox, PHP version switching,
+  legacy-timer handoff and rollback together on isolated infrastructure.
+  Prove surviving cron children cannot overlap after restart before cutover.
+- [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
+  owner. Report unavailable or stale information honestly; do not expose
+  systemd unit state as the product's bot health model.
+- [ ] Load-test the shared services with representative tenant and cron counts
+  on isolated infrastructure, and establish resource and latency thresholds.
+
+**Exit gate:** a test bot starts, stops and drains without duplicate or lost
+cron/webhook work, using its selected PHP version and one runtime owner.
+
+## 5. Telegram delivery and zone change
+
+- [ ] Preserve pending Telegram updates by default. Persist accepted updates
+  before acknowledgement, deduplicate retries, and verify local Bot API
+  ownership and restart/outage recovery.
+- [ ] Implement durable zone-change with target readiness, transfer lock,
+  source write fencing, request and cron drain, initial copy, final sync and
+  database verification before target activation.
+- [ ] Provide a rollback path at every handoff. Once the target accepts writes,
+  sync them back before returning to the source. Keep a verified recovery copy
+  until cutover is confirmed.
+- [ ] Test interruptions and loss of connectivity at each transfer step using
+  two disposable zones; verify one active writer, retained updates and matching
+  data before attempting either live test bot.
+
+**Exit gate:** two-zone create, transfer, failure recovery and rollback work
+end to end without concurrent writers or lost accepted updates.
+
+## 6. Deployment and migration off Botsaz
+
+- [ ] Rehearse agent upgrade and rollback with the actual candidate, dedicated
+  identity, configuration, health checks and state files on isolated
+  infrastructure. Verify compatibility before restarting a live service.
+- [ ] Inventory current owner, operator and consumer workflows, command logs,
+  package catalog, scheduled backup and installation gaps. Define the client
+  migration and compatibility plan.
+- [ ] Record each bot's placement, working tree, backup recovery point,
+  webhook and scheduler owner; reject stale controller reports.
+- [ ] Cut over only authorized test bots first. Verify the backup and handoff,
+  observe health and logs, and keep recovery available. Do not move customer
+  bots without a separately authorized production rollout.
+- [ ] Migrate consumer clients and retire legacy credentials and services only
+  after the appropriate observation window and a successful recovery exercise.
+
+**Exit gate:** all authorized migrated bots and clients are served by t4panel,
+with tested operational, backup, restore, and rollback procedures.

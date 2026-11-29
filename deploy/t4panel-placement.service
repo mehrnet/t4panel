@@ -1,0 +1,21 @@
+[Unit]
+Description=Refresh T4Panel pilot placement
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=t4panel-placement
+Group=t4panel-api
+EnvironmentFile=/etc/t4panel-api/placement.env
+Environment=T4PANEL_PLACEMENT_SNAPSHOT=/var/lib/t4panel-placement/snapshot.json
+Environment=T4PANEL_PLACEMENT_GROUP_READ=1
+ExecStart=/usr/bin/node /opt/t4panel/current/api/dist/refresh-main.js
+StateDirectory=t4panel-placement
+StateDirectoryMode=0750
+UMask=0027
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+TimeoutStartSec=15s
