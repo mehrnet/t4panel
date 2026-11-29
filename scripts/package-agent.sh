@@ -18,6 +18,12 @@ tar -czf "$output/$archive" \
 (cd "$output" && sha256sum "$archive" > "$archive.sha256")
 
 platform=${T4PANEL_AGENT_TARGET:-$(rustc -vV | sed -n 's/^host: //p')}
+revision=${T4PANEL_BUILD_REVISION:-${GITHUB_SHA:-}}
+if [ -n "$revision" ] && ! printf '%s' "$revision" | LC_ALL=C grep -Eq '^[0-9a-f]{40}$'; then
+  echo 'Invalid build revision' >&2
+  exit 1
+fi
+export T4PANEL_BUILD_REVISION="$revision" T4PANEL_BUILD_TARGET="$platform"
 cargo build --release --locked --package t4panel-agent --target "$platform" --target-dir "$output/build"
 binary="t4panel-agent-$version-$platform.tar.gz"
 tar -czf "$output/$binary" -C "$output/build/$platform/release" t4panel-agent

@@ -36,6 +36,8 @@ check. Verify actual services, versions, grants and ownership before acting.
 - [ ] Deploy and verify the agent changes for table search and schema metadata
   through an isolated rehearsal and a scoped rollout. These changes were not
   recorded as active on Pizza.
+- [ ] Add machine-readable agent build identity and verify the revision and
+  target in the CI-packaged binary; continue to verify artifact hashes.
 - [x] A shared scheduler pilot exists with a selected-PHP CLI runner, UTC
   minute scheduling, overlap locking, and bounded status reporting.
 - [ ] Complete the scheduler handoff and full runtime supervision. The shared

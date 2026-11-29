@@ -23,6 +23,11 @@ that it is statically linked and starts in a network-isolated Debian 12
 container. Use the artifact and checksum from the exact successful CI run; the
 GNU artifact from the initial run was linked against a newer glibc than the
 Pizza host and is not the preferred rollout candidate.
+Newer artifacts expose `--build-info` as JSON, including the GitHub commit and
+target. Compare that identity and the executable checksum with the successful
+CI artifact and the running process before declaring an upgrade complete. A
+revision is absent or empty when no build revision was supplied; it does not
+independently attest the integrity of the executable.
 
 The installed unit completed an upgrade and rollback in a network-isolated
 Debian 13 systemd container. Each start verified the running binary, the

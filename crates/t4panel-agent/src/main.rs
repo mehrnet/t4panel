@@ -34,6 +34,18 @@ fn main() -> ExitCode {
             println!("t4panel-agent {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
+        [flag] if flag == "--build-info" => {
+            println!(
+                "{}",
+                serde_json::json!({
+                    "name": "t4panel-agent",
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "revision": option_env!("T4PANEL_BUILD_REVISION"),
+                    "target": option_env!("T4PANEL_BUILD_TARGET")
+                })
+            );
+            ExitCode::SUCCESS
+        }
         [flag] if flag == "capabilities" => {
             println!("{}", service::capabilities());
             ExitCode::SUCCESS
@@ -53,7 +65,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            eprintln!("Usage: t4panel-agent [--version | capabilities | serve | scheduler-pilot]");
+            eprintln!("Usage: t4panel-agent [--version | --build-info | capabilities | serve | scheduler-pilot]");
             ExitCode::from(2)
         }
     }

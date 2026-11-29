@@ -14,6 +14,26 @@ fn reports_capabilities() {
 }
 
 #[test]
+fn reports_machine_readable_build_identity() {
+    let output = Command::new(env!("CARGO_BIN_EXE_t4panel-agent"))
+        .arg("--build-info")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let info: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(info["name"], "t4panel-agent");
+    assert_eq!(info["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        info["revision"],
+        serde_json::json!(option_env!("T4PANEL_BUILD_REVISION"))
+    );
+    assert_eq!(
+        info["target"],
+        serde_json::json!(option_env!("T4PANEL_BUILD_TARGET"))
+    );
+}
+
+#[test]
 fn rejects_unknown_commands() {
     let output = Command::new(env!("CARGO_BIN_EXE_t4panel-agent"))
         .arg("workspace_write")
