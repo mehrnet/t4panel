@@ -57,9 +57,9 @@ fn load_roots(raw: Option<&str>, pilot: Option<&Path>) -> io::Result<HashMap<Str
                 || metadata.file_type().is_symlink()
                 || !metadata.is_dir()
                 || !identities.insert((metadata.dev(), metadata.ino()))
-                || roots.iter().any(|root| {
-                    root.starts_with(&canonical) || canonical.starts_with(root)
-                })
+                || roots
+                    .iter()
+                    .any(|root| root.starts_with(&canonical) || canonical.starts_with(root))
             {
                 return Err(io::ErrorKind::InvalidInput.into());
             }
@@ -169,16 +169,18 @@ mod registry_tests {
             },
         )
         .unwrap();
-        assert!(crate::worktree_actions::execute(
-            roots.get("8973044179").unwrap(),
-            crate::worktree_actions::Action {
-                action: "delete_file".into(),
-                path: "private.txt".into(),
-                destination: None,
-                data: None,
-            },
-        )
-        .is_err());
+        assert!(
+            crate::worktree_actions::execute(
+                roots.get("8973044179").unwrap(),
+                crate::worktree_actions::Action {
+                    action: "delete_file".into(),
+                    path: "private.txt".into(),
+                    destination: None,
+                    data: None,
+                },
+            )
+            .is_err()
+        );
         fs::remove_dir_all(base).unwrap();
     }
 
