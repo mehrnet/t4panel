@@ -18,6 +18,12 @@ check the running process via `systemctl show -p MainPID --value t4panel-agent`.
 
 The current service has no persistent data. Verify data compatibility and recovery separately once the agent manages state.
 
+GitHub Actions builds the Linux x86-64 release for the musl target and verifies
+that it is statically linked and starts in a network-isolated Debian 12
+container. Use the artifact and checksum from the exact successful CI run; the
+GNU artifact from the initial run was linked against a newer glibc than the
+Pizza host and is not the preferred rollout candidate.
+
 The installed unit completed an upgrade and rollback in a network-isolated
 Debian 13 systemd container. Each start verified the running binary, the
 dedicated service UID, and HTTP 401 and 200 for unauthenticated and

@@ -17,8 +17,8 @@ tar -czf "$output/$archive" \
   contracts/fixtures/agent-messages.json contracts/fixtures/read-grant.json
 (cd "$output" && sha256sum "$archive" > "$archive.sha256")
 
-cargo build --release --locked --package t4panel-agent --target-dir "$output/build"
-platform=$(rustc -vV | sed -n 's/^host: //p')
+platform=${T4PANEL_AGENT_TARGET:-$(rustc -vV | sed -n 's/^host: //p')}
+cargo build --release --locked --package t4panel-agent --target "$platform" --target-dir "$output/build"
 binary="t4panel-agent-$version-$platform.tar.gz"
-tar -czf "$output/$binary" -C "$output/build/release" t4panel-agent
+tar -czf "$output/$binary" -C "$output/build/$platform/release" t4panel-agent
 (cd "$output" && sha256sum "$binary" > "$binary.sha256")

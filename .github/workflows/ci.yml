@@ -21,6 +21,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: x86_64-unknown-linux-musl
       - run: npm ci
       - run: npm run check
       - name: Test cron and PHP version lock coordination
@@ -30,11 +31,13 @@ jobs:
       - name: Test scheduler restart with a surviving cron
         timeout-minutes: 4
         run: sh scripts/test-scheduler-container.sh
-      - name: Install MariaDB for isolated integration tests
-        run: sudo apt-get update && sudo apt-get install -y mariadb-server mariadb-client
+      - name: Install MariaDB and the static build toolchain
+        run: sudo apt-get update && sudo apt-get install -y mariadb-server mariadb-client musl-tools
       - name: Test database operations against disposable MariaDB
         run: python3 scripts/test-mariadb.py
       - name: Verify agent bundles
+        env:
+          T4PANEL_AGENT_TARGET: x86_64-unknown-linux-musl
         run: |
           sh scripts/package-agent.sh "$RUNNER_TEMP/agent"
           cd "$RUNNER_TEMP/agent"
@@ -45,6 +48,8 @@ jobs:
           tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
           ./binary/t4panel-agent --version
           ./binary/t4panel-agent capabilities
+          if readelf -l ./binary/t4panel-agent | grep -q INTERP; then echo 'agent must be statically linked'; exit 1; fi
+          docker run --rm --network none -v "$RUNNER_TEMP/agent/binary:/agent:ro" debian:bookworm-slim /agent/t4panel-agent --version
           cargo test --manifest-path extracted/Cargo.toml --workspace --locked
       - uses: actions/upload-artifact@v4
         with:
