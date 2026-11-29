@@ -1,4 +1,13 @@
 use super::*;
+
+#[test]
+fn database_bindings_accept_other_valid_numeric_bot_ids() {
+    let raw = r#"{"7654321098":["/run/mysql.sock","tenant_db","tenant_user","secret"]}"#;
+    let connections = load_connections(raw).unwrap();
+    assert!(connections.contains_key("7654321098"));
+    assert!(load_connections(r#"{"07654321098":["/run/mysql.sock","db","u","p"]}"#).is_err());
+}
+
 #[test]
 fn parser_accepts_only_expected_table_columns_and_hex_values() {
     let columns = vec!["id".into(), "value".into()];

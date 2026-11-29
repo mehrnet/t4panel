@@ -40,7 +40,7 @@ pub fn session_bot<'a>(
     (fields.next().is_none()
         && version == kind
         && target == zone
-        && matches!(bot, "8863203143" | "8973044179")
+        && crate::bot_id::valid(bot)
         && expiry > now
         && expiry <= now.saturating_add(limit)
         && deadline >= expiry
@@ -94,5 +94,14 @@ mod tests {
         assert!(session_bot(&token, &key, "pizza", 3700, "zone").is_none());
         assert!(session_bot(&token, &key, "pizza", 100, "exchange").is_none());
         assert!(session_bot(&token, &[0; 32], "pizza", 100, "zone").is_none());
+
+        let claims = "zone:7654321098:pizza:3700:28900";
+        let mut mac = Key::new_from_slice(&key).unwrap();
+        mac.update(claims.as_bytes());
+        let token = format!("{claims}.{:x}", mac.finalize().into_bytes());
+        assert_eq!(
+            session_bot(&token, &key, "pizza", 100, "zone"),
+            Some(("7654321098", 28900))
+        );
     }
 }

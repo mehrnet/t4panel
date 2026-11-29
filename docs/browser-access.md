@@ -69,6 +69,12 @@ identities, and holds a directory descriptor per bot. The older
 settings name that bot, their paths must agree. The reviewed-snapshot mode
 through `T4PANEL_AGENT_FILE_ROOT` remains available separately.
 
+The agent validates signed session and read-grant bot IDs as positive decimal
+IDs of at most 20 digits; the grant must also match the configured zone and
+requested scope. This removes the agent-side two-test-bot token restriction.
+The central API and inventory still restrict which bots can receive grants,
+and PHP selection, runtime status, and router controls remain pilot-specific.
+
 Working-tree browsing opens regular files and lists directories directly under
 the mapped bot root, independently of the public web router's path policy.
 Symlinks, hardlinks and special files cannot be opened. Text files up to 1 MiB

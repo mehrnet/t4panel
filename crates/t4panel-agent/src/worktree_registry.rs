@@ -112,9 +112,7 @@ fn open_bot(parent: &File, bot: &str, identities: &mut HashSet<(u64, u64)>) -> i
 }
 
 fn valid_bot_id(bot: &str) -> bool {
-    (1..=20).contains(&bot.len())
-        && !bot.starts_with('0')
-        && bot.bytes().all(|byte| byte.is_ascii_digit())
+    crate::bot_id::valid(bot)
 }
 
 #[cfg(test)]

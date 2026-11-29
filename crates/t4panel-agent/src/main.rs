@@ -1,4 +1,5 @@
 mod audit;
+mod bot_id;
 mod browser_grant;
 mod database;
 mod database_edit;

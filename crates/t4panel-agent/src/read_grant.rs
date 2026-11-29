@@ -13,7 +13,7 @@ pub fn decode_hex(value: &str) -> Option<[u8; 32]> {
 }
 
 pub fn permits(token: &str, key: &[u8; 32], bot: &str, zone: &str, view: &str, now: u64) -> bool {
-    if !matches!(bot, "8863203143" | "8973044179") || !matches!(view, "files" | "database") {
+    if !crate::bot_id::valid(bot) || !matches!(view, "files" | "database") {
         return false;
     }
     let Some((claims, signature)) = token.split_once('.') else {
@@ -61,5 +61,12 @@ mod tests {
         assert!(!permits(token, &key, bot, zone, "write", now));
         assert!(!permits(token, &key, bot, zone, view, now + 30));
         assert!(!permits(token, &[0; 32], bot, zone, view, now));
+
+        let key = [17; 32];
+        let claims = "v1:7654321098:pizza:files:130";
+        let mut mac = Hmac::<Sha256>::new_from_slice(&key).unwrap();
+        mac.update(claims.as_bytes());
+        let token = format!("{claims}.{:x}", mac.finalize().into_bytes());
+        assert!(permits(&token, &key, "7654321098", "pizza", "files", 100));
     }
 }

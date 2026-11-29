@@ -174,7 +174,7 @@ pub(crate) fn load_connections(
         let [socket, database, user, password] = settings.as_slice() else {
             return Err("Expected socket, database, user and password".into());
         };
-        if !matches!(bot.as_str(), "8863203143" | "8973044179")
+        if !crate::bot_id::valid(&bot)
             || !socket.starts_with('/')
             || !crate::database_export::identifier(database)
             || user.is_empty()

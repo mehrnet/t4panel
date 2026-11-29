@@ -52,6 +52,11 @@ def exercise_reads(base, bots, grants, read_grants):
     status, raw = call(base, "GET", f"/v1/files/{bots[1]}/same.txt", grants[bots[1]])
     expect(status, 200, raw)
     assert json.loads(raw)["text"] == "beta"
+    status, raw = call(base, "GET", f"/v1/files/{bots[2]}/same.txt", grants[bots[2]])
+    expect(status, 200, raw)
+    assert json.loads(raw)["text"] == "gamma"
+    status, raw = call(base, "GET", f"/v1/files/{bots[2]}", read_grants[bots[2]])
+    expect(status, 200, raw)
     status, raw = call(base, "GET", f"/v1/files/{bots[1]}", grants[bots[0]])
     expect(status, 401, raw)
     status, raw = call(base, "PUT", f"/v1/files/{bots[0]}/same.txt", read_grants[bots[0]],
@@ -162,11 +167,11 @@ def stop_server(server, logs):
 
 def main():
     binary = Path(sys.argv[1]).resolve()
-    bots = ("8863203143", "8973044179")
+    bots = ("8863203143", "8973044179", "7654321098")
     with tempfile.TemporaryDirectory(prefix="t4panel-agent-worktrees-") as temp:
         parent = Path(temp) / "trees"
         parent.mkdir()
-        for bot, contents in zip(bots, ("alpha", "beta")):
+        for bot, contents in zip(bots, ("alpha", "beta", "gamma")):
             tree = parent / bot
             tree.mkdir()
             (tree / "same.txt").write_text(contents)

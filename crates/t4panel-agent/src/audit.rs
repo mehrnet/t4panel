@@ -19,7 +19,7 @@ pub async fn record(request: Request, next: Next) -> Response {
     };
     let bot = segments
         .next()
-        .filter(|bot| matches!(*bot, "8863203143" | "8973044179"))
+        .filter(|bot| crate::bot_id::valid(bot))
         .map(str::to_owned);
     let request_id = request
         .headers()
