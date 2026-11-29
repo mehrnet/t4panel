@@ -61,3 +61,31 @@ PHP, webhook and cron timer units and the zone agent were active. This does not
 establish their current health indefinitely. Recheck placement, effective
 agent configuration, recovery and impact before a rollout. The candidate has
 not been activated on Pizza by this rehearsal.
+
+## Exact latest CI candidate rehearsal
+
+The exact static candidate from [CI run 46320381814](https://github.com/mehrnet/t4panel/actions/runs/46320381814)
+for commit `d5aafc18badb8549bfd0328f9746d5b45814a0a7` was rehearsed on the
+separate test host `5.8.32.19`, without restarting or changing the live Pizza
+agent. The CI tarball checksum passed. Its extracted executable SHA-256 was
+`5e7a5d695d161552bab40572fea5c50b3cd66daa435828a64b87ab9ecf5eff5d`, and
+`--build-info` reported the expected commit and
+`x86_64-unknown-linux-musl` target. The copied installed Pizza executable
+used as the rollback baseline matched SHA-256
+`91e8adb4881c5b72c1f1f466293cb27093f5de4be941c2e7dbf94cf89094c3f4`.
+
+An isolated MariaDB 11.8 container with networking disabled held 32 synthetic
+tables and a SELECT-only account. A transient systemd service ran first with
+the installed binary, then the exact candidate, then the installed binary
+again for rollback. Each phase checked the running executable hash and
+authenticated/unauthenticated capability responses. The candidate passed
+cross-bot denial, exact table pagination, database-wide search, and composite
+index/foreign-key metadata checks. The rollback restored the installed
+executable and passed authentication and database pagination checks. The
+service, container, fixture files and temporary directories were removed and
+their absence was verified afterward.
+
+This completes the isolated compatibility rehearsal for this CI candidate; it
+does not activate the candidate on Pizza. A scoped live rollout remains
+separate and requires a fresh ownership and recovery check. The agent currently
+has no persistent state to migrate between these executable versions.

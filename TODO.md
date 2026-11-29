@@ -33,10 +33,12 @@ check. Verify actual services, versions, grants and ownership before acting.
 - [x] Rehearse the exact static CI candidate against the installed Pizza
   binary on a separate server, including synthetic database access,
   cross-bot denial, an upgrade and rollback. See the [rehearsal record](docs/agent-upgrade.md#static-candidate-rehearsal).
+- [x] Rehearse the exact latest static CI candidate through install, feature
+  checks and rollback on isolated infrastructure. The current candidate was
+  not activated on Pizza; see the [latest rehearsal](docs/agent-upgrade.md#exact-latest-ci-candidate-rehearsal).
 - [ ] Deploy and verify the agent changes for table search and schema metadata
-  through an isolated rehearsal and a scoped rollout. These changes were not
-  recorded as active on Pizza.
-- [ ] Add machine-readable agent build identity and verify the revision and
+  through a scoped rollout. These changes are not recorded as active on Pizza.
+- [x] Add machine-readable agent build identity and verify the revision and
   target in the CI-packaged binary; continue to verify artifact hashes.
 - [x] A shared scheduler pilot exists with a selected-PHP CLI runner, UTC
   minute scheduling, overlap locking, and bounded status reporting.
@@ -161,9 +163,10 @@ end to end without concurrent writers or lost accepted updates.
 
 ## 6. Deployment and migration off Botsaz
 
-- [ ] Rehearse agent upgrade and rollback with the actual candidate, dedicated
-  identity, configuration, health checks and state files on isolated
-  infrastructure. Verify compatibility before restarting a live service.
+- [x] Rehearse agent upgrade and rollback with the actual CI candidate,
+  dedicated identity, configuration and health checks on isolated
+  infrastructure. The agent currently has no persistent state files. Verify
+  compatibility before restarting a live service; see the [latest rehearsal](docs/agent-upgrade.md#exact-latest-ci-candidate-rehearsal).
 - [ ] Inventory current owner, operator and consumer workflows, command logs,
   package catalog, scheduled backup and installation gaps. Define the client
   migration and compatibility plan.
