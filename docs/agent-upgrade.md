@@ -29,3 +29,30 @@ Debian 13 systemd container. Each start verified the running binary, the
 dedicated service UID, and HTTP 401 and 200 for unauthenticated and
 authenticated requests respectively. The rehearsal used one source revision
 built with two version numbers.
+
+## Static candidate rehearsal
+
+The static artifact from [CI run 46316747265](https://github.com/mehrnet/t4panel/actions/runs/46316747265)
+for commit `b9959229f88b8a48f953c1a5059fae02148365b0` was verified against its
+checksum and rehearsed on a separate Debian 12 server. Its executable SHA-256
+was `d6ff8c2d2f65367222ad1a47533ec44da85c08159c6e11eda533c55b58740e27`.
+The previously installed Pizza binary copied for the test had SHA-256
+`91e8adb4881c5b72c1f1f466293cb27093f5de4be941c2e7dbf94cf89094c3f4`;
+the live agent's running executable matched that hash at the time of the
+check. Both report version `0.1.0`, so the hash, not the version string,
+identifies the candidate.
+
+An isolated, network-disabled MariaDB container held synthetic tables and a
+restricted SELECT account. A transient service running as the unprivileged
+`nobody` user was started with the installed binary, restarted with the candidate,
+and restarted again with the installed binary. The test verified executable
+hashes, capability authentication, cross-bot denial, exact pagination,
+database-wide table search and composite index/foreign-key metadata. The
+temporary service and database were removed afterward. This was a rehearsal
+with synthetic settings, not the live Pizza service or a browser test.
+
+The last read-only placement check put `8863203143` on Pizza; its recorded
+PHP, webhook and cron timer units and the zone agent were active. This does not
+establish their current health indefinitely. Recheck placement, effective
+agent configuration, recovery and impact before a rollout. The candidate has
+not been activated on Pizza by this rehearsal.

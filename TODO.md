@@ -30,6 +30,9 @@ check. Verify actual services, versions, grants and ownership before acting.
   `8863203143`; verify its present contents and runtime owner before use.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.
+- [x] Rehearse the exact static CI candidate against the installed Pizza
+  binary on a separate server, including synthetic database access,
+  cross-bot denial, an upgrade and rollback. See the [rehearsal record](docs/agent-upgrade.md#static-candidate-rehearsal).
 - [ ] Deploy and verify the agent changes for table search and schema metadata
   through an isolated rehearsal and a scoped rollout. These changes were not
   recorded as active on Pizza.
