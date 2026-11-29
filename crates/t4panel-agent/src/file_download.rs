@@ -16,13 +16,13 @@ pub(crate) async fn download(
     Path((bot, path)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
-    if bot != crate::worktree::BOT
+    if !state.worktrees.contains_key(&bot)
         || !crate::service::authorized(&headers, &state.zone, &state.key, &bot, "files")
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
     let data = tokio::task::spawn_blocking(move || {
-        let root = state.worktree.as_ref().ok_or(StatusCode::FORBIDDEN)?;
+        let root = state.worktrees.get(&bot).ok_or(StatusCode::FORBIDDEN)?;
         let (parent, name) =
             crate::worktree_actions::parent(root, &path).map_err(|_| StatusCode::NOT_FOUND)?;
         let file =

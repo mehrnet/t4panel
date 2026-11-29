@@ -120,12 +120,10 @@ pub(crate) struct FileAccess {
     pub(crate) key: [u8; 32],
     root: std::fs::File,
     edits: Option<crate::file_edits::Edits>,
-    pub(crate) worktree: Option<std::fs::File>,
+    pub(crate) worktrees: std::collections::HashMap<String, std::fs::File>,
 }
 fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Result<Router> {
-    let worktree = std::env::var_os("T4PANEL_AGENT_PILOT_WORKTREE")
-        .map(std::fs::File::open)
-        .transpose()?;
+    let worktrees = crate::worktree::from_env()?;
     let edits = std::env::var_os("T4PANEL_AGENT_EDIT_ROOT")
         .map(|path| crate::file_edits::Edits::new(path.into()));
     Ok(Router::new()
@@ -144,7 +142,7 @@ fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Res
             key,
             root,
             edits,
-            worktree,
+            worktrees,
         })))
 }
 async fn list_files(
@@ -171,9 +169,7 @@ async fn file_read(
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
-        if bot == crate::worktree::BOT
-            && let Some(tree) = &state.worktree
-        {
+        if let Some(tree) = state.worktrees.get(&bot) {
             return crate::worktree::read(tree, path.as_deref());
         }
         match path {
@@ -210,9 +206,7 @@ async fn save_file(
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
-        if bot == crate::worktree::BOT
-            && let Some(tree) = &state.worktree
-        {
+        if let Some(tree) = state.worktrees.get(&bot) {
             let value: Value =
                 serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
             let expected = value["expected"].as_str().ok_or(StatusCode::BAD_REQUEST)?;

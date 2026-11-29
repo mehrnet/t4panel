@@ -56,14 +56,22 @@ and add it to the service's writable paths. The original snapshot and
 the running bot's files remain separate. Saves compare against the
 previous text and reject a stale edit.
 
-For bot `8863203143`, Pizza sets `T4PANEL_AGENT_PILOT_WORKTREE` to
-`/t4panel/8863203143`. The agent uses its manifest for snapshot mode only. Working-tree browsing opens regular files and lists
-directories directly under the bot root, independently of the public web
-router's path policy. Symlinks, hardlinks and special files cannot be opened.
-UTF-8 text files up to 1 MiB can be saved directly in the working tree,
-provided the agent has write access to their parent directory and the service
-allows writes there. Saves compare the original contents, reject stale edits,
-and replace the file atomically while retaining its mode and POSIX access ACL.
-The replacement is owned by the agent; other extended attributes and the
-original ownership are not preserved. This mode does not yet support creating,
-deleting, moving or uploading files. Snapshot editing remains separate.
+The pilot can map several working trees with the root-owned
+`T4PANEL_AGENT_WORKTREES` JSON object. Keys are decimal bot IDs and each value
+is that bot's absolute working-tree directory, for example
+`{"8863203143":"/t4panel/8863203143","8973044179":"/t4panel/8973044179"}`.
+At startup, the agent requires distinct existing canonical directories,
+rejects symlink roots, and holds a directory descriptor per bot. The older
+`T4PANEL_AGENT_PILOT_WORKTREE` setting still maps to `8863203143`; when both
+settings name that bot, their paths must agree. The reviewed-snapshot mode
+through `T4PANEL_AGENT_FILE_ROOT` remains available separately.
+
+Working-tree browsing opens regular files and lists directories directly under
+the mapped bot root, independently of the public web router's path policy.
+Symlinks, hardlinks and special files cannot be opened. Text files up to 1 MiB
+can be saved atomically with stale-edit checks. The agent also supports
+create, upload (up to 10 MiB), copy, move and delete operations within the same
+bot root. Each operation resolves beneath that bot's retained directory
+descriptor; the agent rejects traversal, symlinks, cross-device access and
+overwrite targets. The replacement file keeps its mode and POSIX access ACL;
+the original ownership and other extended attributes are not preserved.
