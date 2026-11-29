@@ -49,6 +49,7 @@ jobs:
           ./binary/t4panel-agent --version
           ./binary/t4panel-agent --build-info | jq -e --arg rev "$GITHUB_SHA" '.name == "t4panel-agent" and .revision == $rev and .target == "x86_64-unknown-linux-musl"'
           ./binary/t4panel-agent capabilities
+          python3 "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           if readelf -l ./binary/t4panel-agent | grep -q INTERP; then echo 'agent must be statically linked'; exit 1; fi
           docker run --rm --network none -v "$RUNNER_TEMP/agent/binary:/agent:ro" debian:bookworm-slim /agent/t4panel-agent --version
           cargo test --manifest-path extracted/Cargo.toml --workspace --locked
