@@ -13,8 +13,8 @@ const MAX_WORKTREES: usize = 512;
 pub(crate) fn from_env() -> io::Result<HashMap<String, File>> {
     let raw = std::env::var("T4PANEL_AGENT_WORKTREES").ok();
     let pilot = std::env::var_os("T4PANEL_AGENT_PILOT_WORKTREE");
-    let parent = std::env::var_os("T4PANEL_AGENT_WORKTREE_PARENT")
-        .unwrap_or_else(|| "/t4panel".into());
+    let parent =
+        std::env::var_os("T4PANEL_AGENT_WORKTREE_PARENT").unwrap_or_else(|| "/t4panel".into());
     load_roots(
         raw.as_deref(),
         pilot.as_deref().map(Path::new),
@@ -86,9 +86,9 @@ fn configuration(
         }
     }
     if configured.len() > MAX_WORKTREES
-        || configured.iter().any(|(bot, path)| {
-            !valid_bot_id(bot) || Path::new(path) != parent.join(bot)
-        })
+        || configured
+            .iter()
+            .any(|(bot, path)| !valid_bot_id(bot) || Path::new(path) != parent.join(bot))
     {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -136,11 +136,13 @@ mod tests {
         let roots = load_roots(Some(&raw), None, &parent).unwrap();
         crate::worktree_actions::execute(roots.get("8863203143").unwrap(), action("create"))
             .unwrap();
-        assert!(crate::worktree_actions::execute(
-            roots.get("8973044179").unwrap(),
-            action("delete_file")
-        )
-        .is_err());
+        assert!(
+            crate::worktree_actions::execute(
+                roots.get("8973044179").unwrap(),
+                action("delete_file")
+            )
+            .is_err()
+        );
         fs::remove_dir_all(parent).unwrap();
     }
 
@@ -155,7 +157,8 @@ mod tests {
 
     #[test]
     fn rejects_shared_nested_symlink_and_invalid_roots() {
-        let parent = std::env::temp_dir().join(format!("t4-registry-invalid-{}", std::process::id()));
+        let parent =
+            std::env::temp_dir().join(format!("t4-registry-invalid-{}", std::process::id()));
         assert!(open_parent(Path::new("/")).is_err());
         fs::create_dir_all(parent.join("8863203143")).unwrap();
         fs::create_dir_all(parent.join("8973044179")).unwrap();
@@ -188,7 +191,11 @@ mod tests {
 
     #[test]
     fn legacy_pilot_path_maps_to_the_original_bot() {
-        assert!(load_roots(None, None, Path::new("/missing-parent")).unwrap().is_empty());
+        assert!(
+            load_roots(None, None, Path::new("/missing-parent"))
+                .unwrap()
+                .is_empty()
+        );
         let parent = std::env::temp_dir().join(format!("t4-registry-pilot-{}", std::process::id()));
         let path = parent.join(crate::worktree::BOT);
         fs::create_dir_all(&path).unwrap();
