@@ -65,7 +65,9 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            eprintln!("Usage: t4panel-agent [--version | --build-info | capabilities | serve | scheduler-pilot]");
+            eprintln!(
+                "Usage: t4panel-agent [--version | --build-info | capabilities | serve | scheduler-pilot]"
+            );
             ExitCode::from(2)
         }
     }
