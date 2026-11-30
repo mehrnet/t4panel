@@ -39,12 +39,16 @@ runuser -u t4panel-agent -- env TREE="$parent/7654321098" sh -eu -c \
 stage=caddy-read-only
 seed="$parent/7654321098/nested/seed.txt"
 if ! runuser -u caddy -- test -r "$seed"; then
+  identity=$(runuser -u caddy -- sh -c \
+    'printf "identity="; id; test -r "$1"; printf "readable=%s " "$?"' \
+    sh "$seed" 2>&1 | tr '\n' ';' || true)
+  traversal=$(namei -l "$seed" 2>&1 | tr '\n' ';' || true)
   acl_chain=$(for path in "$tmp" "$parent" "$parent/7654321098" \
     "$parent/7654321098/nested" "$seed"; do
     printf '%s ' "${path##*/}"
     getfacl -cp "$path" | tr '\n' ';'
   done)
-  echo "::error::Caddy read denied. ACL chain: $acl_chain"
+  echo "::error::Caddy read denied. Identity: $identity. Traversal: $traversal. ACL chain: $acl_chain"
   exit 1
 fi
 if runuser -u caddy -- test -w "$parent/7654321098/nested/seed.txt"; then echo '::error::Caddy unexpectedly has write access'; exit 1; fi
