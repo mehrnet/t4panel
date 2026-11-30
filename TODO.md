@@ -200,10 +200,14 @@ package upgrade plus recovery from a failed schema change.
   `569a9a273732c514f8396d159124257d48fdffc6455ba839c18b250a7f4878d8`.
   The unit remains an uninstalled candidate; it does not switch a bot or enable
   routing/scheduling.
-- [ ] Add the root-only per-bot runtime provisioning helper and disposable CI
-  coverage for the bot identity, socket directory, execution lock, idempotence
-  and cross-bot denial. It does not change worktree ACLs or activate a pool;
-  record the passing CI run and artifact digest before marking this complete.
+- [x] Add the root-only per-bot runtime provisioning helper and disposable CI
+  coverage for the bot identity, socket directory, execution lock, idempotence,
+  unsafe path rejection and cross-bot denial. Full CI run
+  [46434664769](https://github.com/mehrnet/t4panel/actions/runs/46434664769)
+  passed. The helper is included in the uploaded agent artifact for commit
+  `d44fc8a`, digest
+  `sha256:ae5f495548cd4551347632df5be8f9aa97c22fdb610cb5ff96bb5aa8f8059221`.
+  It does not change worktree ACLs or activate a pool.
 - [ ] Replace the pilot's per-bot systemd services and timers with
   t4panel-wide services. Keep PHP and cron execution isolated per bot and use
   the bot's selected PHP version. Reconcile desired and observed Caddy,

@@ -51,8 +51,9 @@ this checks generated configuration syntax, not separate PHP runtime builds
 for each supported version. CI also checks invalid IDs, versions and roots,
 then runs actual PHP script files to verify bot isolation, the drain response,
 and that an in-flight execution holds the shared lock. The CI artifact
-`t4panel-runtime-config-<version>.tar.gz` contains this document, both pool
-scripts and the bootstrap. The complete CI run for the renderer and bootstrap is
+`t4panel-runtime-config-<version>.tar.gz` contains the pool renderer/stager,
+shared-master runner, runtime provisioner, service template, bootstrap and this
+document. The complete CI run for the renderer and bootstrap is
 [46408610097](https://github.com/mehrnet/t4panel/actions/runs/46408610097).
 
 This is configuration staging only. The root-owned runtime reconciler that
@@ -92,3 +93,7 @@ The shared-master candidate passed full CI run
 [46430053415](https://github.com/mehrnet/t4panel/actions/runs/46430053415).
 The uploaded GitHub Actions artifact for commit `6c6461c` has digest
 `569a9a273732c514f8396d159124257d48fdffc6455ba839c18b250a7f4878d8`.
+The runtime provisioner and its two-bot disposable isolation fixture passed
+full CI run [46434664769](https://github.com/mehrnet/t4panel/actions/runs/46434664769).
+The uploaded agent artifact for commit `d44fc8a` has digest
+`sha256:ae5f495548cd4551347632df5be8f9aa97c22fdb610cb5ff96bb5aa8f8059221`.
