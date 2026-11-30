@@ -83,6 +83,10 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/reconcile-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-php-fpm@.service'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-pilot-lock.conf'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/run-cron.sh'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-paths.sh'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-scheduler.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/runtime/php/bootstrap.php'
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted

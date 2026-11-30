@@ -1,25 +1,26 @@
 [Unit]
 Description=t4panel shared scheduler (test-bot pilot)
-After=mariadb.service
+After=mariadb.service systemd-tmpfiles-setup.service
 
 [Service]
 Type=simple
 User=root
-Group=t8panel-agent
+Group=t4panel-agent
 RuntimeDirectory=t4panel-scheduler
 RuntimeDirectoryMode=0750
 StateDirectory=t4panel-scheduler
 StateDirectoryMode=0700
-ExecStart=/opt/t8panel-agent/current/t8panel-agent scheduler-pilot
+ExecStart=/opt/t4panel-agent/current/t4panel-agent scheduler-pilot
 Restart=on-failure
 RestartSec=2s
 KillMode=process
+TimeoutStopSec=infinity
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
 InaccessiblePaths=/var/lib/botsaz-zone /run/botsaz-zone
-ReadWritePaths=/t4panel/8863203143 /run/t4panel-scheduler
+ReadWritePaths=/t4panel/8863203143 /run/t4panel-scheduler /run/lock/t4panel-8863203143-php.lock
 
 [Install]
 WantedBy=multi-user.target

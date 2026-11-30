@@ -59,6 +59,17 @@ fn runner_busy() -> io::Result<bool> {
         .as_deref()
         .map(Path::new)
         .unwrap_or(Path::new(LOCK));
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::other("scheduler lock has no parent"))?;
+    let directory = fs::symlink_metadata(parent)?;
+    let directory_mode = directory.mode() & 0o7777;
+    if !directory.is_dir()
+        || directory.uid() != 0
+        || (directory_mode & 0o022 != 0 && directory_mode & 0o1000 == 0)
+    {
+        return Err(io::Error::other("unsafe scheduler runtime directory"));
+    }
     let fd = open(
         path,
         OFlags::RDWR | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -72,7 +83,7 @@ fn runner_busy() -> io::Result<bool> {
         || metadata.nlink() != 1
         || metadata.mode() & 0o022 != 0
     {
-        return Err(io::Error::other("unsafe scheduler execution lock"));
+        return Err(io::Error::other("unsafe scheduler runner lock"));
     }
     match flock(&file, FlockOperation::NonBlockingLockExclusive) {
         Ok(()) => {
@@ -155,13 +166,14 @@ pub(crate) fn run() -> io::Result<()> {
             }
             child = None;
         }
-        if child.is_some() && minute(current) > last_minute {
+        let runner_active = runner_busy()?;
+        let running = child.is_some() || runner_active;
+        if running && minute(current) > last_minute {
             state.overlap_skips = state.overlap_skips.saturating_add(1);
             state.save(path)?;
         }
         let is_draining = draining()?;
-        let runner_active = is_draining && runner_busy()?;
-        if !is_draining && due(&mut last_minute, current, child.is_some()) {
+        if !is_draining && due(&mut last_minute, current, running) {
             match start() {
                 Ok(process) => {
                     child = Some(process);

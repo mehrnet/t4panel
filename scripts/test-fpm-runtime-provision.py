@@ -86,7 +86,7 @@ def verify(root):
                            run_root / "t4panel-runtime" / BOT_IDS[0])
     assert write_runtime.returncode != 0
     peer_read = run_as("t4b" + BOT_IDS[0],
-                       "open(sys.argv[1]).read()",
+                       "import sys; open(sys.argv[1]).read()",
                        run_root / "t4panel-runtime" / BOT_IDS[1] / "execution.lock")
     assert peer_read.returncode != 0
     expect_rejected(lambda: PROVISION.provision("../8863203143", run_root), "bot ID")

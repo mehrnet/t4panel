@@ -8,6 +8,13 @@ if ! flock -n 9; then
     [ "${T4PANEL_SCHEDULER:-}" = 1 ] && exit 75
     exit 0
 fi
+# A drain can begin after scheduler dispatch but before this process acquires
+# the runner lock. Recheck under the lock before starting PHP.
+if [ -e /run/t4panel-runtime/8863203143/draining ]; then
+    echo 'Skipping cron: bot runtime is draining.' >&2
+    [ "${T4PANEL_SCHEDULER:-}" = 1 ] && exit 75
+    exit 0
+fi
 # The version switcher changes this file while holding the same lock.
 # Read it here rather than using the potentially stale service environment.
 . /etc/t4panel-pizza-pilot/php-version.env

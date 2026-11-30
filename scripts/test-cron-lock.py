@@ -13,10 +13,12 @@ with tempfile.TemporaryDirectory(prefix="t4panel-cron-lock-") as temp:
     lock.touch()
     started = Path(temp) / "started"
     version = Path(temp) / "version.env"
+    drain = Path(temp) / "draining"
     version.write_text("T4PANEL_PHP_VERSION=8.5\n")
     runner = Path(temp) / "runner.sh"
     source = (root / "deploy/pizza-pilot/run-cron.sh").read_text()
     source = source.replace("/run/lock/t4panel-8863203143-php.lock", str(lock))
+    source = source.replace("/run/t4panel-runtime/8863203143/draining", str(drain))
     source = source.replace("/etc/t4panel-pizza-pilot/php-version.env", str(version))
     source = source[:source.index(". /etc/t4panel-pizza-pilot/php-paths.sh")]
     source += f'printf "%s" "$T4PANEL_PHP_VERSION" > {started}\nexec /bin/sleep 3\n'
@@ -30,6 +32,13 @@ with tempfile.TemporaryDirectory(prefix="t4panel-cron-lock-") as temp:
         assert result.returncode == 75 and not started.exists(), "shared scheduler must report a skipped job"
         version.write_text("T4PANEL_PHP_VERSION=8.6\n")
         fcntl.flock(switch, fcntl.LOCK_UN)
+    drain.touch()
+    result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5,
+                            env=dict(os.environ, T4PANEL_SCHEDULER="1"))
+    assert result.returncode == 75 and not started.exists(), "scheduler runner ignored drain"
+    result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5)
+    assert result.returncode == 0 and not started.exists(), "legacy runner ignored drain"
+    drain.unlink()
     job = subprocess.Popen(["/bin/sh", str(runner)])
     try:
         for _ in range(100):

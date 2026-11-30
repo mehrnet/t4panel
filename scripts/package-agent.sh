@@ -39,6 +39,9 @@ tar -czf "$output/$router_archive" \
 
 runtime_archive="t4panel-runtime-config-$version.tar.gz"
 tar -czf "$output/$runtime_archive" \
+  deploy/pizza-pilot/t4panel-pilot-lock.conf \
+  deploy/pizza-pilot/run-cron.sh deploy/pizza-pilot/php-paths.sh \
+  deploy/pizza-pilot/t4panel-scheduler.service \
   scripts/render-fpm-pool.py scripts/apply-fpm-pool.py \
   scripts/shared-fpm-master.py scripts/provision-fpm-runtime.py \
   scripts/reconcile-fpm-pool.py scripts/t4panel_fastcgi.py \
