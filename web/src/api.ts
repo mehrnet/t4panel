@@ -180,7 +180,7 @@ export async function setBotLifecycle(botId: string, action: "start" | "stop") {
   return request<{ botId: string; state: string; draining: boolean; publicRoute: string }>(
     `${active.zoneEndpoint}/v1/php/${botId}/lifecycle`, {
       method: "PUT", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
-      body: JSON.stringify({ action }), signal: AbortSignal.timeout(150000),
+      body: JSON.stringify({ action }), signal: AbortSignal.timeout(210000),
     });
 }
 
