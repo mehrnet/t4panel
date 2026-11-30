@@ -147,7 +147,7 @@ def main():
     parser.add_argument("inventory", type=Path)
     parser.add_argument("--zone-domain", required=True)
     parser.add_argument("--worktree-root", default="/t4panel")
-    parser.add_argument("--run-root", default="/run/t4panel")
+    parser.add_argument("--run-root", default="/run")
     parser.add_argument("--ready-root", default="/etc/t4panel")
     parser.add_argument("--listen", default="127.0.0.1:18443")
     parser.add_argument("--pid-file", default="/run/t4panel-router/nginx.pid")
