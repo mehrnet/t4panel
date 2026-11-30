@@ -29,10 +29,12 @@ validated numeric bot ID, accepts only literal blocked paths, keeps mandatory
 private-path denials, rejects dangerous encoded path separators, and emits a
 default 421 host. Its socket convention is `/run/t4panel-<botId>/web.sock`.
 The renderer writes only to standard output; it does not overwrite the active
-router configuration or reload Nginx. A disposable integration test exercises two bots, readiness
-gating, custom blocks, symlinks and malformed inventories in Nginx. This is a
-candidate until its GitHub Actions run passes. Rule persistence, atomic apply
-and reload with rollback, and Pizza deployment are still outstanding.
+router configuration or reload Nginx. Disposable Nginx integration tests for
+two bot hosts, readiness gating, custom blocks, symlinks and malformed
+inventories passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)
+and [CI run 46337456961](https://github.com/mehrnet/t4panel/actions/runs/46337456961).
+Rule persistence, atomic apply and reload with rollback, and Pizza deployment
+are still outstanding.
 
 Caddy's documented `file_server` site root does not sandbox symlink targets,
 so do not restore direct Caddy file serving for tenant trees. A blocked-path

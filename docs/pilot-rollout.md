@@ -15,9 +15,10 @@ the test bot tree remained present with the recorded `t4pilot886320`,
 `t8panel-agent`, and Caddy ACLs. The candidate router identity and current
 ACL helper have not been installed there.
 
-The test bot remained attached to its existing Botsaz webhook and cron
-ownership. The repository's newer router, agent and ACL changes are not live.
-This state must be rechecked before any rollout; it is a dated observation,
+For `8863203143`, the recorded webhook and cron units were the t4panel-named
+per-bot pilot units. This does not establish a fully managed multi-bot runtime
+or verify the other test bot. The repository's newer agent, router and ACL
+changes are not live. Recheck before any rollout; this is a dated observation,
 not a current health guarantee. No customer bot was inspected or changed.
 
 The public pilot now uses the [direct browser access flow](browser-access.md).
