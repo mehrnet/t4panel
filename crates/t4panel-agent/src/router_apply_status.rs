@@ -18,13 +18,17 @@ pub(crate) fn is_applied(bot: &str, revision: &str) -> io::Result<bool> {
 }
 
 fn status_at(path: &Path, bot: &str, revision: &str) -> io::Result<bool> {
+    status_at_owned(path, bot, revision, 0)
+}
+
+fn status_at_owned(path: &Path, bot: &str, revision: &str, owner_uid: u32) -> io::Result<bool> {
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error),
     };
     if !metadata.is_file()
-        || metadata.uid() != 0
+        || metadata.uid() != owner_uid
         || metadata.nlink() != 1
         || metadata.mode() & 0o022 != 0
         || metadata.len() > 128 * 1024
@@ -70,9 +74,10 @@ mod tests {
         )
         .unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
-        assert!(status_at(&path, "8863203143", &"b".repeat(64)).unwrap());
-        assert!(!status_at(&path, "8973044179", &"b".repeat(64)).unwrap());
-        assert!(!status_at(&path, "8863203143", &"c".repeat(64)).unwrap());
+        let owner_uid = fs::metadata(&path).unwrap().uid();
+        assert!(status_at_owned(&path, "8863203143", &"b".repeat(64), owner_uid).unwrap());
+        assert!(!status_at_owned(&path, "8973044179", &"b".repeat(64), owner_uid).unwrap());
+        assert!(!status_at_owned(&path, "8863203143", &"c".repeat(64), owner_uid).unwrap());
         fs::remove_file(path).unwrap();
     }
 }
