@@ -2,14 +2,17 @@
 """Exercise the installed router units and path-trigger on an isolated CI runner."""
 import importlib.util
 import grp
+import http.client
 import json
 import os
 from pathlib import Path
 import pwd
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -84,15 +87,31 @@ def request(port, path):
         return error.code, error.read()
 
 
-def wait_response(port, path, expected):
+def request_caddy(port, path):
+    host = f"{BOT}.{DOMAIN}"
+    raw = socket.create_connection(("127.0.0.1", port), timeout=0.5)
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    with context.wrap_socket(raw, server_hostname=host) as connection:
+        connection.sendall(
+            f"GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\n"
+            "Accept-Encoding: identity\r\nConnection: close\r\n\r\n".encode()
+        )
+        response = http.client.HTTPResponse(connection)
+        response.begin()
+        return response.status, response.read()
+
+
+def wait_response(request_fn, path, expected):
     deadline = time.monotonic() + 20
     last = None
     while time.monotonic() < deadline:
         try:
-            last = request(port, path)
+            last = request_fn(path)
             if last[0] == expected:
                 return last
-        except URLError:
+        except (OSError, ssl.SSLError, URLError):
             pass
         time.sleep(0.1)
     raise AssertionError(f"{path} did not return {expected}; last response: {last}")
@@ -111,6 +130,8 @@ def preflight():
         raise RuntimeError("refusing to overwrite existing CI paths: " + ", ".join(existing))
     if not Path("/usr/sbin/nginx").is_file():
         raise RuntimeError("Nginx must be installed by the CI workflow")
+    if not Path("/usr/bin/caddy").is_file():
+        raise RuntimeError("Caddy must be installed by the CI workflow")
 
 
 def install_fixture(port, agent, agent_group):
@@ -187,29 +208,86 @@ def install_fixture(port, agent, agent_group):
     write_policy(policy_root, [], agent.pw_uid, agent_group.gr_gid)
 
 
-def verify_apply(port):
+def start_caddy(port, upstream_port, directory):
+    source = (ROOT / "deploy/pizza-pilot/Caddyfile").read_text()
+    site = "https://135818.xyz:8443, https://*.135818.xyz:8443"
+    if site not in source or "reverse_proxy 127.0.0.1:18443" not in source:
+        raise AssertionError("pilot Caddyfile lost the expected HTTPS proxy contract")
+    source = source.replace(
+        site,
+        f"https://{DOMAIN}:{port}, https://*.{DOMAIN}:{port}",
+    )
+    source = source.replace(
+        "\treverse_proxy 127.0.0.1:18443",
+        f"\tbind 127.0.0.1\n\treverse_proxy 127.0.0.1:{upstream_port}",
+    )
+    config = directory / "Caddyfile"
+    config.write_text(source)
+    env = os.environ.copy()
+    env.update({
+        "HOME": str(directory / "home"),
+        "XDG_CONFIG_HOME": str(directory / "config"),
+        "XDG_DATA_HOME": str(directory / "data"),
+    })
+    for name in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"):
+        Path(env[name]).mkdir(parents=True, exist_ok=True)
+    checked = subprocess.run(
+        ["/usr/bin/caddy", "validate", "--config", str(config), "--adapter", "caddyfile"],
+        capture_output=True, text=True, env=env,
+    )
+    if checked.returncode:
+        raise AssertionError(f"Caddy config validation failed: {checked.stdout}{checked.stderr}")
+    return subprocess.Popen(
+        ["/usr/bin/caddy", "run", "--config", str(config), "--adapter", "caddyfile"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, start_new_session=True,
+    )
+
+
+def stop_caddy(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def verify_apply(port, caddy_port, caddy_directory):
     run(["systemctl", "start", "t4panel-router.service"])
     run(["systemctl", "start", "t4panel-router-apply.service"])
-    response = wait_response(port, "/hello.txt", 200)
+    direct = lambda path: request(port, path)
+    response = wait_response(direct, "/hello.txt", 200)
     if response[1] != b"router systemd fixture":
         raise AssertionError(f"unexpected public fixture response: {response!r}")
-    response = request(port, "/private")
+    response = direct("/private")
     if response[0] != 200:
         raise AssertionError(f"unblocked path did not serve before policy edit: {response!r}")
 
-    policy_root = AGENT_STATE / "router-policies"
-    agent = pwd.getpwnam("t4panel-agent")
-    agent_group = grp.getgrnam("t4panel-agent")
-    run(["systemctl", "start", "t4panel-router-apply.path"])
-    write_policy(policy_root, ["/private"], agent.pw_uid, agent_group.gr_gid)
-    wait_response(port, "/private", 404)
-    applied = json.loads((ROUTER_STATE / "applied.json").read_text())
-    if BOT not in applied["policies"]:
-        raise AssertionError("apply service did not publish the test bot revision")
+    caddy = start_caddy(caddy_port, port, caddy_directory)
+    try:
+        via_caddy = lambda path: request_caddy(caddy_port, path)
+        response = wait_response(via_caddy, "/hello.txt", 200)
+        if response[1] != b"router systemd fixture":
+            raise AssertionError(f"Caddy did not proxy the expected bot response: {response!r}")
+        response = via_caddy("/private")
+        if response[0] != 200:
+            raise AssertionError(f"Caddy proxy changed the initial route response: {response!r}")
 
-    (ROUTER_ETC / "ready" / f"{BOT}-public-ready").unlink()
-    wait_response(port, "/hello.txt", 421)
+        policy_root = AGENT_STATE / "router-policies"
+        agent = pwd.getpwnam("t4panel-agent")
+        agent_group = grp.getgrnam("t4panel-agent")
+        run(["systemctl", "start", "t4panel-router-apply.path"])
+        write_policy(policy_root, ["/private"], agent.pw_uid, agent_group.gr_gid)
+        wait_response(via_caddy, "/private", 404)
+        applied = json.loads((ROUTER_STATE / "applied.json").read_text())
+        if BOT not in applied["policies"]:
+            raise AssertionError("apply service did not publish the test bot revision")
 
+        (ROUTER_ETC / "ready" / f"{BOT}-public-ready").unlink()
+        wait_response(via_caddy, "/hello.txt", 421)
+    finally:
+        stop_caddy(caddy)
 
 def cleanup():
     for unit in reversed(UNITS):
@@ -236,9 +314,11 @@ def main():
     preflight()
     try:
         port = free_port()
+        caddy_port = free_port()
         agent, agent_group = ensure_identity("t4panel-agent")
         install_fixture(port, agent, agent_group)
-        verify_apply(port)
+        with tempfile.TemporaryDirectory(prefix="t4panel-router-caddy-") as raw:
+            verify_apply(port, caddy_port, Path(raw))
     except Exception:
         for unit in UNITS:
             subprocess.run(["journalctl", "-u", unit, "--no-pager", "-n", "50"],
@@ -246,7 +326,7 @@ def main():
         raise
     finally:
         cleanup()
-    print("systemd router apply, path-triggered update and readiness withdrawal passed")
+    print("systemd router apply, Caddy proxy, path-triggered update and readiness withdrawal passed")
 
 
 if __name__ == "__main__":

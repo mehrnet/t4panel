@@ -33,7 +33,17 @@ jobs:
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
         run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx
-      - name: Rehearse router systemd services and path trigger
+      - name: Install the official Caddy package for ingress integration
+        run: |
+          sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
+          curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+          curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+          sudo chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+          sudo chmod o+r /etc/apt/sources.list.d/caddy-stable.list
+          sudo apt-get update
+          sudo apt-get install -y caddy
+          sudo systemctl stop caddy.service || true
+      - name: Rehearse systemd router apply and Caddy ingress
         run: sudo python3 scripts/test-router-systemd.py
       - name: Test symlink-safe public router ingress
         run: sudo python3 scripts/test-public-router.py
