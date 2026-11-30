@@ -8,7 +8,6 @@ use serde_json::{Value, json};
 use std::{
     io::{Read, Seek, SeekFrom},
     os::unix::net::UnixStream,
-    path::Path,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -25,7 +24,7 @@ fn php_socket_path(bot: &str) -> Option<std::path::PathBuf> {
         .then(|| std::path::Path::new("/run").join(format!("t4panel-{bot}/web.sock")))
 }
 
-fn scheduler_health(path: &Path, bot: &str, now: u64) -> Value {
+fn scheduler_health(path: &std::path::Path, bot: &str, now: u64) -> Value {
     let unknown = || json!({"health":"unknown"});
     let Ok(file) = std::fs::File::open(path) else {
         return unknown();
@@ -158,11 +157,11 @@ mod tests {
     fn runtime_paths_are_scoped_to_valid_bot_ids() {
         assert_eq!(
             php_socket_path("8973044179").unwrap(),
-            Path::new("/run/t4panel-8973044179/web.sock")
+            std::path::Path::new("/run/t4panel-8973044179/web.sock")
         );
         assert_eq!(
             scheduler_status_path("8973044179").unwrap(),
-            Path::new("/run/t4panel-scheduler/8973044179.json")
+            std::path::Path::new("/run/t4panel-scheduler/8973044179.json")
         );
         assert!(php_socket_path("../8863203143").is_none());
         assert!(scheduler_status_path("not-a-bot").is_none());

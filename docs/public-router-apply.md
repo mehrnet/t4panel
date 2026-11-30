@@ -67,12 +67,13 @@ written under systemd's `/var/lib/t4panel-router` state directory with mode
 `0640` and group `t4panel-agent`. It does not accept shell commands or Nginx
 directives from the browser.
 
-The latest full CI run failed only in the readiness rollback assertion. The
-initial fixture supplied an invalid policy for the bot, but withdrawal removed
-that bot from the policy inventory, so the apply correctly succeeded. The
-fixture now injects an apply-command failure and checks that the prior marker
-and active route remain. A fresh CI run is required before treating this
-rollback check as verified. The Caddy test uses a temporary local TLS domain
-and loopback ports. It does not prove production Caddy service permissions,
-origin TLS, DNS or Cloudflare ingress on Pizza; an isolated-zone rehearsal
-remains required.
+CI run [46369847794](https://github.com/mehrnet/t4panel/actions/runs/46369847794)
+passed the complete check workflow, including the packaged-agent policy API,
+multi-bot Nginx apply, exact-revision health probe, failure rollback,
+interrupted-transaction recovery, systemd service and path activation, and
+proxying through the pilot Caddyfile. It verifies readiness rejection without
+a PHP socket, successful enable/disable, and marker restoration after an
+injected apply-command failure. The Caddy test uses a temporary local TLS
+domain and loopback ports. It does not prove production Caddy service
+permissions, origin TLS, DNS or Cloudflare ingress on Pizza; an isolated-zone
+rehearsal remains required.
