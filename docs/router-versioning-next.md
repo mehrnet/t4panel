@@ -15,13 +15,13 @@ access-control enforcement mechanism.
 
 The repository's Pizza pilot candidate configures Caddy to terminate TLS and
 forward to its loopback Nginx router. Nginx applies `disable_symlinks on`
-before static or PHP path resolution. CI runs the pilot Nginx configuration
-against ordinary files and symlinks to a host-readable file, `/etc/passwd`,
-and a sibling bot fixture. The pilot Caddyfile is checked to ensure it does
-not serve tenant files directly. The candidate has not been deployed. This
-closes the symlink path for this fixed pilot configuration when deployed; it
-does not implement generated multi-bot routing or prove that future router
-renderers retain the restriction.
+before static or PHP path resolution. The CI workflow exercises the pilot
+Nginx configuration against ordinary files and symlinks to a host-readable
+file, `/etc/passwd`, and a sibling bot fixture. The pilot Caddyfile is checked
+to ensure it does not serve tenant files directly. The candidate has not
+been deployed. This closes the symlink path for this fixed pilot
+configuration when deployed; it does not implement generated multi-bot
+routing or prove that future router renderers retain the restriction.
 
 Caddy's documented `file_server` site root does not sandbox symlink targets,
 so do not restore direct Caddy file serving for tenant trees. A blocked-path

@@ -96,8 +96,9 @@ that bot's runtime user read/write access, grants the dedicated router
 identity read-only access, and installs matching default ACLs for new files
 and directories. Create the router identity before provisioning with
 `useradd --system --no-create-home --shell /usr/sbin/nologin t4panel-router`.
-The helper restores the ACL backup if an update fails and refuses hard-linked files. Other bot runtime
-users receive no access. The agent's systemd write scope is broad, but the
+The helper requires a root-owned parent without group or world write access.
+It restores the ACL backup if an update fails and refuses hard-linked files.
+Other bot runtime users receive no access. The agent's systemd write scope is broad, but the
 kernel ACLs remain per tree; the agent service is a trusted zone manager.
 This configuration and helper are repository code, not yet activated on Pizza.
 CI exercises the helper with separate fixture users, a restrictive umask,

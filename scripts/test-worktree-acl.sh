@@ -77,6 +77,18 @@ if PATH="$tmp/shim:$PATH" T4PANEL_TEST_ACL_COUNT="$tmp/count" \
   scripts/provision-worktree-acl.sh 7654321098 t4panel-ci-a "$parent" 2>/dev/null; then exit 1; fi
 getfacl -R -p "$parent/7654321098" > "$tmp/acl-after"
 diff -u "$tmp/acl-before" "$tmp/acl-after"
+stage=untrusted-parent-rejection
+unsafe="$tmp/unsafe-parent"
+mkdir -p "$unsafe/7654321110"
+chmod 0777 "$unsafe"
+if scripts/provision-worktree-acl.sh 7654321110 t4panel-ci-a "$unsafe" 2>/dev/null; then
+  echo '::error::group/world-writable worktree parent was accepted'; exit 1
+fi
+chown t4panel-ci-a "$unsafe"
+chmod 0755 "$unsafe"
+if scripts/provision-worktree-acl.sh 7654321110 t4panel-ci-a "$unsafe" 2>/dev/null; then
+  echo '::error::non-root worktree parent was accepted'; exit 1
+fi
 stage=hardlink-rejection
 touch "$parent/7654321098/nested/hardlink.txt"
 ln "$parent/7654321098/nested/hardlink.txt" "$parent/7654321098/nested/other-link.txt"

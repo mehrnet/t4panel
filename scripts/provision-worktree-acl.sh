@@ -9,7 +9,7 @@ fi
 bot=$1
 runtime=$2
 parent=${3:-/t4panel}
-router=${T4PANEL_WORKTREE_ROUTER_USER:-t4panel-router}
+router=t4panel-router
 [[ $bot =~ ^[1-9][0-9]{0,19}$ && $runtime =~ ^[a-z_][a-z0-9_-]{0,31}$ &&
    $router =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || exit 2
 [[ $runtime != t4panel-agent && $router != t4panel-agent && $router != "$runtime" ]] || exit 2
@@ -18,6 +18,15 @@ for command_name in setfacl getfacl getent realpath stat find; do
 done
 for user in t4panel-agent "$router" "$runtime"; do getent passwd "$user" >/dev/null; done
 [[ $parent == /* && $(realpath -e -- "$parent") == "$parent" ]]
+[[ $(stat -c %u -- "$parent") == 0 ]] || {
+  echo "Worktree parent must be owned by root" >&2
+  exit 1
+}
+parent_mode=$(stat -c %a -- "$parent")
+(( (8#$parent_mode & 0022) == 0 )) || {
+  echo "Worktree parent must not be group- or world-writable" >&2
+  exit 1
+}
 tree="$parent/$bot"
 [[ -d $tree && ! -L $tree && $(realpath -e -- "$tree") == "$tree" ]]
 [[ $(stat -c %d -- "$parent") == $(stat -c %d -- "$tree") ]] || {
