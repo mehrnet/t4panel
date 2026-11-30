@@ -1,6 +1,6 @@
 //! Shared scheduler pilot. The only enabled job is the authorized test bot.
 use crate::scheduler_state::State;
-use rustix::fs::{flock, open, FlockOperation, Mode, OFlags};
+use rustix::fs::{FlockOperation, Mode, OFlags, flock, open};
 use serde_json::json;
 use std::{
     fs::{self, OpenOptions},
@@ -55,9 +55,16 @@ fn draining() -> io::Result<bool> {
 }
 fn runner_busy() -> io::Result<bool> {
     let configured = std::env::var_os("T4PANEL_SCHEDULER_LOCK");
-    let path = configured.as_deref().map(Path::new).unwrap_or(Path::new(LOCK));
-    let fd = open(path, OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC, Mode::empty())
-        .map_err(io::Error::from)?;
+    let path = configured
+        .as_deref()
+        .map(Path::new)
+        .unwrap_or(Path::new(LOCK));
+    let fd = open(
+        path,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(io::Error::from)?;
     let file = fs::File::from(fd);
     let metadata = file.metadata()?;
     if !metadata.is_file()
@@ -89,8 +96,12 @@ fn activity(running: bool, ownership_known: bool, is_draining: bool, paused: boo
         "unknown"
     }
 }
-fn report(state: &State, ownership_known: bool, is_draining: bool,
-          runner_active: bool) -> io::Result<()> {
+fn report(
+    state: &State,
+    ownership_known: bool,
+    is_draining: bool,
+    runner_active: bool,
+) -> io::Result<()> {
     let running = state.running || runner_active;
     let paused = is_draining && !running;
     let data = json!({"bot":BOT,"observedAt":now()?,"lastStart":state.last_start,"lastFinish":state.last_finish,"exitCode":state.exit_code,"running":running,"trackedRunning":state.running,"draining":is_draining,"paused":paused,"activity":activity(running, ownership_known, is_draining, paused),"attempts":state.attempts,"succeeded":state.succeeded,"failed":state.failed,"skippedOrExit75":state.skipped_or_exit_75,"overlapSkips":state.overlap_skips,"interrupted":state.interrupted});
