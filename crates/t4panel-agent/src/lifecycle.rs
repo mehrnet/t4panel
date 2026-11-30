@@ -97,18 +97,8 @@ fn exchange(action: &str, bot: &str) -> Result<Value, (StatusCode, Json<Value>)>
     if response["ok"] == true && response["data"]["botId"].as_str() == Some(bot) {
         return Ok(response["data"].clone());
     }
-    let error = response["error"].as_str().unwrap_or("lifecycle_failed");
-    let status = if error == "bot_draining" {
-        StatusCode::CONFLICT
-    } else {
-        StatusCode::SERVICE_UNAVAILABLE
-    };
-    Err(failure(
-        status,
-        if error == "bot_draining" {
-            error
-        } else {
-            "lifecycle_failed"
-        },
-    ))
+    match response["error"].as_str() {
+        Some("bot_draining") => Err(failure(StatusCode::CONFLICT, "bot_draining")),
+        _ => Err(failure(StatusCode::SERVICE_UNAVAILABLE, "lifecycle_failed")),
+    }
 }
