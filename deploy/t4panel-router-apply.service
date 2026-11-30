@@ -18,6 +18,6 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
-ReadWritePaths=/etc/t4panel-router
+ReadWritePaths=/etc/t4panel-router /run/t4panel-router
 ReadOnlyPaths=/var/lib/t4panel-agent/router-policies /t4panel
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
