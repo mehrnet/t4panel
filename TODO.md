@@ -103,6 +103,15 @@ revocation and stale placement fail safely without affecting other bots.
   exercises the unit files and path-triggered apply, then sends allowed,
   blocked, and withdrawn requests through the pilot Caddyfile. No zone has
   these services installed.
+- [x] Add the root-only `public-router-readiness.py` transition helper. It
+  refuses enable before the bot worktree and PHP socket are ready, verifies
+  the applied inventory, and restores the prior marker on apply failure. Its
+  latest rollback-fixture run failed because the test's invalid policy was no
+  longer part of the inventory after withdrawal. The fixture now injects an
+  apply-command failure directly and is awaiting a fresh CI result.
+- [ ] Integrate the readiness helper with the shared bot lifecycle manager.
+  No start/stop command calls it yet; operators must not stop a bot runtime
+  until route withdrawal succeeds.
 - [ ] Rehearse the deployed Caddy service sandbox, origin TLS and Cloudflare
   ingress on an isolated zone. The CI proxy test uses a temporary local TLS
   domain and does not validate real DNS, Cloudflare origin settings or the

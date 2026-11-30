@@ -297,13 +297,20 @@ def verify_apply(port, caddy_port, caddy_directory):
         policy_root = AGENT_STATE / "router-policies"
         agent = pwd.getpwnam("t4panel-agent")
         agent_group = grp.getgrnam("t4panel-agent")
-        write_policy(policy_root, ["/../escape"], agent.pw_uid, agent_group.gr_gid)
-        failed_disable = subprocess.run(
-            [str(readiness), "disable", BOT], capture_output=True, text=True,
-        )
+        with tempfile.TemporaryDirectory(prefix="t4-readiness-fail-") as temp:
+            failing_path = Path(temp)
+            fake_systemctl = failing_path / "systemctl"
+            fake_systemctl.write_text("#!/bin/sh\nexit 1\n")
+            fake_systemctl.chmod(0o755)
+            env = os.environ.copy()
+            env["PATH"] = str(failing_path) + os.pathsep + env["PATH"]
+            failed_disable = subprocess.run(
+                [str(readiness), "disable", BOT], capture_output=True, text=True,
+                env=env,
+            )
         if failed_disable.returncode == 0 or not marker.exists():
             raise AssertionError(
-                "failed route apply did not preserve the previous ready marker: "
+                "injected apply failure did not preserve the previous ready marker: "
                 f"{failed_disable.stdout}{failed_disable.stderr}"
             )
         response = via_caddy("/hello.txt")

@@ -32,6 +32,7 @@ permissions, origin TLS, DNS and Cloudflare ingress before considering Pizza.
 1. Install Nginx and Python 3. Create the `t4panel-router` user and the
    `t4panel-agent` group. Extract the matching `t4panel-router-<version>.tar.gz`
    CI artifact and install `apply-public-router.py`,
+   `public-router-readiness.py`,
    `router-policy-inventory.py`, and `render-public-router.py` as root-owned
    files under `/usr/local/libexec/t4panel/`.
 2. Copy `deploy/t4panel-router.example.json` to
@@ -46,9 +47,16 @@ permissions, origin TLS, DNS and Cloudflare ingress before considering Pizza.
 4. Install the router and apply units from `deploy/` and run
    `systemctl daemon-reload`. Start the router; its pre-start commands create
    the request temp directories and run `nginx -t` against the initial config.
-   Enable the apply path unit only after the agent is active. Create a
-   readiness marker only after that test bot's runtime and PHP socket are
-   verified, then run the apply service once.
+   Enable the apply path unit only after the agent is active. After the bot's
+   worktree and PHP-FPM socket are ready, run
+   `sudo /usr/local/libexec/t4panel/public-router-readiness.py enable BOT_ID`.
+   The helper checks the worktree and socket, writes the root-owned marker
+   atomically, starts router apply and confirms the bot appears in the applied
+   inventory. Before stopping PHP-FPM, run the same command with `disable` and
+   require success; withdrawal removes the marker before applying the new
+   router inventory. A failed apply restores the previous marker and returns
+   an error. This helper is not yet wired into the bot lifecycle API, so a
+   caller must not stop the runtime until withdrawal succeeds.
 5. Configure the zone's Caddy ingress separately to proxy the intended bot
    hostnames to `127.0.0.1:18443`. Do not replace an existing public listener
    as part of this router rehearsal.
@@ -59,11 +67,12 @@ written under systemd's `/var/lib/t4panel-router` state directory with mode
 `0640` and group `t4panel-agent`. It does not accept shell commands or Nginx
 directives from the browser.
 
-CI run [46365727410](https://github.com/mehrnet/t4panel/actions/runs/46365727410)
-passed the complete check workflow, including the packaged-agent policy API,
-multi-bot Nginx apply, exact-revision health probe, failure rollback,
-interrupted-transaction recovery, systemd service and path activation, and
-proxying through the pilot Caddyfile. The Caddy test uses a temporary local
-TLS domain and loopback ports. It does not prove production Caddy service
-permissions, origin TLS, DNS or Cloudflare ingress on Pizza; an isolated-zone
-rehearsal remains required.
+The latest full CI run failed only in the readiness rollback assertion. The
+initial fixture supplied an invalid policy for the bot, but withdrawal removed
+that bot from the policy inventory, so the apply correctly succeeded. The
+fixture now injects an apply-command failure and checks that the prior marker
+and active route remain. A fresh CI run is required before treating this
+rollback check as verified. The Caddy test uses a temporary local TLS domain
+and loopback ports. It does not prove production Caddy service permissions,
+origin TLS, DNS or Cloudflare ingress on Pizza; an isolated-zone rehearsal
+remains required.
