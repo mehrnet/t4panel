@@ -109,3 +109,6 @@ their embedded bot ID matches the request and their timestamp is no more than
 remains `unknown` until the shared runtime manager can report observed local
 Telegram Bot API ownership. The current scheduler pilot still runs only for
 `8863203143`, so other bots correctly report scheduler `unknown`.
+This bot-scoped status behavior passed the full CI workflow in
+[run 46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175),
+including the agent build, Rust tests and artifact verification.

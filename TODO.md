@@ -186,14 +186,18 @@ package upgrade plus recovery from a failed schema change.
   logs, manual execution, stop/drain behavior, and restart recovery. Preserve
   the user's no forced timeout requirement for the current pilot unless it is
   deliberately changed.
+- [x] Scope runtime PHP and scheduler status observations by validated bot ID;
+  reject cross-bot scheduler reports and mark missing or stale reports unknown.
+  Full CI run [46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175)
+  passed the Rust checks and packaged-agent verification.
 - [ ] Rehearse the shared scheduler unit, sandbox, PHP version switching,
   legacy-timer handoff and rollback together on isolated infrastructure.
   Prove surviving cron children cannot overlap after restart before cutover.
 - [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
   owner. Report unavailable or stale information honestly; do not expose
-  systemd unit state as the product's bot health model. The agent source now
-  resolves PHP and scheduler observations by bot ID instead of returning the
-  first pilot bot's status for every workspace; CI verification is pending.
+  systemd unit state as the product's bot health model. PHP and scheduler
+  observations are bot-scoped and CI-verified; webhook health remains unknown
+  until the shared runtime manager can report actual local Bot API ownership.
 - [ ] Load-test the shared services with representative tenant and cron counts
   on isolated infrastructure, and establish resource and latency thresholds.
 
