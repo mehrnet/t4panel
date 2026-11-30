@@ -53,10 +53,12 @@ def expect_rejected(call, label):
 def verify(root):
     run_root = root / "run"
     run_root.mkdir(mode=0o755)
-    first, second = (PROVISION.provision(bot, run_root) for bot in BOT_IDS)
+    first = PROVISION.provision(BOT_IDS[0], run_root)
+    repeat = PROVISION.provision(BOT_IDS[0], run_root)
+    PROVISION.provision(BOT_IDS[1], run_root)
     assert first["created"]["user"] and first["created"]["group"]
     assert first["created"]["socketDirectory"] and first["created"]["executionLock"]
-    assert all(not created for created in second["created"].values())
+    assert all(not created for created in repeat["created"].values())
     router_uid = pwd.getpwnam("t4panel-router").pw_uid
     router_gid = grp.getgrnam("t4panel-router").gr_gid
     for bot in BOT_IDS:
