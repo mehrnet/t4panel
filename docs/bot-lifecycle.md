@@ -40,6 +40,10 @@ start, busy-lock retry, persistent-state recovery, and peer isolation using a
 temporary filesystem. PHP bootstrap and Rust scheduler tests cover the durable
 state gate. GitHub Actions also installs the socket and template service on an
 ephemeral systemd runner and exercises the real router withdraw/re-enable path
-through the peer-checked bridge. None of these tests is a live cutover or a
-production-host rehearsal; keep the manager disabled until the deployed host
-sandbox, webhook contract, and end-to-end rollback are verified.
+through the peer-checked bridge and Caddy. The full rehearsal passed in
+[CI run 46528747825](https://github.com/mehrnet/t4panel/actions/runs/46528747825)
+for commit `8e30846db75a6277d39bc14949ffac2e0ef7a726`; it verifies unauthorized
+peer denial, start, stop, public-route withdrawal, restart, and serving again
+through Caddy. This is not a live cutover or a production-host rehearsal. Keep
+the manager disabled until the deployed host sandbox, webhook contract, and
+end-to-end rollback are verified.

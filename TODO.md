@@ -120,11 +120,14 @@ revocation and stale placement fail safely without affecting other bots.
   passed the complete check workflow, including readiness rejection without a
   PHP socket, enable/disable through Caddy, and marker restoration after an
   injected apply-command failure.
-- [ ] Rehearse the candidate lifecycle manager, which now calls the readiness
-  helper and drains the scheduler and PHP execution locks. GitHub Actions
-  exercises the isolated socket service and Caddy route withdrawal/restart;
-  the bridge is not installed on a live zone.
-  Telegram webhook registration is not changed by this control.
+- [x] Rehearse the candidate lifecycle manager, which calls the readiness
+  helper and drains the scheduler and PHP execution locks. Full isolated
+  systemd/socket/Caddy withdrawal and restart passed in
+  [CI run 46528747825](https://github.com/mehrnet/t4panel/actions/runs/46528747825)
+  for commit `8e30846db75a6277d39bc14949ffac2e0ef7a726`. Its agent artifact
+  digest is `sha256:eb6bfebd7b808fb4528f144f84700ae4df9c95985fb3773d8d79f8aa6edbc84e`.
+  This is an isolated CI rehearsal only; the bridge is not installed on a live
+  zone, and Telegram webhook registration is unchanged.
 - [ ] Rehearse the deployed Caddy service sandbox, origin TLS and Cloudflare
   ingress on an isolated zone. The CI proxy test uses a temporary local TLS
   domain and does not validate real DNS, Cloudflare origin settings or the
