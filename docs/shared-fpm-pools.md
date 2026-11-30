@@ -73,6 +73,17 @@ workers keep serving, and serves both pools after a valid graceful reload.
 That rehearsal does not exercise starting the template through systemd or
 coordinate it with route readiness, pool withdrawal, or scheduler handoff.
 
+`scripts/provision-fpm-runtime.py` is a root-only prerequisite helper. It
+creates or verifies the dedicated `t4b<botId>` system identity, a
+router-owned `/run/t4panel-<botId>` socket directory, and a root-owned,
+bot-group-readable execution lock under `/run/t4panel-runtime/<botId>`. It is
+idempotent and refuses mismatched tenant accounts, symlinked paths, unsafe
+ownership/modes, and unmanaged runtime entries. Its disposable CI fixture is
+limited to `8863203143` and `8973044179`. This helper does not change worktree
+ACLs, stage a pool, start or reload FPM, publish a route, or manage schedules.
+The lifecycle reconciler must order those operations and roll them back as one
+transition before any live activation.
+
 The staging helper and its rollback/idempotence checks passed the full GitHub
 Actions run [46412349793](https://github.com/mehrnet/t4panel/actions/runs/46412349793).
 The uploaded GitHub Actions artifact for commit `5d083f3` has digest

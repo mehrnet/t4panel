@@ -33,6 +33,9 @@ jobs:
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
         run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx php-cli php-fpm
+      - name: Test isolated shared-FPM runtime provisioning
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-fpm-runtime-provision.py
       - name: Validate shared PHP-FPM tenant pools
         timeout-minutes: 2
         run: sudo python3 scripts/test-fpm-pools.py
@@ -73,6 +76,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/render-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/apply-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/shared-fpm-master.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-fpm-runtime.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-php-fpm@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/runtime/php/bootstrap.php'
           mkdir extracted
