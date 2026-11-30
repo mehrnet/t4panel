@@ -190,7 +190,9 @@ package upgrade plus recovery from a failed schema change.
   Prove surviving cron children cannot overlap after restart before cutover.
 - [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
   owner. Report unavailable or stale information honestly; do not expose
-  systemd unit state as the product's bot health model.
+  systemd unit state as the product's bot health model. The agent source now
+  resolves PHP and scheduler observations by bot ID instead of returning the
+  first pilot bot's status for every workspace; CI verification is pending.
 - [ ] Load-test the shared services with representative tenant and cron counts
   on isolated infrastructure, and establish resource and latency thresholds.
 

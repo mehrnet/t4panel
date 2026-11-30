@@ -8,14 +8,26 @@ use serde_json::{Value, json};
 use std::{
     io::{Read, Seek, SeekFrom},
     os::unix::net::UnixStream,
+    path::Path,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 const LOG_LIMIT: u64 = 16 * 1024;
-const SCHEDULER_STATUS: &str = "/run/t4panel-scheduler/8863203143.json";
 
-fn scheduler_health(path: &str, now: u64) -> Value {
+fn scheduler_status_path(bot: &str) -> Option<std::path::PathBuf> {
+    crate::bot_id::valid(bot).then(|| {
+        std::path::Path::new("/run/t4panel-scheduler").join(format!("{bot}.json"))
+    })
+}
+
+fn php_socket_path(bot: &str) -> Option<std::path::PathBuf> {
+    crate::bot_id::valid(bot).then(|| {
+        std::path::Path::new("/run").join(format!("t4panel-{bot}/web.sock"))
+    })
+}
+
+fn scheduler_health(path: &Path, bot: &str, now: u64) -> Value {
     let unknown = || json!({"health":"unknown"});
     let Ok(file) = std::fs::File::open(path) else {
         return unknown();
@@ -27,7 +39,7 @@ fn scheduler_health(path: &str, now: u64) -> Value {
     let Ok(mut report) = serde_json::from_slice::<Value>(&bytes) else {
         return unknown();
     };
-    let valid = report["bot"].as_str() == Some(crate::worktree::BOT)
+    let valid = report["bot"].as_str() == Some(bot)
         && report["observedAt"]
             .as_u64()
             .is_some_and(|time| time <= now && now - time <= 10)
@@ -61,20 +73,26 @@ pub(crate) async fn read(
     Path(bot): Path<String>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, StatusCode> {
-    if bot != crate::worktree::BOT
+    if !crate::bot_id::valid(&bot)
         || !crate::service::authorized(&headers, &access.zone, &access.key, &bot, "files")
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
-        let tree = access.worktrees.open(crate::worktree::BOT).ok().flatten();
+        let tree = access.worktrees.open(&bot).ok().flatten();
         let logs = tree.as_ref().and_then(log_tail);
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
+        let php = php_socket_path(&bot)
+            .and_then(|path| path.to_str().map(str::to_owned))
+            .map_or("unknown", |path| php_health(&path));
+        let scheduler = scheduler_status_path(&bot)
+            .map(|path| scheduler_health(&path, &bot, time))
+            .unwrap_or_else(|| json!({"health":"unknown"}));
         Json(
-            json!({"php":{"health":php_health("/run/t4panel-8863203143/web.sock")},
-            "webhook":{"health":"unknown"}, "scheduler":scheduler_health(SCHEDULER_STATUS, time),
+            json!({"php":{"health":php},
+            "webhook":{"health":"unknown"}, "scheduler":scheduler,
             "logs":{"phpErrorTail":logs}}),
         )
     })
@@ -107,18 +125,32 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("t4-scheduler-status-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("status.json");
-        let filename = path.to_str().unwrap();
-        assert_eq!(scheduler_health(filename, 100)["health"], "unknown");
+        assert_eq!(scheduler_health(&path, "8863203143", 100)["health"], "unknown");
         std::fs::write(
             &path,
             r#"{"bot":"8863203143","observedAt":95,"running":false}"#,
         )
         .unwrap();
-        assert_eq!(scheduler_health(filename, 100)["health"], "active");
-        assert_eq!(scheduler_health(filename, 106)["health"], "unknown");
-        assert_eq!(scheduler_health(filename, 94)["health"], "unknown");
+        assert_eq!(scheduler_health(&path, "8863203143", 100)["health"], "active");
+        assert_eq!(scheduler_health(&path, "8973044179", 100)["health"], "unknown");
+        assert_eq!(scheduler_health(&path, "8863203143", 106)["health"], "unknown");
+        assert_eq!(scheduler_health(&path, "8863203143", 94)["health"], "unknown");
         std::fs::write(&path, r#"{"bot":"other","observedAt":100,"running":false}"#).unwrap();
-        assert_eq!(scheduler_health(filename, 100)["health"], "unknown");
+        assert_eq!(scheduler_health(&path, "8863203143", 100)["health"], "unknown");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn runtime_paths_are_scoped_to_valid_bot_ids() {
+        assert_eq!(
+            php_socket_path("8973044179").unwrap(),
+            Path::new("/run/t4panel-8973044179/web.sock")
+        );
+        assert_eq!(
+            scheduler_status_path("8973044179").unwrap(),
+            Path::new("/run/t4panel-scheduler/8973044179.json")
+        );
+        assert!(php_socket_path("../8863203143").is_none());
+        assert!(scheduler_status_path("not-a-bot").is_none());
     }
 }
