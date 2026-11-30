@@ -7,33 +7,5 @@
 https://135818.xyz:8443, https://*.135818.xyz:8443 {
 	tls internal
 	encode zstd gzip
-
-	@pilot host 8863203143.135818.xyz
-	handle @pilot {
-		root * /t4panel/8863203143
-		route {
-			@private path_regexp private (?i)(?:^|/)\.[^/]*|^/(?:backups|storage|logs|ingress|tmp|vendor|db|cronbot)(?:/|$)|(?:^|/)(?:config[^/]*(?:\.php)?|table(?:\.php)?|install\.sh|error_log|composer\.(?:json|lock))(?:/|$)|\.(?:sql|env|ini|log|bak|pem|key|phtml|phar|php[0-9]+)(?:/|$)
-			respond @private 404
-			respond /_t4panel_health "t4panel pizza pilot" 200
-			redir /app /app/ 308
-
-			@extensionless {
-				not path *.php
-				file {path}.php
-			}
-			rewrite @extensionless {path}.php
-			respond @private 404
-
-			php_fastcgi unix//run/t4panel-8863203143/web.sock {
-				try_files {path} {path}/index.php {path}/index.html
-				read_timeout 35s
-			}
-			@phpSource path_regexp (?i)\.php(?:/|$)
-			respond @phpSource 404
-			file_server
-		}
-	}
-	handle {
-		respond 421
-	}
+	reverse_proxy 127.0.0.1:18443
 }

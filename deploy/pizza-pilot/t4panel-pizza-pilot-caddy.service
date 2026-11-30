@@ -1,12 +1,11 @@
 [Unit]
 Description=Dedicated Caddy HTTPS ingress for t4panel on port 8443
-After=network.target t4panel-8863203143-php.service
-Requires=t4panel-8863203143-php.service
+After=network.target t4panel-pizza-pilot-router.service
+Requires=t4panel-pizza-pilot-router.service
 
 [Service]
 User=caddy
 Group=caddy
-SupplementalGroups=t4pilot886320
 Environment=HOME=/var/lib/caddy
 ExecStartPre=/usr/bin/caddy validate --config /etc/t4panel-pizza-pilot/Caddyfile --adapter caddyfile
 ExecStart=/usr/bin/caddy run --config /etc/t4panel-pizza-pilot/Caddyfile --adapter caddyfile

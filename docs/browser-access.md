@@ -101,8 +101,10 @@ This configuration and helper are repository code, not yet activated on Pizza.
 CI exercises the helper with separate fixture users, a restrictive umask,
 late-created files/directories, Caddy read access, and cross-bot denial.
 The helper fixture passed [CI run 46331049194](https://github.com/mehrnet/t4panel/actions/runs/46331049194).
-The next CI check runs the exact packaged agent as `t4panel-agent` with these
-ACLs, including a bot directory added after the agent starts. Neither result
+The exact packaged agent also passed these ACL fixtures under the
+`t4panel-agent` identity in [CI run
+46334030193](https://github.com/mehrnet/t4panel/actions/runs/46334030193),
+including a bot directory added after the agent starts. Neither CI result
 replaces a systemd-service rehearsal on a host approved for isolation.
 
 The agent validates signed session and read-grant bot IDs as positive decimal

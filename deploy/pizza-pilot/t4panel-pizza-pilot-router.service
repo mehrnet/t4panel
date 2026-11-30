@@ -1,6 +1,7 @@
 [Unit]
 Description=t4panel Pizza test bot router on loopback port 18443
-After=network.target
+After=network.target t4panel-8863203143-php.service
+Requires=t4panel-8863203143-php.service
 
 [Service]
 User=t4pilot886320

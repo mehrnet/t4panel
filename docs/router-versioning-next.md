@@ -13,13 +13,22 @@ and atomically reload with rollback. The helper must only control one bot and
 must not execute user-provided Caddy configuration. The rule preview is not an
 access-control enforcement mechanism.
 
-The current `file_server` approach also needs a symlink boundary: Caddy's
-documented site root does not sandbox symlink targets, so a link under one bot
-can reach files outside that root if the Caddy identity can read them. A
-blocked-path list alone cannot prevent this. See the [Caddy file server
+The Pizza pilot's Caddy ingress now terminates TLS and forwards to its loopback
+Nginx router. Nginx applies `disable_symlinks on` before static or PHP path
+resolution. CI runs the pilot Nginx configuration against ordinary files and
+symlinks to a host-readable file, `/etc/passwd`, and a sibling bot fixture. The
+pilot Caddyfile is checked to ensure it does not serve tenant files directly.
+This closes the symlink path for this fixed pilot configuration; it does not
+implement generated multi-bot routing or prove that future router renderers
+retain the restriction.
+
+Caddy's documented `file_server` site root does not sandbox symlink targets,
+so do not restore direct Caddy file serving for tenant trees. A blocked-path
+list alone cannot prevent this. See the [Caddy file server
 documentation](https://caddyserver.com/docs/caddyfile/directives/file_server).
-Public PHP and static serving remain gated on a design and test that prevents
-both tenant-created links and links introduced by package imports.
+Public PHP and static serving across dynamic bots remain gated on a generated
+router design that preserves the symlink boundary and is tested against
+tenant-created links and links introduced by package imports.
 
 The pilot bot's Git repository has the upstream Mirzabot 0.9 commit
 `6c0944b2cad444bc7c83e7882c012cc7ef75a070` at
