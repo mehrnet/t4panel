@@ -79,16 +79,14 @@ def write_policy(root, paths, uid, gid):
 
 
 def request(port, path):
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=0.5)
-    try:
-        connection.request(
-            "GET", path,
-            headers={"Host": f"{BOT}.{DOMAIN}", "Accept-Encoding": "identity"},
+    with socket.create_connection(("127.0.0.1", port), timeout=0.5) as connection:
+        connection.sendall(
+            f"GET {path} HTTP/1.1\r\nHost: {BOT}.{DOMAIN}:{port}\r\n"
+            "Accept-Encoding: identity\r\nConnection: close\r\n\r\n".encode()
         )
-        response = connection.getresponse()
+        response = http.client.HTTPResponse(connection)
+        response.begin()
         return response.status, response.read()
-    finally:
-        connection.close()
 
 
 def request_caddy(port, path):
