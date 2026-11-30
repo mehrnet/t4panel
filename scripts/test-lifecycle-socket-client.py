@@ -21,7 +21,13 @@ def main():
         connection.shutdown(socket.SHUT_WR)
         response = bytearray()
         while len(response) <= 8192:
-            chunk = connection.recv(8193 - len(response))
+            try:
+                chunk = connection.recv(8193 - len(response))
+            except ConnectionResetError:
+                if response:
+                    raise
+                print('{"ok":false,"error":"connection_closed"}')
+                return
             if not chunk:
                 break
             response.extend(chunk)
