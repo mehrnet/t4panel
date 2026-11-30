@@ -37,7 +37,16 @@ stage=agent-reads-runtime-changes
 runuser -u t4panel-agent -- env TREE="$parent/7654321098" sh -eu -c \
   'grep -q runtime "$TREE/nested/seed.txt"; test -r "$TREE/new/child.txt" && test -w "$TREE/new/child.txt"'
 stage=caddy-read-only
-runuser -u caddy -- test -r "$parent/7654321098/nested/seed.txt"
+seed="$parent/7654321098/nested/seed.txt"
+if ! runuser -u caddy -- test -r "$seed"; then
+  acl_chain=$(for path in "$tmp" "$parent" "$parent/7654321098" \
+    "$parent/7654321098/nested" "$seed"; do
+    printf '%s ' "${path##*/}"
+    getfacl -cp "$path" | tr '\n' ';'
+  done)
+  echo "::error::Caddy read denied. ACL chain: $acl_chain"
+  exit 1
+fi
 if runuser -u caddy -- test -w "$parent/7654321098/nested/seed.txt"; then echo '::error::Caddy unexpectedly has write access'; exit 1; fi
 if runuser -u t4panel-ci-a -- test -r "$parent/7654321099/peer.txt"; then echo '::error::peer bot read was allowed'; exit 1; fi
 if runuser -u t4panel-ci-a -- test -w "$parent/7654321099/peer.txt"; then echo '::error::peer bot write was allowed'; exit 1; fi
