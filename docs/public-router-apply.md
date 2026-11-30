@@ -24,8 +24,10 @@ revision matches the saved one.
 ## Install prerequisites
 
 The service files are templates in `deploy/`; they are not installed or
-enabled on any live zone. A separate isolated rehearsal must verify the user,
-group, paths, Nginx and Caddy integration before considering Pizza.
+enabled on any live zone. GitHub Actions rehearses the agent, router, apply
+and path units plus the Caddy-to-Nginx request path on an ephemeral runner.
+A separate isolated-zone rehearsal must still verify production Caddy service
+permissions, origin TLS, DNS and Cloudflare ingress before considering Pizza.
 
 1. Install Nginx and Python 3. Create the `t4panel-router` user and the
    `t4panel-agent` group. Extract the matching `t4panel-router-<version>.tar.gz`
@@ -57,9 +59,11 @@ written under systemd's `/var/lib/t4panel-router` state directory with mode
 `0640` and group `t4panel-agent`. It does not accept shell commands or Nginx
 directives from the browser.
 
-CI run [46361391688](https://github.com/mehrnet/t4panel/actions/runs/46361391688)
-passed the packaged-agent policy API, multi-bot Nginx apply, exact-revision
-health probe, failure rollback, interrupted-transaction recovery, and artifact
-packaging. The apply exercise uses a disposable Nginx process. It does not
-prove deployment permissions, systemd path notifications, or Caddy ingress on
-Pizza; an isolated systemd/Caddy rehearsal remains required.
+CI run [46365727410](https://github.com/mehrnet/t4panel/actions/runs/46365727410)
+passed the complete check workflow, including the packaged-agent policy API,
+multi-bot Nginx apply, exact-revision health probe, failure rollback,
+interrupted-transaction recovery, systemd service and path activation, and
+proxying through the pilot Caddyfile. The Caddy test uses a temporary local
+TLS domain and loopback ports. It does not prove production Caddy service
+permissions, origin TLS, DNS or Cloudflare ingress on Pizza; an isolated-zone
+rehearsal remains required.

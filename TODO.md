@@ -45,8 +45,9 @@ check. Verify actual services, versions, grants and ownership before acting.
   targets a dedicated Nginx router user; the exact agent/ACL fixture,
   including trusted-parent rejection, passed CI run
   [46337456961](https://github.com/mehrnet/t4panel/actions/runs/46337456961).
-  No isolated host is currently approved for the systemd rehearsal, and this
-  configuration is not active on Pizza.
+  Systemd apply and Caddy-to-Nginx routing now pass on an ephemeral GitHub
+  runner; no zone has these services installed and the configuration is not
+  active on Pizza.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.
 - [x] Rehearse the exact static CI candidate against the installed Pizza
@@ -96,13 +97,18 @@ revocation and stale placement fail safely without affecting other bots.
   [46361391688](https://github.com/mehrnet/t4panel/actions/runs/46361391688)
   passed the packaged-agent policy API, multi-bot Nginx apply, revision health
   probe, rollback, interrupted-transaction recovery and source/package checks.
-- [ ] Rehearse the root-owned apply/recovery services on isolated systemd and
-  Caddy. The
-  repository now connects bot-scoped policy GET/PUT, validated multi-bot
-  rendering, atomic config replacement, health checks, rollback journaling and
-  applied-revision reporting. No zone has these services installed.
+- [x] Rehearse the root-owned apply/recovery systemd services, policy path
+  trigger, and Caddy-to-Nginx proxy chain on an ephemeral GitHub runner. CI run
+  [46365727410](https://github.com/mehrnet/t4panel/actions/runs/46365727410)
+  exercises the unit files and path-triggered apply, then sends allowed,
+  blocked, and withdrawn requests through the pilot Caddyfile. No zone has
+  these services installed.
+- [ ] Rehearse the deployed Caddy service sandbox, origin TLS and Cloudflare
+  ingress on an isolated zone. The CI proxy test uses a temporary local TLS
+  domain and does not validate real DNS, Cloudflare origin settings or the
+  dedicated Caddy systemd unit.
 - [ ] Roll out the verified router only for the designated test bots after
-  the isolated systemd/Caddy rehearsal. Existing generated-router isolation
+  the isolated-zone Caddy/TLS rehearsal. Existing generated-router isolation
   tests passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)
   and [46337456961](https://github.com/mehrnet/t4panel/actions/runs/46337456961).
 - [ ] Prevent symlink escape from a bot's public root. The Caddy `file_server`
