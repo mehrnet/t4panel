@@ -36,14 +36,15 @@ check. Verify actual services, versions, grants and ownership before acting.
 - [ ] Enable dynamic worktrees on an isolated zone using the opt-in service
   drop-in and per-bot ACL provisioning helper. The helper passed CI run
   [46331049194](https://github.com/mehrnet/t4panel/actions/runs/46331049194),
-  including restrictive-umask writes, Caddy read-only access, cross-bot and
+  including restrictive-umask writes, read-only Caddy access, cross-bot and
   unprovisioned-tree denial, ACL rollback, and hardlink rejection. The exact
   packaged agent passed the same per-bot ACL fixtures under the unprivileged
   `t4panel-agent` identity in CI run
   [46334030193](https://github.com/mehrnet/t4panel/actions/runs/46334030193),
-  including a bot directory added after agent startup. No isolated host is
-  currently approved for the systemd rehearsal, and this configuration is
-  not active on Pizza.
+  including a bot directory added after agent startup. The ACL helper now
+  targets a dedicated Nginx router user; its new fixture is pending CI. No
+  isolated host is currently approved for the systemd rehearsal, and this
+  configuration is not active on Pizza.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.
 - [x] Rehearse the exact static CI candidate against the installed Pizza
@@ -93,13 +94,14 @@ revocation and stale placement fail safely without affecting other bots.
   mandatory secret and Git metadata blocks, validate generated config, reload
   the shared router safely, and recover the previous valid configuration on
   failure. Test encoded paths, PHP fallback and concurrent edits.
-- [ ] Prevent symlink escape from a bot's public root. The current Caddy
-  `file_server` model does not sandbox symlink targets. The fixed Pizza pilot
-  now proxies through Nginx with `disable_symlinks on`; CI is checking the
-  exact config against host and sibling symlinks. Still implement the same
-  boundary in generated multi-bot routing and test tenant PHP, imported Git
-  trees, static files, sibling-bot paths and host files before opening those
-  routes. See [router versioning](docs/router-versioning-next.md).
+- [ ] Prevent symlink escape from a bot's public root. The Caddy `file_server`
+  model does not sandbox symlink targets. The repository's fixed Pizza pilot
+  candidate proxies through Nginx with `disable_symlinks on`; GitHub Actions
+  checks the exact Nginx config against host and sibling symlinks. This
+  candidate has not been deployed. Still implement the same boundary in
+  generated multi-bot routing and test tenant PHP, imported Git trees, static
+  files, sibling-bot paths and host files before opening those routes. See
+  [router versioning](docs/router-versioning-next.md).
 - [ ] Finish general bot-scoped working-tree provisioning and ownership. Verify
   PHP, cron, the file manager and the public route all use the same live tree,
   reconcile runtime-user ACLs automatically, and prove peer filesystem and

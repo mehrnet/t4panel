@@ -4,7 +4,7 @@ set -euo pipefail
 stage=users
 trap 'status=$?; printf "::error file=scripts/test-worktree-acl.sh,line=%d::stage=%s failed command: %s (exit %d)\n" "$LINENO" "$stage" "$BASH_COMMAND" "$status" >&2; exit "$status"' ERR
 created=()
-for user in t4panel-agent caddy t4panel-ci-a t4panel-ci-b; do
+for user in t4panel-agent t4panel-router caddy t4panel-ci-a t4panel-ci-b; do
   if ! getent passwd "$user" >/dev/null; then
     useradd --system --no-create-home "$user"
     created+=("$user")
@@ -41,10 +41,10 @@ runuser -u t4panel-ci-a -- env TREE="$parent/7654321098" sh -eu -c \
 stage=agent-reads-runtime-changes
 runuser -u t4panel-agent -- env TREE="$parent/7654321098" sh -eu -c \
   'grep -q runtime "$TREE/nested/seed.txt"; test -r "$TREE/new/child.txt" && test -w "$TREE/new/child.txt"'
-stage=caddy-read-only
+stage=router-read-only
 seed="$parent/7654321098/nested/seed.txt"
-if ! as_user caddy 'test -r "$1"' "$seed"; then
-  identity=$(runuser -u caddy -- sh -c \
+if ! as_user t4panel-router 'test -r "$1"' "$seed"; then
+  identity=$(runuser -u t4panel-router -- sh -c \
     'printf "identity="; id; test -r "$1"; printf "readable=%s " "$?"' \
     sh "$seed" 2>&1 | tr '\n' ';' || true)
   traversal=$(namei -l "$seed" 2>&1 | tr '\n' ';' || true)
@@ -53,10 +53,11 @@ if ! as_user caddy 'test -r "$1"' "$seed"; then
     printf '%s ' "${path##*/}"
     getfacl -cp "$path" | tr '\n' ';'
   done)
-  echo "::error::Caddy read denied. Identity: $identity. Traversal: $traversal. ACL chain: $acl_chain"
+  echo "::error::Router read denied. Identity: $identity. Traversal: $traversal. ACL chain: $acl_chain"
   exit 1
 fi
-if as_user caddy 'test -w "$1"' "$seed"; then echo '::error::Caddy unexpectedly has write access'; exit 1; fi
+if as_user t4panel-router 'test -w "$1"' "$seed"; then echo '::error::Router unexpectedly has write access'; exit 1; fi
+if as_user caddy 'test -r "$1" || test -w "$1"' "$seed"; then echo '::error::Caddy unexpectedly has filesystem access'; exit 1; fi
 if as_user t4panel-ci-a 'test -r "$1" || test -w "$1"' "$parent/7654321099/peer.txt"; then echo '::error::peer bot access was allowed'; exit 1; fi
 if as_user t4panel-agent 'test -r "$1"' "$parent/7654321100/secret.txt"; then echo '::error::unprovisioned tree access was allowed'; exit 1; fi
 stage=acl-rollback

@@ -92,15 +92,20 @@ setfacl -m u:t4panel-agent:rx /t4panel
 Before starting the bot runtime (or while that test bot is stopped), run
 `sudo bash scripts/provision-worktree-acl.sh BOT_ID RUNTIME_USER`. The helper
 backs up the current ACLs, resets ACLs inside that tree, grants the agent and
-that bot's runtime user read/write access, grants Caddy read-only access, and
-installs matching default ACLs for new files and directories. It restores the
-ACL backup if an update fails and refuses hard-linked files. Other bot runtime
+that bot's runtime user read/write access, grants the dedicated router
+identity read-only access, and installs matching default ACLs for new files
+and directories. Create the router identity before provisioning with
+`useradd --system --no-create-home --shell /usr/sbin/nologin t4panel-router`.
+The helper restores the ACL backup if an update fails and refuses hard-linked files. Other bot runtime
 users receive no access. The agent's systemd write scope is broad, but the
 kernel ACLs remain per tree; the agent service is a trusted zone manager.
 This configuration and helper are repository code, not yet activated on Pizza.
 CI exercises the helper with separate fixture users, a restrictive umask,
-late-created files/directories, Caddy read access, and cross-bot denial.
-The helper fixture passed [CI run 46331049194](https://github.com/mehrnet/t4panel/actions/runs/46331049194).
+late-created files/directories, router read access, and cross-bot denial. The
+fixture in [CI run
+46331049194](https://github.com/mehrnet/t4panel/actions/runs/46331049194)
+predates the dedicated `t4panel-router` account; the current workflow validates
+that identity.
 The exact packaged agent also passed these ACL fixtures under the
 `t4panel-agent` identity in [CI run
 46334030193](https://github.com/mehrnet/t4panel/actions/runs/46334030193),

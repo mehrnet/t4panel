@@ -185,13 +185,18 @@ root-controlled `8863203143-public-ready` marker in
 Health and denied paths remain testable. The local Bot API connector
 and the webhook and timer handoff are still required before activation.
 
-### Direct Caddy FastCGI on port 8443
+### Historical: direct Caddy FastCGI on port 8443
 
-The t4panel Caddy service now serves static files and forwards PHP
+At the time of this observation, the t4panel Caddy service served static files and forwarded PHP
 directly to `/run/t4panel-8863203143/web.sock`. The test bot's public path
 rules run before FastCGI and static handling. The PHP service renews
 Caddy's socket access on startup. The old t4panel Nginx service is
 disabled. The shared Caddy service on port 443 was untouched.
+
+This was a historical live configuration. The current repository candidate
+restores Nginx behind Caddy to enforce `disable_symlinks on`; that candidate
+has not been deployed. Read the live unit and config before applying either
+layout.
 
 Rollback files are in `/root/t4panel-caddy-direct.7z2Sjs/previous` on
 Pizza. Restore the Caddy and FPM config, both service files and the tree

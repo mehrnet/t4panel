@@ -17,8 +17,8 @@ Environment=BOTSAZ_TENANT_ROOT=/t4panel
 Environment=BOTSAZ_LOCAL_TELEGRAM=1
 ExecStartPre=/etc/t4panel-pizza-pilot/run-fpm.sh --check
 ExecStart=/etc/t4panel-pizza-pilot/run-fpm.sh --serve
-ExecStartPost=/bin/sh -c "for i in 1 2 3 4 5 6 7 8 9 10; do if test -S /run/t4panel-8863203143/web.sock; then exec /usr/bin/setfacl -m u:caddy:rw /run/t4panel-8863203143/web.sock; fi; sleep 0.2; done; exit 1"
-ExecStartPost=/usr/bin/setfacl -m u:caddy:x /run/t4panel-8863203143
+ExecStartPost=/bin/sh -c "for i in 1 2 3 4 5 6 7 8 9 10; do if test -S /run/t4panel-8863203143/web.sock; then exec /usr/bin/setfacl -m u:t4panel-router:rw /run/t4panel-8863203143/web.sock; fi; sleep 0.2; done; exit 1"
+ExecStartPost=/usr/bin/setfacl -m u:t4panel-router:x /run/t4panel-8863203143
 Restart=on-failure
 ProtectSystem=strict
 ProtectHome=yes

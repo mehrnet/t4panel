@@ -5,6 +5,7 @@ import os
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
@@ -37,7 +38,7 @@ def render_config(directory, port):
         if old not in config:
             raise AssertionError(f"pilot Nginx config lost expected setting: {old}")
         config = config.replace(old, new)
-    config = config.replace("http {", "http {\n    user www-data;", 1)
+    config = "user www-data;\n" + config
     target = Path(directory) / "nginx.conf"
     target.write_text(config)
     return target
@@ -45,10 +46,13 @@ def render_config(directory, port):
 
 def check_config_contract():
     caddy = (REPO / "deploy/pizza-pilot/Caddyfile").read_text()
+    caddy_unit = (REPO / "deploy/pizza-pilot/t4panel-pizza-pilot-caddy.service").read_text()
     nginx = (REPO / "deploy/pizza-pilot/nginx.conf").read_text()
     assert "reverse_proxy 127.0.0.1:18443" in caddy
     for directive in ("root *", "file_server", "php_fastcgi"):
         assert directive not in caddy, f"Caddy must not directly serve tenant paths: {directive}"
+    assert "InaccessiblePaths=/t4panel" in caddy_unit
+    assert "SupplementalGroups=t4pilot886320" not in caddy_unit
     assert "disable_symlinks on;" in nginx
     assert "listen 127.0.0.1:18443" in nginx
 
@@ -83,7 +87,13 @@ def main():
         prefix = fixture / "prefix"
         (prefix / "logs").mkdir(parents=True)
         config = render_config(str(fixture), port)
-        subprocess.run(["nginx", "-t", "-p", f"{prefix}/", "-c", str(config)], check=True)
+        checked = subprocess.run(
+            ["nginx", "-t", "-p", f"{prefix}/", "-c", str(config)],
+            capture_output=True,
+            text=True,
+        )
+        if checked.returncode:
+            raise AssertionError(f"nginx -t failed: {checked.stdout}{checked.stderr}")
         process = subprocess.Popen(
             ["nginx", "-p", f"{prefix}/", "-c", str(config), "-g", "daemon off;"],
             stdout=subprocess.PIPE,
@@ -122,4 +132,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        message = f"{type(error).__name__}: {error}"
+        message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::error title=Public router symlink test::{message}", file=sys.stderr)
+        raise

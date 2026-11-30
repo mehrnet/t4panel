@@ -18,7 +18,8 @@ For the dynamic agent registry, keep `/t4panel` root-owned and non-writable by
 the agent. Grant the agent read/execute on the parent, then provision access
 ACLs separately on each bot root. The agent receives read/write on provisioned
 trees; that tree's PHP runtime receives read/write on the same tree; Caddy gets
-read-only access. Default ACLs carry these rights to newly created files and
+no filesystem access. The dedicated Nginx router identity gets read-only
+access. Default ACLs carry these rights to newly created files and
 directories despite the agent service's restrictive umask. Unprovisioned bot
 directories remain inaccessible to the agent and other runtime identities.
 The opt-in systemd drop-in adds `/t4panel` to `ReadWritePaths`; it does not

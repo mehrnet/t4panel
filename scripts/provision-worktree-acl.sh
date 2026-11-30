@@ -9,12 +9,14 @@ fi
 bot=$1
 runtime=$2
 parent=${3:-/t4panel}
-[[ $bot =~ ^[1-9][0-9]{0,19}$ && $runtime =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || exit 2
-[[ $runtime != t4panel-agent ]] || exit 2
+router=${T4PANEL_WORKTREE_ROUTER_USER:-t4panel-router}
+[[ $bot =~ ^[1-9][0-9]{0,19}$ && $runtime =~ ^[a-z_][a-z0-9_-]{0,31}$ &&
+   $router =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || exit 2
+[[ $runtime != t4panel-agent && $router != t4panel-agent && $router != "$runtime" ]] || exit 2
 for command_name in setfacl getfacl getent realpath stat find; do
   command -v "$command_name" >/dev/null || exit 2
 done
-for user in t4panel-agent caddy "$runtime"; do getent passwd "$user" >/dev/null; done
+for user in t4panel-agent "$router" "$runtime"; do getent passwd "$user" >/dev/null; done
 [[ $parent == /* && $(realpath -e -- "$parent") == "$parent" ]]
 tree="$parent/$bot"
 [[ -d $tree && ! -L $tree && $(realpath -e -- "$tree") == "$tree" ]]
@@ -44,10 +46,10 @@ backup_ready=1
 
 while IFS= read -r -d '' path; do
   setfacl -b -k -- "$path"
-  setfacl -m "u:t4panel-agent:rwx,u:$runtime:rwx,u:caddy:r-x,g::---,o::---,d:u:t4panel-agent:rwx,d:u:$runtime:rwx,d:u:caddy:r-x,d:g::---,d:o::---" -- "$path"
+  setfacl -m "u:t4panel-agent:rwx,u:$runtime:rwx,u:$router:r-x,g::---,o::---,d:u:t4panel-agent:rwx,d:u:$runtime:rwx,d:u:$router:r-x,d:g::---,d:o::---" -- "$path"
 done < <(find "$tree" -xdev -type d -print0)
 while IFS= read -r -d '' path; do
   setfacl -b -- "$path"
-  setfacl -m "u:t4panel-agent:rw-,u:$runtime:rw-,u:caddy:r--,g::---,o::---" -- "$path"
+  setfacl -m "u:t4panel-agent:rw-,u:$runtime:rw-,u:$router:r--,g::---,o::---" -- "$path"
 done < <(find "$tree" -xdev -type f -print0)
 complete=1

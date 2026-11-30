@@ -10,7 +10,7 @@ cleanup() {
   if [[ -n "$fixture_dir" ]]; then rm -rf -- "$fixture_dir"; fi
 }
 trap cleanup EXIT
-for user in t4panel-agent caddy t4panel-ci-a t4panel-ci-b t4panel-ci-c; do
+for user in t4panel-agent t4panel-router t4panel-ci-a t4panel-ci-b t4panel-ci-c; do
   if ! getent passwd "$user" >/dev/null; then
     useradd --system --no-create-home "$user"
     created+=("$user")
