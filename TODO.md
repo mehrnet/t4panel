@@ -28,9 +28,15 @@ check. Verify actual services, versions, grants and ownership before acting.
 - [x] File and database browsing and selected write operations exist for the
   first pilot. The recorded Pizza pilot includes a live working tree for
   `8863203143`; verify its present contents and runtime owner before use.
-- [ ] The agent source now supports a bounded per-bot working-tree registry
-  beneath a configured parent and a legacy mapping for 8863203143. Verify
-  the CI candidate before staging a second bot; it is not yet deployed.
+- [x] The agent source supports bounded static mappings and an opt-in dynamic
+  per-bot registry beneath a configured parent. CI run
+  [46327177698](https://github.com/mehrnet/t4panel/actions/runs/46327177698)
+  verified the packaged HTTP candidate, including late directory creation,
+  scoped edits and cross-bot denial. This agent candidate is not deployed.
+- [ ] Enable dynamic worktrees on an isolated zone using the opt-in service
+  drop-in and per-bot ACL provisioning helper. The helper has a CI fixture, but
+  it has not been rehearsed with the installed systemd service or activated on
+  Pizza.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.
 - [x] Rehearse the exact static CI candidate against the installed Pizza
@@ -82,7 +88,9 @@ revocation and stale placement fail safely without affecting other bots.
   failure. Test encoded paths, PHP fallback and concurrent edits.
 - [ ] Finish general bot-scoped working-tree provisioning and ownership. Verify
   PHP, cron, the file manager and the public route all use the same live tree,
-  and prove peer filesystem and process isolation with disposable bots.
+  reconcile runtime-user ACLs automatically, and prove peer filesystem and
+  process isolation with disposable bots. The manual ACL helper is not a
+  substitute for provisioning integration.
 - [ ] Verify live edits and OPcache revalidation without per-edit restarts;
   handle external concurrent writers and preserve file permissions safely.
 - [ ] Add owner-visible Git history and recoverable snapshots, followed by

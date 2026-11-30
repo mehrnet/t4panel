@@ -4,21 +4,27 @@ These notes document prototypes and offline rehearsals. The current
 product architecture is the [live working tree](../README.md#target-runtime).
 
 
-Stage releases using a service-owned directory. At activation, give each bot
-a dedicated runtime UID and GID. Remove supplementary groups from PHP and
-cron processes unless a reviewed dependency requires one.
+The target uses one live worktree at `/t4panel/<botId>` for the file manager,
+PHP-FPM, and CLI jobs. PHP runs as a dedicated bot identity and can read and
+write that same tree. There is no read-only release/source copy in the target
+model. Keep databases, sockets, and generated credentials scoped to the bot's
+runtime identity; keep the tree's parent protected from tenant writes.
 
-| Path | Owner | Mode |
-| --- | --- | --- |
-| Parent for bot roots | Deployment service | `0711` |
-| Bot root, releases, and source directories | Deployment service and bot group | `0750` |
-| Released source files | Deployment service and bot group | `0440` |
-| Bot runtime directory | Bot UID and GID | `0700` |
+The earlier release-based permission and handoff experiments below are
+historical rehearsal evidence. They do not describe the selected live-tree
+runtime model.
 
-Configure writable application state explicitly under the runtime directory.
-Keep databases, sockets, and generated credentials scoped to the bot's runtime
-identity. The deployment service controls the source tree and its parent
-directories, including removal and replacement.
+For the dynamic agent registry, keep `/t4panel` root-owned and non-writable by
+the agent. Grant the agent read/execute on the parent, then provision access
+ACLs separately on each bot root. The agent receives read/write on provisioned
+trees; that tree's PHP runtime receives read/write on the same tree; Caddy gets
+read-only access. Default ACLs carry these rights to newly created files and
+directories despite the agent service's restrictive umask. Unprovisioned bot
+directories remain inaccessible to the agent and other runtime identities.
+The opt-in systemd drop-in adds `/t4panel` to `ReadWritePaths`; it does not
+replace the per-tree ACL boundary. The ACL helper resets existing extended ACLs
+inside its selected tree and rejects hard-linked files, so review the target
+tree and runtime account before running it.
 
 A local PHP CLI rehearsal under two distinct numeric identities verified
 source reads, writes to each bot's runtime directory, denial of source

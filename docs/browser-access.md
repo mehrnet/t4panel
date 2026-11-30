@@ -77,6 +77,30 @@ not found; the agent does not fall back to reviewed-snapshot files in this mode.
 On-demand lookup applies the same decimal-ID, no-symlink and no-mount-crossing
 checks as the explicit registry.
 
+On a zone, enable this mode only after provisioning filesystem ACLs. Install
+`deploy/t4panel-agent-dynamic-worktrees.conf` as a systemd drop-in for
+`t4panel-agent.service`; it sets the parent, enables dynamic lookup, and adds
+`/t4panel` to the agent's writable systemd paths. The parent directory should
+be root-owned, mode `0711`, with `u:t4panel-agent:rx` so the agent can open it
+without getting write access to unprovisioned bot directories. For example:
+
+```sh
+install -d -o root -g root -m 0711 /t4panel
+setfacl -m u:t4panel-agent:rx /t4panel
+```
+
+Before starting the bot runtime (or while that test bot is stopped), run
+`sudo bash scripts/provision-worktree-acl.sh BOT_ID RUNTIME_USER`. The helper
+backs up the current ACLs, resets ACLs inside that tree, grants the agent and
+that bot's runtime user read/write access, grants Caddy read-only access, and
+installs matching default ACLs for new files and directories. It restores the
+ACL backup if an update fails and refuses hard-linked files. Other bot runtime
+users receive no access. The agent's systemd write scope is broad, but the
+kernel ACLs remain per tree; the agent service is a trusted zone manager.
+This configuration and helper are repository code, not yet activated on Pizza.
+CI exercises the helper with separate fixture users, a restrictive umask,
+late-created files/directories, Caddy read access, and cross-bot denial.
+
 The agent validates signed session and read-grant bot IDs as positive decimal
 IDs of at most 20 digits; the grant must also match the configured zone and
 requested scope. This removes the agent-side two-test-bot token restriction.

@@ -32,7 +32,9 @@ jobs:
         timeout-minutes: 4
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
-        run: sudo apt-get update && sudo apt-get install -y mariadb-server mariadb-client musl-tools
+        run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools
+      - name: Test bot worktree ACL handoff
+        run: sudo bash scripts/test-worktree-acl.sh
       - name: Test database operations against disposable MariaDB
         run: python3 scripts/test-mariadb.py
       - name: Verify agent bundles
