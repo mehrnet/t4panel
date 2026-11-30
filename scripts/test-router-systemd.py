@@ -25,12 +25,15 @@ ROUTER_ETC = Path("/etc/t4panel-router")
 AGENT_ETC = Path("/etc/t4panel-agent")
 AGENT_STATE = Path("/var/lib/t4panel-agent")
 ROUTER_STATE = Path("/var/lib/t4panel-router")
+LIFECYCLE_STATE = Path("/var/lib/t4panel-lifecycle")
 WORKTREES = Path("/t4panel")
 LIBEXEC = Path("/usr/local/libexec/t4panel")
 UNITS = ("t4panel-agent.service", "t4panel-router.service",
-         "t4panel-router-apply.service", "t4panel-router-apply.path")
+         "t4panel-router-apply.service", "t4panel-router-apply.path",
+         "t4panel-lifecycle.socket", "t4panel-lifecycle@.service")
 created_users, created_groups = [], []
 installed_units = []
+created_runtime_paths = []
 
 
 def run(args, **kwargs):
@@ -122,8 +125,14 @@ def preflight():
         raise RuntimeError("test requires an isolated systemd host and root")
     run(["systemctl", "show", "--property=Version"], stdout=subprocess.DEVNULL)
     occupied = [ROUTER_ETC, AGENT_ETC, AGENT_STATE, ROUTER_STATE,
+                LIFECYCLE_STATE, Path("/run/t4panel-lifecycle"),
+                Path("/etc/tmpfiles.d/t4panel-lifecycle.conf"),
                 WORKTREES, LIBEXEC, Path("/opt/t4panel-agent"),
-                Path("/run/t4panel-router"), Path("/run/t4panel-router-apply")]
+                Path("/run/t4panel-router"), Path("/run/t4panel-router-apply"),
+                Path("/run/t4panel-runtime"),
+                Path("/run/lock/t4panel-8863203143-php.lock"),
+                Path("/run/t4panel-runtime/8863203143"),
+                Path("/run/t4panel-runtime/8973044179")]
     occupied.append(Path(f"/run/t4panel-{BOT}"))
     occupied.extend(Path("/etc/systemd/system") / unit for unit in UNITS)
     existing = [str(path) for path in occupied if path.exists() or path.is_symlink()]
@@ -149,10 +158,15 @@ def install_fixture(port, agent, agent_group):
     LIBEXEC.mkdir(parents=True, mode=0o755)
     for name, mode in (("apply-public-router.py", 0o755),
                        ("public-router-readiness.py", 0o755),
+                       ("t4panel_lifecycle.py", 0o755),
                        ("router-policy-inventory.py", 0o644),
                        ("render-public-router.py", 0o644)):
-        shutil.copy2(ROOT / "scripts" / name, LIBEXEC / name)
+        source = ROOT / "scripts" / name
+        shutil.copy2(source, LIBEXEC / name)
         (LIBEXEC / name).chmod(mode)
+    bridge = ROOT / "deploy/t4panel-lifecycle-control.py"
+    shutil.copy2(bridge, LIBEXEC / bridge.name)
+    (LIBEXEC / bridge.name).chmod(0o755)
 
     fake_agent = Path("/opt/t4panel-agent/current/t4panel-agent")
     fake_agent.write_text("#!/bin/sh\n[ \"$1\" = serve ] || exit 64\nexec sleep infinity\n")
@@ -188,13 +202,21 @@ def install_fixture(port, agent, agent_group):
         "t4panel-router.service": ROOT / "deploy/t4panel-router.service",
         "t4panel-router-apply.service": ROOT / "deploy/t4panel-router-apply.service",
         "t4panel-router-apply.path": ROOT / "deploy/t4panel-router-apply.path",
+        "t4panel-lifecycle.socket": ROOT / "deploy/t4panel-lifecycle.socket",
+        "t4panel-lifecycle@.service": ROOT / "deploy/t4panel-lifecycle@.service",
     }
     for name, source in unit_map.items():
         destination = Path("/etc/systemd/system") / name
         shutil.copy2(source, destination)
         destination.chmod(0o644)
         installed_units.append(destination)
+    tmpfiles = Path("/etc/tmpfiles.d/t4panel-lifecycle.conf")
+    if tmpfiles.exists() or tmpfiles.is_symlink():
+        raise RuntimeError("refusing to replace existing t4panel lifecycle tmpfiles config")
+    shutil.copy2(ROOT / "deploy/t4panel-lifecycle.tmpfiles", tmpfiles)
+    installed_units.append(tmpfiles)
     run(["systemctl", "daemon-reload"])
+    run(["systemd-tmpfiles", "--create", str(tmpfiles)])
 
     run(["systemctl", "start", "t4panel-agent.service"])
     policy_root = AGENT_STATE / "router-policies"
@@ -204,6 +226,29 @@ def install_fixture(port, agent, agent_group):
     if not policy_root.is_dir():
         raise RuntimeError("agent StateDirectory was not created")
     write_policy(policy_root, [], agent.pw_uid, agent_group.gr_gid)
+    prepare_lifecycle_runtime()
+    run(["systemctl", "start", "t4panel-lifecycle.socket"])
+
+
+def prepare_lifecycle_runtime():
+    runtime_root = Path("/run/t4panel-runtime")
+    if not runtime_root.exists():
+        runtime_root.mkdir(mode=0o755)
+        created_runtime_paths.append(runtime_root)
+    for bot in (BOT, "8973044179"):
+        _, group = ensure_identity("t4b" + bot)
+        runtime = runtime_root / bot
+        runtime.mkdir(mode=0o750)
+        os.chown(runtime, 0, group.gr_gid)
+        execution = runtime / "execution.lock"
+        execution.touch(mode=0o640)
+        os.chown(execution, 0, group.gr_gid)
+        execution.chmod(0o640)
+        created_runtime_paths.append(runtime)
+    scheduler_lock = Path(f"/run/lock/t4panel-{BOT}-php.lock")
+    scheduler_lock.touch(mode=0o644)
+    scheduler_lock.chmod(0o644)
+    created_runtime_paths.append(scheduler_lock)
 
 
 def start_caddy(port, upstream_port, directory):
@@ -320,6 +365,7 @@ def verify_apply(port, caddy_port, caddy_directory):
         write_policy(policy_root, [], agent.pw_uid, agent_group.gr_gid)
         run(["systemctl", "start", "t4panel-router-apply.service"])
         run(["systemctl", "start", "t4panel-router-apply.path"])
+        verify_lifecycle(via_caddy)
         write_policy(policy_root, ["/open.txt"], agent.pw_uid, agent_group.gr_gid)
         wait_response(via_caddy, "/open.txt", 404)
         applied = json.loads((ROUTER_STATE / "applied.json").read_text())
@@ -332,6 +378,38 @@ def verify_apply(port, caddy_port, caddy_directory):
         stop_caddy(caddy)
         fpm_listener.close()
 
+
+def lifecycle_call(user, action, bot):
+    command = ["/usr/bin/python3", str(ROOT / "scripts/test-lifecycle-socket-client.py"),
+               action, bot]
+    if user:
+        command = ["runuser", "-u", user, "--", *command]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=350)
+    if result.returncode:
+        raise AssertionError(f"lifecycle socket request failed: {result.stderr}{result.stdout}")
+    return json.loads(result.stdout)
+
+
+def verify_lifecycle(request_fn):
+    denied = lifecycle_call(None, "stop", BOT)
+    if denied != {"ok": False, "error": "lifecycle_unavailable"}:
+        raise AssertionError(f"root peer was unexpectedly authorized: {denied!r}")
+    started = lifecycle_call("t4panel-agent", "start", BOT)
+    if started.get("ok") is not True or started["data"].get("state") != "running":
+        raise AssertionError(f"lifecycle start failed: {started!r}")
+    stopped = lifecycle_call("t4panel-agent", "stop", BOT)
+    if stopped.get("ok") is not True or stopped["data"].get("state") != "stopped":
+        raise AssertionError(f"lifecycle stop failed: {stopped!r}")
+    if stopped["data"].get("publicRoute") != "disabled":
+        raise AssertionError(f"stop did not withdraw the public route: {stopped!r}")
+    if request_fn("/hello.txt")[0] != 421:
+        raise AssertionError("withdrawn route still accepted public requests")
+    restarted = lifecycle_call("t4panel-agent", "start", BOT)
+    if restarted.get("ok") is not True or restarted["data"].get("state") != "running":
+        raise AssertionError(f"lifecycle restart failed: {restarted!r}")
+    if request_fn("/hello.txt") != (200, b"router systemd fixture"):
+        raise AssertionError("route did not return after lifecycle restart")
+
 def cleanup():
     for unit in reversed(UNITS):
         subprocess.run(["systemctl", "stop", unit], check=False,
@@ -342,10 +420,16 @@ def cleanup():
         subprocess.run(["systemctl", "daemon-reload"], check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for path in (ROUTER_ETC, AGENT_ETC, AGENT_STATE, ROUTER_STATE,
+                 LIFECYCLE_STATE, Path("/run/t4panel-lifecycle"),
                  WORKTREES, LIBEXEC, Path("/opt/t4panel-agent"),
                  Path("/run/t4panel-router"), Path("/run/t4panel-router-apply"),
                  Path(f"/run/t4panel-{BOT}")):
         shutil.rmtree(path, ignore_errors=True)
+    for path in reversed(created_runtime_paths):
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
     for name in reversed(created_users):
         subprocess.run(["userdel", name], check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -370,7 +454,7 @@ def main():
         raise
     finally:
         cleanup()
-    print("systemd router apply, Caddy proxy, path-triggered update and readiness withdrawal passed")
+    print("systemd router, Caddy, lifecycle socket, route drain and restart passed")
 
 
 if __name__ == "__main__":

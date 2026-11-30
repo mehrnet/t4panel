@@ -40,13 +40,16 @@ fn authorize(state: &FileAccess, bot: &str, headers: &HeaderMap) -> Result<(), S
         .duration_since(UNIX_EPOCH)
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .as_secs();
-    if !CONTROLLED_BOTS.contains(&bot)
-        || !crate::browser_grant::session_bot(token, &state.key, &state.zone, now, "zone")
-            .is_some_and(|(subject, _)| subject == bot)
-    {
+    if !owner_controls_bot(token, bot, &state.key, &state.zone, now) {
         return Err(StatusCode::UNAUTHORIZED);
     }
     Ok(())
+}
+
+fn owner_controls_bot(token: &str, bot: &str, key: &[u8; 32], zone: &str, now: u64) -> bool {
+    CONTROLLED_BOTS.contains(&bot)
+        && crate::browser_grant::session_bot(token, key, zone, now, "zone")
+            .is_some_and(|(subject, _)| subject == bot)
 }
 
 pub(crate) async fn change(
@@ -100,5 +103,31 @@ fn exchange(action: &str, bot: &str) -> Result<Value, (StatusCode, Json<Value>)>
     match response["error"].as_str() {
         Some("bot_draining") => Err(failure(StatusCode::CONFLICT, "bot_draining")),
         _ => Err(failure(StatusCode::SERVICE_UNAVAILABLE, "lifecycle_failed")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+
+    fn token(bot: &str, zone: &str, key: &[u8; 32]) -> String {
+        let claims = format!("zone:{bot}:{zone}:3700:28900");
+        let mut mac = Hmac::<Sha256>::new_from_slice(key).unwrap();
+        mac.update(claims.as_bytes());
+        format!("{claims}.{:x}", mac.finalize().into_bytes())
+    }
+
+    #[test]
+    fn lifecycle_requires_matching_owner_session_and_test_bot() {
+        let key = [12; 32];
+        let first = token("8863203143", "pizza", &key);
+        assert!(owner_controls_bot(&first, "8863203143", &key, "pizza", 100));
+        assert!(!owner_controls_bot(&first, "8973044179", &key, "pizza", 100));
+        assert!(!owner_controls_bot(&first, "7654321098", &key, "pizza", 100));
+        assert!(!owner_controls_bot(&first, "8863203143", &key, "pasta", 100));
+        assert!(!owner_controls_bot(&first, "8863203143", &key, "pizza", 3700));
+        assert!(!owner_controls_bot("invalid", "8863203143", &key, "pizza", 100));
     }
 }

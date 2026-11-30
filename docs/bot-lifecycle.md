@@ -38,7 +38,8 @@ bot's SQL credentials.
 `scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
 start, busy-lock retry, persistent-state recovery, and peer isolation using a
 temporary filesystem. PHP bootstrap and Rust scheduler tests cover the durable
-state gate. GitHub Actions packages the bridge and units. None of these tests
-is a live cutover or a full systemd lifecycle rehearsal; keep the manager
-disabled until its installed service sandbox, webhook contract, and end-to-end
-rollback are verified.
+state gate. GitHub Actions also installs the socket and template service on an
+ephemeral systemd runner and exercises the real router withdraw/re-enable path
+through the peer-checked bridge. None of these tests is a live cutover or a
+production-host rehearsal; keep the manager disabled until the deployed host
+sandbox, webhook contract, and end-to-end rollback are verified.

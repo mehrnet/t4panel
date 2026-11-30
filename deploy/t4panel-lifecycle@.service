@@ -18,4 +18,4 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/run/t4panel-lifecycle /run/t4panel-runtime /run/lock /var/lib/t4panel-lifecycle /etc/t4panel-router/ready
+ReadWritePaths=/run/t4panel-lifecycle /run/t4panel-runtime /run/lock /run/t4panel-router-apply /var/lib/t4panel-lifecycle /var/lib/t4panel-router /etc/t4panel-router/ready

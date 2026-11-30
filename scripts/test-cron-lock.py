@@ -57,6 +57,17 @@ with tempfile.TemporaryDirectory(prefix="t4panel-cron-lock-") as temp:
     env.pop("T4PANEL_SCHEDULER")
     result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5, env=env)
     assert result.returncode == 0 and not started.exists(), "legacy timer ignored durable stopped state"
+    state.write_text("malformed lifecycle state\n")
+    result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5,
+                            env=dict(env, T4PANEL_SCHEDULER="1"))
+    assert result.returncode == 74 and not started.exists(), "scheduler did not fail closed on invalid state"
+    result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5, env=env)
+    assert result.returncode == 74 and not started.exists(), "legacy timer did not fail closed on invalid state"
+    state.unlink()
+    state.symlink_to(lifecycle / "missing-target.json")
+    result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5, env=env)
+    assert result.returncode == 74 and not started.exists(), "cron lifecycle check followed a symlink"
+    state.unlink()
     state.write_text(json.dumps({"schema": 1, "botId": "8863203143",
                                  "state": "running", "updatedAt": 2}) + "\n")
     state.chmod(0o644)

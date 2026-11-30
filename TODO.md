@@ -121,8 +121,9 @@ revocation and stale placement fail safely without affecting other bots.
   PHP socket, enable/disable through Caddy, and marker restoration after an
   injected apply-command failure.
 - [ ] Rehearse the candidate lifecycle manager, which now calls the readiness
-  helper and drains the scheduler and PHP execution locks. Its GitHub Actions
-  tests and installed systemd bridge still need verification; it is not live.
+  helper and drains the scheduler and PHP execution locks. GitHub Actions
+  exercises the isolated socket service and Caddy route withdrawal/restart;
+  the bridge is not installed on a live zone.
   Telegram webhook registration is not changed by this control.
 - [ ] Rehearse the deployed Caddy service sandbox, origin TLS and Cloudflare
   ingress on an isolated zone. The CI proxy test uses a temporary local TLS

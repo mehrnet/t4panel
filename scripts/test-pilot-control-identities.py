@@ -28,6 +28,9 @@ assert "StandardInput=socket" in lifecycle_service
 assert "ProtectSystem=strict" in lifecycle_service
 assert "d /run/t4panel-lifecycle 0750 root t4panel-agent -" in lifecycle_tmpfiles
 assert "pwd.getpwnam(\"t4panel-agent\").pw_uid" in lifecycle_bridge
+assert "StateDirectory=t4panel-lifecycle" in lifecycle_service
+assert "/var/lib/t4panel-router" in lifecycle_service
+assert "/run/t4panel-router-apply" in lifecycle_service
 for content in (socket, bridge, acl, lifecycle_socket, lifecycle_bridge):
     assert "t8panel-agent" not in content
 
