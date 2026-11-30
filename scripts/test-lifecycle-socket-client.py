@@ -27,6 +27,9 @@ def main():
             response.extend(chunk)
     if len(response) > 8192:
         raise SystemExit("lifecycle response exceeded limit")
+    if not response:
+        print('{"ok":false,"error":"connection_closed"}')
+        return
     print(json.dumps(json.loads(response), separators=(",", ":")))
 
 

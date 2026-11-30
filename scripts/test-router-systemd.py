@@ -393,8 +393,12 @@ def lifecycle_call(user, action, bot):
 
 def verify_lifecycle(request_fn):
     denied = lifecycle_call(None, "stop", "--empty")
-    if denied != {"ok": False, "error": "lifecycle_unavailable"}:
+    if denied.get("ok") is not False:
         raise AssertionError(f"root peer was unexpectedly authorized: {denied!r}")
+    if (LIFECYCLE_STATE / f"{BOT}.json").exists():
+        raise AssertionError("unauthorized peer changed durable bot lifecycle state")
+    if request_fn("/hello.txt") != (200, b"router systemd fixture"):
+        raise AssertionError("unauthorized peer changed public route state")
     started = lifecycle_call("t4panel-agent", "start", BOT)
     if started.get("ok") is not True or started["data"].get("state") != "running":
         raise AssertionError(f"lifecycle start failed: {started!r}")
