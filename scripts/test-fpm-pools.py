@@ -99,6 +99,9 @@ def validate_pools(binary, root):
     shared_version.mkdir()
     for bot in BOT_IDS:
         render_bot_pool(bot, "8.2", roots, shared_version)
+        assert "ping.path = /_t4panel-ping" in (shared_version / f"{bot}.conf").read_text()
+        assert f"ping.response = t4panel-pong-{bot}-php-8.2" in (
+            shared_version / f"{bot}.conf").read_text()
     ensure_account("t4panel-router")
     parse_master(binary, root / "fpm-8.2.conf", shared_version)
     verify_shared_master_unit()

@@ -208,6 +208,13 @@ package upgrade plus recovery from a failed schema change.
   `d44fc8a`, digest
   `sha256:ae5f495548cd4551347632df5be8f9aa97c22fdb610cb5ff96bb5aa8f8059221`.
   It does not change worktree ACLs or activate a pool.
+- [ ] Add a root-only transaction reconciler for an already-drained bot. It
+  switches shared PHP-FPM pools, confirms the target with a bot/version-specific
+  FastCGI ping, rolls back failed validation/reload/probe operations, and
+  recovers interrupted transactions without reloading a peer bot. GitHub Actions
+  exercises only `8863203143` and `8973044179`; it remains uninstalled and
+  disconnected from live controls until route, webhook and scheduler draining
+  are coordinated by one lifecycle manager.
 - [ ] Replace the pilot's per-bot systemd services and timers with
   t4panel-wide services. Keep PHP and cron execution isolated per bot and use
   the bot's selected PHP version. Reconcile desired and observed Caddy,

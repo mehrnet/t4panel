@@ -2,66 +2,19 @@
 import os
 from pathlib import Path
 import signal
-import socket
-import struct
 import subprocess
 import sys
 import time
+from t4panel_fastcgi import request as fastcgi_request
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MASTER_SCRIPT = ROOT / "scripts/shared-fpm-master.py"
 
 
-def record(kind, payload):
-    padding = (-len(payload)) % 8
-    return (struct.pack("!BBHHBB", 1, kind, 1, len(payload), padding, 0)
-            + payload + bytes(padding))
-
-
-def encoded_length(length):
-    return bytes([length]) if length < 128 else struct.pack("!I", length | 0x80000000)
-
-
-def recv_exact(connection, length):
-    result = bytearray()
-    while len(result) < length:
-        chunk = connection.recv(length - len(result))
-        if not chunk:
-            raise OSError("FastCGI peer closed an incomplete response")
-        result.extend(chunk)
-    return bytes(result)
-
-
 def request(root, bot, script):
     socket_path = root / "run" / f"t4panel-{bot}" / "web.sock"
-    params = {
-        "GATEWAY_INTERFACE": "CGI/1.1", "REQUEST_METHOD": "GET",
-        "SERVER_PROTOCOL": "HTTP/1.1", "REDIRECT_STATUS": "200",
-        "REQUEST_URI": "/probe.php", "SCRIPT_NAME": "/probe.php",
-        "SCRIPT_FILENAME": str(script), "DOCUMENT_ROOT": str(script.parent),
-        "QUERY_STRING": "",
-    }
-    body = bytearray()
-    for name, value in params.items():
-        key, item = name.encode(), value.encode()
-        body.extend(encoded_length(len(key)) + encoded_length(len(item)) + key + item)
-    begin = struct.pack("!HB5s", 1, 0, bytes(5))
-    payload = (record(1, begin) + record(4, bytes(body)) + record(4, b"")
-               + record(5, b""))
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-        connection.settimeout(5)
-        connection.connect(str(socket_path))
-        connection.sendall(payload)
-        output = bytearray()
-        while True:
-            header = recv_exact(connection, 8)
-            _, kind, _, length, padding, _ = struct.unpack("!BBHHBB", header)
-            data = recv_exact(connection, length + padding)
-            if kind == 6:
-                output.extend(data[:length])
-            if kind == 3:
-                return bytes(output)
+    return fastcgi_request(socket_path, "/probe.php", str(script), timeout=5)
 
 
 def wait_response(process, root, bot, script):

@@ -41,6 +41,7 @@ runtime_archive="t4panel-runtime-config-$version.tar.gz"
 tar -czf "$output/$runtime_archive" \
   scripts/render-fpm-pool.py scripts/apply-fpm-pool.py \
   scripts/shared-fpm-master.py scripts/provision-fpm-runtime.py \
+  scripts/reconcile-fpm-pool.py scripts/t4panel_fastcgi.py \
   deploy/t4panel-php-fpm@.service \
   deploy/runtime/php/bootstrap.php docs/shared-fpm-pools.md
 (cd "$output" && sha256sum "$runtime_archive" > "$runtime_archive.sha256")

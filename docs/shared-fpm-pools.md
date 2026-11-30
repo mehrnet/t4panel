@@ -15,15 +15,38 @@ bot's ID, worktree, and runtime paths are passed into its pool. FPM worker
 termination timeout is left unset. OPcache remains disabled until live-file
 revalidation is verified for the shared master.
 
+Each pool also exposes an internal PHP-FPM ping response that identifies the
+bot and selected PHP version. The root reconciler probes this FastCGI response
+after a pool switch; it does not expose the ping route through the public web
+router.
+
 `scripts/apply-fpm-pool.py` is a root-only staging helper. It creates protected
 per-version config directories, prepares root-owned master and bot log files,
 writes a pool under `/etc/t4panel/php-fpm/<version>/pools/`, and validates the
 complete version master with that version's FPM binary. Writes are serialized;
 the previous pool contents and mode are restored if validation fails. It
 reports `active: false` and never reloads or starts FPM. It refuses to stage the
-same bot under a second version: the pools share that bot's public socket path,
-so switching requires a coordinated drain, router handoff, old-pool withdrawal,
-target readiness, and rollback. No service manager performs that sequence yet.
+same bot under a second version: the pools share that bot's public socket path.
+
+`scripts/reconcile-fpm-pool.py` is the next root-only candidate. It accepts only
+a provisioned bot with an existing root-owned `draining` marker, takes the
+exclusive execution lock, records a bounded root-owned transaction journal,
+validates the target pool, withdraws the old pool, synchronizes the affected
+per-version masters, and confirms the selected bot/version over FastCGI. On a
+failed validation, reload or health probe it restores the saved pool files and
+returns to the previous master. A process interruption leaves the journal in
+place; `recover-all` restores each transaction only while its bot is still
+independently drained. An unrecovered transaction for another bot blocks a new
+switch, so recovery cannot silently reload a peer bot's pool.
+
+This candidate does not create the drain marker or stop public ingress and
+scheduler launches. The caller must already have drained the bot through the
+full lifecycle manager. It leaves the marker in place after success or
+rollback. It is not connected to the agent API, browser PHP-version control,
+Caddy, or scheduler lifecycle, and it remains uninstalled on live zones.
+GitHub Actions rehearses two test IDs (`8863203143` and `8973044179`) against
+real PHP-FPM, including a PHP-version switch, peer-bot availability, injected
+reload/probe/validation failures and recovery after a simulated process crash.
 
 `deploy/runtime/php/bootstrap.php` validates that pool identity and paths
 match the bot ID. FPM enforces it as an admin prepend for every web request.
@@ -56,13 +79,13 @@ shared-master runner, runtime provisioner, service template, bootstrap and this
 document. The complete CI run for the renderer and bootstrap is
 [46408610097](https://github.com/mehrnet/t4panel/actions/runs/46408610097).
 
-This is configuration staging only. The root-owned runtime reconciler that
-creates tenant users and runtime directories, removes obsolete pool files,
-validates and reloads a shared PHP-FPM master, and coordinates route readiness
-and the scheduler is not implemented. No live zone uses these pool files yet.
-The generated bootstrap is not active on the test bots. Keep the current
-per-bot pilot services in place until that manager and its rollback path are
-complete and rehearsed in isolation.
+The pool renderer, staging helper, runtime provisioner, and transaction
+reconciler are candidate components only. Route readiness, scheduler stop and
+drain, worktree ACL changes, webhook ownership, and coordinated resume still
+need one lifecycle manager. No live zone uses these pool files yet. The
+generated bootstrap is not active on the test bots. Keep the current per-bot
+pilot services in place until that end-to-end lifecycle and its rollback are
+implemented and rehearsed in isolation.
 
 `deploy/t4panel-php-fpm@.service` is the candidate one-master-per-version
 systemd unit. It validates the config before start and reload, sends PHP-FPM's
