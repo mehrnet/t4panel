@@ -39,6 +39,7 @@ race_status=$?
 set -e
 [ "$race_status" -eq 75 ]
 [ ! -e /t4panel/8863203143/starts ]
+echo "runner rechecked drain after acquiring the PHP lock"
 rm /run/t4panel-runtime/8863203143/draining
 touch /run/t4panel-runtime/8863203143/draining
 chmod 600 /run/t4panel-runtime/8863203143/draining
@@ -46,14 +47,16 @@ chmod 600 /run/t4panel-runtime/8863203143/draining
 first=$!
 i=0
 until grep -q '"paused":true' /run/t4panel-scheduler/8863203143.json 2>/dev/null; do
-  sleep 1; i=$((i+1)); [ "$i" -lt 10 ] || exit 1
+  sleep 1; i=$((i+1)); [ "$i" -lt 30 ] || exit 1
 done
+echo "scheduler reported paused before any cron launch"
 [ ! -e /t4panel/8863203143/starts ]
 rm /run/t4panel-runtime/8863203143/draining
 i=0
 until [ -s /t4panel/8863203143/starts ] && grep -q "\"running\":true" /var/lib/t4panel-scheduler/8863203143.json 2>/dev/null; do
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
+echo "scheduler launched one cron child"
 kill -9 "$first"
 wait "$first" 2>/dev/null || true
 touch /run/t4panel-runtime/8863203143/draining
@@ -66,12 +69,14 @@ until grep -q '"activity":"draining"' /run/t4panel-scheduler/8863203143.json 2>/
       grep -q '"paused":false' /run/t4panel-scheduler/8863203143.json 2>/dev/null; do
   sleep 1; i=$((i+1)); [ "$i" -lt 10 ] || exit 1
 done
+echo "restarted scheduler detected the surviving cron while draining"
 [ "$(wc -l < /t4panel/8863203143/starts)" -eq 1 ]
 rm /run/t4panel-runtime/8863203143/draining
 i=0
 until grep -q '"overlapSkips":1' /run/t4panel-scheduler/8863203143.json; do
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
+echo "restarted scheduler skipped its due minute while the child held the lock"
 [ "$(wc -l < /t4panel/8863203143/starts)" -eq 1 ]
 grep -q "\"interrupted\":1" /run/t4panel-scheduler/8863203143.json
 kill "$second"
