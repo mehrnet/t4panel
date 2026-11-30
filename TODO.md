@@ -128,10 +128,19 @@ revocation and stale placement fail safely without affecting other bots.
   digest is `sha256:eb6bfebd7b808fb4528f144f84700ae4df9c95985fb3773d8d79f8aa6edbc84e`.
   This is an isolated CI rehearsal only; the bridge is not installed on a live
   zone, and Telegram webhook registration is unchanged.
-- [ ] Rehearse the deployed Caddy service sandbox, origin TLS and Cloudflare
-  ingress on an isolated zone. The CI proxy test uses a temporary local TLS
-  domain and does not validate real DNS, Cloudflare origin settings or the
-  dedicated Caddy systemd unit.
+- [x] Rehearse the Caddy systemd sandbox, internal TLS and proxy ingress on an
+  isolated GitHub runner. CI run
+  [46531318895](https://github.com/mehrnet/t4panel/actions/runs/46531318895)
+  passed for commit `d7196878a79169e37778ba4afed251715b02684c`. It starts the
+  repository Caddy service with its production sandbox, verifies Caddy cannot
+  read the tenant worktree, and exercises HTTPS proxying through route stop and
+  restart. The artifact digest is
+  `sha256:84e67287003e2fc7d19a49b6580ca0e317b2f6caad5c71854d88161432d8a5be`.
+  This does not verify a live zone's DNS, public origin certificate or
+  Cloudflare settings.
+- [ ] Rehearse real origin TLS, DNS and Cloudflare ingress on isolated zone
+  infrastructure. `5.8.32.19` is not available for this until it is safely
+  re-isolated; no live zone has the candidate service installed.
 - [ ] Roll out the verified router only for the designated test bots after
   the isolated-zone Caddy/TLS rehearsal. Existing generated-router isolation
   tests passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)

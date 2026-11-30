@@ -24,10 +24,12 @@ revision matches the saved one.
 ## Install prerequisites
 
 The service files are templates in `deploy/`; they are not installed or
-enabled on any live zone. GitHub Actions rehearses the agent, router, apply
-and path units plus the Caddy-to-Nginx request path on an ephemeral runner.
-A separate isolated-zone rehearsal must still verify production Caddy service
-permissions, origin TLS, DNS and Cloudflare ingress before considering Pizza.
+enabled on any live zone. GitHub Actions rehearses the agent, router, apply,
+path, lifecycle socket and Caddy service units on an ephemeral runner. The
+Caddy fixture retains the production sandbox, confirms the service cannot
+read the tenant worktree, and tests internal TLS plus the Caddy-to-Nginx path
+during route withdrawal and restart. A separate zone rehearsal must verify
+real DNS, public origin TLS and Cloudflare ingress before considering Pizza.
 
 1. Install Nginx and Python 3. Create the `t4panel-router` user and the
    `t4panel-agent` group. Extract the matching `t4panel-router-<version>.tar.gz`
@@ -56,7 +58,9 @@ permissions, origin TLS, DNS and Cloudflare ingress before considering Pizza.
    require success; withdrawal removes the marker before applying the new
    router inventory. A failed apply restores the previous marker and returns
    an error. This helper is not yet wired into the bot lifecycle API, so a
-   caller must not stop the runtime until withdrawal succeeds.
+   The candidate lifecycle manager calls this helper; it is not installed on a
+   live zone. Do not stop a live runtime until its installed controller has
+   confirmed withdrawal.
 5. Configure the zone's Caddy ingress separately to proxy the intended bot
    hostnames to `127.0.0.1:18443`. Do not replace an existing public listener
    as part of this router rehearsal.
@@ -67,13 +71,15 @@ written under systemd's `/var/lib/t4panel-router` state directory with mode
 `0640` and group `t4panel-agent`. It does not accept shell commands or Nginx
 directives from the browser.
 
-CI run [46369847794](https://github.com/mehrnet/t4panel/actions/runs/46369847794)
-passed the complete check workflow, including the packaged-agent policy API,
-multi-bot Nginx apply, exact-revision health probe, failure rollback,
-interrupted-transaction recovery, systemd service and path activation, and
-proxying through the pilot Caddyfile. It verifies readiness rejection without
-a PHP socket, successful enable/disable, and marker restoration after an
-injected apply-command failure. The Caddy test uses a temporary local TLS
-domain and loopback ports. It does not prove production Caddy service
-permissions, origin TLS, DNS or Cloudflare ingress on Pizza; an isolated-zone
-rehearsal remains required.
+CI run [46531318895](https://github.com/mehrnet/t4panel/actions/runs/46531318895)
+passed for candidate `d7196878a79169e37778ba4afed251715b02684c`. It includes the
+packaged-agent policy API, multi-bot Nginx apply, exact-revision health probe,
+failure rollback, interrupted-transaction recovery, systemd service and path
+activation, and the peer-checked lifecycle socket. The Caddy service test uses
+the repository sandbox, an isolated state directory, and local internal TLS;
+its pre-start assertion confirms the service cannot read the tenant tree. It
+exercises route withdrawal and restart through Caddy. The agent artifact
+digest is
+`sha256:84e67287003e2fc7d19a49b6580ca0e317b2f6caad5c71854d88161432d8a5be`.
+This does not prove live zone DNS, public origin certificates or Cloudflare
+ingress; a separate zone rehearsal remains required.
