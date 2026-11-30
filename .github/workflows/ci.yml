@@ -32,7 +32,13 @@ jobs:
         timeout-minutes: 4
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
-        run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx
+        run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx php-cli php-fpm
+      - name: Validate shared PHP-FPM tenant pools
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-fpm-pools.py
+      - name: Test PHP execution drain and isolation bootstrap
+        timeout-minutes: 2
+        run: python3 scripts/test-runtime-bootstrap.py
       - name: Install the official Caddy package for ingress integration
         run: |
           sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
@@ -64,6 +70,8 @@ jobs:
           sha256sum --check ./*.sha256
           tar -tzf ./t4panel-router-*.tar.gz | grep -F 'scripts/apply-public-router.py'
           tar -tzf ./t4panel-router-*.tar.gz | grep -F 'scripts/public-router-readiness.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/render-fpm-pool.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/runtime/php/bootstrap.php'
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted
           mkdir binary

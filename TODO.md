@@ -178,6 +178,10 @@ package upgrade plus recovery from a failed schema change.
 
 - [ ] Implement durable, bot-scoped provisioning, start, stop, rebuild and
   delete commands with idempotency, progress, retries and confirmed results.
+- [ ] Generate isolated per-bot PHP-FPM pools for shared per-version masters,
+  with a bot-scoped execution/drain bootstrap. Validate combined pools using
+  real PHP-FPM and exercise the PHP lock and drain behavior in CI. The root
+  reconciler and live service manager are still required.
 - [ ] Replace the pilot's per-bot systemd services and timers with
   t4panel-wide services. Keep PHP and cron execution isolated per bot and use
   the bot's selected PHP version. Reconcile desired and observed Caddy,

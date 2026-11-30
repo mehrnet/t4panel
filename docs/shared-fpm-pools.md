@@ -1,0 +1,52 @@
+# Shared PHP-FPM pools
+
+`scripts/render-fpm-pool.py` renders a pool section for one bot. It validates
+the bot ID, PHP version, and normalized zone roots, then derives the tenant
+user, worktree, socket, and log paths. Each bot gets a separate FPM pool and
+Linux user. A shared PHP-FPM master can include the pool files for its version;
+the master is shared by all bots selecting that version. The pool alone does
+not provide filesystem isolation: root-owned provisioning must also apply
+per-bot worktree, runtime, log and database permissions before a pool is
+enabled.
+
+The generated pool uses `pm=ondemand`, two children, a 60-second idle timeout,
+and 500 requests per child. Environment inheritance is disabled; only the
+bot's ID, worktree, and runtime paths are passed into its pool. FPM worker
+termination timeout is left unset. OPcache remains disabled until live-file
+revalidation is verified for the shared master.
+
+`deploy/runtime/php/bootstrap.php` validates that pool identity and paths
+match the bot ID. FPM enforces it as an admin prepend for every web request.
+CLI jobs must use a managed wrapper that also supplies this prepend; direct
+CLI invocations bypass it. The bootstrap takes a shared lock and checks for a
+root-owned `draining` marker. A marker blocks executions that reach the
+bootstrap; CLI exits with status 75 and web requests return 503. The lock
+handle stays scoped to bootstrap state instead of being exported as an
+application global. The file lock is a cooperative drain aid, not a security
+boundary against bot code that can unlock its own process lock. The root manager must fence ingress, stop new
+scheduled launches, drain or terminate the bot's workers and jobs, and verify
+they have exited before relying on a database or filesystem handoff.
+
+Before enabling a pool, a manager must create a protected runtime directory
+and lock file, for example root-owned directories with mode `0750` and a
+bot-readable lock file with mode `0640`. The bot account must not be able to
+write the runtime directory or replace the lock/marker. Add the marker before
+waiting for the exclusive lock; remove it only after the bot is resumed.
+
+GitHub Actions validates two pool configs included together in one shared
+master config, plus an alternate selected-version config, using the installed
+PHP-FPM parser. The runner's one installed FPM binary parses both configs;
+this checks generated configuration syntax, not separate PHP runtime builds
+for each supported version. CI also checks invalid IDs, versions and roots,
+then runs actual PHP script files to verify bot isolation, the drain response,
+and that an in-flight execution holds the shared lock. The CI artifact
+`t4panel-runtime-config-<version>.tar.gz` contains this document, renderer,
+and bootstrap.
+
+This is configuration generation only. The root-owned reconciler that creates
+tenant users and runtime directories, atomically installs or removes pool
+files, validates and reloads a shared PHP-FPM master, and coordinates route
+readiness and the scheduler is not implemented. No live zone uses these pool
+files yet. The generated bootstrap is not active on the test bots. Keep the
+current per-bot pilot services in place until that manager and its rollback
+path are complete and rehearsed in isolation.

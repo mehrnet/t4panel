@@ -36,3 +36,8 @@ tar -czf "$output/$router_archive" \
   deploy/t4panel-router.service deploy/t4panel-router-apply.service \
   deploy/t4panel-router-apply.path deploy/t4panel-router.example.json docs/public-router-apply.md
 (cd "$output" && sha256sum "$router_archive" > "$router_archive.sha256")
+
+runtime_archive="t4panel-runtime-config-$version.tar.gz"
+tar -czf "$output/$runtime_archive" \
+  scripts/render-fpm-pool.py deploy/runtime/php/bootstrap.php docs/shared-fpm-pools.md
+(cd "$output" && sha256sum "$runtime_archive" > "$runtime_archive.sha256")
