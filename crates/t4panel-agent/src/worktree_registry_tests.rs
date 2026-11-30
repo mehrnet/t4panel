@@ -25,7 +25,7 @@ fn distinct_bot_roots_cannot_operate_on_each_other() {
     crate::worktree_actions::execute(roots.get("8863203143").unwrap(), action("create")).unwrap();
     assert!(
         crate::worktree_actions::execute(roots.get("8973044179").unwrap(), action("delete_file"))
-                .is_err()
+            .is_err()
     );
     fs::remove_dir_all(parent).unwrap();
 }
