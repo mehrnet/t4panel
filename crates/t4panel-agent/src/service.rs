@@ -230,8 +230,8 @@ async fn save_file(
         }
         let edit = state.edits.as_ref().ok_or(StatusCode::FORBIDDEN)?;
         let value: Value = serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
-        let expected = crate::files::bounded_text(&value, "expected")
-            .ok_or(StatusCode::BAD_REQUEST)?;
+        let expected =
+            crate::files::bounded_text(&value, "expected").ok_or(StatusCode::BAD_REQUEST)?;
         let text = crate::files::bounded_text(&value, "text").ok_or(StatusCode::BAD_REQUEST)?;
         let mut preview =
             crate::files::preview(&state.root, &bot, &path).map_err(|_| StatusCode::NOT_FOUND)?;
