@@ -124,10 +124,40 @@ mod tests {
         let key = [12; 32];
         let first = token("8863203143", "pizza", &key);
         assert!(owner_controls_bot(&first, "8863203143", &key, "pizza", 100));
-        assert!(!owner_controls_bot(&first, "8973044179", &key, "pizza", 100));
-        assert!(!owner_controls_bot(&first, "7654321098", &key, "pizza", 100));
-        assert!(!owner_controls_bot(&first, "8863203143", &key, "pasta", 100));
-        assert!(!owner_controls_bot(&first, "8863203143", &key, "pizza", 3700));
-        assert!(!owner_controls_bot("invalid", "8863203143", &key, "pizza", 100));
+        assert!(!owner_controls_bot(
+            &first,
+            "8973044179",
+            &key,
+            "pizza",
+            100
+        ));
+        assert!(!owner_controls_bot(
+            &first,
+            "7654321098",
+            &key,
+            "pizza",
+            100
+        ));
+        assert!(!owner_controls_bot(
+            &first,
+            "8863203143",
+            &key,
+            "pasta",
+            100
+        ));
+        assert!(!owner_controls_bot(
+            &first,
+            "8863203143",
+            &key,
+            "pizza",
+            3700
+        ));
+        assert!(!owner_controls_bot(
+            "invalid",
+            "8863203143",
+            &key,
+            "pizza",
+            100
+        ));
     }
 }
