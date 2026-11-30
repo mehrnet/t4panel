@@ -69,6 +69,14 @@ identities, and holds a directory descriptor per bot. The older
 settings name that bot, their paths must agree. The reviewed-snapshot mode
 through `T4PANEL_AGENT_FILE_ROOT` remains available separately.
 
+For dynamic provisioning, set `T4PANEL_AGENT_DYNAMIC_WORKTREES=1` and configure
+the parent. The agent retains the parent descriptor and opens a requested bot's
+direct child on demand, so a newly created directory is available without
+restarting the agent or expanding an environment map. A missing child returns
+not found; the agent does not fall back to reviewed-snapshot files in this mode.
+On-demand lookup applies the same decimal-ID, no-symlink and no-mount-crossing
+checks as the explicit registry.
+
 The agent validates signed session and read-grant bot IDs as positive decimal
 IDs of at most 20 digits; the grant must also match the configured zone and
 requested scope. This removes the agent-side two-test-bot token restriction.

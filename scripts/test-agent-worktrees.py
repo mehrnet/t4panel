@@ -102,7 +102,8 @@ def test_server(binary, parent, bots):
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
-    env = dict(os.environ)
+    env = {name: value for name, value in os.environ.items()
+           if not name.startswith("T4PANEL_AGENT_")}
     env.update({
         "T4PANEL_AGENT_LISTEN": f"127.0.0.1:{port}",
         "T4PANEL_AGENT_TOKEN": server_token,
@@ -110,7 +111,7 @@ def test_server(binary, parent, bots):
         "T4PANEL_AGENT_GRANT_KEY": key_hex,
         "T4PANEL_AGENT_FILE_ROOT": str(snapshot),
         "T4PANEL_AGENT_WORKTREE_PARENT": str(parent),
-        "T4PANEL_AGENT_WORKTREES": json.dumps({bot: str(parent / bot) for bot in bots}),
+        "T4PANEL_AGENT_DYNAMIC_WORKTREES": "1",
     })
     logs = tempfile.TemporaryFile()
     server = subprocess.Popen([str(binary), "serve"], env=env,
@@ -125,6 +126,11 @@ def test_server(binary, parent, bots):
         read_grants = {
             bot: token(f"v1:{bot}:{zone}:files:{read_expiry}", key_bytes) for bot in bots
         }
+        status, raw = call(base, "GET", f"/v1/files/{bots[2]}", grants[bots[2]])
+        expect(status, 404, raw)
+        late_tree = parent / bots[2]
+        late_tree.mkdir()
+        (late_tree / "same.txt").write_text("gamma")
         exercise_reads(base, bots, grants, read_grants)
         exercise_edits(base, bots[0], grants[bots[0]])
         exercise_actions(base, bots[0], grants[bots[0]], parent / bots[0])
@@ -171,7 +177,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="t4panel-agent-worktrees-") as temp:
         parent = Path(temp) / "trees"
         parent.mkdir()
-        for bot, contents in zip(bots, ("alpha", "beta", "gamma")):
+        for bot, contents in zip(bots[:2], ("alpha", "beta")):
             tree = parent / bot
             tree.mkdir()
             (tree / "same.txt").write_text(contents)

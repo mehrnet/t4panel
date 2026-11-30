@@ -67,10 +67,8 @@ pub(crate) async fn read(
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
-        let logs = access
-            .worktrees
-            .get(crate::worktree::BOT)
-            .and_then(log_tail);
+        let tree = access.worktrees.open(crate::worktree::BOT).ok().flatten();
+        let logs = tree.as_ref().and_then(log_tail);
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());

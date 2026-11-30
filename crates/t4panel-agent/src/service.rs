@@ -1,3 +1,4 @@
+use crate::files::MAX_BYTES;
 use axum::{
     Json, Router,
     body::Bytes,
@@ -120,7 +121,7 @@ pub(crate) struct FileAccess {
     pub(crate) key: [u8; 32],
     root: std::fs::File,
     edits: Option<crate::file_edits::Edits>,
-    pub(crate) worktrees: std::collections::HashMap<String, std::fs::File>,
+    pub(crate) worktrees: crate::worktree_registry::Registry,
 }
 fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Result<Router> {
     let worktrees = crate::worktree_registry::from_env()?;
@@ -169,8 +170,11 @@ async fn file_read(
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
-        if let Some(tree) = state.worktrees.get(&bot) {
-            return crate::worktree::read(tree, path.as_deref());
+        if let Some(tree) = state.worktrees.open(&bot)? {
+            return crate::worktree::read(&tree, path.as_deref());
+        }
+        if state.worktrees.configured() {
+            return Err(std::io::ErrorKind::NotFound.into());
         }
         match path {
             Some(path) => {
@@ -206,12 +210,17 @@ async fn save_file(
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
-        if let Some(tree) = state.worktrees.get(&bot) {
+        if state.worktrees.configured() {
+            let tree = state
+                .worktrees
+                .open(&bot)
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+                .ok_or(StatusCode::NOT_FOUND)?;
             let value: Value =
                 serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
             let expected = value["expected"].as_str().ok_or(StatusCode::BAD_REQUEST)?;
             let text = value["text"].as_str().ok_or(StatusCode::BAD_REQUEST)?;
-            return match crate::worktree_save::save(tree, &path, expected, text) {
+            return match crate::worktree_save::save(&tree, &path, expected, text) {
                 Ok(true) => Ok(Json(serde_json::json!({"ok": true}))),
                 Ok(false) => Err(StatusCode::CONFLICT),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -236,8 +245,5 @@ async fn save_file(
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
 }
 fn edit_text<'a>(value: &'a Value, key: &str) -> Result<&'a str, StatusCode> {
-    value[key]
-        .as_str()
-        .filter(|s| s.len() <= crate::files::MAX_BYTES)
-        .ok_or(StatusCode::BAD_REQUEST)
+    value[key].as_str().filter(|s| s.len() <= MAX_BYTES).ok_or(StatusCode::BAD_REQUEST)
 }

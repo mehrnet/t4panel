@@ -10,16 +10,55 @@ use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
 
 const MAX_WORKTREES: usize = 512;
 
-pub(crate) fn from_env() -> io::Result<HashMap<String, File>> {
+pub(crate) struct Registry {
+    roots: HashMap<String, File>,
+    dynamic_parent: Option<File>,
+}
+
+impl Registry {
+    pub(crate) fn open(&self, bot: &str) -> io::Result<Option<File>> {
+        if let Some(root) = self.roots.get(bot) {
+            return root.try_clone().map(Some);
+        }
+        let Some(parent) = &self.dynamic_parent else {
+            return Ok(None);
+        };
+        if !valid_bot_id(bot) {
+            return Ok(None);
+        }
+        match open_bot(parent, bot, &mut HashSet::new()) {
+            Ok(root) => Ok(Some(root)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(crate) fn configured(&self) -> bool {
+        !self.roots.is_empty() || self.dynamic_parent.is_some()
+    }
+}
+
+pub(crate) fn from_env() -> io::Result<Registry> {
     let raw = std::env::var("T4PANEL_AGENT_WORKTREES").ok();
     let pilot = std::env::var_os("T4PANEL_AGENT_PILOT_WORKTREE");
     let parent =
         std::env::var_os("T4PANEL_AGENT_WORKTREE_PARENT").unwrap_or_else(|| "/t4panel".into());
-    load_roots(
+    let dynamic = match std::env::var("T4PANEL_AGENT_DYNAMIC_WORKTREES") {
+        Ok(value) if value == "1" => true,
+        Ok(_) => return Err(io::ErrorKind::InvalidInput.into()),
+        Err(std::env::VarError::NotPresent) => false,
+        Err(std::env::VarError::NotUnicode(_)) => return Err(io::ErrorKind::InvalidInput.into()),
+    };
+    let roots = load_roots(
         raw.as_deref(),
         pilot.as_deref().map(Path::new),
         Path::new(&parent),
-    )
+    )?;
+    let dynamic_parent = dynamic.then(|| open_parent(Path::new(&parent))).transpose()?;
+    Ok(Registry {
+        roots,
+        dynamic_parent,
+    })
 }
 
 fn load_roots(
@@ -101,7 +140,7 @@ fn open_bot(parent: &File, bot: &str, identities: &mut HashSet<(u64, u64)>) -> i
         bot,
         OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
         Mode::empty(),
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS,
+        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
     )?;
     let root = File::from(fd);
     let metadata = root.metadata()?;
@@ -116,89 +155,5 @@ fn valid_bot_id(bot: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn distinct_bot_roots_cannot_operate_on_each_other() {
-        let parent = std::env::temp_dir().join(format!("t4-registry-{}", std::process::id()));
-        let first = parent.join("8863203143");
-        let second = parent.join("8973044179");
-        fs::create_dir_all(&first).unwrap();
-        fs::create_dir_all(&second).unwrap();
-        let raw = serde_json::json!({
-            "8863203143": first.to_string_lossy(),
-            "8973044179": second.to_string_lossy()
-        })
-        .to_string();
-        let roots = load_roots(Some(&raw), None, &parent).unwrap();
-        crate::worktree_actions::execute(roots.get("8863203143").unwrap(), action("create"))
-            .unwrap();
-        assert!(
-            crate::worktree_actions::execute(
-                roots.get("8973044179").unwrap(),
-                action("delete_file")
-            )
-            .is_err()
-        );
-        fs::remove_dir_all(parent).unwrap();
-    }
-
-    fn action(name: &str) -> crate::worktree_actions::Action {
-        crate::worktree_actions::Action {
-            action: name.into(),
-            path: "private.txt".into(),
-            destination: None,
-            data: None,
-        }
-    }
-
-    #[test]
-    fn rejects_shared_nested_symlink_and_invalid_roots() {
-        let parent =
-            std::env::temp_dir().join(format!("t4-registry-invalid-{}", std::process::id()));
-        assert!(open_parent(Path::new("/")).is_err());
-        fs::create_dir_all(parent.join("8863203143")).unwrap();
-        fs::create_dir_all(parent.join("8973044179")).unwrap();
-        let first = parent.join("8863203143");
-        let second = parent.join("8973044179");
-        let shared = serde_json::json!({
-            "8863203143": first.to_string_lossy(),
-            "8973044179": first.to_string_lossy()
-        })
-        .to_string();
-        assert!(load_roots(Some(&shared), None, &parent).is_err());
-        let nested = serde_json::json!({
-            "8863203143": first.to_string_lossy(),
-            "8973044179": first.join("child").to_string_lossy()
-        })
-        .to_string();
-        assert!(load_roots(Some(&nested), None, &parent).is_err());
-        let invalid = serde_json::json!({"bad-id": second.to_string_lossy()}).to_string();
-        assert!(load_roots(Some(&invalid), None, &parent).is_err());
-        let outside = parent.with_extension("outside");
-        fs::create_dir_all(&outside).unwrap();
-        fs::remove_dir(&second).unwrap();
-        std::os::unix::fs::symlink(&outside, &second).unwrap();
-        let linked = serde_json::json!({"8973044179": second.to_string_lossy()}).to_string();
-        assert!(load_roots(Some(&linked), None, &parent).is_err());
-        fs::remove_file(second).unwrap();
-        fs::remove_dir_all(outside).unwrap();
-        fs::remove_dir_all(parent).unwrap();
-    }
-
-    #[test]
-    fn legacy_pilot_path_maps_to_the_original_bot() {
-        assert!(
-            load_roots(None, None, Path::new("/missing-parent"))
-                .unwrap()
-                .is_empty()
-        );
-        let parent = std::env::temp_dir().join(format!("t4-registry-pilot-{}", std::process::id()));
-        let path = parent.join(crate::worktree::BOT);
-        fs::create_dir_all(&path).unwrap();
-        let roots = load_roots(None, Some(&path), &parent).unwrap();
-        assert!(roots.contains_key(crate::worktree::BOT));
-        fs::remove_dir_all(parent).unwrap();
-    }
-}
+#[path = "worktree_registry_tests.rs"]
+mod tests;

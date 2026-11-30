@@ -175,15 +175,18 @@ pub(crate) async fn handle(
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .as_secs();
-    if !state.worktrees.contains_key(&bot)
-        || !crate::browser_grant::session_bot(token, &state.key, &state.zone, now, "zone")
-            .is_some_and(|(subject, _)| subject == bot)
-    {
+    let owns_bot = crate::browser_grant::session_bot(token, &state.key, &state.zone, now, "zone")
+        .is_some_and(|(subject, _)| subject == bot);
+    if !owns_bot {
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
-        let root = state.worktrees.get(&bot).ok_or(StatusCode::FORBIDDEN)?;
-        execute(root, action).map_err(|error| match error.kind() {
+        let root = state
+            .worktrees
+            .open(&bot)
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+            .ok_or(StatusCode::NOT_FOUND)?;
+        execute(&root, action).map_err(|error| match error.kind() {
             io::ErrorKind::AlreadyExists | io::ErrorKind::DirectoryNotEmpty => StatusCode::CONFLICT,
             io::ErrorKind::InvalidInput => StatusCode::BAD_REQUEST,
             io::ErrorKind::NotFound => StatusCode::NOT_FOUND,
