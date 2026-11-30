@@ -19,7 +19,6 @@ ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
 ReadOnlyPaths=/etc/t4panel-router /t4panel
-InaccessiblePaths=/var/lib/botsaz-zone /var/lib/t4panel-agent
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 IPAddressDeny=any
 IPAddressAllow=localhost
