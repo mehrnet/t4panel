@@ -190,9 +190,12 @@ def install_fixture(port, agent, agent_group):
 def verify_apply(port):
     run(["systemctl", "start", "t4panel-router.service"])
     run(["systemctl", "start", "t4panel-router-apply.service"])
-    wait_response(port, "/hello.txt", 200)
-    assert request(port, "/hello.txt")[1] == b"router systemd fixture"
-    assert request(port, "/private")[0] == 200
+    response = wait_response(port, "/hello.txt", 200)
+    if response[1] != b"router systemd fixture":
+        raise AssertionError(f"unexpected public fixture response: {response!r}")
+    response = request(port, "/private")
+    if response[0] != 200:
+        raise AssertionError(f"unblocked path did not serve before policy edit: {response!r}")
 
     policy_root = AGENT_STATE / "router-policies"
     agent = pwd.getpwnam("t4panel-agent")
