@@ -77,8 +77,8 @@ def verify_runtime(config, bot):
         runtime_directory = Path(config["runRoot"]) / f"t4panel-{bot}"
         runtime_fd = os.open(runtime_directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         directory_info = os.fstat(runtime_fd)
-        if directory_info.st_mode & 0o002:
-            raise ValueError("bot runtime directory is world-writable")
+        if directory_info.st_mode & 0o022:
+            raise ValueError("bot runtime directory is writable by group or other")
         socket_info = os.stat("web.sock", dir_fd=runtime_fd, follow_symlinks=False)
         if not stat.S_ISSOCK(socket_info.st_mode) or socket_info.st_uid != directory_info.st_uid:
             raise ValueError("bot PHP-FPM socket is missing or has unexpected ownership")
@@ -118,7 +118,7 @@ def set_readiness(action, bot, config, apply=run_apply):
             or os.geteuid() != 0):
         raise ValueError("expected enable or disable and a numeric bot ID")
     inventory = load_inventory()
-    lock_path = Path(config["lockPath"] + ".readiness")
+    lock_path = Path(config["appliedPath"]).with_name("readiness.lock")
     lock_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock_directory_fd = inventory.secure_directory(lock_path.parent)
     os.close(lock_directory_fd)

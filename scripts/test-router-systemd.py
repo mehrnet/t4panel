@@ -276,7 +276,13 @@ def verify_apply(port, caddy_port, caddy_directory):
         raise AssertionError(f"unexpected public fixture response: {response!r}")
     response = direct("/private")
     if response[0] != 200:
-        raise AssertionError(f"unblocked path did not serve before policy edit: {response!r}")
+        active = (ROUTER_ETC / "nginx.conf").read_text()
+        applied = (ROUTER_STATE / "applied.json").read_text()
+        raise AssertionError(
+            f"unblocked path did not serve before policy edit: {response!r}; "
+            f"marker={marker.exists()}; routeConfigured={f'server_name {BOT}.{DOMAIN};' in active}; "
+            f"applied={applied}; nginxConfig={active}"
+        )
 
     caddy = start_caddy(caddy_port, port, caddy_directory)
     try:
