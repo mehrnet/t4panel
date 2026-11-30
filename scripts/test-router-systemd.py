@@ -29,10 +29,12 @@ WORKTREES = Path("/t4panel")
 LIBEXEC = Path("/usr/local/libexec/t4panel")
 UNITS = ("t4panel-agent.service", "t4panel-router.service",
          "t4panel-router-apply.service", "t4panel-router-apply.path",
-         "t4panel-lifecycle.socket", "t4panel-lifecycle@.service")
+         "t4panel-lifecycle.socket", "t4panel-lifecycle@.service",
+         "t4panel-ci-caddy.service")
 created_users, created_groups = [], []
 installed_units = []
 created_runtime_paths = []
+created_config_paths = []
 
 
 def run(args, **kwargs):
@@ -143,6 +145,8 @@ def preflight():
                 Path("/run/t4panel-runtime/8863203143"),
                 Path("/run/t4panel-runtime/8973044179")]
     occupied.append(Path(f"/run/t4panel-{BOT}"))
+    occupied.extend((Path(f"/etc/t4panel-ci-caddy-{os.getpid()}"),
+                     Path(f"/var/lib/t4panel-ci-caddy-{os.getpid()}")))
     occupied.extend(Path("/etc/systemd/system") / unit for unit in UNITS)
     existing = [str(path) for path in occupied if path.exists() or path.is_symlink()]
     if existing:
@@ -261,7 +265,7 @@ def prepare_lifecycle_runtime():
     created_runtime_paths.append(scheduler_lock)
 
 
-def start_caddy(port, upstream_port, directory):
+def start_caddy(port, upstream_port):
     source = (ROOT / "deploy/pizza-pilot/Caddyfile").read_text()
     site = "https://135818.xyz:8443, https://*.135818.xyz:8443"
     if site not in source or "reverse_proxy 127.0.0.1:18443" not in source:
@@ -274,39 +278,36 @@ def start_caddy(port, upstream_port, directory):
         "\treverse_proxy 127.0.0.1:18443",
         f"\tbind 127.0.0.1\n\treverse_proxy 127.0.0.1:{upstream_port}",
     )
-    config = directory / "Caddyfile"
+    config_directory = Path(f"/etc/t4panel-ci-caddy-{os.getpid()}")
+    config_directory.mkdir(mode=0o755)
+    created_config_paths.append(config_directory)
+    config = config_directory / "Caddyfile"
     config.write_text(source)
-    env = os.environ.copy()
-    env.update({
-        "HOME": str(directory / "home"),
-        "XDG_CONFIG_HOME": str(directory / "config"),
-        "XDG_DATA_HOME": str(directory / "data"),
-    })
-    for name in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"):
-        Path(env[name]).mkdir(parents=True, exist_ok=True)
-    checked = subprocess.run(
-        ["/usr/bin/caddy", "validate", "--config", str(config), "--adapter", "caddyfile"],
-        capture_output=True, text=True, env=env,
-    )
-    if checked.returncode:
-        raise AssertionError(f"Caddy config validation failed: {checked.stdout}{checked.stderr}")
-    return subprocess.Popen(
-        ["/usr/bin/caddy", "run", "--config", str(config), "--adapter", "caddyfile"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, start_new_session=True,
-    )
+    unit_source = (ROOT / "deploy/pizza-pilot/t4panel-pizza-pilot-caddy.service").read_text()
+    unit_source = unit_source.replace("/etc/t4panel-pizza-pilot/Caddyfile", str(config))
+    unit_source = unit_source.replace("t4panel-pizza-pilot-router.service", "t4panel-router.service")
+    state_directory = f"t4panel-ci-caddy-{os.getpid()}"
+    unit_source = unit_source.replace("Environment=HOME=/var/lib/caddy",
+                                     f"Environment=HOME=/var/lib/{state_directory}")
+    unit_source = unit_source.replace("ReadWritePaths=/var/lib/caddy",
+                                     f"ReadWritePaths=/var/lib/{state_directory}\n"
+                                     f"StateDirectory={state_directory}\nStateDirectoryMode=0750")
+    created_runtime_paths.append(Path("/var/lib") / state_directory)
+    unit_path = Path("/etc/systemd/system/t4panel-ci-caddy.service")
+    unit_path.write_text(unit_source)
+    unit_path.chmod(0o644)
+    installed_units.append(unit_path)
+    run(["systemctl", "daemon-reload"])
+    run(["systemctl", "start", "t4panel-ci-caddy.service"])
+    return "t4panel-ci-caddy.service"
 
 
-def stop_caddy(process):
-    if process.poll() is None:
-        process.terminate()
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+def stop_caddy(unit):
+    subprocess.run(["systemctl", "stop", unit], check=False,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def verify_apply(port, caddy_port, caddy_directory):
+def verify_apply(port, caddy_port):
     run(["systemctl", "start", "t4panel-router.service"])
     run(["systemctl", "start", "t4panel-router-apply.service"])
     direct = lambda path: request(port, path)
@@ -331,7 +332,7 @@ def verify_apply(port, caddy_port, caddy_directory):
     if response[1] != b"router systemd fixture":
         raise AssertionError(f"unexpected public fixture response: {response!r}")
 
-    caddy = start_caddy(caddy_port, port, caddy_directory)
+    caddy = start_caddy(caddy_port, port)
     try:
         via_caddy = lambda path: request_caddy(caddy_port, path)
         response = wait_response(via_caddy, "/hello.txt", 200)
@@ -437,6 +438,8 @@ def cleanup():
             shutil.rmtree(path, ignore_errors=True)
         else:
             path.unlink(missing_ok=True)
+    for path in reversed(created_config_paths):
+        shutil.rmtree(path, ignore_errors=True)
     for name in reversed(created_users):
         subprocess.run(["userdel", name], check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -452,8 +455,7 @@ def main():
         caddy_port = free_port()
         agent, agent_group = ensure_identity("t4panel-agent")
         install_fixture(port, agent, agent_group)
-        with tempfile.TemporaryDirectory(prefix="t4panel-router-caddy-") as raw:
-            verify_apply(port, caddy_port, Path(raw))
+        verify_apply(port, caddy_port)
     except Exception:
         for unit in UNITS:
             subprocess.run(["journalctl", "-u", unit, "--no-pager", "-n", "50"],
