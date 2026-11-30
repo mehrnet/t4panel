@@ -23,6 +23,17 @@ been deployed. This closes the symlink path for this fixed pilot
 configuration when deployed; it does not implement generated multi-bot
 routing or prove that future router renderers retain the restriction.
 
+The repository now includes a constrained renderer for bot-specific Nginx
+virtual hosts. It derives each hostname, worktree and FPM socket from a
+validated numeric bot ID, accepts only literal blocked paths, keeps mandatory
+private-path denials, rejects dangerous encoded path separators, and emits a
+default 421 host. Its socket convention is `/run/t4panel-<botId>/web.sock`.
+The renderer writes only to standard output; it does not overwrite the active
+router configuration or reload Nginx. A disposable integration test exercises two bots, readiness
+gating, custom blocks, symlinks and malformed inventories in Nginx. This is a
+candidate until its GitHub Actions run passes. Rule persistence, atomic apply
+and reload with rollback, and Pizza deployment are still outstanding.
+
 Caddy's documented `file_server` site root does not sandbox symlink targets,
 so do not restore direct Caddy file serving for tenant trees. A blocked-path
 list alone cannot prevent this. See the [Caddy file server

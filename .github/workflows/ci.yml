@@ -35,6 +35,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx
       - name: Test symlink-safe public router ingress
         run: sudo python3 scripts/test-public-router.py
+      - name: Test generated multi-bot router isolation
+        run: sudo python3 scripts/test-multi-bot-router.py
       - name: Test bot worktree ACL handoff
         run: sudo bash scripts/test-worktree-acl.sh
       - name: Test database operations against disposable MariaDB

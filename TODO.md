@@ -42,9 +42,11 @@ check. Verify actual services, versions, grants and ownership before acting.
   `t4panel-agent` identity in CI run
   [46334030193](https://github.com/mehrnet/t4panel/actions/runs/46334030193),
   including a bot directory added after agent startup. The ACL helper now
-  targets a dedicated Nginx router user; its new fixture is pending CI. No
-  isolated host is currently approved for the systemd rehearsal, and this
-  configuration is not active on Pizza.
+  targets a dedicated Nginx router user; the exact agent/ACL fixture passed
+  CI run [46335653829](https://github.com/mehrnet/t4panel/actions/runs/46335653829).
+  Trusted-parent rejection was added in commit `886ff77`; its CI result still
+  needs recording. No isolated host is currently approved for the systemd
+  rehearsal, and this configuration is not active on Pizza.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.
 - [x] Rehearse the exact static CI candidate against the installed Pizza
@@ -94,13 +96,18 @@ revocation and stale placement fail safely without affecting other bots.
   mandatory secret and Git metadata blocks, validate generated config, reload
   the shared router safely, and recover the previous valid configuration on
   failure. Test encoded paths, PHP fallback and concurrent edits.
+- [ ] Connect the generated multi-bot Nginx candidate to persistent rule
+  storage and a narrowly scoped, atomic apply/reload helper. The renderer and
+  disposable host/readiness/symlink fixtures are in the repository; CI must
+  pass before treating the generated config as verified. It is not deployed.
 - [ ] Prevent symlink escape from a bot's public root. The Caddy `file_server`
   model does not sandbox symlink targets. The repository's fixed Pizza pilot
   candidate proxies through Nginx with `disable_symlinks on`; GitHub Actions
   checks the exact Nginx config against host and sibling symlinks. This
-  candidate has not been deployed. Still implement the same boundary in
-  generated multi-bot routing and test tenant PHP, imported Git trees, static
-  files, sibling-bot paths and host files before opening those routes. See
+  candidate has not been deployed. The generated multi-bot candidate now uses
+  the same boundary in source and has a disposable CI integration test. It
+  still needs successful CI, safe apply/reload, and tests for tenant PHP and
+  imported Git trees before public routes are opened. See
   [router versioning](docs/router-versioning-next.md).
 - [ ] Finish general bot-scoped working-tree provisioning and ownership. Verify
   PHP, cron, the file manager and the public route all use the same live tree,

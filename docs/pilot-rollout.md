@@ -1,4 +1,24 @@
-# Read-only pilot rollout
+# Pilot rollout and recorded rehearsals
+
+## Latest read-only Pizza state
+
+The latest read-only inspection was on 2026-11-30. It made no changes. On
+Pizza, `t4panel-8863203143-php.service`,
+`t4panel-8863203143-webhook.service`, and
+`t4panel-8863203143-cron.timer` were active; the cron service was inactive
+between timer runs. `t8panel-agent.service` was active. The newer
+`t4panel-agent.service` was inactive, and the dedicated
+`t4panel-router` account did not exist. The `t4panel-pizza-pilot-caddy` unit
+was enabled but inactive. There was no listener on ports 8443 or 18443;
+only the shared Caddy listener on port 443 was open. The `/t4panel` tree and
+the test bot tree remained present with the recorded `t4pilot886320`,
+`t8panel-agent`, and Caddy ACLs. The candidate router identity and current
+ACL helper have not been installed there.
+
+The test bot remained attached to its existing Botsaz webhook and cron
+ownership. The repository's newer router, agent and ACL changes are not live.
+This state must be rechecked before any rollout; it is a dated observation,
+not a current health guarantee. No customer bot was inspected or changed.
 
 The public pilot now uses the [direct browser access flow](browser-access.md).
 The loopback owner API and Caddy ingress described below remain available
@@ -129,7 +149,11 @@ controller. A live cutover needs a durable per-bot route handoff to its
 dedicated runtime that survives Botsaz config regeneration, plus scoped
 Telegram egress and a rollback check. The live bot remains with Botsaz.
 
-### Dedicated ingress on Pizza
+### Historical dedicated-ingress rehearsals
+
+The following ingress observations describe earlier rehearsals. They are
+superseded by the latest read-only state above and must not be used as an
+installation recipe without rechecking the host.
 
 The pilot Nginx unit in `deploy/pizza-pilot/` listens on
 `127.0.0.1:8443` and accepts only `8863203143.135818.xyz`. It uses a
@@ -158,9 +182,9 @@ its live worker is wired. Its FastCGI socket and bot-scoped connection to
 Pizza's local Telegram Bot API are cutover prerequisites. The live
 Botsaz webhook and cron stay attached until those checks pass.
 
-### Public t4panel port on Pizza
+### Historical public t4panel port experiments
 
-The dedicated `t4panel-pizza-pilot-caddy.service` now terminates HTTPS on
+An earlier configuration of `t4panel-pizza-pilot-caddy.service` terminated HTTPS on
 `8443` for `135818.xyz` and its wildcard. It forwards to t4panel Nginx
 over HTTP on `127.0.0.1:18443`. The Nginx backend registers the pilot
 bot hostname and returns 421 for unassigned hosts. Future bots need
@@ -172,14 +196,14 @@ separate service avoids restarting it and uses the same origin CA.
 The pilot still needs its persistent PHP worker before it can handle
 bot traffic on the new port.
 
-The persistent `t4panel-8863203143-php.service` is enabled on Pizza. It
+At the time of that earlier observation, `t4panel-8863203143-php.service` was enabled on Pizza. It
 serves the staged tree through its private FastCGI socket and uses the
 live bot database over the MariaDB Unix socket. A socket-only probe
 verified the expected schema, denied source writes and peer reads, and
 wrote and removed a private temporary file. The staged configuration
 uses `localhost` to select the database Unix socket.
 
-The t4panel router gates public application requests with the
+That router configuration gated public application requests with the
 root-controlled `8863203143-public-ready` marker in
 `/etc/t4panel-pizza-pilot`. The marker is absent during staging.
 Health and denied paths remain testable. The local Bot API connector
@@ -194,9 +218,9 @@ Caddy's socket access on startup. The old t4panel Nginx service is
 disabled. The shared Caddy service on port 443 was untouched.
 
 This was a historical live configuration. The current repository candidate
-restores Nginx behind Caddy to enforce `disable_symlinks on`; that candidate
-has not been deployed. Read the live unit and config before applying either
-layout.
+uses Nginx behind Caddy to enforce `disable_symlinks on`; that candidate has
+not been deployed. The latest read-only check found neither pilot listener
+running. Read the live unit and config before applying either layout.
 
 Rollback files are in `/root/t4panel-caddy-direct.7z2Sjs/previous` on
 Pizza. Restore the Caddy and FPM config, both service files and the tree
