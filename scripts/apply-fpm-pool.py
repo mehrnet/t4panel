@@ -2,6 +2,7 @@
 """Stage and validate one bot pool in a shared PHP-FPM version config."""
 import argparse
 import fcntl
+import grp
 import importlib.util
 import json
 import os
@@ -13,6 +14,7 @@ import tempfile
 
 
 CONFIG_ROOT = Path("/etc/t4panel/php-fpm")
+LOG_ROOT = Path("/var/log/t4panel")
 RENDERER = Path(__file__).with_name("render-fpm-pool.py")
 SPEC = importlib.util.spec_from_file_location("t4panel_pool_renderer", RENDERER)
 POOL = importlib.util.module_from_spec(SPEC)
@@ -55,15 +57,42 @@ def atomic_write(path, content, mode=0o644):
             os.unlink(temporary)
 
 
+def prepare_log_file(path, group_id, mode):
+    descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT |
+                         os.O_NOFOLLOW | os.O_NONBLOCK, mode)
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or info.st_gid not in (0, group_id) or info.st_mode & 0o007):
+            raise ValueError("PHP-FPM log files must be protected root-owned regular files")
+        os.fchown(descriptor, 0, group_id)
+        os.fchmod(descriptor, mode)
+    finally:
+        os.close(descriptor)
+
+
+def prepare_bot_logs(logs, bot):
+    group_id = grp.getgrnam("t4b" + bot).gr_gid
+    directory = logs / bot
+    directory.mkdir(mode=0o750, exist_ok=True)
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        raise ValueError("bot PHP-FPM log directory must be protected and root-owned")
+    os.chown(directory, 0, group_id)
+    os.chmod(directory, 0o750)
+    for name in ("access.log", "php-error.log"):
+        prepare_log_file(directory / name, group_id, 0o660)
+
+
 def php_fpm_binary(version):
     if version == "8.2":
         return Path("/usr/sbin/php-fpm8.2")
     return Path(f"/opt/t4panel/php/{version}/usr/sbin/php-fpm{version}")
 
 
-def master_config(version, pools):
+def master_config(version, pools, logs):
     return ("[global]\ndaemonize = no\n"
-            f"error_log = /var/log/t4panel/php-fpm-{version}.log\n"
+            f"error_log = {logs}/php-fpm-{version}.log\n"
             f"include = {pools}/*.conf\n").encode()
 
 
@@ -74,10 +103,15 @@ def validate(binary, config):
         raise RuntimeError((result.stderr or result.stdout or "FPM config rejected").strip())
 
 
-def apply(bot, version, config_root=CONFIG_ROOT, binary=None):
+def apply(bot, version, config_root=CONFIG_ROOT, binary=None, log_root=LOG_ROOT,
+          worktree_root="/t4panel", run_root="/run",
+          runtime_root="/run/t4panel-runtime",
+          bootstrap="/opt/t4panel/runtime/php/bootstrap.php"):
     POOL.render(bot, version)
     root = Path(config_root)
+    logs = Path(log_root)
     secure_directory(root)
+    secure_directory(logs)
     lock_path = root / ".apply.lock"
     descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(descriptor, "r+b") as lock:
@@ -95,12 +129,15 @@ def apply(bot, version, config_root=CONFIG_ROOT, binary=None):
         pool_path, master_path = pools / f"{bot}.conf", version_root / "fpm.conf"
         previous_pool, previous_master = read_protected(pool_path), read_protected(master_path)
         previous_mode = stat.S_IMODE(pool_path.lstat().st_mode) if previous_pool is not None else 0o644
-        desired_master = master_config(version, pools)
+        prepare_log_file(logs / f"php-fpm-{version}.log", 0, 0o640)
+        prepare_bot_logs(logs, bot)
+        desired_master = master_config(version, pools, logs)
         if previous_master not in (None, desired_master):
             raise ValueError("existing PHP-FPM master config differs from the managed template")
         if previous_master is None:
             atomic_write(master_path, desired_master)
-        desired_pool = POOL.render(bot, version).encode()
+        desired_pool = POOL.render(bot, version, str(worktree_root), str(run_root),
+                                   str(logs), str(runtime_root), str(bootstrap)).encode()
         if previous_pool == desired_pool:
             validate(binary or php_fpm_binary(version), master_path)
             return {"botId": bot, "phpVersion": version, "changed": False, "active": False}

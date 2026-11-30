@@ -97,21 +97,26 @@ def validate_pools(binary, root):
     alternate_version.mkdir()
     render_bot_pool(BOT_IDS[1], "8.5", roots, alternate_version)
     parse_master(binary, root / "fpm-8.5.conf", alternate_version)
-    validate_root_apply(binary, root)
+    validate_root_apply(binary, root, roots)
 
 
-def validate_root_apply(binary, root):
+def validate_root_apply(binary, root, roots):
     config_root = root / "managed-pools"
-    first = APPLY.apply(BOT_IDS[0], "8.2", config_root, binary)
+    logs = root / "managed-logs"
+    worktrees, runs, _, runtime_root, bootstrap = roots
+    stage = lambda bot, version: APPLY.apply(
+        bot, version, config_root, binary, logs, worktrees, runs,
+        runtime_root, bootstrap)
+    first = stage(BOT_IDS[0], "8.2")
     assert first == {"botId": BOT_IDS[0], "phpVersion": "8.2",
                      "changed": True, "active": False}
     pool = config_root / "8.2" / "pools" / (BOT_IDS[0] + ".conf")
     original = pool.read_bytes()
-    assert APPLY.apply(BOT_IDS[0], "8.2", config_root, binary)["changed"] is False
+    assert stage(BOT_IDS[0], "8.2")["changed"] is False
     bad_pool = config_root / "8.2" / "pools" / "invalid.conf"
     bad_pool.write_text("[invalid]\nunknown_directive = yes\n")
     try:
-        APPLY.apply(BOT_IDS[1], "8.2", config_root, binary)
+        stage(BOT_IDS[1], "8.2")
     except RuntimeError:
         pass
     else:
@@ -121,7 +126,7 @@ def validate_root_apply(binary, root):
     pool.chmod(0o640)
     modified = pool.read_bytes()
     try:
-        APPLY.apply(BOT_IDS[0], "8.2", config_root, binary)
+        stage(BOT_IDS[0], "8.2")
     except RuntimeError:
         pass
     else:
@@ -129,15 +134,17 @@ def validate_root_apply(binary, root):
     assert pool.read_bytes() == modified
     assert stat.S_IMODE(pool.stat().st_mode) == 0o640
     bad_pool.unlink()
-    second = APPLY.apply(BOT_IDS[1], "8.2", config_root, binary)
+    second = stage(BOT_IDS[1], "8.2")
     assert second["changed"] and second["active"] is False
     try:
-        APPLY.apply(BOT_IDS[1], "8.5", config_root, binary)
+        stage(BOT_IDS[1], "8.5")
     except ValueError:
         pass
     else:
         raise AssertionError("duplicate bot pools across PHP masters were accepted")
-    alternate = APPLY.apply(BOT_IDS[1], "8.5", root / "alternate-managed-pools", binary)
+    alternate = APPLY.apply(
+        BOT_IDS[1], "8.5", root / "alternate-managed-pools", binary,
+        root / "alternate-managed-logs", worktrees, runs, runtime_root, bootstrap)
     assert alternate["phpVersion"] == "8.5" and alternate["active"] is False
 
 
