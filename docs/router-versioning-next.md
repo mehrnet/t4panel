@@ -3,7 +3,8 @@
 The zone agent offers an authenticated `POST /v1/router/{bot}/preview` endpoint
 for bots authorized by a zone-scoped session. It validates literal, absolute
 blocked paths and returns Caddy matchers. It never persists or applies rules.
-CI exercises it across static and dynamically discovered fixture bots, including
+CI run [46331049194](https://github.com/mehrnet/t4panel/actions/runs/46331049194)
+exercises it across static and dynamically discovered fixture bots, including
 cross-bot denial. Public routing still uses the operator-owned Caddy
 configuration. Before allowing application, normalize
 request paths consistently with Caddy, retain mandatory secret and Git denials,

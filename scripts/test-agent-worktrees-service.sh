@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $(id -u) -eq 0 && $# -eq 1 ]]
+created=()
+cleanup() {
+  for user in "${created[@]}"; do userdel "$user" 2>/dev/null || true; done
+}
+trap cleanup EXIT
+for user in t4panel-agent caddy t4panel-ci-a t4panel-ci-b t4panel-ci-c; do
+  if ! getent passwd "$user" >/dev/null; then
+    useradd --system --no-create-home "$user"
+    created+=("$user")
+  fi
+done
+T4PANEL_TEST_AGENT_USER=t4panel-agent \
+T4PANEL_TEST_RUNTIME_USERS=t4panel-ci-a,t4panel-ci-b,t4panel-ci-c \
+  python3 scripts/test-agent-worktrees.py "$1"

@@ -104,7 +104,12 @@ def exercise_router_preview(base, bots, grants):
     expect(status, 401, raw)
 
 
-def test_server(binary, parent, bots):
+def provision_worktree(parent, bot, runtime):
+    helper = Path(__file__).with_name("provision-worktree-acl.sh")
+    subprocess.run(["bash", str(helper), bot, runtime, str(parent)], check=True)
+
+
+def test_server(binary, parent, bots, runtime_users, agent_user):
     key_bytes = bytes(range(32))
     key_hex = key_bytes.hex()
     server_token = "ab" * 32
@@ -126,7 +131,10 @@ def test_server(binary, parent, bots):
         "T4PANEL_AGENT_DYNAMIC_WORKTREES": "1",
     })
     logs = tempfile.TemporaryFile()
-    server = subprocess.Popen([str(binary), "serve"], env=env,
+    command = [str(binary), "serve"]
+    if agent_user:
+        command = ["runuser", "-u", agent_user, "--", *command]
+    server = subprocess.Popen(command, env=env,
                               stdout=logs, stderr=subprocess.STDOUT)
     base = f"http://127.0.0.1:{port}"
     try:
@@ -140,9 +148,15 @@ def test_server(binary, parent, bots):
         }
         status, raw = call(base, "GET", f"/v1/files/{bots[2]}", grants[bots[2]])
         expect(status, 404, raw)
+        denied_bot = "7654321100"
+        denied_grant = token(f"zone:{denied_bot}:{zone}:{expiry}:{expiry}", key_bytes)
+        status, raw = call(base, "GET", f"/v1/files/{denied_bot}", denied_grant)
+        expect(status, 404, raw)
         late_tree = parent / bots[2]
         late_tree.mkdir()
         (late_tree / "same.txt").write_text("gamma")
+        if agent_user:
+            provision_worktree(parent, bots[2], runtime_users[2])
         exercise_reads(base, bots, grants, read_grants)
         exercise_edits(base, bots[0], grants[bots[0]])
         exercise_actions(base, bots[0], grants[bots[0]], parent / bots[0])
@@ -187,14 +201,31 @@ def stop_server(server, logs):
 def main():
     binary = Path(sys.argv[1]).resolve()
     bots = ("8863203143", "8973044179", "7654321098")
+    agent_user = os.environ.get("T4PANEL_TEST_AGENT_USER")
+    runtime_users = tuple(os.environ.get("T4PANEL_TEST_RUNTIME_USERS", "").split(","))
+    if agent_user and (os.geteuid() != 0 or len(runtime_users) != len(bots)):
+        raise SystemExit("restricted agent fixture requires root and one runtime user per bot")
     with tempfile.TemporaryDirectory(prefix="t4panel-agent-worktrees-") as temp:
-        parent = Path(temp) / "trees"
+        root = Path(temp)
+        if agent_user:
+            root.chmod(0o711)
+        parent = root / "trees"
         parent.mkdir()
-        for bot, contents in zip(bots[:2], ("alpha", "beta")):
+        if agent_user:
+            parent.chmod(0o711)
+            subprocess.run(["setfacl", "-m", f"u:{agent_user}:rx", str(parent)], check=True)
+        for index, (bot, contents) in enumerate(zip(bots[:2], ("alpha", "beta"))):
             tree = parent / bot
             tree.mkdir()
             (tree / "same.txt").write_text(contents)
-        test_server(binary, parent, bots)
+            if agent_user:
+                provision_worktree(parent, bot, runtime_users[index])
+        if agent_user:
+            denied = parent / "7654321100"
+            denied.mkdir(mode=0o700)
+            (denied / "secret.txt").write_text("must stay private")
+            (denied / "secret.txt").chmod(0o600)
+        test_server(binary, parent, bots, runtime_users, agent_user)
 
     print("packaged agent per-bot HTTP worktree isolation passed")
 

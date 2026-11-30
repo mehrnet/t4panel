@@ -100,6 +100,10 @@ kernel ACLs remain per tree; the agent service is a trusted zone manager.
 This configuration and helper are repository code, not yet activated on Pizza.
 CI exercises the helper with separate fixture users, a restrictive umask,
 late-created files/directories, Caddy read access, and cross-bot denial.
+The helper fixture passed [CI run 46331049194](https://github.com/mehrnet/t4panel/actions/runs/46331049194).
+The next CI check runs the exact packaged agent as `t4panel-agent` with these
+ACLs, including a bot directory added after the agent starts. Neither result
+replaces a systemd-service rehearsal on a host approved for isolation.
 
 The agent validates signed session and read-grant bot IDs as positive decimal
 IDs of at most 20 digits; the grant must also match the configured zone and

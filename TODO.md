@@ -34,8 +34,13 @@ check. Verify actual services, versions, grants and ownership before acting.
   verified the packaged HTTP candidate, including late directory creation,
   scoped edits and cross-bot denial. This agent candidate is not deployed.
 - [ ] Enable dynamic worktrees on an isolated zone using the opt-in service
-  drop-in and per-bot ACL provisioning helper. The helper has a CI fixture, but
-  it has not been rehearsed with the installed systemd service or activated on
+  drop-in and per-bot ACL provisioning helper. The helper passed CI run
+  [46331049194](https://github.com/mehrnet/t4panel/actions/runs/46331049194),
+  including restrictive-umask writes, Caddy read-only access, cross-bot and
+  unprovisioned-tree denial, ACL rollback, and hardlink rejection. The exact
+  packaged agent has not yet been exercised as the unprivileged service user
+  with these ACLs; that check now runs in CI. No isolated host is currently
+  approved for the systemd rehearsal, and this configuration is not active on
   Pizza.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.

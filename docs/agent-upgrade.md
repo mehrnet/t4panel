@@ -89,3 +89,12 @@ This completes the isolated compatibility rehearsal for this CI candidate; it
 does not activate the candidate on Pizza. A scoped live rollout remains
 separate and requires a fresh ownership and recovery check. The agent currently
 has no persistent state to migrate between these executable versions.
+
+## Test-host reassessment
+
+A read-only check on 2026-11-30 found that `5.8.32.19` (`nl.netvps.tr`) is a
+Debian 12 host with active Miyan, Caddy, Docker, and other services. Do not use
+it for another t4panel rehearsal unless it is explicitly re-isolated and
+approved; this check changed nothing on the host. The prior historical
+rehearsal record above remains as recorded, but a new dynamic-worktree/systemd
+rehearsal needs a host that cannot affect another production service.

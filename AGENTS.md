@@ -50,6 +50,9 @@ destructive tests, and failure injection on isolated infrastructure. For a
 live rollout, preserve other bots, establish the current owner and recovery
 path, validate the exact candidate, and verify the affected test bot after the
 change. Never treat a staged artifact or a local test as proof of deployment.
+The historically used host `5.8.32.19` currently runs Miyan and other active
+services; do not use it for further t4panel rehearsals unless it is separately
+re-isolated and approved.
 Preserve Telegram pending updates by default and avoid two active webhook or
 scheduler owners. Do not put credentials or bot data into logs, fixtures,
 documentation, commits, or tool output.
