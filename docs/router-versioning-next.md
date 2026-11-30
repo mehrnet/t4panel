@@ -1,9 +1,11 @@
 # Router rules and version control
 
 The zone agent offers an authenticated `POST /v1/router/{bot}/preview` endpoint
-for the pilot bot. It validates literal, absolute blocked paths and returns
-Caddy matchers. It never persists or applies rules. Public routing still uses
-the operator-owned Caddy configuration. Before allowing application, normalize
+for bots authorized by a zone-scoped session. It validates literal, absolute
+blocked paths and returns Caddy matchers. It never persists or applies rules.
+CI exercises it across static and dynamically discovered fixture bots, including
+cross-bot denial. Public routing still uses the operator-owned Caddy
+configuration. Before allowing application, normalize
 request paths consistently with Caddy, retain mandatory secret and Git denials,
 serialize concurrent updates, validate the complete candidate configuration,
 and atomically reload with rollback. The helper must only control one bot and

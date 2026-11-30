@@ -61,7 +61,7 @@ pub(crate) async fn preview(
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .as_secs();
-    if bot != crate::worktree::BOT
+    if !crate::bot_id::valid(&bot)
         || !crate::browser_grant::session_bot(token, &state.key, &state.zone, now, "zone")
             .is_some_and(|(subject, _)| subject == bot)
     {

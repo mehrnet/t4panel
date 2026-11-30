@@ -92,6 +92,18 @@ def exercise_actions(base, bot, grant, tree):
     assert (tree / "same.txt").read_text() == "edited"
 
 
+def exercise_router_preview(base, bots, grants):
+    policy = {"blocked_paths": ["/admin", "/api/private"]}
+    for bot in bots:
+        status, raw = call(base, "POST", f"/v1/router/{bot}/preview", grants[bot], policy)
+        expect(status, 200, raw)
+        result = json.loads(raw)
+        assert result == {"blockedMatchers": ["/admin", "/admin/*", "/api/private", "/api/private/*"],
+                          "applied": False}
+    status, raw = call(base, "POST", f"/v1/router/{bots[1]}/preview", grants[bots[0]], policy)
+    expect(status, 401, raw)
+
+
 def test_server(binary, parent, bots):
     key_bytes = bytes(range(32))
     key_hex = key_bytes.hex()
@@ -134,6 +146,7 @@ def test_server(binary, parent, bots):
         exercise_reads(base, bots, grants, read_grants)
         exercise_edits(base, bots[0], grants[bots[0]])
         exercise_actions(base, bots[0], grants[bots[0]], parent / bots[0])
+        exercise_router_preview(base, bots, grants)
         assert (parent / bots[1] / "same.txt").read_text() == "beta"
     except (AssertionError, URLError):
         logs.seek(0)
