@@ -9,7 +9,7 @@ import sys
 
 sock = socket.socket(fileno=0)
 _, uid, _ = struct.unpack('3i', sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-if uid != pwd.getpwnam('t8panel-agent').pw_uid:
+if uid != pwd.getpwnam('t4panel-agent').pw_uid:
     sys.exit(1)
 sock.settimeout(5)
 try:

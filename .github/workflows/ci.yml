@@ -24,6 +24,8 @@ jobs:
           targets: x86_64-unknown-linux-musl
       - run: npm ci
       - run: npm run check
+      - name: Check pilot control socket identity
+        run: python3 scripts/test-pilot-control-identities.py
       - name: Test cron and PHP version lock coordination
         run: python3 scripts/test-cron-lock.py
       - name: Test shared scheduler PHP switching and rollback
@@ -87,6 +89,8 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/run-cron.sh'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-paths.sh'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-scheduler.service'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-8863203143-php-control.socket'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/runtime/php/bootstrap.php'
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted

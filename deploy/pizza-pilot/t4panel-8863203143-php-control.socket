@@ -3,7 +3,7 @@ Description=t4panel test bot PHP version switch socket
 [Socket]
 ListenStream=/run/t4panel-8863203143-php-control.sock
 SocketUser=root
-SocketGroup=t8panel-agent
+SocketGroup=t4panel-agent
 SocketMode=0660
 Accept=yes
 MaxConnections=2
