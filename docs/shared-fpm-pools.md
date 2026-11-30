@@ -21,8 +21,8 @@ CLI jobs must use a managed wrapper that also supplies this prepend; direct
 CLI invocations bypass it. The bootstrap takes a shared lock and checks for a
 root-owned `draining` marker. A marker blocks executions that reach the
 bootstrap; CLI exits with status 75 and web requests return 503. The lock
-handle stays scoped to bootstrap state instead of being exported as an
-application global. The file lock is a cooperative drain aid, not a security
+handle stays scoped to bootstrap state and is released at request shutdown,
+instead of being exported as an application global. The file lock is a cooperative drain aid, not a security
 boundary against bot code that can unlock its own process lock. The root manager must fence ingress, stop new
 scheduled launches, drain or terminate the bot's workers and jobs, and verify
 they have exited before relying on a database or filesystem handoff.

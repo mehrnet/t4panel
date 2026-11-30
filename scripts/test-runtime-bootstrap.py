@@ -3,10 +3,10 @@
 import fcntl
 import os
 from pathlib import Path
-import select
 import shutil
 import subprocess
 import tempfile
+import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,15 +45,19 @@ def php_run(binary, env, root, name, code):
 
 
 def verify_lock(binary, runtime, env, root):
-    script = php_script(root, "in-flight.php", "echo 'running'; usleep(700000);")
+    marker = root / "started"
+    running_env = dict(env, T4_TEST_STARTED=str(marker))
+    code = "file_put_contents(getenv('T4_TEST_STARTED'), 'running'); usleep(2000000);"
+    script = php_script(root, "in-flight.php", code)
     command = [binary, "-d", "auto_prepend_file=" + str(BOOTSTRAP),
                str(script)]
-    process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE,
+    process = subprocess.Popen(command, env=running_env, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True)
     try:
-        if not select.select([process.stdout], [], [], 5)[0]:
-            raise AssertionError("PHP did not enter the bot bootstrap")
-        if process.stdout.readline() != "running":
+        deadline = time.monotonic() + 5
+        while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        if not marker.exists():
             raise AssertionError("PHP did not enter the bot bootstrap")
         with (runtime / "execution.lock").open("rb") as lock:
             try:

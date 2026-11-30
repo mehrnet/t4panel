@@ -34,6 +34,10 @@ $gateStatus = (static function (string $directory): int {
         return 75;
     }
     register_shutdown_function(static function () use ($lock): void {
+        if (is_resource($lock)) {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
     });
     return 0;
 })($runtimeDir);
