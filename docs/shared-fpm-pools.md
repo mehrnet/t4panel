@@ -41,7 +41,8 @@ for each supported version. CI also checks invalid IDs, versions and roots,
 then runs actual PHP script files to verify bot isolation, the drain response,
 and that an in-flight execution holds the shared lock. The CI artifact
 `t4panel-runtime-config-<version>.tar.gz` contains this document, renderer,
-and bootstrap.
+and bootstrap. The complete CI run for this candidate is
+[46408610097](https://github.com/mehrnet/t4panel/actions/runs/46408610097).
 
 This is configuration generation only. The root-owned reconciler that creates
 tenant users and runtime directories, atomically installs or removes pool
