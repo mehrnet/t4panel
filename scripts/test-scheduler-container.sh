@@ -3,8 +3,8 @@
 set -eu
 repo=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cargo build -p t4panel-agent >/dev/null
-docker run --rm --network none -v "$repo/target/debug/t4panel-agent:/agent:ro" debian:trixie-slim /bin/sh -eu -c '
-trap '\''code=$?; if [ "$code" -ne 0 ]; then echo "scheduler fixture failed: $code"; cat /run/t4panel-scheduler/8863203143.json 2>/dev/null || true; cat /var/lib/t4panel-scheduler/8863203143.json 2>/dev/null || true; ls -l /run/lock/t4panel-test.lock /run/t4panel-runtime/8863203143 2>/dev/null || true; fi; exit "$code"'\'' EXIT
+docker run -i --rm --network none -v "$repo/target/debug/t4panel-agent:/agent:ro" debian:trixie-slim /bin/sh -eu <<'CONTAINER'
+trap 'code=$?; if [ "$code" -ne 0 ]; then echo "scheduler fixture failed: $code"; cat /run/t4panel-scheduler/8863203143.json 2>/dev/null || true; cat /var/lib/t4panel-scheduler/8863203143.json 2>/dev/null || true; ls -l /run/lock/t4panel-test.lock /run/t4panel-runtime/8863203143 2>/dev/null || true; fi; exit "$code"' EXIT
 useradd -M -s /usr/sbin/nologin t4pilot886320
 mkdir -p /run/t4panel-scheduler /run/t4panel-runtime/8863203143 /var/lib/t4panel-scheduler /etc/t4panel-pizza-pilot /t4panel/8863203143
 mkdir -p /run/lock
@@ -82,4 +82,4 @@ grep -q "\"interrupted\":1" /run/t4panel-scheduler/8863203143.json
 kill "$second"
 wait "$second" 2>/dev/null || true
 echo "scheduler drain paused launches and restart skipped a due tick while the surviving child held its lock"
-'
+CONTAINER
