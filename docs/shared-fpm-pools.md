@@ -15,6 +15,15 @@ bot's ID, worktree, and runtime paths are passed into its pool. FPM worker
 termination timeout is left unset. OPcache remains disabled until live-file
 revalidation is verified for the shared master.
 
+`scripts/apply-fpm-pool.py` is a root-only staging helper. It writes a pool
+under `/etc/t4panel/php-fpm/<version>/pools/`, validates the complete version
+master with that version's FPM binary, serializes changes, and restores the
+previous pool file if validation fails. It reports `active: false` and never
+reloads or starts FPM. It refuses to stage the same bot under a second version:
+the pools share that bot's public socket path, so switching requires a
+coordinated drain, router handoff, old-pool withdrawal, target readiness, and
+rollback. No service manager performs that sequence yet.
+
 `deploy/runtime/php/bootstrap.php` validates that pool identity and paths
 match the bot ID. FPM enforces it as an admin prepend for every web request.
 CLI jobs must use a managed wrapper that also supplies this prepend; direct
@@ -23,8 +32,9 @@ root-owned `draining` marker. A marker blocks executions that reach the
 bootstrap; CLI exits with status 75 and web requests return 503. The lock
 handle stays scoped to bootstrap state and is released at request shutdown,
 instead of being exported as an application global. The file lock is a cooperative drain aid, not a security
-boundary against bot code that can unlock its own process lock. The root manager must fence ingress, stop new
-scheduled launches, drain or terminate the bot's workers and jobs, and verify
+boundary against bot code that can unlock its own process lock. The root
+manager must fence ingress, stop new scheduled launches, drain or terminate
+the bot's workers and jobs, and verify
 they have exited before relying on a database or filesystem handoff.
 
 Before enabling a pool, a manager must create a protected runtime directory
@@ -40,8 +50,8 @@ this checks generated configuration syntax, not separate PHP runtime builds
 for each supported version. CI also checks invalid IDs, versions and roots,
 then runs actual PHP script files to verify bot isolation, the drain response,
 and that an in-flight execution holds the shared lock. The CI artifact
-`t4panel-runtime-config-<version>.tar.gz` contains this document, renderer,
-and bootstrap. The complete CI run for this candidate is
+`t4panel-runtime-config-<version>.tar.gz` contains this document, both pool
+scripts and the bootstrap. The complete CI run for the renderer and bootstrap is
 [46408610097](https://github.com/mehrnet/t4panel/actions/runs/46408610097).
 
 This is configuration generation only. The root-owned reconciler that creates

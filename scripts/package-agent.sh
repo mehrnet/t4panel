@@ -39,5 +39,6 @@ tar -czf "$output/$router_archive" \
 
 runtime_archive="t4panel-runtime-config-$version.tar.gz"
 tar -czf "$output/$runtime_archive" \
-  scripts/render-fpm-pool.py deploy/runtime/php/bootstrap.php docs/shared-fpm-pools.md
+  scripts/render-fpm-pool.py scripts/apply-fpm-pool.py \
+  deploy/runtime/php/bootstrap.php docs/shared-fpm-pools.md
 (cd "$output" && sha256sum "$runtime_archive" > "$runtime_archive.sha256")

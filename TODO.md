@@ -184,6 +184,10 @@ package upgrade plus recovery from a failed schema change.
   [run 46408610097](https://github.com/mehrnet/t4panel/actions/runs/46408610097).
   This generates and validates configuration only; it does not enable pools or
   replace the root reconciler and live service manager below.
+- [ ] Add a root-only pool staging helper that validates shared master configs,
+  serializes writes and restores the previous pool on validation failure. It
+  must refuse a bot staged under two PHP versions until coordinated switching
+  and route handoff exist.
 - [ ] Replace the pilot's per-bot systemd services and timers with
   t4panel-wide services. Keep PHP and cron execution isolated per bot and use
   the bot's selected PHP version. Reconcile desired and observed Caddy,

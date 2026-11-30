@@ -71,6 +71,7 @@ jobs:
           tar -tzf ./t4panel-router-*.tar.gz | grep -F 'scripts/apply-public-router.py'
           tar -tzf ./t4panel-router-*.tar.gz | grep -F 'scripts/public-router-readiness.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/render-fpm-pool.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/apply-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/runtime/php/bootstrap.php'
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted

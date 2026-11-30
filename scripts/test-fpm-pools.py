@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import pwd
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -14,6 +15,10 @@ SPEC = importlib.util.spec_from_file_location(
     "t4panel_fpm_pool", ROOT / "scripts/render-fpm-pool.py")
 POOL = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(POOL)
+APPLY_SPEC = importlib.util.spec_from_file_location(
+    "t4panel_apply_fpm_pool", ROOT / "scripts/apply-fpm-pool.py")
+APPLY = importlib.util.module_from_spec(APPLY_SPEC)
+APPLY_SPEC.loader.exec_module(APPLY)
 BOT_IDS = ("8863203143", "8973044179")
 created_users = []
 created_groups = []
@@ -92,6 +97,48 @@ def validate_pools(binary, root):
     alternate_version.mkdir()
     render_bot_pool(BOT_IDS[1], "8.5", roots, alternate_version)
     parse_master(binary, root / "fpm-8.5.conf", alternate_version)
+    validate_root_apply(binary, root)
+
+
+def validate_root_apply(binary, root):
+    config_root = root / "managed-pools"
+    first = APPLY.apply(BOT_IDS[0], "8.2", config_root, binary)
+    assert first == {"botId": BOT_IDS[0], "phpVersion": "8.2",
+                     "changed": True, "active": False}
+    pool = config_root / "8.2" / "pools" / (BOT_IDS[0] + ".conf")
+    original = pool.read_bytes()
+    assert APPLY.apply(BOT_IDS[0], "8.2", config_root, binary)["changed"] is False
+    bad_pool = config_root / "8.2" / "pools" / "invalid.conf"
+    bad_pool.write_text("[invalid]\nunknown_directive = yes\n")
+    try:
+        APPLY.apply(BOT_IDS[1], "8.2", config_root, binary)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("invalid shared FPM master was accepted")
+    assert not (config_root / "8.2" / "pools" / (BOT_IDS[1] + ".conf")).exists()
+    pool.write_bytes(original + b"; force a managed replacement\n")
+    pool.chmod(0o640)
+    modified = pool.read_bytes()
+    try:
+        APPLY.apply(BOT_IDS[0], "8.2", config_root, binary)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("invalid existing shared FPM master was accepted")
+    assert pool.read_bytes() == modified
+    assert stat.S_IMODE(pool.stat().st_mode) == 0o640
+    bad_pool.unlink()
+    second = APPLY.apply(BOT_IDS[1], "8.2", config_root, binary)
+    assert second["changed"] and second["active"] is False
+    try:
+        APPLY.apply(BOT_IDS[1], "8.5", config_root, binary)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("duplicate bot pools across PHP masters were accepted")
+    alternate = APPLY.apply(BOT_IDS[1], "8.5", root / "alternate-managed-pools", binary)
+    assert alternate["phpVersion"] == "8.5" and alternate["active"] is False
 
 
 def cleanup():
