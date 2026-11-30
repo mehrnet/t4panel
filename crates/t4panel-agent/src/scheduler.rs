@@ -61,7 +61,7 @@ fn runner_busy() -> io::Result<bool> {
         .unwrap_or(Path::new(LOCK));
     let fd = open(
         path,
-        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        OFlags::RDWR | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::empty(),
     )
     .map_err(io::Error::from)?;
