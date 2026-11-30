@@ -286,6 +286,12 @@ def start_caddy(port, upstream_port):
     unit_source = (ROOT / "deploy/pizza-pilot/t4panel-pizza-pilot-caddy.service").read_text()
     unit_source = unit_source.replace("/etc/t4panel-pizza-pilot/Caddyfile", str(config))
     unit_source = unit_source.replace("t4panel-pizza-pilot-router.service", "t4panel-router.service")
+    public_file = WORKTREES / BOT / "hello.txt"
+    unit_source = unit_source.replace(
+        "ExecStartPre=/usr/bin/caddy validate",
+        f"ExecStartPre=/bin/sh -c '! test -r {public_file}'\n"
+        "ExecStartPre=/usr/bin/caddy validate",
+    )
     state_directory = f"t4panel-ci-caddy-{os.getpid()}"
     unit_source = unit_source.replace("Environment=HOME=/var/lib/caddy",
                                      f"Environment=HOME=/var/lib/{state_directory}")
