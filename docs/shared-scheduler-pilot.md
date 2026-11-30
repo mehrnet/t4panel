@@ -43,6 +43,15 @@ a real PHP process, or the live handoff and rollback.
 manager's `KillMode=process` restart behavior with disposable sleep processes;
 it does not exercise the production unit or its sandbox.
 
+The full GitHub Actions run [46453672471](https://github.com/mehrnet/t4panel/actions/runs/46453672471)
+passed for candidate `2c14e7f4cc2ae65826c4ff87e5f4bf5af02de845`. Its
+container rehearsal confirmed that a restarted scheduler sees a surviving
+cron child holding the shared runner lock, does not launch an overlapping run,
+and pauses only after the lock clears. The packaged agent artifact digest is
+`sha256:8c2807a981fb8782d81b6d7a675bcf84624a7c40876c53bdd42f712ad6ae186e`.
+This result does not verify the installed systemd unit's sandbox, real PHP
+execution, legacy timer handoff, live webhook behavior, or Pizza deployment.
+
 Do not enable this unit on Pizza yet. A separate shared-scheduler PHP version
 helper has disposable tests and refuses to switch while the legacy timer or
 service is active. It must be installed together with the scheduler cutover.

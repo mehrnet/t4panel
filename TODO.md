@@ -62,10 +62,13 @@ check. Verify actual services, versions, grants and ownership before acting.
   target in the CI-packaged binary; continue to verify artifact hashes.
 - [x] A shared scheduler pilot exists with a selected-PHP CLI runner, UTC
   minute scheduling, overlap locking, and bounded status reporting.
-- [ ] Make the shared scheduler pilot honor the root-owned bot drain marker,
+- [x] Make the shared scheduler pilot honor the root-owned bot drain marker,
   stop new launches, and report `paused` only when its runner lock is clear,
   including after a scheduler restart. The isolated GitHub Actions container
   test checks initial pause, a surviving cron child, and resume contention.
+  Full CI run [46453672471](https://github.com/mehrnet/t4panel/actions/runs/46453672471)
+  passed on candidate `2c14e7f4cc2ae65826c4ff87e5f4bf5af02de845`; its packaged
+  agent artifact digest is `sha256:8c2807a981fb8782d81b6d7a675bcf84624a7c40876c53bdd42f712ad6ae186e`.
 - [ ] Complete the scheduler handoff and full runtime supervision. The shared
   scheduler pilot is not activated; the recorded test-bot runtime still uses
   per-bot systemd units. See [scheduler pilot](docs/shared-scheduler-pilot.md).
@@ -236,9 +239,12 @@ package upgrade plus recovery from a failed schema change.
   reject cross-bot scheduler reports and mark missing or stale reports unknown.
   Full CI run [46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175)
   passed the Rust checks and packaged-agent verification.
-- [ ] Rehearse the shared scheduler unit, sandbox, PHP version switching,
-  legacy-timer handoff and rollback together on isolated infrastructure.
-  Prove surviving cron children cannot overlap after restart before cutover.
+- [ ] Rehearse the installed shared-scheduler systemd unit and sandbox, PHP
+  version switching, legacy-timer handoff and rollback together on isolated
+  infrastructure. CI currently covers runner drain/restart contention in a
+  disposable container and the PHP-switch rollback model; it does not verify
+  the installed unit sandbox or the service handoff. Prove surviving cron
+  children cannot overlap after restart before cutover.
 - [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
   owner. Report unavailable or stale information honestly; do not expose
   systemd unit state as the product's bot health model. PHP and scheduler
