@@ -13,6 +13,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 
@@ -67,6 +68,15 @@ def free_port():
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         return reservation.getsockname()[1]
+
+
+def accept_fpm_probes(listener):
+    while True:
+        try:
+            connection, _ = listener.accept()
+        except OSError:
+            return
+        connection.close()
 
 
 def write_policy(root, paths, uid, gid):
@@ -315,6 +325,7 @@ def verify_apply(port, caddy_port, caddy_directory):
     fpm_listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     fpm_listener.bind(str(runtime_directory / "web.sock"))
     fpm_listener.listen(1)
+    threading.Thread(target=accept_fpm_probes, args=(fpm_listener,), daemon=True).start()
     run([str(readiness), "enable", BOT])
     response = wait_response(direct, "/hello.txt", 200)
     if response[1] != b"router systemd fixture":
