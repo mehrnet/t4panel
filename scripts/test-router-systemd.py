@@ -447,14 +447,16 @@ def main():
             subprocess.run(["journalctl", "-u", unit, "--no-pager", "-n", "50"],
                            check=False)
         instances = subprocess.run(
-            ["systemctl", "list-units", "--all", "--plain", "--no-legend",
-             "t4panel-lifecycle@*.service"],
+            ["systemctl", "list-units", "--all", "--plain", "--no-legend"],
             check=False, capture_output=True, text=True,
         )
         for line in instances.stdout.splitlines():
-            unit = line.split(maxsplit=1)[0]
-            subprocess.run(["journalctl", "-u", unit, "--no-pager", "-n", "50"],
-                           check=False)
+            fields = line.split(maxsplit=1)
+            if fields and fields[0].startswith("t4panel-lifecycle@"):
+                subprocess.run(["journalctl", "-u", fields[0], "--no-pager", "-n", "50"],
+                               check=False)
+        subprocess.run(["journalctl", "--since", "5 minutes ago", "--no-pager", "-n", "300"],
+                       check=False)
         raise
     finally:
         cleanup()

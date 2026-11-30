@@ -36,7 +36,7 @@ def serve(sock):
     )
     if result.returncode:
         message = result.stderr.decode("utf-8", "replace")
-        detail = " ".join(message.split())[:512]
+        detail = " ".join(message.split())[-768:]
         print(f"t4panel lifecycle manager rejected {request['action']} for {request['botId']}: "
               f"{detail or 'no diagnostic output'}", file=sys.stderr)
         error = "bot_draining" if "remains fenced while work drains" in message else "lifecycle_failed"
