@@ -297,6 +297,21 @@ def verify_apply(port, caddy_port, caddy_directory):
         policy_root = AGENT_STATE / "router-policies"
         agent = pwd.getpwnam("t4panel-agent")
         agent_group = grp.getgrnam("t4panel-agent")
+        write_policy(policy_root, ["/../escape"], agent.pw_uid, agent_group.gr_gid)
+        failed_disable = subprocess.run(
+            [str(readiness), "disable", BOT], capture_output=True, text=True,
+        )
+        if failed_disable.returncode == 0 or not marker.exists():
+            raise AssertionError(
+                "failed route apply did not preserve the previous ready marker: "
+                f"{failed_disable.stdout}{failed_disable.stderr}"
+            )
+        response = via_caddy("/hello.txt")
+        if response != (200, b"router systemd fixture"):
+            raise AssertionError(f"failed disable did not restore the active route: {response!r}")
+
+        write_policy(policy_root, [], agent.pw_uid, agent_group.gr_gid)
+        run(["systemctl", "start", "t4panel-router-apply.service"])
         run(["systemctl", "start", "t4panel-router-apply.path"])
         write_policy(policy_root, ["/private"], agent.pw_uid, agent_group.gr_gid)
         wait_response(via_caddy, "/private", 404)
