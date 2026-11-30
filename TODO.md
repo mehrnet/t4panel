@@ -192,6 +192,14 @@ package upgrade plus recovery from a failed schema change.
   passed, including the FPM parser, staging rollback and agent bundle checks.
   The uploaded GitHub Actions artifact for `5d083f3` has digest
   `9ec45062c81815aa84c321f00566835c585ac189142e406e132edd7ea1c40986`.
+- [x] Add a per-version shared PHP-FPM systemd unit candidate. CI verified the
+  unit and exercised two tenant pools through one real FPM master, FastCGI
+  responses, invalid-reload rejection and graceful reload in full run
+  [46430053415](https://github.com/mehrnet/t4panel/actions/runs/46430053415).
+  The uploaded GitHub Actions artifact for `6c6461c` has digest
+  `569a9a273732c514f8396d159124257d48fdffc6455ba839c18b250a7f4878d8`.
+  The unit remains an uninstalled candidate; it does not switch a bot or enable
+  routing/scheduling.
 - [ ] Replace the pilot's per-bot systemd services and timers with
   t4panel-wide services. Keep PHP and cron execution isolated per bot and use
   the bot's selected PHP version. Reconcile desired and observed Caddy,

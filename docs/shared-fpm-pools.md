@@ -63,7 +63,21 @@ The generated bootstrap is not active on the test bots. Keep the current
 per-bot pilot services in place until that manager and its rollback path are
 complete and rehearsed in isolation.
 
+`deploy/t4panel-php-fpm@.service` is the candidate one-master-per-version
+systemd unit. It validates the config before start and reload, sends PHP-FPM's
+graceful reload signal, and allows only the shared master to stop/restart. The
+unit is packaged but is not installed or enabled on a zone. In CI,
+`systemd-analyze verify` checks the unit; a real FPM master serves both fixture
+bots over FastCGI, rejects an invalid reload candidate while the existing
+workers keep serving, and serves both pools after a valid graceful reload.
+That rehearsal does not exercise starting the template through systemd or
+coordinate it with route readiness, pool withdrawal, or scheduler handoff.
+
 The staging helper and its rollback/idempotence checks passed the full GitHub
 Actions run [46412349793](https://github.com/mehrnet/t4panel/actions/runs/46412349793).
 The uploaded GitHub Actions artifact for commit `5d083f3` has digest
 `9ec45062c81815aa84c321f00566835c585ac189142e406e132edd7ea1c40986`.
+The shared-master candidate passed full CI run
+[46430053415](https://github.com/mehrnet/t4panel/actions/runs/46430053415).
+The uploaded GitHub Actions artifact for commit `6c6461c` has digest
+`569a9a273732c514f8396d159124257d48fdffc6455ba839c18b250a7f4878d8`.
