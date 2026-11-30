@@ -33,6 +33,8 @@ jobs:
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
         run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx
+      - name: Rehearse router systemd services and path trigger
+        run: sudo python3 scripts/test-router-systemd.py
       - name: Test symlink-safe public router ingress
         run: sudo python3 scripts/test-public-router.py
       - name: Test generated multi-bot router isolation
