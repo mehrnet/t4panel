@@ -16,6 +16,11 @@ cleanup() {
   for user in "${created[@]}"; do userdel "$user" 2>/dev/null || true; done
 }
 trap cleanup EXIT
+as_user() {
+  local account=$1 command=$2
+  shift 2
+  runuser -u "$account" -- sh -eu -c "$command" sh "$@"
+}
 parent="$tmp/worktrees"
 mkdir -p "$parent/7654321098/nested" "$parent/7654321099" "$parent/7654321100"
 chmod 0711 "$tmp" "$parent"
@@ -38,7 +43,7 @@ runuser -u t4panel-agent -- env TREE="$parent/7654321098" sh -eu -c \
   'grep -q runtime "$TREE/nested/seed.txt"; test -r "$TREE/new/child.txt" && test -w "$TREE/new/child.txt"'
 stage=caddy-read-only
 seed="$parent/7654321098/nested/seed.txt"
-if ! runuser -u caddy -- test -r "$seed"; then
+if ! as_user caddy 'test -r "$1"' "$seed"; then
   identity=$(runuser -u caddy -- sh -c \
     'printf "identity="; id; test -r "$1"; printf "readable=%s " "$?"' \
     sh "$seed" 2>&1 | tr '\n' ';' || true)
@@ -51,10 +56,9 @@ if ! runuser -u caddy -- test -r "$seed"; then
   echo "::error::Caddy read denied. Identity: $identity. Traversal: $traversal. ACL chain: $acl_chain"
   exit 1
 fi
-if runuser -u caddy -- test -w "$parent/7654321098/nested/seed.txt"; then echo '::error::Caddy unexpectedly has write access'; exit 1; fi
-if runuser -u t4panel-ci-a -- test -r "$parent/7654321099/peer.txt"; then echo '::error::peer bot read was allowed'; exit 1; fi
-if runuser -u t4panel-ci-a -- test -w "$parent/7654321099/peer.txt"; then echo '::error::peer bot write was allowed'; exit 1; fi
-if runuser -u t4panel-agent -- test -r "$parent/7654321100/secret.txt"; then echo '::error::unprovisioned tree access was allowed'; exit 1; fi
+if as_user caddy 'test -w "$1"' "$seed"; then echo '::error::Caddy unexpectedly has write access'; exit 1; fi
+if as_user t4panel-ci-a 'test -r "$1" || test -w "$1"' "$parent/7654321099/peer.txt"; then echo '::error::peer bot access was allowed'; exit 1; fi
+if as_user t4panel-agent 'test -r "$1"' "$parent/7654321100/secret.txt"; then echo '::error::unprovisioned tree access was allowed'; exit 1; fi
 stage=acl-rollback
 getfacl -R -p "$parent/7654321098" > "$tmp/acl-before"
 mkdir "$tmp/shim"
