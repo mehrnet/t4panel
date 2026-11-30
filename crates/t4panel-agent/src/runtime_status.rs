@@ -117,6 +117,7 @@ pub(crate) async fn read(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::MetadataExt;
     use std::os::unix::net::UnixListener;
     #[test]
     fn reports_socket_connectivity_and_bounded_log() {
