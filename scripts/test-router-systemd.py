@@ -413,8 +413,9 @@ def verify_lifecycle(request_fn):
     restarted = lifecycle_call("t4panel-agent", "start", BOT)
     if restarted.get("ok") is not True or restarted["data"].get("state") != "running":
         raise AssertionError(f"lifecycle restart failed: {restarted!r}")
-    if request_fn("/hello.txt") != (200, b"router systemd fixture"):
-        raise AssertionError("route did not return after lifecycle restart")
+    response = wait_response(request_fn, "/hello.txt", 200)
+    if response[1] != b"router systemd fixture":
+        raise AssertionError(f"route returned unexpected content after lifecycle restart: {response!r}")
 
 def cleanup():
     for unit in reversed(UNITS):
