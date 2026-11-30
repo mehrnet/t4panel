@@ -13,6 +13,7 @@ import stat
 import sys
 import tempfile
 import time
+import traceback
 
 
 TEST_BOTS = frozenset(("8863203143", "8973044179"))
@@ -331,6 +332,7 @@ def main():
         print(json.dumps(result, separators=(",", ":")))
     except Exception as error:
         print(f"t4panel lifecycle: {error}", file=sys.stderr)
+        traceback.print_exc(file=sys.stderr)
         raise SystemExit(1)
 
 
