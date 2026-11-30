@@ -26,13 +26,12 @@ drained by FPM reconciliation. When a root lifecycle manager creates the
 new jobs and reports `draining` until the runner lock is clear, then reports
 `paused`. It checks the lock even while resumed, so a restart does not lose
 track of an existing cron child. The lock path can be overridden only by the
-root-owned service environment in the disposable CI fixture. No lifecycle
-command creates or removes the marker yet; this behavior is exercised only in
-the disposable CI fixture. The runner acquires the exclusive lock and checks
-the drain marker again before starting PHP to close the spawn-versus-drain
-race. The same deployed `run-cron.sh` wrapper is used by the legacy timer and
-the shared scheduler; a legacy timer treats a drain as a clean skip, while the
-shared scheduler records it as exit status 75.
+root-owned service environment in the disposable CI fixture. The runner
+acquires the exclusive lock and checks both the ephemeral marker and durable
+lifecycle state before starting PHP. A legacy timer treats a stopped state as
+a clean skip; the shared scheduler records it as exit status 75. These paths
+are exercised in GitHub Actions only; the candidate manager and runner are
+not installed on Pizza.
 
 Run `sh scripts/test-scheduler-container.sh` to rehearse a scheduler process
 restart with a surviving disposable cron and verify that the following due

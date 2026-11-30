@@ -24,6 +24,8 @@ The persistent state at `/var/lib/t4panel-lifecycle/{botId}.json` complements
 the `/run` marker: the PHP bootstrap and shared scheduler fail closed when the
 state is `starting`, `stopping`, or `stopped`, including after reboot. Missing
 state means the lifecycle manager has not taken ownership yet.
+The cron wrapper checks durable state as well as the ephemeral marker, so a
+legacy timer cannot resume a stopped bot after reboot.
 
 This controls t4panel's local PHP entry points, public route, and scheduled
 runner. It does not call Telegram `deleteWebhook` or change Telegram's registered

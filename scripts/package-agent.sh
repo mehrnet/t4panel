@@ -39,7 +39,8 @@ tar -czf "$output/$router_archive" \
 
 runtime_archive="t4panel-runtime-config-$version.tar.gz"
 tar -czf "$output/$runtime_archive" \
-  scripts/t4panel_lifecycle.py scripts/public-router-readiness.py \
+  scripts/t4panel_lifecycle.py scripts/check-t4panel-lifecycle.py \
+  scripts/public-router-readiness.py \
   scripts/router-policy-inventory.py scripts/render-public-router.py \
   deploy/t4panel-lifecycle-control.py deploy/t4panel-lifecycle.socket \
   deploy/t4panel-lifecycle@.service deploy/t4panel-lifecycle.tmpfiles \

@@ -72,8 +72,8 @@ check. Verify actual services, versions, grants and ownership before acting.
 - [ ] Complete the scheduler handoff and full runtime supervision. The shared
   scheduler pilot is not activated; the recorded test-bot runtime still uses
   per-bot systemd units. Durable lifecycle state now fences the candidate PHP
-  bootstrap and scheduler, but Telegram webhook registration and installed
-  systemd handoff remain open. See [scheduler pilot](docs/shared-scheduler-pilot.md)
+  bootstrap, shared scheduler and legacy cron runner, but Telegram webhook
+  registration and installed systemd handoff remain open. See [scheduler pilot](docs/shared-scheduler-pilot.md)
   and [lifecycle control](docs/bot-lifecycle.md).
 - [ ] Reconcile older README and runbook descriptions with the actual live
   pilot; several still describe a read-only or pre-cutover design.

@@ -15,6 +15,21 @@ if [ -e /run/t4panel-runtime/8863203143/draining ]; then
     [ "${T4PANEL_SCHEDULER:-}" = 1 ] && exit 75
     exit 0
 fi
+# The /run marker is intentionally ephemeral. Keep legacy timer launches
+# fenced after reboot by consulting the durable lifecycle state as well.
+lifecycle_guard=${T4PANEL_LIFECYCLE_GUARD:-/usr/local/libexec/t4panel/check-t4panel-lifecycle.py}
+if /usr/bin/python3 "$lifecycle_guard" 8863203143; then
+    :
+else
+    lifecycle_status=$?
+    if [ "$lifecycle_status" -eq 75 ]; then
+        echo 'Skipping cron: bot lifecycle is not running.' >&2
+        [ "${T4PANEL_SCHEDULER:-}" = 1 ] && exit 75
+        exit 0
+    fi
+    echo 'Cannot verify bot lifecycle state; refusing to run cron.' >&2
+    exit 74
+fi
 # The version switcher changes this file while holding the same lock.
 # Read it here rather than using the potentially stale service environment.
 . /etc/t4panel-pizza-pilot/php-version.env

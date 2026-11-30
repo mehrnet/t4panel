@@ -29,7 +29,7 @@ jobs:
       - name: Test bot lifecycle drain and rollback
         run: python3 scripts/test-t4panel-lifecycle.py
       - name: Test cron and PHP version lock coordination
-        run: python3 scripts/test-cron-lock.py
+        run: sudo python3 scripts/test-cron-lock.py
       - name: Test shared scheduler PHP switching and rollback
         run: python3 scripts/test-shared-php-switch.py
       - name: Test scheduler restart with a surviving cron
@@ -94,6 +94,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-8863203143-php-control.socket'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_lifecycle.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/check-t4panel-lifecycle.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle.socket'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle-control.py'
