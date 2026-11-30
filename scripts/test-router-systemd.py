@@ -137,6 +137,7 @@ def preflight():
     run(["systemctl", "show", "--property=Version"], stdout=subprocess.DEVNULL)
     occupied = [ROUTER_ETC, AGENT_ETC, AGENT_STATE, ROUTER_STATE,
                 LIFECYCLE_STATE, Path("/run/t4panel-lifecycle"),
+                Path("/var/lib/botsaz-zone"), Path("/run/botsaz-zone"),
                 Path("/etc/tmpfiles.d/t4panel-lifecycle.conf"),
                 WORKTREES, LIBEXEC, Path("/opt/t4panel-agent"),
                 Path("/run/t4panel-router"), Path("/run/t4panel-router-apply"),
@@ -281,6 +282,9 @@ def start_caddy(port, upstream_port):
     config_directory = Path(f"/etc/t4panel-ci-caddy-{os.getpid()}")
     config_directory.mkdir(mode=0o755)
     created_config_paths.append(config_directory)
+    for path in (Path("/var/lib/botsaz-zone"), Path("/run/botsaz-zone")):
+        path.mkdir(mode=0o755)
+        created_runtime_paths.append(path)
     config = config_directory / "Caddyfile"
     config.write_text(source)
     unit_source = (ROOT / "deploy/pizza-pilot/t4panel-pizza-pilot-caddy.service").read_text()
