@@ -63,6 +63,7 @@ jobs:
           cd "$RUNNER_TEMP/agent"
           sha256sum --check ./*.sha256
           tar -tzf ./t4panel-router-*.tar.gz | grep -F 'scripts/apply-public-router.py'
+          tar -tzf ./t4panel-router-*.tar.gz | grep -F 'scripts/public-router-readiness.py'
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted
           mkdir binary

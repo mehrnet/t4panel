@@ -31,7 +31,8 @@ tar -czf "$output/$binary" -C "$output/build/$platform/release" t4panel-agent
 
 router_archive="t4panel-router-$version.tar.gz"
 tar -czf "$output/$router_archive" \
-  scripts/apply-public-router.py scripts/router-policy-inventory.py scripts/render-public-router.py \
+  scripts/apply-public-router.py scripts/public-router-readiness.py \
+  scripts/router-policy-inventory.py scripts/render-public-router.py \
   deploy/t4panel-router.service deploy/t4panel-router-apply.service \
   deploy/t4panel-router-apply.path deploy/t4panel-router.example.json docs/public-router-apply.md
 (cd "$output" && sha256sum "$router_archive" > "$router_archive.sha256")

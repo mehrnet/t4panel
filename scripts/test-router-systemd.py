@@ -124,6 +124,7 @@ def preflight():
     occupied = [ROUTER_ETC, AGENT_ETC, AGENT_STATE, ROUTER_STATE,
                 WORKTREES, LIBEXEC, Path("/opt/t4panel-agent"),
                 Path("/run/t4panel-router"), Path("/run/t4panel-router-apply")]
+    occupied.append(Path(f"/run/t4panel-{BOT}"))
     occupied.extend(Path("/etc/systemd/system") / unit for unit in UNITS)
     existing = [str(path) for path in occupied if path.exists() or path.is_symlink()]
     if existing:
@@ -145,12 +146,9 @@ def install_fixture(port, agent, agent_group):
     (WORKTREES / BOT).mkdir(mode=0o755)
     (WORKTREES / BOT / "hello.txt").write_text("router systemd fixture")
     (WORKTREES / BOT / "private").write_text("private fixture")
-    ready = ROUTER_ETC / "ready" / f"{BOT}-public-ready"
-    ready.touch(mode=0o644)
-    ready.chmod(0o644)
-
     LIBEXEC.mkdir(parents=True, mode=0o755)
     for name, mode in (("apply-public-router.py", 0o755),
+                       ("public-router-readiness.py", 0o755),
                        ("router-policy-inventory.py", 0o644),
                        ("render-public-router.py", 0o644)):
         shutil.copy2(ROOT / "scripts" / name, LIBEXEC / name)
@@ -257,6 +255,22 @@ def verify_apply(port, caddy_port, caddy_directory):
     run(["systemctl", "start", "t4panel-router.service"])
     run(["systemctl", "start", "t4panel-router-apply.service"])
     direct = lambda path: request(port, path)
+    response = wait_response(direct, "/hello.txt", 421)
+    if response[0] != 421:
+        raise AssertionError(f"unready bot route was not denied: {response!r}")
+
+    readiness = LIBEXEC / "public-router-readiness.py"
+    rejected = subprocess.run([str(readiness), "enable", BOT], capture_output=True, text=True)
+    marker = ROUTER_ETC / "ready" / f"{BOT}-public-ready"
+    if rejected.returncode == 0 or marker.exists():
+        raise AssertionError("readiness helper exposed a bot without a PHP-FPM socket")
+
+    runtime_directory = Path(f"/run/t4panel-{BOT}")
+    runtime_directory.mkdir(mode=0o750)
+    fpm_listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    fpm_listener.bind(str(runtime_directory / "web.sock"))
+    fpm_listener.listen(1)
+    run([str(readiness), "enable", BOT])
     response = wait_response(direct, "/hello.txt", 200)
     if response[1] != b"router systemd fixture":
         raise AssertionError(f"unexpected public fixture response: {response!r}")
@@ -284,10 +298,11 @@ def verify_apply(port, caddy_port, caddy_directory):
         if BOT not in applied["policies"]:
             raise AssertionError("apply service did not publish the test bot revision")
 
-        (ROUTER_ETC / "ready" / f"{BOT}-public-ready").unlink()
+        run([str(readiness), "disable", BOT])
         wait_response(via_caddy, "/hello.txt", 421)
     finally:
         stop_caddy(caddy)
+        fpm_listener.close()
 
 def cleanup():
     for unit in reversed(UNITS):
@@ -300,7 +315,8 @@ def cleanup():
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for path in (ROUTER_ETC, AGENT_ETC, AGENT_STATE, ROUTER_STATE,
                  WORKTREES, LIBEXEC, Path("/opt/t4panel-agent"),
-                 Path("/run/t4panel-router"), Path("/run/t4panel-router-apply")):
+                 Path("/run/t4panel-router"), Path("/run/t4panel-router-apply"),
+                 Path(f"/run/t4panel-{BOT}")):
         shutil.rmtree(path, ignore_errors=True)
     for name in reversed(created_users):
         subprocess.run(["userdel", name], check=False,
