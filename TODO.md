@@ -69,6 +69,11 @@ check. Verify actual services, versions, grants and ownership before acting.
   Full CI run [46453672471](https://github.com/mehrnet/t4panel/actions/runs/46453672471)
   passed on candidate `2c14e7f4cc2ae65826c4ff87e5f4bf5af02de845`; its packaged
   agent artifact digest is `sha256:8c2807a981fb8782d81b6d7a675bcf84624a7c40876c53bdd42f712ad6ae186e`.
+- [ ] Generalize the scheduler candidate to a root-owned tenant roster, derive
+  per-bot identity and active PHP version, and rehearse multi-bot operation in
+  GitHub Actions. Capacity, API roster updates, installed systemd handoff,
+  webhook control and live activation remain separate gates. See
+  [shared scheduler](docs/shared-scheduler-pilot.md).
 - [ ] Complete the scheduler handoff and full runtime supervision. The shared
   scheduler pilot is not activated; the recorded test-bot runtime still uses
   per-bot systemd units. Durable lifecycle state now fences the candidate PHP

@@ -1,61 +1,78 @@
-# Shared scheduler pilot — not activated
+# Shared scheduler candidate — CI only
 
-`t4panel-agent scheduler-pilot` is an experimental shared-service entry point
-with one allowlisted job: the existing cron runner for `8863203143`. It starts
-that runner as the bot's existing Unix user at UTC minute boundaries. The
-runner's lock prevents overlap with a version switch and another runner. A
-running child causes subsequent ticks to be skipped. Backward clock movement
-does not replay previously observed minutes. The process emits a short-lived
-status snapshot under `/run/t4panel-scheduler/` and sends child output to the
-service log. The agent and owner UI can display a fresh matching snapshot;
-missing or stale snapshots are reported as unknown. Run counts and last-run
-metadata are stored under `/var/lib/t4panel-scheduler/`. A restart during a
-run increments a tracking-interrupted counter; it does not claim that the
-surviving child failed or completed. Activity remains unknown until the new
-scheduler has observed a successful run. Accounting can miss a process started
-immediately before a crash, so it is not an exactly-once execution ledger.
-Exit code 75 may mean the lock was busy or that
-the PHP program itself returned 75; it is not classified as a success.
-The scheduled runner and the selected-PHP switch share the root-owned lock at
-`/run/lock/t4panel-8863203143-php.lock`. The runner holds its exclusive lock for
-the complete PHP process; the scheduler probes the same lock after restart to
-detect a surviving cron child and skip a due launch instead of overlapping it.
-The separate `execution.lock` is shared by PHP web and CLI executions and is
-drained by FPM reconciliation. When a root lifecycle manager creates the
-`/run/t4panel-runtime/8863203143/draining` marker, the pilot stops launching
-new jobs and reports `draining` until the runner lock is clear, then reports
-`paused`. It checks the lock even while resumed, so a restart does not lose
-track of an existing cron child. The lock path can be overridden only by the
-root-owned service environment in the disposable CI fixture. The runner
-acquires the exclusive lock and checks both the ephemeral marker and durable
-lifecycle state before starting PHP. A legacy timer treats a stopped state as
-a clean skip; the shared scheduler records it as exit status 75. These paths
-are exercised in GitHub Actions only; the candidate manager and runner are
-not installed on Pizza.
+The agent now has a multi-tenant shared scheduler entry point (`scheduler`).
+It reads `/etc/t4panel-scheduler/bots.json`, a root-owned document with schema
+1 and a `botIds` array. The roster rejects unknown fields, duplicate or invalid
+IDs, unsafe file ownership/modes, files larger than 64 KiB, and more than 2,048
+tenants. `deploy/shared-scheduler/bots.example.json` is intentionally empty.
+The service must not be enabled with a roster copied from an untrusted source.
 
-Run `sh scripts/test-scheduler-container.sh` to rehearse a scheduler process
-restart with a surviving disposable cron and verify that the following due
-minute is skipped without launching a second child. The container has no
-network and does not run bot code. This does not exercise systemd stop/restart,
-a real PHP process, or the live handoff and rollback.
-`sh scripts/test-scheduler-systemd.sh` separately verifies the user systemd
-manager's `KillMode=process` restart behavior with disposable sleep processes;
-it does not exercise the production unit or its sandbox.
+For every configured bot, the root-owned dispatcher derives the Unix identity
+`t4b<botId>`, worktree `/t4panel/<botId>`, runtime marker, and shared PHP lock.
+It runs only that tenant's `cronbot/run.php`. It selects the CLI version from
+the single active root-owned PHP-FPM pool file for that bot, so the pool
+reconciler's selected PHP version is the scheduler's source of truth. The
+runtime provisioner now creates the corresponding root-owned mode `0600` lock
+file at `/run/lock/t4panel-<botId>-php.lock`; the root supervisor holds it
+while the tenant process runs. Its close-on-exec descriptor is not inherited
+by `runuser` or PHP, and the tenant cannot open or replace the lock. The CLI
+bootstrap receives the tenant's worktree, runtime, local Telegram API, and
+lifecycle identity.
 
-The full GitHub Actions run [46453672471](https://github.com/mehrnet/t4panel/actions/runs/46453672471)
-passed for candidate `2c14e7f4cc2ae65826c4ff87e5f4bf5af02de845`. Its
-container rehearsal confirmed that a restarted scheduler sees a surviving
-cron child holding the shared runner lock, does not launch an overlapping run,
-and pauses only after the lock clears. The packaged agent artifact digest is
+Ticks use UTC epoch-minute boundaries. The shared process allows four active
+tenant runners at once, rotates its priority through the roster each minute,
+and reports overlap, drain, and capacity skips per bot. When all four slots are
+occupied, that bot's tick is skipped and counted; it is not replayed late. This
+is a deliberate fail-visible limit, not a production capacity guarantee. A
+production rollout is blocked on load testing and on deciding how scheduled
+work must be retained when a zone reaches capacity. State transitions are
+durable; skip counters are atomically written without per-event fsync and may
+lose their latest increments after a sudden power loss.
+
+The unit reports one atomic status file per bot under
+`/run/t4panel-scheduler/` every five seconds. The API accepts only a fresh
+snapshot whose embedded bot ID matches the request. Long-running children hold
+the same root-owned lock across scheduler restart, so a replacement process
+detects them rather than starting an overlapping cron. Root-owned drain markers
+and durable lifecycle states prevent new launches; a drained bot does not stop
+its peers. The service and `KillMode=process` unit are packaged candidates,
+not installed or active on Pizza.
+
+## CI evidence and limits
+
+The GitHub Actions container test runs the real agent scheduler and root-owned
+dispatcher for the two approved test IDs, but uses fake PHP CLI executables
+that write a small identity record and sleep. It checks distinct Unix users,
+selected PHP 8.2 and 8.5 from separate pool configs, cross-worktree denial,
+runner-lock contention, a durable stopped state, one-bot drain while its peer
+continues, and restart detection of surviving child locks. It has no network
+and runs no bot code. PHP-FPM, Telegram webhooks, real cron behavior, the
+installed systemd sandbox, roster updates from the API, legacy timer handoff,
+rollback, and production load remain unverified. In particular, the current
+Pizza lock is mode `0644`; it must be changed only during a fenced scheduler
+handoff because the legacy runner may still depend on it. The new provisioner
+intentionally rejects that legacy mode.
+
+The preceding single-bot rehearsal was the full CI run
+[46453672471](https://github.com/mehrnet/t4panel/actions/runs/46453672471) for
+candidate `2c14e7f4cc2ae65826c4ff87e5f4bf5af02de845`. Its artifact digest was
 `sha256:8c2807a981fb8782d81b6d7a675bcf84624a7c40876c53bdd42f712ad6ae186e`.
-This result does not verify the installed systemd unit's sandbox, real PHP
-execution, legacy timer handoff, live webhook behavior, or Pizza deployment.
+It verified restart contention for one disposable cron child only.
 
-Do not enable this unit on Pizza yet. A separate shared-scheduler PHP version
-helper has disposable tests and refuses to switch while the legacy timer or
-service is active. It must be installed together with the scheduler cutover.
-The root service and its child identity, shutdown/restart behavior,
-lock handling across restarts, UTC timing, and rollback need a full integration
-rehearsal on disposable infrastructure. The current implementation is a pilot,
-not a dynamic multi-tenant registry or a durable command system. PHP and webhook
-still use per-bot units. No other bot is in scope.
+## Remaining rollout gates
+
+- Install the candidate on isolated infrastructure and rehearse the exact
+  systemd unit, sandbox, stop/restart and rollback with real PHP CLI binaries.
+- Connect bot provisioning and lifecycle reconciliation to a root-owned roster
+  updater with atomic edits and safe scheduler reload. Do not edit the roster
+  from an owner-controlled request directly.
+- Verify a bot's active PHP-FPM pool, selected CLI version, bootstrap, local
+  Telegram API routing, worktree permissions, drain marker, and lock before
+  enabling its cron entry.
+- Rehearse handoff from the existing scheduler, including a running cron,
+  durable stopped state, rollback, and proof that no second owner runs.
+- Load test representative tenant counts and cron workloads on isolated
+  infrastructure. Resolve capacity skips before using the scheduler for
+  production jobs.
+- Keep both approved bots on their current owner until each full cutover is
+  explicitly rehearsed. No live service was changed by this implementation.

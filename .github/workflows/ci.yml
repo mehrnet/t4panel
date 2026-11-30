@@ -33,7 +33,7 @@ jobs:
       - name: Test shared scheduler PHP switching and rollback
         run: python3 scripts/test-shared-php-switch.py
       - name: Test scheduler restart with a surviving cron
-        timeout-minutes: 5
+        timeout-minutes: 6
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
         run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx php-cli php-fpm
@@ -91,6 +91,9 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/run-cron.sh'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-paths.sh'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-scheduler.service'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/shared-scheduler/run-cron.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/shared-scheduler/bots.example.json'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/shared-scheduler/t4panel-scheduler.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-8863203143-php-control.socket'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_lifecycle.py'

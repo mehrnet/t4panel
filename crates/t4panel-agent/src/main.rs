@@ -21,6 +21,8 @@ mod lifecycle;
 mod lifecycle_state;
 mod php_versions;
 mod scheduler;
+mod scheduler_config;
+mod scheduler_job;
 mod scheduler_state;
 mod service;
 mod worktree;
@@ -54,7 +56,7 @@ fn main() -> ExitCode {
             println!("{}", service::capabilities());
             ExitCode::SUCCESS
         }
-        [flag] if flag == "scheduler-pilot" => match scheduler::run() {
+        [flag] if flag == "scheduler" || flag == "scheduler-pilot" => match scheduler::run() {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("Scheduler: {error}");
@@ -70,7 +72,7 @@ fn main() -> ExitCode {
         },
         _ => {
             eprintln!(
-                "Usage: t4panel-agent [--version | --build-info | capabilities | serve | scheduler-pilot]"
+                "Usage: t4panel-agent [--version | --build-info | capabilities | serve | scheduler]"
             );
             ExitCode::from(2)
         }

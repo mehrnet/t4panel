@@ -1,85 +1,172 @@
 #!/bin/sh
-# Disposable container rehearsal: a child survives restart and its per-bot lock prevents overlap.
+# Disposable two-tenant rehearsal; built and executed only by GitHub Actions.
 set -eu
 repo=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cargo build -p t4panel-agent >/dev/null
-docker run -i --rm --network none -v "$repo/target/debug/t4panel-agent:/agent:ro" debian:trixie-slim /bin/sh -eu <<'CONTAINER'
-trap 'code=$?; if [ "$code" -ne 0 ]; then echo "scheduler fixture failed: $code"; cat /run/t4panel-scheduler/8863203143.json 2>/dev/null || true; cat /var/lib/t4panel-scheduler/8863203143.json 2>/dev/null || true; ls -l /run/lock/t4panel-test.lock /run/t4panel-runtime/8863203143 2>/dev/null || true; fi; exit "$code"' EXIT
-useradd -M -s /usr/sbin/nologin t4pilot886320
-mkdir -p /run/t4panel-scheduler /run/t4panel-runtime/8863203143 /var/lib/t4panel-scheduler /etc/t4panel-pizza-pilot /t4panel/8863203143
+docker build --file "$repo/scripts/t4panel-scheduler-test.Dockerfile" \
+  --tag t4panel-scheduler-test:ci "$repo/scripts" >/dev/null
+docker run -i --rm --network none \
+  -v "$repo/target/debug/t4panel-agent:/agent:ro" \
+  -v "$repo/deploy/shared-scheduler/run-cron.py:/run-cron.py:ro" \
+  -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
+  t4panel-scheduler-test:ci \
+  /bin/sh -eu <<'CONTAINER'
+trap 'code=$?; if [ "$code" -ne 0 ]; then for bot in 8863203143 8973044179; do cat "/run/t4panel-scheduler/$bot.json" 2>/dev/null || true; cat "/var/lib/t4panel-scheduler/$bot.json" 2>/dev/null || true; ls -l "/run/lock/t4panel-$bot-php.lock" 2>/dev/null || true; done; fi; exit "$code"' EXIT
+
+users="8863203143 8973044179"
 mkdir -p /run/lock
-chmod 777 /t4panel/8863203143
-cat > /etc/t4panel-pizza-pilot/run-cron.sh <<"RUNNER"
-#!/bin/sh
-exec 9</run/lock/t4panel-test.lock
-flock -n 9 || exit 75
-touch /t4panel/8863203143/lock-acquired
-while [ -e /t4panel/8863203143/wait-after-lock ]; do sleep .05; done
-[ ! -e /run/t4panel-runtime/8863203143/draining ] || exit 75
-echo started >> /t4panel/8863203143/starts
-exec sleep 95
-RUNNER
-chmod 755 /etc/t4panel-pizza-pilot/run-cron.sh
-touch /run/lock/t4panel-test.lock
-chmod 644 /run/lock/t4panel-test.lock
-export T4PANEL_SCHEDULER_LOCK=/run/lock/t4panel-test.lock
-touch /t4panel/8863203143/wait-after-lock
-runuser -u t4pilot886320 -- /etc/t4panel-pizza-pilot/run-cron.sh &
-race=$!
-i=0
-until [ -e /t4panel/8863203143/lock-acquired ]; do
-  sleep .1; i=$((i+1)); [ "$i" -lt 30 ] || exit 1
+chmod 1777 /run/lock
+for bot in $users; do
+  user="t4b$bot"
+  groupadd --system "$user"
+  useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
+    --gid "$user" "$user"
+  mkdir -p "/t4panel/$bot/cronbot" "/run/t4panel-runtime/$bot"
+  chown -R "$user:$user" "/t4panel/$bot"
+  chmod 0750 "/t4panel/$bot"
+  chmod 0750 "/t4panel/$bot/cronbot"
+  chown "root:$user" "/run/t4panel-runtime/$bot"
+  chmod 0750 "/run/t4panel-runtime/$bot"
+  touch "/run/lock/t4panel-$bot-php.lock"
+  chmod 0600 "/run/lock/t4panel-$bot-php.lock"
+  touch "/t4panel/$bot/cronbot/run.php"
 done
-touch /run/t4panel-runtime/8863203143/draining
-chmod 600 /run/t4panel-runtime/8863203143/draining
-rm /t4panel/8863203143/wait-after-lock
+
+mkdir -p /usr/local/libexec/t4panel /etc/t4panel-scheduler \
+  /etc/t4panel/php-fpm/8.2/pools /etc/t4panel/php-fpm/8.5/pools \
+  /run/t4panel-scheduler /var/lib/t4panel-scheduler \
+  /var/lib/t4panel-lifecycle /opt/t4panel/runtime/php \
+  /opt/t4panel/php/8.5/usr/bin /opt/t4panel/php/8.5/config/conf.d
+chmod 0750 /run/t4panel-scheduler
+chmod 0700 /var/lib/t4panel-scheduler
+chmod 0755 /var/lib/t4panel-lifecycle
+chmod 0755 /opt/t4panel/runtime/php
+install -m 0755 /run-cron.py /usr/local/libexec/t4panel/run-cron.py
+install -m 0755 /check-t4panel-lifecycle.py \
+  /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
+printf '<?php\n' > /opt/t4panel/runtime/php/bootstrap.php
+printf '; Generated for PHP 8.2\n' > /etc/t4panel/php-fpm/8.2/pools/8863203143.conf
+printf '; Generated for PHP 8.5\n' > /etc/t4panel/php-fpm/8.5/pools/8973044179.conf
+chmod 0644 /etc/t4panel/php-fpm/8.2/pools/8863203143.conf /etc/t4panel/php-fpm/8.5/pools/8973044179.conf
+
+write_php() {
+  path=$1
+  cat > "$path" <<'PHP'
+#!/bin/sh
+printf '%s %s %s %s\n' "$T4PANEL_BOT_ID" "$(id -u)" "$PHPRC" "$PWD" > "$BOTSAZ_INSTANCE_DIR/execution"
+echo started >> "$BOTSAZ_INSTANCE_DIR/starts"
+exec sleep 95
+PHP
+  chmod 0755 "$path"
+}
+write_php /usr/bin/php8.2
+write_php /opt/t4panel/php/8.5/usr/bin/php8.5
+
+cat > /etc/t4panel-scheduler/bots.json <<'ROSTER'
+{"schema":1,"botIds":["8863203143","8973044179"]}
+ROSTER
+chmod 0644 /etc/t4panel-scheduler/bots.json
+
+# The root dispatcher must refuse both lock contention and a bot-local drain.
+exec 8</run/lock/t4panel-8863203143-php.lock
+flock -n 8
 set +e
-wait "$race"
-race_status=$?
+/usr/local/libexec/t4panel/run-cron.py 8863203143
+busy_status=$?
 set -e
-[ "$race_status" -eq 75 ]
-[ ! -e /t4panel/8863203143/starts ]
-echo "runner rechecked drain after acquiring the PHP lock"
-rm /run/t4panel-runtime/8863203143/draining
+[ "$busy_status" -eq 75 ]
+flock -u 8
 touch /run/t4panel-runtime/8863203143/draining
-chmod 600 /run/t4panel-runtime/8863203143/draining
-/agent scheduler-pilot &
+chmod 0600 /run/t4panel-runtime/8863203143/draining
+set +e
+/usr/local/libexec/t4panel/run-cron.py 8863203143
+drain_status=$?
+set -e
+[ "$drain_status" -eq 75 ]
+rm /run/t4panel-runtime/8863203143/draining
+echo "root cron dispatcher enforced the tenant lock and drain fence"
+
+chown root:root /t4panel/8863203143
+set +e
+/usr/local/libexec/t4panel/run-cron.py 8863203143 >/tmp/unsafe-worktree.log 2>&1
+unsafe_worktree_status=$?
+set -e
+[ "$unsafe_worktree_status" -eq 74 ]
+chown t4b8863203143:t4b8863203143 /t4panel/8863203143
+echo "root cron dispatcher rejected a worktree owned by another identity"
+
+cat > /var/lib/t4panel-lifecycle/8863203143.json <<'STOPPED'
+{"schema":1,"botId":"8863203143","state":"stopped","updatedAt":1}
+STOPPED
+chmod 0644 /var/lib/t4panel-lifecycle/8863203143.json
+/agent scheduler &
 first=$!
 i=0
-until grep -q '"paused":true' /run/t4panel-scheduler/8863203143.json 2>/dev/null; do
-  sleep 1; i=$((i+1)); [ "$i" -lt 30 ] || exit 1
+until [ -e /run/t4panel-scheduler/scheduler.lock ] &&
+      [ -s /run/t4panel-scheduler/8973044179.json ]; do
+  sleep .1; i=$((i+1)); [ "$i" -lt 50 ] || exit 1
 done
-echo "scheduler reported paused before any cron launch"
-[ ! -e /t4panel/8863203143/starts ]
-rm /run/t4panel-runtime/8863203143/draining
+set +e
+/agent scheduler >/tmp/duplicate-scheduler.log 2>&1
+duplicate_status=$?
+set -e
+[ "$duplicate_status" -ne 0 ]
+grep -q 'scheduler is already active' /tmp/duplicate-scheduler.log
+echo "scheduler singleton lock rejected a second owner"
 i=0
-until [ -s /t4panel/8863203143/starts ] && grep -q "\"running\":true" /var/lib/t4panel-scheduler/8863203143.json 2>/dev/null; do
+until grep -q '"paused":true' /run/t4panel-scheduler/8863203143.json 2>/dev/null &&
+      [ -s /t4panel/8973044179/starts ]; do
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
-echo "scheduler launched one cron child"
+grep -q "8973044179 $(id -u t4b8973044179) /opt/t4panel/php/8.5/config/php.ini /t4panel/8973044179" /t4panel/8973044179/execution
+cat > /var/lib/t4panel-lifecycle/8863203143.next <<'RUNNING'
+{"schema":1,"botId":"8863203143","state":"running","updatedAt":2}
+RUNNING
+chmod 0644 /var/lib/t4panel-lifecycle/8863203143.next
+mv /var/lib/t4panel-lifecycle/8863203143.next /var/lib/t4panel-lifecycle/8863203143.json
+i=0
+until [ -s /t4panel/8863203143/starts ]; do
+  sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
+done
+grep -q "8863203143 $(id -u t4b8863203143) /etc/php/8.2/cli/php.ini /t4panel/8863203143" /t4panel/8863203143/execution
+echo "both tenants ran under distinct Unix users and selected PHP versions"
+
+if runuser -u t4b8863203143 -- test -r /t4panel/8973044179/execution; then
+  echo 'tenant could read peer worktree' >&2; exit 1
+fi
+if runuser -u t4b8973044179 -- test -r /t4panel/8863203143/execution; then
+  echo 'tenant could read peer worktree' >&2; exit 1
+fi
+echo "cross-tenant worktree reads were denied"
+
+touch /run/t4panel-runtime/8863203143/draining
+chmod 0600 /run/t4panel-runtime/8863203143/draining
 kill -9 "$first"
 wait "$first" 2>/dev/null || true
-touch /run/t4panel-runtime/8863203143/draining
-chmod 600 /run/t4panel-runtime/8863203143/draining
-/agent scheduler-pilot &
+/agent scheduler &
 second=$!
 i=0
 until grep -q '"activity":"draining"' /run/t4panel-scheduler/8863203143.json 2>/dev/null &&
       grep -q '"running":true' /run/t4panel-scheduler/8863203143.json 2>/dev/null &&
-      grep -q '"paused":false' /run/t4panel-scheduler/8863203143.json 2>/dev/null; do
-  sleep 1; i=$((i+1)); [ "$i" -lt 10 ] || exit 1
+      grep -q '"activity":"running"' /run/t4panel-scheduler/8973044179.json 2>/dev/null; do
+  sleep 1; i=$((i+1)); [ "$i" -lt 12 ] || exit 1
 done
-echo "restarted scheduler detected the surviving cron while draining"
+[ "$(wc -l < /t4panel/8863203143/starts)" -eq 1 ]
+[ "$(wc -l < /t4panel/8973044179/starts)" -eq 1 ]
+echo "restart recovered both runner locks; draining one tenant left its peer active"
+
+i=0
+until grep -q '"paused":true' /run/t4panel-scheduler/8863203143.json 2>/dev/null; do
+  sleep 1; i=$((i+1)); [ "$i" -lt 115 ] || exit 1
+done
 [ "$(wc -l < /t4panel/8863203143/starts)" -eq 1 ]
 rm /run/t4panel-runtime/8863203143/draining
 i=0
-until grep -q '"overlapSkips":1' /run/t4panel-scheduler/8863203143.json; do
+until [ "$(wc -l < /t4panel/8863203143/starts)" -ge 2 ]; do
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
-echo "restarted scheduler skipped its due minute while the child held the lock"
-[ "$(wc -l < /t4panel/8863203143/starts)" -eq 1 ]
-grep -q "\"interrupted\":1" /run/t4panel-scheduler/8863203143.json
+grep -q '"interrupted":1' /var/lib/t4panel-scheduler/8863203143.json
 kill "$second"
 wait "$second" 2>/dev/null || true
-echo "scheduler drain paused launches and restart skipped a due tick while the surviving child held its lock"
+echo "multi-tenant scheduler restart, per-bot drain, PHP selection and isolation passed"
 CONTAINER

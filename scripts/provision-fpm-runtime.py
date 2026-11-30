@@ -73,12 +73,13 @@ def ensure_identity(bot):
     return user_info, group_info, created_user, created_group
 
 
-def open_root(path):
+def open_root(path, allow_sticky_writable=False):
     if (not path.is_absolute() or ".." in path.parts or str(path) != str(path.resolve())):
         raise ValueError("runtime root must be an absolute normalized path")
     descriptor = os.open(path, DIRECTORY)
     info = os.fstat(descriptor)
-    if (info.st_uid != 0 or info.st_mode & 0o022):
+    sticky_writable = info.st_mode & stat.S_ISVTX and allow_sticky_writable
+    if (info.st_uid != 0 or (info.st_mode & 0o022 and not sticky_writable)):
         os.close(descriptor)
         raise ValueError("runtime root must be root-owned and protected")
     return descriptor
@@ -147,22 +148,35 @@ def validate_socket_directory(directory, router_uid, router_gid):
             raise ValueError("existing FPM socket has unexpected type or permissions")
 
 
-def provision(bot, run_root=RUN_ROOT):
+def provision(bot, run_root=RUN_ROOT, lock_root=Path("/run/lock")):
     if not isinstance(bot, str) or not BOT_ID.fullmatch(bot):
         raise ValueError("invalid bot ID")
     root = open_root(Path(run_root))
-    lock_fd = os.open(".t4panel-runtime-provision.lock",
-                      os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=root)
+    try:
+        scheduler_root = open_root(Path(lock_root), allow_sticky_writable=True)
+    except Exception:
+        os.close(root)
+        raise
+    try:
+        lock_fd = os.open(".t4panel-runtime-provision.lock",
+                          os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=root)
+    except Exception:
+        os.close(scheduler_root)
+        os.close(root)
+        raise
     lock_info = os.fstat(lock_fd)
     if (not stat.S_ISREG(lock_info.st_mode) or lock_info.st_uid != 0
             or lock_info.st_nlink != 1 or stat.S_IMODE(lock_info.st_mode) != 0o600):
         os.close(lock_fd)
         os.close(root)
+        os.close(scheduler_root)
         raise ValueError("unsafe runtime provision lock")
     fcntl.flock(lock_fd, fcntl.LOCK_EX)
-    descriptors = [root, lock_fd]
+    descriptors = [root, scheduler_root, lock_fd]
     try:
         tenant, tenant_group, created_user, created_group = ensure_identity(bot)
+        scheduler_lock_created = ensure_file(
+            scheduler_root, f"t4panel-{bot}-php.lock", 0, 0, 0o600)
         router = pwd.getpwnam(ROUTER)
         router_group = grp.getgrnam(ROUTER)
         if router.pw_gid != router_group.gr_gid or router.pw_uid == 0:
@@ -185,7 +199,8 @@ def provision(bot, run_root=RUN_ROOT):
                 "created": {"user": created_user, "group": created_group,
                             "socketDirectory": socket_created,
                             "runtimeRoot": base_created, "runtimeDirectory": runtime_created,
-                            "executionLock": lock_created}}
+                            "executionLock": lock_created,
+                            "schedulerLock": scheduler_lock_created}}
     finally:
         for descriptor in reversed(descriptors):
             os.close(descriptor)

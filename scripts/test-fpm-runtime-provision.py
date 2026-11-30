@@ -54,11 +54,22 @@ def verify(root):
     root.chmod(0o755)
     run_root = root / "run"
     run_root.mkdir(mode=0o755)
-    first = PROVISION.provision(BOT_IDS[0], run_root)
-    repeat = PROVISION.provision(BOT_IDS[0], run_root)
-    PROVISION.provision(BOT_IDS[1], run_root)
+    lock_root = root / "locks"
+    lock_root.mkdir(mode=0o1777)
+    lock_root.chmod(0o1777)
+    unsafe_lock_root = root / "unsafe-locks"
+    unsafe_lock_root.mkdir(mode=0o777)
+    unsafe_lock_root.chmod(0o777)
+    expect_rejected(
+        lambda: PROVISION.provision(BOT_IDS[0], run_root, unsafe_lock_root),
+        "non-sticky writable lock directory",
+    )
+    first = PROVISION.provision(BOT_IDS[0], run_root, lock_root)
+    repeat = PROVISION.provision(BOT_IDS[0], run_root, lock_root)
+    PROVISION.provision(BOT_IDS[1], run_root, lock_root)
     assert first["created"]["user"] and first["created"]["group"]
     assert first["created"]["socketDirectory"] and first["created"]["executionLock"]
+    assert first["created"]["schedulerLock"]
     assert all(not created for created in repeat["created"].values())
     router_uid = pwd.getpwnam("t4panel-router").pw_uid
     router_gid = grp.getgrnam("t4panel-router").gr_gid
@@ -67,13 +78,21 @@ def verify(root):
         socket_dir = run_root / ("t4panel-" + bot)
         runtime = run_root / "t4panel-runtime" / bot
         lock = runtime / "execution.lock"
+        scheduler_lock = lock_root / f"t4panel-{bot}-php.lock"
         socket_stat, runtime_stat, lock_stat = socket_dir.stat(), runtime.stat(), lock.stat()
+        scheduler_stat = scheduler_lock.stat()
         assert (socket_stat.st_uid, socket_stat.st_gid, stat.S_IMODE(socket_stat.st_mode)) == (
             0, router_gid, 0o750)
         assert (runtime_stat.st_uid, runtime_stat.st_gid,
                 stat.S_IMODE(runtime_stat.st_mode)) == (0, account.pw_gid, 0o750)
         assert (lock_stat.st_uid, lock_stat.st_gid, stat.S_IMODE(lock_stat.st_mode)) == (
             0, account.pw_gid, 0o640)
+        assert (scheduler_stat.st_uid, scheduler_stat.st_gid,
+                stat.S_IMODE(scheduler_stat.st_mode)) == (0, 0, 0o600)
+        cannot_write_scheduler = run_as(
+            "t4b" + bot,
+            "import sys; open(sys.argv[1], 'a').write('x')", scheduler_lock)
+        assert cannot_write_scheduler.returncode != 0
         can_lock = run_as("t4b" + bot,
                           "import fcntl,sys; f=open(sys.argv[1]); fcntl.flock(f, fcntl.LOCK_SH)",
                           lock)
@@ -89,20 +108,21 @@ def verify(root):
                        "import sys; open(sys.argv[1]).read()",
                        run_root / "t4panel-runtime" / BOT_IDS[1] / "execution.lock")
     assert peer_read.returncode != 0
-    expect_rejected(lambda: PROVISION.provision("../8863203143", run_root), "bot ID")
+    expect_rejected(lambda: PROVISION.provision("../8863203143", run_root, lock_root), "bot ID")
 
     lock_path = run_root / "t4panel-runtime" / BOT_IDS[1] / "execution.lock"
     victim = root / "victim"
     victim.write_text("unchanged")
     lock_path.unlink()
     lock_path.symlink_to(victim)
-    expect_rejected(lambda: PROVISION.provision(BOT_IDS[1], run_root), "lock symlink")
+    expect_rejected(lambda: PROVISION.provision(BOT_IDS[1], run_root, lock_root), "lock symlink")
     assert victim.read_text() == "unchanged"
 
     link_root = root / "linked-run"
     link_root.mkdir(mode=0o700)
     (link_root / "t4panel-runtime").symlink_to(root, target_is_directory=True)
-    expect_rejected(lambda: PROVISION.provision(BOT_IDS[0], link_root), "runtime root symlink")
+    expect_rejected(lambda: PROVISION.provision(BOT_IDS[0], link_root, lock_root),
+                    "runtime root symlink")
     assert os.stat(run_root / ("t4panel-" + BOT_IDS[0]), follow_symlinks=False).st_uid == 0
 
 

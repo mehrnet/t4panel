@@ -65,8 +65,9 @@ they have exited before relying on a database or filesystem handoff.
 
 Before enabling a pool, a manager must create a protected runtime directory
 and lock file, for example root-owned directories with mode `0750` and a
-bot-readable lock file with mode `0640`. The bot account must not be able to
-write the runtime directory or replace the lock/marker. Add the marker before
+bot-readable execution lock with mode `0640`. The separate root-owned
+PHP-version and scheduler coordination lock is mode `0600`. The bot account
+must not be able to write the runtime directory or replace the lock/marker. Add the marker before
 waiting for the exclusive lock; remove it only after the bot is resumed.
 
 GitHub Actions validates two pool configs included together in one shared
@@ -101,11 +102,15 @@ coordinate it with route readiness, pool withdrawal, or scheduler handoff.
 `scripts/provision-fpm-runtime.py` is a root-only prerequisite helper. It
 creates or verifies the dedicated `t4b<botId>` system identity, a
 router-owned `/run/t4panel-<botId>` socket directory, and a root-owned,
-bot-group-readable execution lock under `/run/t4panel-runtime/<botId>`. It is
-idempotent and refuses mismatched tenant accounts, symlinked paths, unsafe
-ownership/modes, and unmanaged runtime entries. Its disposable CI fixture is
-limited to `8863203143` and `8973044179`. This helper does not change worktree
-ACLs, stage a pool, start or reload FPM, publish a route, or manage schedules.
+bot-group-readable execution lock under `/run/t4panel-runtime/<botId>`. It
+also creates the root-owned mode `0600` `/run/lock/t4panel-<botId>-php.lock`
+shared by the selected-PHP switch and scheduler. `/run/lock` may be the
+standard root-owned sticky directory; no other writable lock directory is
+accepted. It is idempotent and refuses mismatched
+tenant accounts, symlinked paths, unsafe ownership/modes, and unmanaged
+runtime entries. Its disposable CI fixture is limited to `8863203143` and
+`8973044179`. This helper does not change worktree ACLs, stage a pool, start or
+reload FPM, publish a route, or manage schedules.
 The lifecycle reconciler must order those operations and roll them back as one
 transition before any live activation.
 

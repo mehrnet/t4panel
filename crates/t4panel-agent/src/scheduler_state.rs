@@ -1,4 +1,4 @@
-//! Bounded, root-owned accounting for the single-bot scheduler pilot.
+//! Bounded, root-owned accounting for one tenant's scheduler history.
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, OpenOptions},
@@ -15,6 +15,7 @@ pub(crate) struct State {
     pub failed: u64,
     pub skipped_or_exit_75: u64,
     pub overlap_skips: u64,
+    pub capacity_skips: u64,
     pub interrupted: u64,
     pub last_start: Option<u64>,
     pub last_finish: Option<u64>,
@@ -37,6 +38,12 @@ impl State {
         serde_json::from_slice(&bytes).map_err(io::Error::other)
     }
     pub fn save(&self, path: &Path) -> io::Result<()> {
+        self.persist(path, true)
+    }
+    pub fn save_transient(&self, path: &Path) -> io::Result<()> {
+        self.persist(path, false)
+    }
+    fn persist(&self, path: &Path, durable: bool) -> io::Result<()> {
         let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
         let mut file = OpenOptions::new()
             .write(true)
@@ -46,13 +53,18 @@ impl State {
             .open(&tmp)?;
         serde_json::to_writer(&mut file, self).map_err(io::Error::other)?;
         file.write_all(b"\n")?;
-        file.sync_all()?;
+        if durable {
+            file.sync_all()?;
+        }
         fs::rename(&tmp, path)?;
-        fs::File::open(
-            path.parent()
-                .ok_or_else(|| io::Error::other("missing state directory"))?,
-        )?
-        .sync_all()
+        if durable {
+            fs::File::open(
+                path.parent()
+                    .ok_or_else(|| io::Error::other("missing state directory"))?,
+            )?
+            .sync_all()?;
+        }
+        Ok(())
     }
     pub fn recover(&mut self) {
         if self.running {
@@ -95,6 +107,7 @@ mod tests {
         state.start(30);
         state.finish(31, Some(1));
         state.start(40);
+        state.capacity_skips = state.capacity_skips.saturating_add(1);
         state.save(&path).unwrap();
         let mut restored = State::load(&path).unwrap();
         restored.recover();
@@ -104,9 +117,10 @@ mod tests {
                 restored.succeeded,
                 restored.failed,
                 restored.skipped_or_exit_75,
-                restored.interrupted
+                restored.interrupted,
+                restored.capacity_skips
             ),
-            (4, 1, 1, 1, 1)
+            (4, 1, 1, 1, 1, 1)
         );
         assert!(!restored.running);
         fs::write(&path, "not json").unwrap();

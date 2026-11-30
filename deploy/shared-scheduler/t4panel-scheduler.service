@@ -1,0 +1,27 @@
+[Unit]
+Description=t4panel shared tenant scheduler
+After=mariadb.service systemd-tmpfiles-setup.service
+
+[Service]
+Type=simple
+User=root
+Group=t4panel-agent
+RuntimeDirectory=t4panel-scheduler
+RuntimeDirectoryMode=0750
+StateDirectory=t4panel-scheduler
+StateDirectoryMode=0700
+ExecStart=/opt/t4panel-agent/current/t4panel-agent scheduler
+Restart=on-failure
+RestartSec=2s
+KillMode=process
+TimeoutStopSec=infinity
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+InaccessiblePaths=-/var/lib/botsaz-zone -/run/botsaz-zone
+ReadWritePaths=/t4panel /run/lock
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

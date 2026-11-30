@@ -110,9 +110,12 @@ contract](bot-lifecycle.md). The bot ID is validated and used to select
 `/run/t4panel-scheduler/{bot}.json`; scheduler reports are shown only when
 their embedded bot ID matches the request and their timestamp is no more than
 10 seconds old. Missing or stale data is reported as `unknown`. Webhook health
-remains `unknown`; the lifecycle route controls do not call Telegram
-`deleteWebhook` or verify pending-update behavior. The current scheduler pilot still runs only for
-`8863203143`, so other bots correctly report scheduler `unknown`.
+remains `unknown`; scheduler status includes attempts, outcomes, overlap and
+capacity skips, and interrupted-run counters. The lifecycle route controls do not call Telegram
+`deleteWebhook` or verify pending-update behavior. The multi-tenant scheduler
+candidate can report every bot in its root-owned roster, but it is not installed
+on Pizza and no live scheduler data has been verified there. See the
+[scheduler candidate](shared-scheduler-pilot.md).
 This bot-scoped status behavior passed the full CI workflow in
 [run 46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175),
 including the agent build, Rust tests and artifact verification.

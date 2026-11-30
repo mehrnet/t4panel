@@ -2,7 +2,7 @@ import { createResource, Show } from "solid-js";
 import { freshSession } from "./api";
 import { RuntimeControls } from "./runtime-controls";
 
-type Report = { lifecycle: { state: string; canChange: boolean }; php: { health: string }; webhook: { health: string }; scheduler: { health: string; activity?: string; lastStart?: number | null; lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number; failed?: number; skippedOrExit75?: number; overlapSkips?: number; interrupted?: number }; logs: { phpErrorTail: string | null } };
+type Report = { lifecycle: { state: string; canChange: boolean }; php: { health: string }; webhook: { health: string }; scheduler: { health: string; activity?: string; lastStart?: number | null; lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number; failed?: number; skippedOrExit75?: number; overlapSkips?: number; capacitySkips?: number; interrupted?: number }; logs: { phpErrorTail: string | null } };
 const when = (seconds: number | null | undefined) => seconds == null ? "Not reported" : new Date(seconds * 1000).toLocaleString();
 async function runtimeReport(botId: string) {
   const result = await freshSession(botId);
@@ -35,6 +35,7 @@ export function RuntimeStatus(props: { botId: string }) {
               <div><dt>Cron failures</dt><dd>{report().scheduler.failed}</dd></div>
               <div><dt>Skipped or exit 75</dt><dd>{report().scheduler.skippedOrExit75}</dd></div>
               <div><dt>Skipped while running</dt><dd>{report().scheduler.overlapSkips}</dd></div>
+              <div><dt>Skipped at zone capacity</dt><dd>{report().scheduler.capacitySkips ?? "Not reported"}</dd></div>
               <div><dt>Tracking interrupted by restart</dt><dd>{report().scheduler.interrupted}</dd></div>
             </Show>
           </Show>

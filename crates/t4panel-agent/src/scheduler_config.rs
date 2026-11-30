@@ -1,0 +1,112 @@
+//! Validated root-owned roster for the shared tenant scheduler.
+use rustix::fs::{Mode, OFlags, open};
+use serde::Deserialize;
+use std::{
+    collections::HashSet,
+    fs,
+    io::{self, Read},
+    os::unix::fs::MetadataExt,
+    path::Path,
+};
+
+const MAX_BYTES: u64 = 64 * 1024;
+const MAX_BOTS: usize = 2048;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Document {
+    schema: u64,
+    #[serde(rename = "botIds")]
+    bot_ids: Vec<String>,
+}
+
+pub(crate) fn load(path: &Path) -> io::Result<Vec<String>> {
+    load_owned(path, 0)
+}
+
+fn load_owned(path: &Path, owner: u32) -> io::Result<Vec<String>> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::other("scheduler roster has no parent"))?;
+    let directory = fs::symlink_metadata(parent)?;
+    if !directory.is_dir() || directory.uid() != owner || directory.mode() & 0o022 != 0 {
+        return Err(io::Error::other("unsafe scheduler roster directory"));
+    }
+    let descriptor = open(
+        path,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(io::Error::from)?;
+    let mut file = fs::File::from(descriptor);
+    let metadata = file.metadata()?;
+    if !metadata.is_file()
+        || metadata.uid() != owner
+        || metadata.nlink() != 1
+        || metadata.len() > MAX_BYTES
+        || metadata.mode() & 0o022 != 0
+    {
+        return Err(io::Error::other("unsafe scheduler roster file"));
+    }
+    let mut bytes = Vec::new();
+    Read::take(&mut file, MAX_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(io::Error::other("scheduler roster too large"));
+    }
+    let document: Document = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
+    let mut seen = HashSet::new();
+    if document.schema != 1
+        || document.bot_ids.len() > MAX_BOTS
+        || document
+            .bot_ids
+            .iter()
+            .any(|bot| !crate::bot_id::valid(bot) || !seen.insert(bot))
+    {
+        return Err(io::Error::other("invalid scheduler roster"));
+    }
+    Ok(document.bot_ids)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn validates_schema_ids_duplicates_size_and_file_type() {
+        let directory = std::env::temp_dir().join(format!("t4-roster-{}", std::process::id()));
+        fs::create_dir(&directory).unwrap();
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
+        let path = directory.join("bots.json");
+        fs::write(
+            &path,
+            r#"{"schema":1,"botIds":["8863203143","8973044179"]}"#,
+        )
+        .unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let owner = fs::metadata(&directory).unwrap().uid();
+        assert_eq!(load_owned(&path, owner).unwrap().len(), 2);
+        fs::write(
+            &path,
+            r#"{"schema":1,"botIds":["8863203143","8863203143"]}"#,
+        )
+        .unwrap();
+        assert!(load_owned(&path, owner).is_err());
+        fs::write(&path, r#"{"schema":2,"botIds":[]}"#).unwrap();
+        assert!(load_owned(&path, owner).is_err());
+        let oversized = (1..=MAX_BOTS + 1)
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>();
+        fs::write(
+            &path,
+            serde_json::to_vec(&serde_json::json!({"schema":1,"botIds":oversized})).unwrap(),
+        )
+        .unwrap();
+        assert!(load_owned(&path, owner).is_err());
+        fs::remove_file(&path).unwrap();
+        fs::write(directory.join("target"), r#"{"schema":1,"botIds":[]}"#).unwrap();
+        std::os::unix::fs::symlink(directory.join("target"), &path).unwrap();
+        assert!(load_owned(&path, owner).is_err());
+        fs::remove_dir_all(directory).unwrap();
+    }
+}

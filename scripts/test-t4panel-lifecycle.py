@@ -43,9 +43,9 @@ def fixture(root):
         os.chown(execution, os.geteuid(), gid)
         os.chmod(execution, 0o640)
         scheduler = lock_root / f"t4panel-{bot}-php.lock"
-        scheduler.touch(mode=0o644)
+        scheduler.touch(mode=0o600)
         os.chown(scheduler, os.geteuid(), gid)
-        os.chmod(scheduler, 0o644)
+        os.chmod(scheduler, 0o600)
     readiness = Readiness()
     manager = LIFECYCLE.Manager(
         readiness, state_root=state, runtime_root=runtime_root,
