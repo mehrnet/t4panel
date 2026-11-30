@@ -51,6 +51,7 @@ def expect_rejected(call, label):
 
 
 def verify(root):
+    root.chmod(0o755)
     run_root = root / "run"
     run_root.mkdir(mode=0o755)
     first = PROVISION.provision(BOT_IDS[0], run_root)
