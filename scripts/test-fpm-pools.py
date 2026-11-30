@@ -19,6 +19,11 @@ APPLY_SPEC = importlib.util.spec_from_file_location(
     "t4panel_apply_fpm_pool", ROOT / "scripts/apply-fpm-pool.py")
 APPLY = importlib.util.module_from_spec(APPLY_SPEC)
 APPLY_SPEC.loader.exec_module(APPLY)
+MASTER_SCRIPT = ROOT / "scripts/shared-fpm-master.py"
+MASTER_TEST_SPEC = importlib.util.spec_from_file_location(
+    "t4panel_shared_fpm_master_test", ROOT / "scripts/test-shared-fpm-master.py")
+MASTER_TEST = importlib.util.module_from_spec(MASTER_TEST_SPEC)
+MASTER_TEST_SPEC.loader.exec_module(MASTER_TEST)
 BOT_IDS = ("8863203143", "8973044179")
 created_users = []
 created_groups = []
@@ -67,7 +72,9 @@ def render_bot_pool(bot, version, roots, pools):
     (tree / "tmp").mkdir(parents=True, exist_ok=True)
     (runs / ("t4panel-" + bot)).mkdir(parents=True, exist_ok=True)
     (logs / bot).mkdir(parents=True, exist_ok=True)
-    (runtime_root / bot).mkdir(parents=True, exist_ok=True)
+    runtime = runtime_root / bot
+    runtime.mkdir(parents=True, exist_ok=True)
+    (runtime / "execution.lock").touch()
     rendered = POOL.render(bot, version, str(worktrees), str(runs), str(logs),
                            str(runtime_root), str(bootstrap))
     (pools / (bot + ".conf")).write_text(rendered)
@@ -81,6 +88,7 @@ def render_bot_pool(bot, version, roots, pools):
 
 
 def validate_pools(binary, root):
+    root.chmod(0o755)
     worktrees, runs, logs = (root / name for name in ("worktrees", "run", "logs"))
     runtime_root, bootstrap = root / "runtime", root / "bootstrap.php"
     shutil.copy2(ROOT / "deploy/runtime/php/bootstrap.php", bootstrap)
@@ -93,11 +101,35 @@ def validate_pools(binary, root):
         render_bot_pool(bot, "8.2", roots, shared_version)
     ensure_account("t4panel-router")
     parse_master(binary, root / "fpm-8.2.conf", shared_version)
+    verify_shared_master_unit()
     alternate_version = pool_root / "8.5"
     alternate_version.mkdir()
     render_bot_pool(BOT_IDS[1], "8.5", roots, alternate_version)
     parse_master(binary, root / "fpm-8.5.conf", alternate_version)
-    validate_root_apply(binary, root, roots)
+    config_root = validate_root_apply(binary, root, roots)
+    validate_shared_master(binary, root, config_root)
+
+
+def verify_shared_master_unit():
+    unit = Path("/etc/systemd/system/t4panel-php-fpm@8.2.service")
+    helper_directory = Path("/usr/local/libexec/t4panel")
+    helper = helper_directory / "shared-fpm-master.py"
+    if unit.exists() or helper_directory.exists():
+        raise RuntimeError("refusing to replace an existing t4panel FPM service fixture")
+    helper_directory.mkdir(parents=True)
+    shutil.copy2(MASTER_SCRIPT, helper)
+    helper.chmod(0o755)
+    shutil.copy2(ROOT / "deploy/t4panel-php-fpm@.service", unit)
+    unit.chmod(0o644)
+    try:
+        result = subprocess.run(["systemd-analyze", "verify", str(unit)],
+                                capture_output=True, text=True, check=False)
+        if result.returncode:
+            raise AssertionError(result.stdout + result.stderr)
+    finally:
+        unit.unlink(missing_ok=True)
+        helper.unlink(missing_ok=True)
+        helper_directory.rmdir()
 
 
 def validate_root_apply(binary, root, roots):
@@ -146,6 +178,11 @@ def validate_root_apply(binary, root, roots):
         BOT_IDS[1], "8.5", root / "alternate-managed-pools", binary,
         root / "alternate-managed-logs", worktrees, runs, runtime_root, bootstrap)
     assert alternate["phpVersion"] == "8.5" and alternate["active"] is False
+    return config_root
+
+
+def validate_shared_master(binary, root, config_root):
+    MASTER_TEST.verify(root, config_root, BOT_IDS, binary)
 
 
 def cleanup():

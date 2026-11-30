@@ -1,0 +1,32 @@
+[Unit]
+Description=t4panel shared PHP-FPM master for PHP %i
+After=local-fs.target
+
+[Service]
+Type=exec
+ExecStartPre=/usr/local/libexec/t4panel/shared-fpm-master.py validate %i
+ExecStart=/usr/local/libexec/t4panel/shared-fpm-master.py serve %i
+ExecReload=/usr/local/libexec/t4panel/shared-fpm-master.py validate %i
+ExecReload=/usr/bin/kill -USR2 $MAINPID
+ExecStop=/usr/bin/kill -QUIT $MAINPID
+Restart=on-failure
+RestartSec=3s
+TimeoutStartSec=30s
+TimeoutStopSec=90s
+KillMode=mixed
+UMask=0007
+LimitNOFILE=65536
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+ReadWritePaths=/run /var/log/t4panel /t4panel
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+# Start only versions with at least one provisioned pool. The root reconciler
+# owns activation, socket probes, pool removal, and rollback.

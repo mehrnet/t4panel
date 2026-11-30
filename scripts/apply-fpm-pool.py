@@ -93,6 +93,7 @@ def php_fpm_binary(version):
 def master_config(version, pools, logs):
     return ("[global]\ndaemonize = no\n"
             f"error_log = {logs}/php-fpm-{version}.log\n"
+            f"pid = {logs}/php-fpm-{version}.pid\n"
             f"include = {pools}/*.conf\n").encode()
 
 
