@@ -160,6 +160,7 @@ def install_fixture(port, agent, agent_group):
     for name, mode in (("apply-public-router.py", 0o755),
                        ("public-router-readiness.py", 0o755),
                        ("t4panel_lifecycle.py", 0o755),
+                       ("test-lifecycle-socket-client.py", 0o755),
                        ("router-policy-inventory.py", 0o644),
                        ("render-public-router.py", 0o644)):
         source = ROOT / "scripts" / name
@@ -381,7 +382,7 @@ def verify_apply(port, caddy_port, caddy_directory):
 
 
 def lifecycle_call(user, action, bot):
-    command = ["/usr/bin/python3", str(ROOT / "scripts/test-lifecycle-socket-client.py"),
+    command = ["/usr/bin/python3", str(LIBEXEC / "test-lifecycle-socket-client.py"),
                action, bot]
     if user:
         command = ["runuser", "-u", user, "--", *command]
