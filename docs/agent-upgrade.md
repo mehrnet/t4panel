@@ -16,7 +16,12 @@ check the running process via `systemctl show -p MainPID --value t4panel-agent`.
 4. Verify the version and call `GET /v1/capabilities`. Expect HTTP 200 and contract version 1 with a valid token and HTTP 401 without it.
 5. If verification fails, stop the candidate, point `current` back to the previous release, restart, and repeat the checks.
 
-The current service has no persistent data. Verify data compatibility and recovery separately once the agent manages state.
+The agent now persists bot-scoped route policies in the systemd
+`/var/lib/t4panel-agent/router-policies` state directory. Preserve that
+directory during agent upgrades and include it in the zone recovery plan. The
+root-owned router apply state lives separately in `/var/lib/t4panel-router`.
+The current policy schema is versioned at the applied-state document; no
+destructive migration is performed by an agent upgrade.
 
 GitHub Actions builds the Linux x86-64 release for the musl target and verifies
 that it is statically linked and starts in a network-isolated Debian 12
@@ -87,8 +92,9 @@ their absence was verified afterward.
 
 This completes the isolated compatibility rehearsal for this CI candidate; it
 does not activate the candidate on Pizza. A scoped live rollout remains
-separate and requires a fresh ownership and recovery check. The agent currently
-has no persistent state to migrate between these executable versions.
+separate and requires a fresh ownership and recovery check. At the time of
+that rehearsal the agent had no persistent state; current router policy files
+must be preserved across subsequent upgrades.
 
 ## Test-host reassessment
 

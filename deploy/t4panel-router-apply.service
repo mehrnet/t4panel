@@ -1,0 +1,23 @@
+[Unit]
+Description=Validate and apply saved t4panel public route policies
+After=local-fs.target t4panel-agent.service
+Requires=t4panel-agent.service
+
+[Service]
+Type=oneshot
+User=root
+Group=t4panel-agent
+StateDirectory=t4panel-router
+StateDirectoryMode=0750
+RuntimeDirectory=t4panel-router-apply
+RuntimeDirectoryMode=0700
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/usr/bin/systemctl start t4panel-router.service
+ExecStart=/usr/local/libexec/t4panel/apply-public-router.py
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ReadWritePaths=/etc/t4panel-router
+ReadOnlyPaths=/var/lib/t4panel-agent/router-policies /t4panel
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

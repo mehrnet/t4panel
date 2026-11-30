@@ -17,9 +17,18 @@ The agent now stores per-bot blocked-path policies through authenticated
 `GET`/`PUT /v1/router/{bot}/policy` endpoints. `GET` returns a strong ETag;
 `PUT` requires that value in `If-Match` and returns HTTP 409 for stale edits.
 The data is normalized, atomically written beneath the configured agent state
-directory, and remains separate per bot. The UI states clearly that saved
-policy is pending. The root-owned multi-bot renderer/apply service is not yet
-connected, so these edits currently do not affect the live router.
+directory, and remains separate per bot. A root-owned path-triggered apply
+service now reads only root-owned public-ready markers and validated bot policy
+files, renders the existing constrained multi-bot Nginx config, runs
+`nginx -t`, atomically replaces the config, reloads and health-checks the
+router, and restores the previous config if verification fails. A transaction
+journal lets the next apply recover an interrupted switch. The agent compares
+the policy revision with the root-written applied-state file so the UI can
+distinguish saved from active rules. See the [router apply runbook](public-router-apply.md).
+
+These services and files are implemented and covered by CI, but they are not
+installed or enabled on Pizza or another zone. Public routing remains
+unchanged until a separate isolated install rehearsal and test-bot rollout.
 
 The repository's Pizza pilot candidate configures Caddy to terminate TLS and
 forward to its loopback Nginx router. Nginx applies `disable_symlinks on`
@@ -41,8 +50,8 @@ router configuration or reload Nginx. Disposable Nginx integration tests for
 two bot hosts, readiness gating, custom blocks, symlinks and malformed
 inventories passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)
 and [CI run 46337456961](https://github.com/mehrnet/t4panel/actions/runs/46337456961).
-Rule persistence, atomic apply and reload with rollback, and Pizza deployment
-are still outstanding.
+Pizza deployment and the isolated installation/rollback rehearsal are still
+outstanding.
 
 Caddy's documented `file_server` site root does not sandbox symlink targets,
 so do not restore direct Caddy file serving for tenant trees. A blocked-path

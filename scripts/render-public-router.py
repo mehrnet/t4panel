@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render a constrained multi-bot Nginx public router configuration."""
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -56,6 +57,12 @@ def checked_inventory(document):
         seen.add(bot)
         bots.append({"botId": bot, "blockedPaths": checked_blocked(entry.get("blockedPaths", []))})
     return sorted(bots, key=lambda item: int(item["botId"]))
+
+
+def routing_revision(document):
+    bots = checked_inventory(document)
+    canonical = json.dumps({"bots": bots}, separators=(",", ":")).encode()
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def private_path_map():
@@ -121,6 +128,7 @@ def render(document, domain, worktree_root, run_root, ready_root, listen, pid_fi
     if not 1024 <= int(listen.rsplit(":", 1)[1]) <= 65535:
         raise ValueError("router port is outside the permitted range")
     bots = checked_inventory(document)
+    revision = routing_revision({"bots": bots})
     servers = "\n\n    ".join(bot_server(bot, domain, worktrees, runs, ready) for bot in bots)
     servers = servers.replace("__LISTEN__", listen)
     return f"""user www-data;
@@ -130,12 +138,18 @@ events {{}}
 http {{
     access_log off;
     include /etc/nginx/mime.types;
+    client_body_temp_path {runs}/t4panel-router/client_body 1 2;
+    fastcgi_temp_path {runs}/t4panel-router/fastcgi 1 2;
     {private_path_map()}
 
     server {{
         listen {listen} default_server;
         server_name _;
-        return 421;
+        location = /_t4panel_router_health {{
+            default_type text/plain;
+            return 200 "t4panel-router-ok:{revision}";
+        }}
+        location / {{ return 421; }}
     }}
     {servers}
 }}

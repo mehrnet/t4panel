@@ -1,0 +1,14 @@
+{
+  "zoneDomain": "example.invalid",
+  "worktreeRoot": "/t4panel",
+  "runRoot": "/run",
+  "readyRoot": "/etc/t4panel-router/ready",
+  "listen": "127.0.0.1:18443",
+  "pidFile": "/run/t4panel-router/nginx.pid",
+  "policyRoot": "/var/lib/t4panel-agent/router-policies",
+  "configPath": "/etc/t4panel-router/nginx.conf",
+  "appliedPath": "/var/lib/t4panel-router/applied.json",
+  "lockPath": "/run/t4panel-router-apply/apply.lock",
+  "nginxPath": "/usr/sbin/nginx",
+  "serviceName": "t4panel-router.service"
+}

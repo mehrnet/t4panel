@@ -36,6 +36,8 @@ def fixture_tree(base):
     worktrees, runs, ready = (base / name for name in ("worktrees", "runs", "ready"))
     for path in (worktrees, runs, ready):
         path.mkdir(mode=0o755)
+    (runs / "t4panel-router" / "client_body").mkdir(parents=True, mode=0o700)
+    (runs / "t4panel-router" / "fastcgi").mkdir(mode=0o700)
     for bot in (BOT_A, BOT_B):
         root = worktrees / bot
         root.mkdir(mode=0o755)

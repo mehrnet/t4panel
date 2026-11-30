@@ -29,9 +29,10 @@ The browser-facing agent also accepts bot-scoped `GET` and `PUT`
 `T4PANEL_AGENT_ROUTER_POLICY_ROOT` (the systemd unit creates the configured
 0700 state directory and the agent writes 0600 policy files), and updates
 require the current ETag in `If-Match`. This
-prevents lost edits and cross-bot updates. A saved policy is still pending:
-it does not alter public Nginx routing until the separate router reconciler
-and rollback-capable apply service are installed and verified.
+prevents lost edits and cross-bot updates. Saved policies are reconciled by
+the root-owned router apply service when it is installed and enabled; the API
+reports `applied` only after the router confirms the matching revision. The
+service is currently source-only and has not been installed on a live zone.
 
 The initial inventory was copied from the Botsaz D1 zones and current bot
 deployments. Import includes zone and placement metadata, package versions,

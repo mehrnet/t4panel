@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch t4panel bot route policies
+After=t4panel-agent.service
+Requires=t4panel-agent.service
+
+[Path]
+PathChanged=/var/lib/t4panel-agent/router-policies
+PathChanged=/etc/t4panel-router/ready
+Unit=t4panel-router-apply.service
+
+[Install]
+WantedBy=multi-user.target

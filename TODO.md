@@ -92,19 +92,16 @@ revocation and stale placement fail safely without affecting other bots.
   See [workspace operations](docs/workspace-operations.md) for limits.
 - [x] Keep the bot working tree separate from the public blocked-path policy;
   implement route-rule validation and preview.
-- [ ] Implement persistent route-rule editing and safe apply: preserve
-  mandatory secret and Git metadata blocks, validate generated config, reload
-  the shared router safely, and recover the previous valid configuration on
-  failure. Bot-scoped policy GET/PUT now persists normalized paths with ETag
-  compare-and-swap; this only stores desired policy and does not change public
-  routing. Complete the apply/rollback path, then test encoded paths, PHP
-  fallback and concurrent edits.
-- [ ] Connect the generated multi-bot Nginx candidate to persistent rule
-  storage and a narrowly scoped, atomic apply/reload helper. The renderer and
-  disposable host/readiness/symlink fixtures passed GitHub Actions runs
-  [46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)
+- [ ] Verify persistent route-rule editing and safe apply in CI, then rehearse
+  the root-owned apply/recovery services on isolated systemd and Caddy. The
+  repository now connects bot-scoped policy GET/PUT, validated multi-bot
+  rendering, atomic config replacement, health checks, rollback journaling and
+  applied-revision reporting. The new packaged Nginx apply test is awaiting CI;
+  no zone has these services installed.
+- [ ] Roll out the verified router only for the designated test bots after
+  the isolated systemd/Caddy rehearsal. Existing generated-router isolation
+  tests passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)
   and [46337456961](https://github.com/mehrnet/t4panel/actions/runs/46337456961).
-  Persistence, safe apply/reload, rollback, and deployment are still open.
 - [ ] Prevent symlink escape from a bot's public root. The Caddy `file_server`
   model does not sandbox symlink targets. The repository's fixed Pizza pilot
   candidate proxies through Nginx with `disable_symlinks on`; GitHub Actions
@@ -204,8 +201,9 @@ end to end without concurrent writers or lost accepted updates.
 
 - [x] Rehearse agent upgrade and rollback with the actual CI candidate,
   dedicated identity, configuration and health checks on isolated
-  infrastructure. The agent currently has no persistent state files. Verify
-  compatibility before restarting a live service; see the [latest rehearsal](docs/agent-upgrade.md#exact-latest-ci-candidate-rehearsal).
+  infrastructure. The agent now persists route policies under its systemd
+  state directory; preserve those files and the root-owned router
+  applied-state document during updates. See the [latest rehearsal](docs/agent-upgrade.md#exact-latest-ci-candidate-rehearsal).
 - [ ] Inventory current owner, operator and consumer workflows, command logs,
   package catalog, scheduled backup and installation gaps. Define the client
   migration and compatibility plan.

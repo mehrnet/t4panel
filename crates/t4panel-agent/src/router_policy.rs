@@ -100,12 +100,7 @@ pub(crate) async fn read(
         HeaderValue::from_str(&format!("\"{}\"", record.revision))
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
     );
-    Ok((
-        response_headers,
-        axum::Json(serde_json::json!({
-            "blocked_paths": record.policy.blocked_paths, "revision": record.revision, "applied": false
-        })),
-    ))
+    policy_response(record, &bot, response_headers)
 }
 
 pub(crate) async fn save(
@@ -138,10 +133,22 @@ pub(crate) async fn save(
         HeaderValue::from_str(&format!("\"{}\"", record.revision))
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
     );
+    policy_response(record, &bot, response_headers)
+}
+
+fn policy_response(
+    record: crate::router_policy_store::Record,
+    bot: &str,
+    headers: axum::http::HeaderMap,
+) -> Result<(axum::http::HeaderMap, axum::Json<serde_json::Value>), axum::http::StatusCode> {
+    let applied = crate::router_apply_status::is_applied(bot, &record.revision)
+        .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)?;
     Ok((
-        response_headers,
+        headers,
         axum::Json(serde_json::json!({
-            "blocked_paths": record.policy.blocked_paths, "revision": record.revision, "applied": false
+            "blocked_paths": record.policy.blocked_paths,
+            "revision": record.revision,
+            "applied": applied,
         })),
     ))
 }

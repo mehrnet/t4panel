@@ -49,7 +49,7 @@ def expect(status, wanted, body):
     assert status == wanted, f"expected HTTP {wanted}, got {status}: {body[:300]!r}"
 
 
-def run_server(binary, snapshot, policy_root, port, logs):
+def run_server(binary, snapshot, policy_root, applied_file, port, logs):
     env = {name: value for name, value in os.environ.items()
            if not name.startswith("T4PANEL_AGENT_")}
     env.update({
@@ -59,6 +59,7 @@ def run_server(binary, snapshot, policy_root, port, logs):
         "T4PANEL_AGENT_GRANT_KEY": KEY.hex(),
         "T4PANEL_AGENT_FILE_ROOT": str(snapshot),
         "T4PANEL_AGENT_ROUTER_POLICY_ROOT": str(policy_root),
+        "T4PANEL_AGENT_ROUTER_APPLIED_FILE": str(applied_file),
     })
     process = subprocess.Popen([str(binary), "serve"], env=env, stdout=logs,
                                stderr=subprocess.STDOUT, start_new_session=True)
@@ -84,7 +85,7 @@ def stop(process):
         process.wait(timeout=5)
 
 
-def exercise(base):
+def exercise(base, applied_file):
     path = f"/v1/router/{BOT_A}/policy"
     token_a, token_b = session(BOT_A), session(BOT_B)
     status, body, response_headers = call(base, "GET", path, token_a)
@@ -92,6 +93,14 @@ def exercise(base):
     initial = json.loads(body)
     assert initial["blocked_paths"] == [] and initial["applied"] is False
     assert response_headers["ETag"] == f'"{initial["revision"]}"'
+    applied_file.write_text(json.dumps({
+        "schema": 1, "revision": "a" * 64, "routing_revision": "c" * 64,
+        "policies": {BOT_A: initial["revision"]},
+    }))
+    applied_file.chmod(0o600)
+    status, body, _ = call(base, "GET", path, token_a)
+    expect(status, 200, body)
+    assert json.loads(body)["applied"] is True
 
     status, body, _ = call(base, "PUT", path, token_a, {"blocked_paths": ["/admin"]})
     expect(status, 428, body)
@@ -99,7 +108,8 @@ def exercise(base):
                            {"If-Match": f'"{initial["revision"]}"'})
     expect(status, 200, body)
     saved = json.loads(body)
-    assert saved["blocked_paths"] == ["/admin"] and saved["revision"] != initial["revision"]
+    assert (saved["blocked_paths"] == ["/admin"] and saved["revision"] != initial["revision"]
+            and saved["applied"] is False)
 
     status, body, _ = call(base, "PUT", path, token_a, {"blocked_paths": ["/stale"]},
                            {"If-Match": f'"{initial["revision"]}"'})
@@ -137,18 +147,19 @@ def main():
     with tempfile.TemporaryDirectory(prefix="t4panel-router-policy-") as raw:
         root = Path(raw)
         snapshot, policies = root / "snapshot", root / "policies"
+        applied_file = root / "applied.json"
         snapshot.mkdir(mode=0o700)
         policies.mkdir(mode=0o700)
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
         logs = tempfile.TemporaryFile()
-        process, base = run_server(binary, snapshot, policies, port, logs)
+        process, base = run_server(binary, snapshot, policies, applied_file, port, logs)
         try:
-            exercise(base)
+            exercise(base, applied_file)
         finally:
             stop(process)
-        process, base = run_server(binary, snapshot, policies, port, logs)
+        process, base = run_server(binary, snapshot, policies, applied_file, port, logs)
         try:
             status, body, _ = call(base, "GET", f"/v1/router/{BOT_A}/policy", session(BOT_A))
             expect(status, 200, body)
