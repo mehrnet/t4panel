@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
 import sys
@@ -135,7 +136,8 @@ def test_server(binary, parent, bots, runtime_users, agent_user):
     if agent_user:
         command = ["runuser", "-u", agent_user, "--", *command]
     server = subprocess.Popen(command, env=env,
-                              stdout=logs, stderr=subprocess.STDOUT)
+                              stdout=logs, stderr=subprocess.STDOUT,
+                              start_new_session=True)
     base = f"http://127.0.0.1:{port}"
     try:
         wait_ready(server, base, server_token, logs)
@@ -189,11 +191,17 @@ def wait_ready(server, base, token_value, logs):
 
 def stop_server(server, logs):
     if server.poll() is None:
-        server.terminate()
+        try:
+            os.killpg(server.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
         try:
             server.wait(timeout=3)
         except subprocess.TimeoutExpired:
-            server.kill()
+            try:
+                os.killpg(server.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
             server.wait()
     logs.close()
 
@@ -231,4 +239,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        message = f"{type(error).__name__}: {error}"
+        message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::error title=Agent ACL integration::{message}", file=sys.stderr)
+        raise
