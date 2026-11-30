@@ -10,9 +10,10 @@ SOCKET = "/run/t4panel-lifecycle/control.sock"
 
 def main():
     if len(sys.argv) != 3:
-        raise SystemExit("usage: test-lifecycle-socket-client.py ACTION BOT_ID")
-    request = json.dumps({"action": sys.argv[1], "botId": sys.argv[2]},
-                         separators=(",", ":")).encode() + b"\n"
+        raise SystemExit("usage: test-lifecycle-socket-client.py ACTION BOT_ID|--empty")
+    request = (b"" if sys.argv[2] == "--empty" else
+               json.dumps({"action": sys.argv[1], "botId": sys.argv[2]},
+                          separators=(",", ":")).encode() + b"\n")
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         connection.settimeout(350)
         connection.connect(SOCKET)

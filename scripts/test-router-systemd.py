@@ -392,7 +392,7 @@ def lifecycle_call(user, action, bot):
 
 
 def verify_lifecycle(request_fn):
-    denied = lifecycle_call(None, "stop", BOT)
+    denied = lifecycle_call(None, "stop", "--empty")
     if denied != {"ok": False, "error": "lifecycle_unavailable"}:
         raise AssertionError(f"root peer was unexpectedly authorized: {denied!r}")
     started = lifecycle_call("t4panel-agent", "start", BOT)
