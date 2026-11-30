@@ -14,8 +14,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,13 +79,16 @@ def write_policy(root, paths, uid, gid):
 
 
 def request(port, path):
-    message = Request(f"http://127.0.0.1:{port}{path}",
-                      headers={"Host": f"{BOT}.{DOMAIN}"})
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=0.5)
     try:
-        with urlopen(message, timeout=0.5) as response:
-            return response.status, response.read()
-    except HTTPError as error:
-        return error.code, error.read()
+        connection.request(
+            "GET", path,
+            headers={"Host": f"{BOT}.{DOMAIN}", "Accept-Encoding": "identity"},
+        )
+        response = connection.getresponse()
+        return response.status, response.read()
+    finally:
+        connection.close()
 
 
 def request_caddy(port, path):
@@ -114,7 +115,7 @@ def wait_response(request_fn, path, expected):
             last = request_fn(path)
             if last[0] == expected:
                 return last
-        except (OSError, ssl.SSLError, URLError):
+        except (OSError, ssl.SSLError):
             pass
         time.sleep(0.1)
     raise AssertionError(f"{path} did not return {expected}; last response: {last}")
