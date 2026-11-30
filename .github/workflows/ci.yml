@@ -29,7 +29,7 @@ jobs:
       - name: Test shared scheduler PHP switching and rollback
         run: python3 scripts/test-shared-php-switch.py
       - name: Test scheduler restart with a surviving cron
-        timeout-minutes: 4
+        timeout-minutes: 5
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
         run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx php-cli php-fpm

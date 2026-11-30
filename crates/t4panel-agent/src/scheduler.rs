@@ -1,10 +1,12 @@
 //! Shared scheduler pilot. The only enabled job is the authorized test bot.
 use crate::scheduler_state::State;
+use rustix::fs::{flock, open, FlockOperation, Mode, OFlags};
 use serde_json::json;
 use std::{
     fs::{self, OpenOptions},
     io::{self, Write},
-    os::unix::fs::OpenOptionsExt,
+    os::fd::AsFd,
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::Path,
     process::{Child, Command, Stdio},
     thread,
@@ -15,6 +17,8 @@ const BOT: &str = "8863203143";
 const STATUS: &str = "/run/t4panel-scheduler/8863203143.json";
 const RUNNER: &str = "/etc/t4panel-pizza-pilot/run-cron.sh";
 const STATE: &str = "/var/lib/t4panel-scheduler/8863203143.json";
+const DRAIN: &str = "/run/t4panel-runtime/8863203143/draining";
+const LOCK: &str = "/run/lock/t4panel-8863203143-php.lock";
 
 fn minute(seconds: u64) -> u64 {
     seconds / 60
@@ -33,15 +37,63 @@ fn now() -> io::Result<u64> {
         .map(|d| d.as_secs())
         .map_err(io::Error::other)
 }
-fn report(state: &State, ownership_known: bool) -> io::Result<()> {
-    let activity = if state.running {
+fn draining() -> io::Result<bool> {
+    let path = Path::new(DRAIN);
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    if !metadata.file_type().is_file()
+        || metadata.uid() != 0
+        || metadata.nlink() != 1
+        || metadata.mode() & 0o022 != 0
+    {
+        return Err(io::Error::other("unsafe bot drain marker"));
+    }
+    Ok(true)
+}
+fn runner_busy() -> io::Result<bool> {
+    let configured = std::env::var_os("T4PANEL_SCHEDULER_LOCK");
+    let path = configured.as_deref().map(Path::new).unwrap_or(Path::new(LOCK));
+    let fd = open(path, OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC, Mode::empty())
+        .map_err(io::Error::from)?;
+    let file = fs::File::from(fd);
+    let metadata = file.metadata()?;
+    if !metadata.is_file()
+        || metadata.uid() != 0
+        || metadata.nlink() != 1
+        || metadata.mode() & 0o022 != 0
+    {
+        return Err(io::Error::other("unsafe scheduler execution lock"));
+    }
+    match flock(&file, FlockOperation::NonBlockingLockExclusive) {
+        Ok(()) => {
+            flock(file.as_fd(), FlockOperation::Unlock).map_err(io::Error::from)?;
+            Ok(false)
+        }
+        Err(error) if error == rustix::io::Errno::WOULDBLOCK => Ok(true),
+        Err(error) => Err(io::Error::from(error)),
+    }
+}
+fn activity(running: bool, ownership_known: bool, is_draining: bool, paused: bool) -> &'static str {
+    if running && is_draining {
+        "draining"
+    } else if running {
         "running"
+    } else if paused {
+        "paused"
     } else if ownership_known {
         "idle"
     } else {
         "unknown"
-    };
-    let data = json!({"bot":BOT,"observedAt":now()?,"lastStart":state.last_start,"lastFinish":state.last_finish,"exitCode":state.exit_code,"running":state.running,"activity":activity,"attempts":state.attempts,"succeeded":state.succeeded,"failed":state.failed,"skippedOrExit75":state.skipped_or_exit_75,"overlapSkips":state.overlap_skips,"interrupted":state.interrupted});
+    }
+}
+fn report(state: &State, ownership_known: bool, is_draining: bool,
+          runner_active: bool) -> io::Result<()> {
+    let running = state.running || runner_active;
+    let paused = is_draining && !running;
+    let data = json!({"bot":BOT,"observedAt":now()?,"lastStart":state.last_start,"lastFinish":state.last_finish,"exitCode":state.exit_code,"running":running,"trackedRunning":state.running,"draining":is_draining,"paused":paused,"activity":activity(running, ownership_known, is_draining, paused),"attempts":state.attempts,"succeeded":state.succeeded,"failed":state.failed,"skippedOrExit75":state.skipped_or_exit_75,"overlapSkips":state.overlap_skips,"interrupted":state.interrupted});
     let temp = format!("{STATUS}.{}", std::process::id());
     let mut file = OpenOptions::new()
         .write(true)
@@ -96,7 +148,9 @@ pub(crate) fn run() -> io::Result<()> {
             state.overlap_skips = state.overlap_skips.saturating_add(1);
             state.save(path)?;
         }
-        if due(&mut last_minute, current, child.is_some()) {
+        let is_draining = draining()?;
+        let runner_active = is_draining && runner_busy()?;
+        if !is_draining && due(&mut last_minute, current, child.is_some()) {
             match start() {
                 Ok(process) => {
                     child = Some(process);
@@ -111,7 +165,7 @@ pub(crate) fn run() -> io::Result<()> {
                 }
             }
         }
-        report(&state, ownership_known)?;
+        report(&state, ownership_known, is_draining, runner_active)?;
         thread::sleep(Duration::from_secs(1));
     }
 }

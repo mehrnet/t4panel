@@ -62,6 +62,10 @@ check. Verify actual services, versions, grants and ownership before acting.
   target in the CI-packaged binary; continue to verify artifact hashes.
 - [x] A shared scheduler pilot exists with a selected-PHP CLI runner, UTC
   minute scheduling, overlap locking, and bounded status reporting.
+- [ ] Make the shared scheduler pilot honor the root-owned bot drain marker,
+  stop new launches, and report `paused` only when its runner lock is clear,
+  including after a scheduler restart. The isolated GitHub Actions container
+  test checks initial pause, a surviving cron child, and resume contention.
 - [ ] Complete the scheduler handoff and full runtime supervision. The shared
   scheduler pilot is not activated; the recorded test-bot runtime still uses
   per-bot systemd units. See [scheduler pilot](docs/shared-scheduler-pilot.md).
