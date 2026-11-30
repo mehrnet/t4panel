@@ -59,10 +59,10 @@ def render_bot_pool(bot, version, roots, pools):
     worktrees, runs, logs, runtime_root, bootstrap = roots
     ensure_account("t4b" + bot)
     tree = worktrees / bot
-    (tree / "tmp").mkdir(parents=True)
-    (runs / ("t4panel-" + bot)).mkdir(parents=True)
-    (logs / bot).mkdir(parents=True)
-    (runtime_root / bot).mkdir(parents=True)
+    (tree / "tmp").mkdir(parents=True, exist_ok=True)
+    (runs / ("t4panel-" + bot)).mkdir(parents=True, exist_ok=True)
+    (logs / bot).mkdir(parents=True, exist_ok=True)
+    (runtime_root / bot).mkdir(parents=True, exist_ok=True)
     rendered = POOL.render(bot, version, str(worktrees), str(runs), str(logs),
                            str(runtime_root), str(bootstrap))
     (pools / (bot + ".conf")).write_text(rendered)
@@ -98,7 +98,10 @@ def cleanup():
     for user in reversed(created_users):
         subprocess.run(["userdel", user], check=False)
     for group in reversed(created_groups):
-        subprocess.run(["groupdel", group], check=False)
+        exists = subprocess.run(["getent", "group", group], check=False,
+                                stdout=subprocess.DEVNULL).returncode == 0
+        if exists:
+            subprocess.run(["groupdel", group], check=False)
 
 
 def main():
