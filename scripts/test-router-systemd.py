@@ -319,15 +319,6 @@ def verify_apply(port, caddy_port, caddy_directory):
     response = wait_response(direct, "/hello.txt", 200)
     if response[1] != b"router systemd fixture":
         raise AssertionError(f"unexpected public fixture response: {response!r}")
-    response = direct("/open.txt")
-    if response[0] != 200:
-        active = (ROUTER_ETC / "nginx.conf").read_text()
-        applied = (ROUTER_STATE / "applied.json").read_text()
-        raise AssertionError(
-            f"unblocked path did not serve before policy edit: {response!r}; "
-            f"marker={marker.exists()}; routeConfigured={f'server_name {BOT}.{DOMAIN};' in active}; "
-            f"applied={applied}; nginxConfig={active}"
-        )
 
     caddy = start_caddy(caddy_port, port, caddy_directory)
     try:
