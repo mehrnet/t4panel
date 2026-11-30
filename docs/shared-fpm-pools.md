@@ -120,3 +120,9 @@ The runtime provisioner and its two-bot disposable isolation fixture passed
 full CI run [46434664769](https://github.com/mehrnet/t4panel/actions/runs/46434664769).
 The uploaded agent artifact for commit `d44fc8a` has digest
 `sha256:ae5f495548cd4551347632df5be8f9aa97c22fdb610cb5ff96bb5aa8f8059221`.
+The transaction reconciler passed full CI run
+[46441967205](https://github.com/mehrnet/t4panel/actions/runs/46441967205),
+including real PHP-FPM switching, peer-bot availability, injected rollback
+failures and recovery after an interrupted operation. The artifact for commit
+`3358d86` has digest
+`sha256:8605d73a5ec880e96dfa732c9daa79f66582c835ed11174c8c8e28973510ab1d`.
