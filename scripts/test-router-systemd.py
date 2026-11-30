@@ -145,7 +145,7 @@ def install_fixture(port, agent, agent_group):
     WORKTREES.mkdir(mode=0o755)
     (WORKTREES / BOT).mkdir(mode=0o755)
     (WORKTREES / BOT / "hello.txt").write_text("router systemd fixture")
-    (WORKTREES / BOT / "private").write_text("private fixture")
+    (WORKTREES / BOT / "open.txt").write_text("open fixture")
     LIBEXEC.mkdir(parents=True, mode=0o755)
     for name, mode in (("apply-public-router.py", 0o755),
                        ("public-router-readiness.py", 0o755),
@@ -274,7 +274,7 @@ def verify_apply(port, caddy_port, caddy_directory):
     response = wait_response(direct, "/hello.txt", 200)
     if response[1] != b"router systemd fixture":
         raise AssertionError(f"unexpected public fixture response: {response!r}")
-    response = direct("/private")
+    response = direct("/open.txt")
     if response[0] != 200:
         active = (ROUTER_ETC / "nginx.conf").read_text()
         applied = (ROUTER_STATE / "applied.json").read_text()
@@ -290,7 +290,7 @@ def verify_apply(port, caddy_port, caddy_directory):
         response = wait_response(via_caddy, "/hello.txt", 200)
         if response[1] != b"router systemd fixture":
             raise AssertionError(f"Caddy did not proxy the expected bot response: {response!r}")
-        response = via_caddy("/private")
+        response = via_caddy("/open.txt")
         if response[0] != 200:
             raise AssertionError(f"Caddy proxy changed the initial route response: {response!r}")
 
@@ -320,8 +320,8 @@ def verify_apply(port, caddy_port, caddy_directory):
         write_policy(policy_root, [], agent.pw_uid, agent_group.gr_gid)
         run(["systemctl", "start", "t4panel-router-apply.service"])
         run(["systemctl", "start", "t4panel-router-apply.path"])
-        write_policy(policy_root, ["/private"], agent.pw_uid, agent_group.gr_gid)
-        wait_response(via_caddy, "/private", 404)
+        write_policy(policy_root, ["/open.txt"], agent.pw_uid, agent_group.gr_gid)
+        wait_response(via_caddy, "/open.txt", 404)
         applied = json.loads((ROUTER_STATE / "applied.json").read_text())
         if BOT not in applied["policies"]:
             raise AssertionError("apply service did not publish the test bot revision")
