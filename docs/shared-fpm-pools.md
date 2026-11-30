@@ -15,14 +15,15 @@ bot's ID, worktree, and runtime paths are passed into its pool. FPM worker
 termination timeout is left unset. OPcache remains disabled until live-file
 revalidation is verified for the shared master.
 
-`scripts/apply-fpm-pool.py` is a root-only staging helper. It writes a pool
-under `/etc/t4panel/php-fpm/<version>/pools/`, validates the complete version
-master with that version's FPM binary, serializes changes, and restores the
-previous pool file if validation fails. It reports `active: false` and never
-reloads or starts FPM. It refuses to stage the same bot under a second version:
-the pools share that bot's public socket path, so switching requires a
-coordinated drain, router handoff, old-pool withdrawal, target readiness, and
-rollback. No service manager performs that sequence yet.
+`scripts/apply-fpm-pool.py` is a root-only staging helper. It creates protected
+per-version config directories, prepares root-owned master and bot log files,
+writes a pool under `/etc/t4panel/php-fpm/<version>/pools/`, and validates the
+complete version master with that version's FPM binary. Writes are serialized;
+the previous pool contents and mode are restored if validation fails. It
+reports `active: false` and never reloads or starts FPM. It refuses to stage the
+same bot under a second version: the pools share that bot's public socket path,
+so switching requires a coordinated drain, router handoff, old-pool withdrawal,
+target readiness, and rollback. No service manager performs that sequence yet.
 
 `deploy/runtime/php/bootstrap.php` validates that pool identity and paths
 match the bot ID. FPM enforces it as an admin prepend for every web request.
@@ -54,10 +55,15 @@ and that an in-flight execution holds the shared lock. The CI artifact
 scripts and the bootstrap. The complete CI run for the renderer and bootstrap is
 [46408610097](https://github.com/mehrnet/t4panel/actions/runs/46408610097).
 
-This is configuration generation only. The root-owned reconciler that creates
-tenant users and runtime directories, atomically installs or removes pool
-files, validates and reloads a shared PHP-FPM master, and coordinates route
-readiness and the scheduler is not implemented. No live zone uses these pool
-files yet. The generated bootstrap is not active on the test bots. Keep the
-current per-bot pilot services in place until that manager and its rollback
-path are complete and rehearsed in isolation.
+This is configuration staging only. The root-owned runtime reconciler that
+creates tenant users and runtime directories, removes obsolete pool files,
+validates and reloads a shared PHP-FPM master, and coordinates route readiness
+and the scheduler is not implemented. No live zone uses these pool files yet.
+The generated bootstrap is not active on the test bots. Keep the current
+per-bot pilot services in place until that manager and its rollback path are
+complete and rehearsed in isolation.
+
+The staging helper and its rollback/idempotence checks passed the full GitHub
+Actions run [46412349793](https://github.com/mehrnet/t4panel/actions/runs/46412349793).
+The uploaded GitHub Actions artifact for commit `5d083f3` has digest
+`9ec45062c81815aa84c321f00566835c585ac189142e406e132edd7ea1c40986`.
