@@ -30,6 +30,7 @@ for bot in $users; do
   touch "/run/lock/t4panel-$bot-php.lock"
   chmod 0600 "/run/lock/t4panel-$bot-php.lock"
   touch "/t4panel/$bot/cronbot/run.php"
+  chown "$user:$user" "/t4panel/$bot/cronbot/run.php"
 done
 
 mkdir -p /usr/local/libexec/t4panel /etc/t4panel-scheduler \
