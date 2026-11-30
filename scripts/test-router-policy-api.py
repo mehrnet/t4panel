@@ -97,7 +97,8 @@ def exercise(base, applied_file):
         "schema": 1, "revision": "a" * 64, "routing_revision": "c" * 64,
         "policies": {BOT_A: initial["revision"]},
     }))
-    applied_file.chmod(0o600)
+    applied_file.chmod(0o644)
+    subprocess.run(["sudo", "chown", "root:root", str(applied_file)], check=True)
     status, body, _ = call(base, "GET", path, token_a)
     expect(status, 200, body)
     assert json.loads(body)["applied"] is True
