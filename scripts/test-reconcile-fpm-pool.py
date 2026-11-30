@@ -102,13 +102,14 @@ def setup_fixture(root, binary):
     log_root = root / "var" / "log" / "t4panel"
     worktrees = root / "t4panel"
     run_root = root / "run"
+    lock_root = root / "locks"
     bootstrap = root / "opt" / "t4panel" / "bootstrap.php"
-    for path in (config_root, log_root, worktrees, run_root, bootstrap.parent):
+    for path in (config_root, log_root, worktrees, run_root, lock_root, bootstrap.parent):
         path.mkdir(mode=0o755, parents=True, exist_ok=True)
         path.chmod(0o755)
     shutil.copy2(ROOT / "deploy/runtime/php/bootstrap.php", bootstrap)
     for bot in BOT_IDS:
-        PROVISION.provision(bot, run_root)
+        PROVISION.provision(bot, run_root, lock_root)
         account = pwd.getpwnam("t4b" + bot)
         worktree = worktrees / bot
         (worktree / "tmp").mkdir(parents=True)
