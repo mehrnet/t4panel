@@ -54,7 +54,9 @@ pub(crate) fn from_env() -> io::Result<Registry> {
         pilot.as_deref().map(Path::new),
         Path::new(&parent),
     )?;
-    let dynamic_parent = dynamic.then(|| open_parent(Path::new(&parent))).transpose()?;
+    let dynamic_parent = dynamic
+        .then(|| open_parent(Path::new(&parent)))
+        .transpose()?;
     Ok(Registry {
         roots,
         dynamic_parent,

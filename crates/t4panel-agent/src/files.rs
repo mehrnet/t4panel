@@ -8,6 +8,10 @@ use std::{
 
 pub(crate) const MAX_BYTES: usize = 64 * 1024;
 
+pub(crate) fn bounded_text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
+    value[key].as_str().filter(|text| text.len() <= MAX_BYTES)
+}
+
 pub fn listing(
     root: &File,
     bot: &str,

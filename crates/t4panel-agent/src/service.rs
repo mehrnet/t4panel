@@ -1,4 +1,3 @@
-use crate::files::MAX_BYTES;
 use axum::{
     Json, Router,
     body::Bytes,
@@ -231,8 +230,9 @@ async fn save_file(
         }
         let edit = state.edits.as_ref().ok_or(StatusCode::FORBIDDEN)?;
         let value: Value = serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
-        let expected = edit_text(&value, "expected")?;
-        let text = edit_text(&value, "text")?;
+        let expected = crate::files::bounded_text(&value, "expected")
+            .ok_or(StatusCode::BAD_REQUEST)?;
+        let text = crate::files::bounded_text(&value, "text").ok_or(StatusCode::BAD_REQUEST)?;
         let mut preview =
             crate::files::preview(&state.root, &bot, &path).map_err(|_| StatusCode::NOT_FOUND)?;
         match edit.save(&bot, &path, &mut preview, expected, text) {
@@ -243,7 +243,4 @@ async fn save_file(
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-}
-fn edit_text<'a>(value: &'a Value, key: &str) -> Result<&'a str, StatusCode> {
-    value[key].as_str().filter(|s| s.len() <= MAX_BYTES).ok_or(StatusCode::BAD_REQUEST)
 }
