@@ -6,6 +6,9 @@ Type=exec
 User=t4panel-agent
 Group=t4panel-agent
 EnvironmentFile=/etc/t4panel-agent/agent.env
+Environment=T4PANEL_AGENT_ROUTER_POLICY_ROOT=/var/lib/t4panel-agent/router-policies
+StateDirectory=t4panel-agent/router-policies
+StateDirectoryMode=0700
 ExecStart=/opt/t4panel-agent/current/t4panel-agent serve
 Restart=on-failure
 RestartSec=2s

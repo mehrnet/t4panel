@@ -183,5 +183,6 @@ tbody tr:hover { background: var(--raised); }
 .account-options small { color: var(--muted); }
 
 .router-preview form { display: grid; gap: .7rem; padding: 1rem; }
+.router-preview .router-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .router-preview textarea { min-height: 6rem; resize: vertical; color: var(--text); background: var(--bg); border: 1px solid var(--border); padding: .7rem; }
 .router-preview pre { overflow: auto; white-space: pre-wrap; }

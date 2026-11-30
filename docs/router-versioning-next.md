@@ -13,6 +13,14 @@ and atomically reload with rollback. The helper must only control one bot and
 must not execute user-provided Caddy configuration. The rule preview is not an
 access-control enforcement mechanism.
 
+The agent now stores per-bot blocked-path policies through authenticated
+`GET`/`PUT /v1/router/{bot}/policy` endpoints. `GET` returns a strong ETag;
+`PUT` requires that value in `If-Match` and returns HTTP 409 for stale edits.
+The data is normalized, atomically written beneath the configured agent state
+directory, and remains separate per bot. The UI states clearly that saved
+policy is pending. The root-owned multi-bot renderer/apply service is not yet
+connected, so these edits currently do not affect the live router.
+
 The repository's Pizza pilot candidate configures Caddy to terminate TLS and
 forward to its loopback Nginx router. Nginx applies `disable_symlinks on`
 before static or PHP path resolution. The CI workflow exercises the pilot

@@ -77,4 +77,5 @@ fn main() -> ExitCode {
 
 mod read_grant;
 mod router_policy;
+mod router_policy_store;
 mod runtime_status;

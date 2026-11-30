@@ -24,6 +24,15 @@ the same zone ID and grant key in the agent and the central Worker's
 origin `endpoint` and a 64-character hex `key` per entry. Confirm
 placement before inserting a bot into the D1 `bot_placements` table.
 
+The browser-facing agent also accepts bot-scoped `GET` and `PUT`
+`/v1/router/{bot}/policy` requests. Policies are stored under
+`T4PANEL_AGENT_ROUTER_POLICY_ROOT` (the systemd unit creates the configured
+0700 state directory and the agent writes 0600 policy files), and updates
+require the current ETag in `If-Match`. This
+prevents lost edits and cross-bot updates. A saved policy is still pending:
+it does not alter public Nginx routing until the separate router reconciler
+and rollback-capable apply service are installed and verified.
+
 The initial inventory was copied from the Botsaz D1 zones and current bot
 deployments. Import includes zone and placement metadata, package versions,
 and source timestamps. Deleted deployments are skipped. Inventory entries
@@ -117,7 +126,7 @@ The agent validates signed session and read-grant bot IDs as positive decimal
 IDs of at most 20 digits; the grant must also match the configured zone and
 requested scope. This removes the agent-side two-test-bot token restriction.
 The central API and inventory still restrict which bots can receive grants,
-and PHP selection, runtime status, and router controls remain pilot-specific.
+and PHP selection and runtime status remain pilot-specific.
 
 Working-tree browsing opens regular files and lists directories directly under
 the mapped bot root, independently of the public web router's path policy.

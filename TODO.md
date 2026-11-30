@@ -95,7 +95,10 @@ revocation and stale placement fail safely without affecting other bots.
 - [ ] Implement persistent route-rule editing and safe apply: preserve
   mandatory secret and Git metadata blocks, validate generated config, reload
   the shared router safely, and recover the previous valid configuration on
-  failure. Test encoded paths, PHP fallback and concurrent edits.
+  failure. Bot-scoped policy GET/PUT now persists normalized paths with ETag
+  compare-and-swap; this only stores desired policy and does not change public
+  routing. Complete the apply/rollback path, then test encoded paths, PHP
+  fallback and concurrent edits.
 - [ ] Connect the generated multi-bot Nginx candidate to persistent rule
   storage and a narrowly scoped, atomic apply/reload helper. The renderer and
   disposable host/readiness/symlink fixtures passed GitHub Actions runs

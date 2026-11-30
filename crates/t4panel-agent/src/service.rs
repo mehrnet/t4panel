@@ -121,6 +121,7 @@ pub(crate) struct FileAccess {
     root: std::fs::File,
     edits: Option<crate::file_edits::Edits>,
     pub(crate) worktrees: crate::worktree_registry::Registry,
+    pub(crate) router_policies: Option<crate::router_policy_store::Store>,
 }
 fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Result<Router> {
     let worktrees = crate::worktree_registry::from_env()?;
@@ -135,7 +136,7 @@ fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Res
         .route("/v1/download/{bot}/{*path}", crate::file_download::routes())
         .route("/v1/php/{bot}", crate::php_versions::routes())
         .route("/v1/php/{bot}/runtime", get(crate::runtime_status::read))
-        .route("/v1/router/{bot}/preview", crate::router_policy::routes())
+        .merge(crate::router_policy::routes())
         .layer(DefaultBodyLimit::max(15_000_000))
         .with_state(Arc::new(FileAccess {
             zone,
@@ -143,6 +144,7 @@ fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Res
             root,
             edits,
             worktrees,
+            router_policies: crate::router_policy::store_from_env()?,
         })))
 }
 async fn list_files(
