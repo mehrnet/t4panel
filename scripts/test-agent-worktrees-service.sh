@@ -12,6 +12,7 @@ for user in t4panel-agent caddy t4panel-ci-a t4panel-ci-b t4panel-ci-c; do
     created+=("$user")
   fi
 done
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 T4PANEL_TEST_AGENT_USER=t4panel-agent \
 T4PANEL_TEST_RUNTIME_USERS=t4panel-ci-a,t4panel-ci-b,t4panel-ci-c \
-  python3 scripts/test-agent-worktrees.py "$1"
+  python3 "$script_dir/test-agent-worktrees.py" "$1"

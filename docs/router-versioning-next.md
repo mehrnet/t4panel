@@ -13,6 +13,14 @@ and atomically reload with rollback. The helper must only control one bot and
 must not execute user-provided Caddy configuration. The rule preview is not an
 access-control enforcement mechanism.
 
+The current `file_server` approach also needs a symlink boundary: Caddy's
+documented site root does not sandbox symlink targets, so a link under one bot
+can reach files outside that root if the Caddy identity can read them. A
+blocked-path list alone cannot prevent this. See the [Caddy file server
+documentation](https://caddyserver.com/docs/caddyfile/directives/file_server).
+Public PHP and static serving remain gated on a design and test that prevents
+both tenant-created links and links introduced by package imports.
+
 The pilot bot's Git repository has the upstream Mirzabot 0.9 commit
 `6c0944b2cad444bc7c83e7882c012cc7ef75a070` at
 `refs/t4panel/upstream/mirzabot-0.9`. The live working tree is untracked and

@@ -91,6 +91,10 @@ revocation and stale placement fail safely without affecting other bots.
   mandatory secret and Git metadata blocks, validate generated config, reload
   the shared router safely, and recover the previous valid configuration on
   failure. Test encoded paths, PHP fallback and concurrent edits.
+- [ ] Prevent symlink escape from a bot's public root. The current Caddy
+  `file_server` model does not sandbox symlink targets; account for tenant PHP,
+  imported Git trees and static files, and test attempts to expose sibling-bot
+  and host files before enabling public routing.
 - [ ] Finish general bot-scoped working-tree provisioning and ownership. Verify
   PHP, cron, the file manager and the public route all use the same live tree,
   reconcile runtime-user ACLs automatically, and prove peer filesystem and
