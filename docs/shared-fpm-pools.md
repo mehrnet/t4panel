@@ -39,11 +39,13 @@ place; `recover-all` restores each transaction only while its bot is still
 independently drained. An unrecovered transaction for another bot blocks a new
 switch, so recovery cannot silently reload a peer bot's pool.
 
-This candidate does not create the drain marker or stop public ingress and
-scheduler launches. The caller must already have drained the bot through the
-full lifecycle manager. It leaves the marker in place after success or
-rollback. It is not connected to the agent API, browser PHP-version control,
-Caddy, or scheduler lifecycle, and it remains uninstalled on live zones.
+The FPM reconciler does not create the drain marker or stop public ingress and
+scheduler launches. The candidate [lifecycle manager](bot-lifecycle.md) now
+owns that order, calls route readiness, waits for the scheduler and PHP locks,
+and leaves the marker in place while stopped. The agent exposes owner-session
+start/stop actions through a root socket bridge. This code and its CI tests are
+not installed on live zones; the installed systemd sandbox and Telegram webhook
+registration contract still require rehearsal.
 GitHub Actions rehearses two test IDs (`8863203143` and `8973044179`) against
 real PHP-FPM, including a PHP-version switch, peer-bot availability, injected
 reload/probe/validation failures and recovery after a simulated process crash.
@@ -79,13 +81,12 @@ shared-master runner, runtime provisioner, service template, bootstrap and this
 document. The complete CI run for the renderer and bootstrap is
 [46408610097](https://github.com/mehrnet/t4panel/actions/runs/46408610097).
 
-The pool renderer, staging helper, runtime provisioner, and transaction
-reconciler are candidate components only. Route readiness, scheduler stop and
-drain, worktree ACL changes, webhook ownership, and coordinated resume still
-need one lifecycle manager. No live zone uses these pool files yet. The
-generated bootstrap is not active on the test bots. Keep the current per-bot
-pilot services in place until that end-to-end lifecycle and its rollback are
-implemented and rehearsed in isolation.
+The pool renderer, staging helper, runtime provisioner, transaction
+reconciler, and lifecycle manager are candidate components only. Worktree ACL
+changes and Telegram webhook ownership remain outside the lifecycle manager.
+No live zone uses these pool files yet. The generated bootstrap is not active
+on the test bots. Keep the current per-bot pilot services in place until the
+installed lifecycle and rollback are rehearsed in isolation.
 
 `deploy/t4panel-php-fpm@.service` is the candidate one-master-per-version
 systemd unit. It validates the config before start and reload, sends PHP-FPM's

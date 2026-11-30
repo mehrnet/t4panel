@@ -1,0 +1,21 @@
+[Unit]
+Description=t4panel test-bot lifecycle request
+After=systemd-tmpfiles-setup.service t4panel-agent.service
+Requires=t4panel-agent.service
+
+[Service]
+Type=exec
+User=root
+Group=root
+StateDirectory=t4panel-lifecycle
+StateDirectoryMode=0755
+ExecStart=/usr/local/libexec/t4panel/t4panel-lifecycle-control.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=360
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run/t4panel-lifecycle /run/t4panel-runtime /run/lock /var/lib/t4panel-lifecycle /etc/t4panel-router/ready

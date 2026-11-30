@@ -175,6 +175,15 @@ export async function phpVersions(botId: string, version?: string) {
   });
 }
 
+export async function setBotLifecycle(botId: string, action: "start" | "stop") {
+  const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
+  return request<{ botId: string; state: string; draining: boolean; publicRoute: string }>(
+    `${active.zoneEndpoint}/v1/php/${botId}/lifecycle`, {
+      method: "PUT", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ action }), signal: AbortSignal.timeout(150000),
+    });
+}
+
 export async function queryDatabase(botId: string, sql: string, confirmWrite = false) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
   return request<{ columns: string[]; rows: (string | null)[][]; truncated: boolean; readOnly: boolean; affectedRows?: number }>(

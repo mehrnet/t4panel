@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP = ROOT / "deploy/runtime/php/bootstrap.php"
 
 
-def tenant_environment(bot, worktrees, runtime_root):
+def tenant_environment(bot, worktrees, runtime_root, lifecycle_root):
     worktree = worktrees / bot
     runtime = runtime_root / bot
     (worktree / "tmp").mkdir(parents=True, exist_ok=True)
@@ -26,6 +26,7 @@ def tenant_environment(bot, worktrees, runtime_root):
         "T4PANEL_BOT_ROOT": str(worktree),
         "T4PANEL_RUNTIME_ROOT": str(runtime_root),
         "T4PANEL_RUNTIME_DIR": str(runtime),
+        "T4PANEL_LIFECYCLE_STATE_ROOT": str(lifecycle_root),
     })
     return runtime, env
 
@@ -80,15 +81,26 @@ def main():
         raise RuntimeError("PHP CLI is not installed in the CI environment")
     with tempfile.TemporaryDirectory(prefix="t4-runtime-bootstrap-") as directory:
         root = Path(directory)
-        worktrees, runtime_root = root / "bots", root / "runtime"
+        worktrees, runtime_root, lifecycle_root = root / "bots", root / "runtime", root / "lifecycle"
         worktrees.mkdir()
         runtime_root.mkdir()
-        runtime, env = tenant_environment("8863203143", worktrees, runtime_root)
+        lifecycle_root.mkdir(mode=0o755)
+        runtime, env = tenant_environment("8863203143", worktrees, runtime_root, lifecycle_root)
         verify_lock(binary, runtime, env, root)
         (runtime / "draining").touch()
         stopped = php_run(binary, env, root, "draining.php", "echo 'must not run';")
         assert stopped.returncode == 75 and not stopped.stdout
-        _, other_env = tenant_environment("8973044179", worktrees, runtime_root)
+        (runtime / "draining").unlink()
+        state = lifecycle_root / "8863203143.json"
+        state.write_text('{"schema":1,"botId":"8863203143","state":"stopped","updatedAt":1}\n')
+        os.chmod(state, 0o644)
+        durable_stop = php_run(binary, env, root, "durable-stop.php", "echo 'must not run';")
+        assert durable_stop.returncode == 75 and not durable_stop.stdout
+        state.write_text('{"schema":1,"botId":"8863203143","state":"starting","updatedAt":2}\n')
+        starting = php_run(binary, env, root, "starting.php", "echo 'must not run';")
+        assert starting.returncode == 75 and not starting.stdout
+        state.unlink()
+        _, other_env = tenant_environment("8973044179", worktrees, runtime_root, lifecycle_root)
         other = php_run(binary, other_env, root, "other-bot.php",
                         "echo isset($lock) ? 'leaked' : T4PANEL_BOT_ID;")
         assert other.returncode == 0 and other.stdout == "8973044179"
@@ -99,7 +111,7 @@ def main():
         (runtime / "execution.lock").unlink()
         missing_lock = php_run(binary, env, root, "missing-lock.php", "echo 'must not run';")
         assert missing_lock.returncode == 74 and not missing_lock.stdout
-    print("bot-scoped PHP bootstrap, drain gate and request lock passed")
+    print("bot-scoped PHP bootstrap, durable lifecycle gate and request lock passed")
 
 
 if __name__ == "__main__":

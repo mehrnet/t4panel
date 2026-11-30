@@ -39,6 +39,11 @@ tar -czf "$output/$router_archive" \
 
 runtime_archive="t4panel-runtime-config-$version.tar.gz"
 tar -czf "$output/$runtime_archive" \
+  scripts/t4panel_lifecycle.py scripts/public-router-readiness.py \
+  scripts/router-policy-inventory.py scripts/render-public-router.py \
+  deploy/t4panel-lifecycle-control.py deploy/t4panel-lifecycle.socket \
+  deploy/t4panel-lifecycle@.service deploy/t4panel-lifecycle.tmpfiles \
+  docs/bot-lifecycle.md \
   deploy/pizza-pilot/t4panel-pilot-lock.conf \
   deploy/pizza-pilot/run-cron.sh deploy/pizza-pilot/php-paths.sh \
   deploy/pizza-pilot/t4panel-scheduler.service \

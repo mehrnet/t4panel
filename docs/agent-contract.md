@@ -100,14 +100,18 @@ when it has changed.
 
 ## Runtime status
 
-`GET /v1/php/{bot}/runtime` returns PHP socket reachability, scheduler status,
-webhook status, and a bounded tail of the bot's readable `error_log`. The bot
-ID is validated and used to select `/run/t4panel-{bot}/web.sock` and
+`GET /v1/php/{bot}/runtime` returns lifecycle state, PHP socket reachability,
+scheduler status, webhook status, and a bounded tail of the bot's readable
+`error_log`. `PUT /v1/php/{bot}/lifecycle` accepts `{"action":"start"}` or
+`{"action":"stop"}` for an owner session on the two approved test bots; all
+other IDs are rejected by the agent and root bridge. See the [lifecycle
+contract](bot-lifecycle.md). The bot ID is validated and used to select
+`/run/t4panel-{bot}/web.sock` and
 `/run/t4panel-scheduler/{bot}.json`; scheduler reports are shown only when
 their embedded bot ID matches the request and their timestamp is no more than
 10 seconds old. Missing or stale data is reported as `unknown`. Webhook health
-remains `unknown` until the shared runtime manager can report observed local
-Telegram Bot API ownership. The current scheduler pilot still runs only for
+remains `unknown`; the lifecycle route controls do not call Telegram
+`deleteWebhook` or verify pending-update behavior. The current scheduler pilot still runs only for
 `8863203143`, so other bots correctly report scheduler `unknown`.
 This bot-scoped status behavior passed the full CI workflow in
 [run 46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175),

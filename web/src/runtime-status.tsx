@@ -1,7 +1,7 @@
-import { createResource, Show } from "solid-js";
-import { freshSession } from "./api";
+import { createResource, createSignal, Show } from "solid-js";
+import { freshSession, setBotLifecycle } from "./api";
 
-type Report = { php: { health: string }; webhook: { health: string }; scheduler: { health: string; activity?: string; lastStart?: number | null; lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number; failed?: number; skippedOrExit75?: number; overlapSkips?: number; interrupted?: number }; logs: { phpErrorTail: string | null } };
+type Report = { lifecycle: { state: string; canChange: boolean }; php: { health: string }; webhook: { health: string }; scheduler: { health: string; activity?: string; lastStart?: number | null; lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number; failed?: number; skippedOrExit75?: number; overlapSkips?: number; interrupted?: number }; logs: { phpErrorTail: string | null } };
 const when = (seconds: number | null | undefined) => seconds == null ? "Not reported" : new Date(seconds * 1000).toLocaleString();
 async function runtimeReport(botId: string) {
   const result = await freshSession(botId);
@@ -14,11 +14,26 @@ async function runtimeReport(botId: string) {
 }
 export function RuntimeStatus(props: { botId: string }) {
   const [status, { refetch }] = createResource(() => props.botId, runtimeReport);
+  const [busy, setBusy] = createSignal(false);
+  const [message, setMessage] = createSignal("");
+  async function change(action: "start" | "stop") {
+    setBusy(true); setMessage("");
+    const result = await setBotLifecycle(props.botId, action);
+    setBusy(false);
+    if (!result.ok) {
+      setMessage(result.status === 409 ? "The bot remains fenced while active work drains." : "Could not change bot state.");
+      void refetch();
+      return;
+    }
+    setMessage(action === "stop" ? "Bot stopped. PHP, scheduled runs, and its public route are fenced; Telegram's webhook registration is unchanged." : "Bot started.");
+    void refetch();
+  }
   return <section class="panel">
     <div class="panel-head"><h2>Bot health</h2><button type="button" disabled={status.loading} onClick={() => void refetch()}>Refresh</button></div>
     <Show when={!status.loading} fallback={<p>Loading bot health…</p>}>
       <Show when={status()} fallback={<p>Bot health is unavailable.</p>}>
         {(report) => <><dl class="placement">
+          <div><dt>Runtime state</dt><dd>{report().lifecycle.state}</dd></div>
           <div><dt>PHP socket</dt><dd>{report().php.health}</dd></div>
           <div><dt>Webhook delivery</dt><dd>{report().webhook.health}</dd></div>
           <div><dt>Scheduler</dt><dd>{report().scheduler.health}</dd></div>
@@ -38,6 +53,20 @@ export function RuntimeStatus(props: { botId: string }) {
           </Show>
         </dl><h3>Recent PHP errors</h3><Show when={report().logs.phpErrorTail} fallback={<p>No readable PHP error log.</p>}>
           {(log) => <pre style={{ "white-space": "pre-wrap", "max-height": "14rem", overflow: "auto" }}>{log()}</pre>}
+        </Show>
+        <Show when={report().lifecycle.canChange}>
+          <div class="runtime-controls">
+            <Show when={report().lifecycle.state === "running" || report().lifecycle.state === "unknown"}>
+              <button type="button" disabled={busy()} onClick={() => void change("stop")}>Stop bot</button>
+            </Show>
+            <Show when={report().lifecycle.state === "stopped" || report().lifecycle.state === "unknown"}>
+              <button type="button" disabled={busy()} onClick={() => void change("start")}>Start bot</button>
+            </Show>
+            <Show when={report().lifecycle.state === "starting" || report().lifecycle.state === "stopping"}>
+              <p role="status">Bot is {report().lifecycle.state}; refresh health to check progress.</p>
+            </Show>
+            <Show when={message()}><p role="status">{message()}</p></Show>
+          </div>
         </Show></>}
       </Show>
     </Show>

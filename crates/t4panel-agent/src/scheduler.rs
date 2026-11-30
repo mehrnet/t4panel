@@ -19,6 +19,7 @@ const RUNNER: &str = "/etc/t4panel-pizza-pilot/run-cron.sh";
 const STATE: &str = "/var/lib/t4panel-scheduler/8863203143.json";
 const DRAIN: &str = "/run/t4panel-runtime/8863203143/draining";
 const LOCK: &str = "/run/lock/t4panel-8863203143-php.lock";
+const LIFECYCLE: &str = "/var/lib/t4panel-lifecycle/8863203143.json";
 
 fn minute(seconds: u64) -> u64 {
     seconds / 60
@@ -39,19 +40,24 @@ fn now() -> io::Result<u64> {
 }
 fn draining() -> io::Result<bool> {
     let path = Path::new(DRAIN);
-    let metadata = match fs::symlink_metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+    let marker = match fs::symlink_metadata(path) {
+        Ok(metadata) => {
+            if !metadata.file_type().is_file()
+                || metadata.uid() != 0
+                || metadata.nlink() != 1
+                || metadata.mode() & 0o022 != 0
+            {
+                return Err(io::Error::other("unsafe bot drain marker"));
+            }
+            true
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
         Err(error) => return Err(error),
     };
-    if !metadata.file_type().is_file()
-        || metadata.uid() != 0
-        || metadata.nlink() != 1
-        || metadata.mode() & 0o022 != 0
-    {
-        return Err(io::Error::other("unsafe bot drain marker"));
-    }
-    Ok(true)
+    let state = std::env::var_os("T4PANEL_SCHEDULER_LIFECYCLE_STATE")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(LIFECYCLE).to_path_buf());
+    Ok(marker || crate::lifecycle_state::blocks(&state, BOT, 0)?)
 }
 fn runner_busy() -> io::Result<bool> {
     let configured = std::env::var_os("T4PANEL_SCHEDULER_LOCK");

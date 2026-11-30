@@ -6,6 +6,7 @@ $tenantRoot = getenv('T4PANEL_TENANT_ROOT', true) ?: '/t4panel';
 $botRoot = getenv('T4PANEL_BOT_ROOT', true);
 $runtimeRoot = getenv('T4PANEL_RUNTIME_ROOT', true) ?: '/run/t4panel-runtime';
 $runtimeDir = getenv('T4PANEL_RUNTIME_DIR', true);
+$lifecycleStateRoot = getenv('T4PANEL_LIFECYCLE_STATE_ROOT', true) ?: '/var/lib/t4panel-lifecycle';
 
 $validBot = is_string($botId) && preg_match('/^[1-9][0-9]{0,19}$/D', $botId) === 1;
 $expectedRoot = rtrim($tenantRoot, '/') . '/' . $botId;
@@ -20,7 +21,7 @@ if (!$validBot || $botRoot !== $expectedRoot || $runtimeDir !== $expectedRuntime
     exit;
 }
 
-$gateStatus = (static function (string $directory): int {
+$gateStatus = (static function (string $directory, string $bot, string $stateRoot): int {
     $lockPath = $directory . '/execution.lock';
     if (is_link($lockPath) || !is_file($lockPath)) {
         return 74;
@@ -33,6 +34,40 @@ $gateStatus = (static function (string $directory): int {
         flock($lock, LOCK_UN);
         return 75;
     }
+    if (!is_dir($stateRoot) && !is_link($stateRoot)) {
+        $statePath = null;
+    } else {
+        $stateDirectory = @lstat($stateRoot);
+        if ($stateDirectory === false || ($stateDirectory['mode'] & 0170000) !== 0040000
+            || $stateDirectory['uid'] !== 0 || ($stateDirectory['mode'] & 0022) !== 0
+            || realpath($stateRoot) !== $stateRoot) {
+            flock($lock, LOCK_UN);
+            return 74;
+        }
+        $statePath = rtrim($stateRoot, '/') . '/' . $bot . '.json';
+    }
+    if ($statePath !== null && (file_exists($statePath) || is_link($statePath))) {
+        $metadata = @lstat($statePath);
+        if ($metadata === false || ($metadata['mode'] & 0170000) !== 0100000
+            || $metadata['uid'] !== 0 || $metadata['nlink'] !== 1
+            || ($metadata['mode'] & 0022) !== 0 || $metadata['size'] > 4096) {
+            flock($lock, LOCK_UN);
+            return 74;
+        }
+        $document = json_decode((string) @file_get_contents($statePath), true);
+        if (!is_array($document) || ($document['schema'] ?? null) !== 1
+            || ($document['botId'] ?? null) !== $bot
+            || !in_array($document['state'] ?? null,
+                ['starting', 'running', 'stopping', 'stopped'], true)
+            || !is_int($document['updatedAt'] ?? null)) {
+            flock($lock, LOCK_UN);
+            return 74;
+        }
+        if ($document['state'] !== 'running') {
+            flock($lock, LOCK_UN);
+            return 75;
+        }
+    }
     register_shutdown_function(static function () use ($lock): void {
         if (is_resource($lock)) {
             flock($lock, LOCK_UN);
@@ -40,7 +75,7 @@ $gateStatus = (static function (string $directory): int {
         }
     });
     return 0;
-})($runtimeDir);
+})($runtimeDir, $botId, $lifecycleStateRoot);
 if ($gateStatus !== 0) {
     if (PHP_SAPI === 'cli') {
         exit($gateStatus);

@@ -42,6 +42,7 @@ env[T4PANEL_TENANT_ROOT] = {checked_root(worktrees)}
 env[T4PANEL_BOT_ROOT] = {worktree}
 env[T4PANEL_RUNTIME_ROOT] = {runtime_root}
 env[T4PANEL_RUNTIME_DIR] = {bot_runtime}
+env[T4PANEL_LIFECYCLE_STATE_ROOT] = /var/lib/t4panel-lifecycle
 listen = {runtime}/web.sock
 listen.owner = t4panel-router
 listen.group = t4panel-router

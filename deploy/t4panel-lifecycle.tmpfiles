@@ -1,0 +1,1 @@
+d /run/t4panel-lifecycle 0750 root t4panel-agent -

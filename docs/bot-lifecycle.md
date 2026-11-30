@@ -1,0 +1,42 @@
+# Test-bot lifecycle control
+
+The candidate lifecycle manager supports only `8863203143` and `8973044179`.
+It is not installed or activated on Pizza. `PUT /v1/php/{bot}/lifecycle` accepts
+`{"action":"stop"}` or `{"action":"start"}` from that bot's owner session.
+The agent forwards the request over a root-owned, socket-activated Unix bridge;
+the bridge verifies the peer UID and repeats the bot allowlist check.
+
+Stop writes the durable `stopping` state before creating the runtime drain
+marker. It withdraws the bot's public route, then waits for the scheduler lock
+and PHP execution lock in that order. On success it records `stopped`. If work
+does not drain before the timeout, it leaves the route withdrawn and the bot
+fenced as `stopping`; retry `stop` to finish the drain. A route-apply failure
+restores the previous running state when it is safe to do so.
+
+Start keeps PHP and cron fenced while it obtains both exclusive locks, so a
+retry cannot overlap work left by a timed-out stop. It records `starting`,
+verifies the PHP-FPM socket and enables the route, records `running`, and only
+then removes the runtime marker. If any step fails, it restores the marker and
+attempts to withdraw the route. If the route is already enabled and no
+lifecycle state exists, it verifies readiness and adopts the running state
+without interrupting existing work.
+The persistent state at `/var/lib/t4panel-lifecycle/{botId}.json` complements
+the `/run` marker: the PHP bootstrap and shared scheduler fail closed when the
+state is `starting`, `stopping`, or `stopped`, including after reboot. Missing
+state means the lifecycle manager has not taken ownership yet.
+
+This controls t4panel's local PHP entry points, public route, and scheduled
+runner. It does not call Telegram `deleteWebhook` or change Telegram's registered
+webhook URL. While stopped, deliveries reaching the withdrawn route are
+rejected; Telegram's retry behavior and pending-update retention are not
+verified by this candidate. Webhook ownership remains `unknown` in health
+reports. The manager also fences managed execution rather than revoking the
+bot's SQL credentials.
+
+`scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
+start, busy-lock retry, persistent-state recovery, and peer isolation using a
+temporary filesystem. PHP bootstrap and Rust scheduler tests cover the durable
+state gate. GitHub Actions packages the bridge and units. None of these tests
+is a live cutover or a full systemd lifecycle rehearsal; keep the manager
+disabled until its installed service sandbox, webhook contract, and end-to-end
+rollback are verified.

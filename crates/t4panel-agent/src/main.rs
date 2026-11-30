@@ -17,6 +17,8 @@ mod database_tables;
 mod file_download;
 mod file_edits;
 mod files;
+mod lifecycle;
+mod lifecycle_state;
 mod php_versions;
 mod scheduler;
 mod scheduler_state;

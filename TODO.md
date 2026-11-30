@@ -71,7 +71,10 @@ check. Verify actual services, versions, grants and ownership before acting.
   agent artifact digest is `sha256:8c2807a981fb8782d81b6d7a675bcf84624a7c40876c53bdd42f712ad6ae186e`.
 - [ ] Complete the scheduler handoff and full runtime supervision. The shared
   scheduler pilot is not activated; the recorded test-bot runtime still uses
-  per-bot systemd units. See [scheduler pilot](docs/shared-scheduler-pilot.md).
+  per-bot systemd units. Durable lifecycle state now fences the candidate PHP
+  bootstrap and scheduler, but Telegram webhook registration and installed
+  systemd handoff remain open. See [scheduler pilot](docs/shared-scheduler-pilot.md)
+  and [lifecycle control](docs/bot-lifecycle.md).
 - [ ] Reconcile older README and runbook descriptions with the actual live
   pilot; several still describe a read-only or pre-cutover design.
 
@@ -117,9 +120,10 @@ revocation and stale placement fail safely without affecting other bots.
   passed the complete check workflow, including readiness rejection without a
   PHP socket, enable/disable through Caddy, and marker restoration after an
   injected apply-command failure.
-- [ ] Integrate the readiness helper with the shared bot lifecycle manager.
-  No start/stop command calls it yet; operators must not stop a bot runtime
-  until route withdrawal succeeds.
+- [ ] Rehearse the candidate lifecycle manager, which now calls the readiness
+  helper and drains the scheduler and PHP execution locks. Its GitHub Actions
+  tests and installed systemd bridge still need verification; it is not live.
+  Telegram webhook registration is not changed by this control.
 - [ ] Rehearse the deployed Caddy service sandbox, origin TLS and Cloudflare
   ingress on an isolated zone. The CI proxy test uses a temporary local TLS
   domain and does not validate real DNS, Cloudflare origin settings or the

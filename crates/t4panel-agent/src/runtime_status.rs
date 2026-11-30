@@ -24,6 +24,21 @@ fn php_socket_path(bot: &str) -> Option<std::path::PathBuf> {
         .then(|| std::path::Path::new("/run").join(format!("t4panel-{bot}/web.sock")))
 }
 
+fn lifecycle_status(path: &std::path::Path, bot: &str) -> Value {
+    lifecycle_status_for_owner(path, bot, 0)
+}
+
+fn lifecycle_status_for_owner(path: &std::path::Path, bot: &str, owner: u32) -> Value {
+    let controls = crate::lifecycle::controls_available(bot);
+    let unknown = || json!({"state":"unknown","canChange":controls});
+    match crate::lifecycle_state::read(path, bot, owner) {
+        Ok(Some(state)) => {
+            json!({"state":state.state,"updatedAt":state.updated_at,"canChange":controls})
+        }
+        Ok(None) | Err(_) => unknown(),
+    }
+}
+
 fn scheduler_health(path: &std::path::Path, bot: &str, now: u64) -> Value {
     let unknown = || json!({"health":"unknown"});
     let Ok(file) = std::fs::File::open(path) else {
@@ -87,8 +102,12 @@ pub(crate) async fn read(
         let scheduler = scheduler_status_path(&bot)
             .map(|path| scheduler_health(&path, &bot, time))
             .unwrap_or_else(|| json!({"health":"unknown"}));
+        let lifecycle = lifecycle_status(
+            &std::path::Path::new("/var/lib/t4panel-lifecycle").join(format!("{bot}.json")),
+            &bot,
+        );
         Json(json!({"php":{"health":php},
-            "webhook":{"health":"unknown"}, "scheduler":scheduler,
+            "lifecycle":lifecycle, "webhook":{"health":"unknown"}, "scheduler":scheduler,
             "logs":{"phpErrorTail":logs}}))
     })
     .await
@@ -150,6 +169,30 @@ mod tests {
             scheduler_health(&path, "8863203143", 100)["health"],
             "unknown"
         );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn lifecycle_status_requires_a_matching_protected_state_file() {
+        let dir = std::env::temp_dir().join(format!("t4-lifecycle-status-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("status.json");
+        assert_eq!(lifecycle_status(&path, "8863203143")["state"], "unknown");
+        let owner = std::fs::metadata(&dir).unwrap().uid();
+        std::fs::write(
+            &path,
+            r#"{"schema":1,"botId":"8863203143","state":"stopped","updatedAt":100}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            lifecycle_status_for_owner(&path, "8863203143", owner)["state"],
+            "stopped"
+        );
+        assert_eq!(
+            lifecycle_status_for_owner(&path, "8973044179", owner)["state"],
+            "unknown"
+        );
+        std::fs::remove_file(&path).unwrap();
         std::fs::remove_dir_all(dir).unwrap();
     }
 
