@@ -107,7 +107,6 @@ def main():
         invalid = dict(env, T4PANEL_BOT_ROOT=str(worktrees / "8973044179"))
         invalid_result = php_run(binary, invalid, root, "invalid.php", "echo 'must not run';")
         assert invalid_result.returncode == 78
-        (runtime / "draining").unlink()
         (runtime / "execution.lock").unlink()
         missing_lock = php_run(binary, env, root, "missing-lock.php", "echo 'must not run';")
         assert missing_lock.returncode == 74 and not missing_lock.stdout
