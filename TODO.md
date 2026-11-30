@@ -92,12 +92,15 @@ revocation and stale placement fail safely without affecting other bots.
   See [workspace operations](docs/workspace-operations.md) for limits.
 - [x] Keep the bot working tree separate from the public blocked-path policy;
   implement route-rule validation and preview.
-- [ ] Verify persistent route-rule editing and safe apply in CI, then rehearse
-  the root-owned apply/recovery services on isolated systemd and Caddy. The
+- [x] Verify persistent route-rule editing and safe apply in CI. Run
+  [46361391688](https://github.com/mehrnet/t4panel/actions/runs/46361391688)
+  passed the packaged-agent policy API, multi-bot Nginx apply, revision health
+  probe, rollback, interrupted-transaction recovery and source/package checks.
+- [ ] Rehearse the root-owned apply/recovery services on isolated systemd and
+  Caddy. The
   repository now connects bot-scoped policy GET/PUT, validated multi-bot
   rendering, atomic config replacement, health checks, rollback journaling and
-  applied-revision reporting. The new packaged Nginx apply test is awaiting CI;
-  no zone has these services installed.
+  applied-revision reporting. No zone has these services installed.
 - [ ] Roll out the verified router only for the designated test bots after
   the isolated systemd/Caddy rehearsal. Existing generated-router isolation
   tests passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)

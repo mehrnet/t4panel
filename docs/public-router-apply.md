@@ -57,6 +57,9 @@ written under systemd's `/var/lib/t4panel-router` state directory with mode
 `0640` and group `t4panel-agent`. It does not accept shell commands or Nginx
 directives from the browser.
 
-CI runs the apply/rollback exercise against a disposable Nginx process. That
-proves the script path and fixture behavior; it does not prove deployment,
-permissions, systemd path notifications, or Caddy ingress on Pizza.
+CI run [46361391688](https://github.com/mehrnet/t4panel/actions/runs/46361391688)
+passed the packaged-agent policy API, multi-bot Nginx apply, exact-revision
+health probe, failure rollback, interrupted-transaction recovery, and artifact
+packaging. The apply exercise uses a disposable Nginx process. It does not
+prove deployment permissions, systemd path notifications, or Caddy ingress on
+Pizza; an isolated systemd/Caddy rehearsal remains required.
