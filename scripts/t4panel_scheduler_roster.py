@@ -111,9 +111,11 @@ class Roster:
             document = self._document(missing_ok=True)
             bots = document["botIds"]
             changed = bot not in bots if enabled else bot in bots
-            if not changed:
+            needs_ack = not enabled and bot not in document["revisions"]
+            if not changed and not needs_ack:
                 return bots
-            updated = sorted((*bots, bot)) if enabled else [item for item in bots if item != bot]
+            updated = (sorted((*bots, bot)) if enabled and changed
+                       else [item for item in bots if item != bot] if changed else bots)
             if len(updated) > MAX_BOTS:
                 raise ValueError("scheduler tenant limit reached")
             revisions = document["revisions"]

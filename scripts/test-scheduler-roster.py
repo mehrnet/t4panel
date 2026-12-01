@@ -60,6 +60,11 @@ def run():
         assert roster.retire_revision(BOTS[0], disabled_revision) is True
         assert roster.revision(BOTS[0]) is None
         assert roster.revision(BOTS[1]) == peer_revision
+        roster.set_enabled(BOTS[0], False)
+        retry_revision = roster.revision(BOTS[0])
+        assert retry_revision is not None and retry_revision != disabled_revision
+        assert roster.enabled(BOTS[0]) is False
+        assert roster.retire_revision(BOTS[0], retry_revision) is True
         roster.set_enabled(BOTS[0], True)
         assert roster.retire_revision(BOTS[0], roster.revision(BOTS[0])) is False
 

@@ -19,6 +19,7 @@ fn restore_removed(
         .collect::<Vec<_>>();
     for bot in restored {
         if jobs.iter().any(|job| job.bot == bot) {
+            unavailable.remove(&bot);
             continue;
         }
         if let Ok(mut job) = Job::new(bot.clone(), minute) {
@@ -38,6 +39,15 @@ fn reconcile_roster(
     unavailable_bots: &mut HashSet<String>,
 ) -> usize {
     let enabled = bots.iter().cloned().collect::<HashSet<_>>();
+    // A disabled revision may be a repeated request after prior retirement,
+    // or a request observed after a restart. Recreate it only to acknowledge
+    // and drain it; never add it to the enabled roster.
+    unavailable_bots.extend(
+        revisions
+            .keys()
+            .filter(|bot| !enabled.contains(*bot))
+            .cloned(),
+    );
     restore_removed(jobs, &enabled, unavailable_bots, current_minute);
     let mut previous = jobs
         .drain(..)

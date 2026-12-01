@@ -212,6 +212,10 @@ def verify_unit():
         raise RuntimeError("idle acknowledged disable retained its roster revision")
     if not peer_revision or roster.revision(BOTS[1][0]) != peer_revision:
         raise RuntimeError("retiring one bot changed its peer revision")
+    repeated = scheduler_control.control("disable", BOTS[0][0], roster)
+    if (repeated["enabled"] or not repeated["applied"] or repeated["pendingDrain"]
+            or roster.revision(BOTS[0][0]) is not None):
+        raise RuntimeError(f"repeated disable did not safely acknowledge: {repeated!r}")
     disabled_status_path = Path("/run/t4panel-scheduler") / f"{BOTS[0][0]}.json"
     disabled = json.loads(disabled_status_path.read_text())
     if disabled.get("enabled") is not False:
