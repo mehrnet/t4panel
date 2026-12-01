@@ -54,10 +54,15 @@ def validate(manifest):
         expected = {"path", "type", "mode"}
         expected |= {"size", "sha256"} if item["type"] == "file" else set()
         expected |= {"target"} if item["type"] == "link" else set()
+        if "mtimeNs" in item:
+            expected.add("mtimeNs")
         path = safe_path(item.get("path"))
         if (set(item) != expected or path in seen or type(item["mode"]) is not int
                 or not 0 <= item["mode"] <= 0o777):
             raise ValueError("invalid or duplicate backup entry")
+        if "mtimeNs" in item and (type(item["mtimeNs"]) is not int
+                                 or not 0 <= item["mtimeNs"] <= 9223372036854775807):
+            raise ValueError("invalid backup modification time")
         seen.add(path)
         kinds[path] = item["type"]
         if item["type"] == "file":

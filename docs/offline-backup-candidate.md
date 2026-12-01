@@ -12,12 +12,15 @@ a private credentials file, a timeout and an output size limit. Its caller must
 first fence all database writers, including external users. A transactional
 dump alone does not provide a consistent snapshot of nontransactional tables
 or protect against concurrent DDL. It does not stop or drain a bot, establish a
-consistent filesystem/database snapshot, authenticate the archive, preserve
+consistent filesystem/database snapshot, manage backup keys, preserve
 all metadata, apply SQL, or provide an agent endpoint. It must not be used for
 live recovery. The caller must stage immutable input in a trusted, isolated
 directory; concurrent mutation or hostile filesystem ownership is not covered.
-SQL dumps may contain database-qualified names, definers and privileges. The
-current CI restores into an empty database with the original name and does not
+An authenticated offline bundle combines the dump and archive, and signs the
+archive and bot ID with a separately managed HMAC key. Restore verifies a
+private copy of the exact archive bytes before extraction. The manifest records
+the source database name. SQL dumps may contain database-qualified names,
+definers and privileges. Current CI restores into an empty database with the original name and does not
 establish portability to a different account or database name.
 
 Full GitHub Actions run [46592518757](https://github.com/mehrnet/t4panel/actions/runs/46592518757)
@@ -56,3 +59,12 @@ symlinked or world-readable credential files and a missing source database,
 and left the source database unchanged. All artifact checksums verified; the
 agent archive SHA-256 is
 `0bd93ae833072abcea6f7a3408b094c61811ca7ba5916108d3765208c77f75f8`.
+
+Run [46606822440](https://github.com/mehrnet/t4panel/actions/runs/46606822440)
+passed for `5dd843bcd674ba6c7396ed6e22cdbd8572b5f257`. It created an
+authenticated bundle from a disposable source, restored it into a second
+MariaDB instance and rejected a modified archive. All four artifact checksums
+verified; the agent archive SHA-256 is
+`2618b1d4b95a866e3f3aa784fede28e11308646a4c898f410cfeb4e2c1a55054`.
+Key lifecycle, tenant authorization, live fencing, metadata preservation,
+and automated SQL restoration remain open.

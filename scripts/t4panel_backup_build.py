@@ -47,7 +47,7 @@ def tree_entries(root):
             relative = path.relative_to(root).as_posix()
             info = path.lstat()
             mode = stat.S_IMODE(info.st_mode) & 0o777
-            record = {"path": spec.safe_path(relative), "mode": mode}
+            record = {"path": spec.safe_path(relative), "mode": mode, "mtimeNs": info.st_mtime_ns}
             if stat.S_ISLNK(info.st_mode):
                 record.update(type="link", target=spec.safe_link(relative, os.readlink(path)))
             elif stat.S_ISDIR(info.st_mode):

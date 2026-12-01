@@ -72,28 +72,37 @@ def unpack_entries(archive, staging, manifest):
         target = tree / item["path"]
         if item["type"] == "dir" and member.isdir():
             target.mkdir(mode=0o700)
-            directories.append((target, item["mode"]))
+            directories.append((target, item))
         elif item["type"] == "file" and member.isfile() and member.size == item["size"]:
             source = archive.extractfile(member)
             if source is None:
                 raise ValueError("cannot read backup file")
             copy_checked(source, target, item["sha256"], item["size"])
             target.chmod(item["mode"])
+            restore_time(target, item)
         elif item["type"] == "link" and member.issym() and member.linkname == item["target"]:
-            links.append((target, item["target"]))
+            links.append((target, item))
         else:
             raise ValueError("backup member type does not match manifest")
     if archive.next() is not None:
         raise ValueError("backup contains unexpected members")
-    for target, link in links:
-        target.symlink_to(link)
+    for target, item in links:
+        target.symlink_to(item["target"])
     root = tree.resolve()
     for target, _ in links:
         resolved = target.resolve(strict=False)
         if resolved != root and root not in resolved.parents:
             raise ValueError("backup symlink resolves outside the worktree")
-    for target, mode in reversed(directories):
-        target.chmod(mode)
+    for target, item in links:
+        restore_time(target, item, follow_symlinks=False)
+    for target, item in reversed(directories):
+        target.chmod(item["mode"])
+        restore_time(target, item)
+
+
+def restore_time(target, item, *, follow_symlinks=True):
+    if "mtimeNs" in item:
+        os.utime(target, ns=(item["mtimeNs"], item["mtimeNs"]), follow_symlinks=follow_symlinks)
 
 
 def restore(archive_path, destination, expected_bot, *, key=None, tag=None):

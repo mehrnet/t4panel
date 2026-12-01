@@ -2,6 +2,7 @@
 """Exercise offline recovery archive integrity and path isolation in CI."""
 import io
 import json
+import os
 from pathlib import Path
 import tarfile
 import tempfile
@@ -66,6 +67,9 @@ def run():
         (tree / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
         (tree / "config.php").write_text("private test config\n")
         (tree / "link").symlink_to("config.php")
+        timestamp = 1700000000123456789
+        for path in (tree / ".git", tree / "config.php", tree / "link"):
+            os.utime(path, ns=(timestamp, timestamp), follow_symlinks=False)
         sql = root / "snapshot.sql"
         sql.write_text("CREATE TABLE fixture (id INT);\nINSERT INTO fixture VALUES (1);\n")
         archive = root / "backup.tar.gz"
@@ -109,6 +113,8 @@ def run():
         assert (restored / "tree/.git/HEAD").read_text() == (tree / ".git/HEAD").read_text()
         assert (restored / "tree/config.php").read_text() == (tree / "config.php").read_text()
         assert (restored / "tree/link").readlink().as_posix() == "config.php"
+        for path in (restored / "tree/.git", restored / "tree/config.php", restored / "tree/link"):
+            assert path.lstat().st_mtime_ns == timestamp
         assert (restored / "database.sql").read_text() == sql.read_text()
         check_snapshot_changes(tree, sql, root)
         expect_rejected(lambda: restore.restore(archive, restored, BOT))
