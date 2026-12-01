@@ -63,7 +63,7 @@ jobs:
       - name: Test legacy timer and service detection with systemd
         run: sudo python3 scripts/test-scheduler-legacy-systemd.py
       - name: Test scheduler restart with a surviving cron
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
         timeout-minutes: 8

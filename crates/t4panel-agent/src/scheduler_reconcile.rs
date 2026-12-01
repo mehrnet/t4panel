@@ -6,6 +6,29 @@ use std::{
     path::Path,
 };
 
+fn restore_removed(
+    jobs: &mut Vec<Job>,
+    enabled: &HashSet<String>,
+    unavailable: &mut HashSet<String>,
+    minute: u64,
+) {
+    let restored = unavailable
+        .iter()
+        .filter(|bot| !enabled.contains(*bot))
+        .cloned()
+        .collect::<Vec<_>>();
+    for bot in restored {
+        if jobs.iter().any(|job| job.bot == bot) {
+            continue;
+        }
+        if let Ok(mut job) = Job::new(bot.clone(), minute) {
+            job.enabled = false;
+            jobs.push(job);
+            unavailable.remove(&bot);
+        }
+    }
+}
+
 fn reconcile_roster(
     jobs: &mut Vec<Job>,
     bots: Vec<String>,
@@ -15,6 +38,7 @@ fn reconcile_roster(
     unavailable_bots: &mut HashSet<String>,
 ) -> usize {
     let enabled = bots.iter().cloned().collect::<HashSet<_>>();
+    restore_removed(jobs, &enabled, unavailable_bots, current_minute);
     let mut previous = jobs
         .drain(..)
         .map(|job| (job.bot.clone(), job))

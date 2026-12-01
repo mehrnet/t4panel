@@ -168,6 +168,7 @@ first=$!
 sleep 2
 kill -0 "$first"
 python3 -c 'import json; assert set(json.load(open("/var/lib/t4panel-scheduler/fault-reservations.json"))["bots"]) == {"8863203143", "8973044179"}'
+python3 -c 'import json; s=json.load(open("/run/t4panel-scheduler/8973044179.json")); assert s["running"] and not s["enabled"]'
 printf '%s\n' '{"schema":1,"botIds":["8863203143","8973044179"]}' > /etc/t4panel-scheduler/bots.next
 chmod 0644 /etc/t4panel-scheduler/bots.next
 mv /etc/t4panel-scheduler/bots.next /etc/t4panel-scheduler/bots.json
@@ -260,6 +261,15 @@ until [ "$(wc -l < /t4panel/8863203143/starts)" -ge 2 ]; do
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
 grep -q '"interrupted":1' /var/lib/t4panel-scheduler/8863203143.json
+printf '%s\n' '{"schema":1,"botIds":[]}' > /etc/t4panel-scheduler/bots.next
+chmod 0644 /etc/t4panel-scheduler/bots.next
+mv /etc/t4panel-scheduler/bots.next /etc/t4panel-scheduler/bots.json
+i=0
+until python3 -c 'import json,sys; sys.exit(bool(json.load(open("/var/lib/t4panel-scheduler/fault-reservations.json"))["bots"]))'; do
+  kill -0 "$second"
+  sleep 1; i=$((i+1)); [ "$i" -lt 115 ] || exit 1
+done
+echo "removed bots retired only after their running cron locks were released"
 kill "$second"
 wait "$second" 2>/dev/null || true
 rm /var/lib/t4panel-scheduler/fault-reservations.json
