@@ -36,6 +36,8 @@ jobs:
         run: python3 scripts/test-scheduler-roster.py
       - name: Test scheduler enable and disable decisions
         run: sudo python3 scripts/test-scheduler-control.py
+      - name: Test legacy timer and service detection with systemd
+        run: sudo python3 scripts/test-scheduler-legacy-systemd.py
       - name: Test scheduler restart with a surviving cron
         timeout-minutes: 6
         run: sh scripts/test-scheduler-container.sh
