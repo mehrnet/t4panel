@@ -66,8 +66,10 @@ jobs:
         timeout-minutes: 8
         run: sh scripts/test-scheduler-container.sh
       - name: Test scheduler burst dispatch under a four-worker limit
-        timeout-minutes: 3
-        run: sh scripts/test-scheduler-burst.sh
+        timeout-minutes: 6
+        run: |
+          sh scripts/test-scheduler-burst.sh
+          T4PANEL_TEST_BURST_MODE=saturation sh scripts/test-scheduler-burst.sh
       - name: Install MariaDB and the static build toolchain
         timeout-minutes: 8
         run: |

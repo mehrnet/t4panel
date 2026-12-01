@@ -2,7 +2,7 @@
 # Six disposable bots must all run within a minute with four worker slots.
 set -eu
 repo=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-docker run -i --rm --network none \
+docker run -i --rm --network none -e "T4PANEL_TEST_BURST_MODE=${T4PANEL_TEST_BURST_MODE:-short}" \
   -v "$repo/target/debug/t4panel-agent:/agent:ro" \
   -v "$repo/deploy/shared-scheduler/run-cron.py:/run-cron.py:ro" \
   -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
@@ -29,6 +29,9 @@ printf '%s\n' started >> "$BOTSAZ_INSTANCE_DIR/starts"
 sleep 2
 PHP
 chmod 0755 /usr/bin/php8.2
+if [ "$T4PANEL_TEST_BURST_MODE" = saturation ]; then
+  sed -i 's/sleep 2/sleep 65/' /usr/bin/php8.2
+fi
 for bot in $bots; do
   user="t4b$bot"
   groupadd --system "$user"
@@ -53,18 +56,24 @@ while :; do
   count=0
   for bot in $bots; do [ ! -s "/t4panel/$bot/starts" ] || count=$((count+1)); done
   [ "$count" -eq 6 ] && break
-  sleep 1; i=$((i+1)); [ "$i" -lt 85 ] || exit 1
+  sleep 1; i=$((i+1)); [ "$i" -lt 155 ] || exit 1
 done
 python3 - <<'PY'
 import json
+import os
 from pathlib import Path
 bots = [str(7654321101 + n) for n in range(6)]
+skips = []
 for bot in bots:
     state = json.loads((Path('/var/lib/t4panel-scheduler') / f'{bot}.json').read_text())
     assert state['attempts'] == 1, (bot, state)
-    assert state['capacity_skips'] == 0, (bot, state)
+    skips.append(state['capacity_skips'])
+if os.environ['T4PANEL_TEST_BURST_MODE'] == 'saturation':
+    assert sorted(skips) == [0, 0, 0, 0, 1, 1], skips
+else:
+    assert skips == [0] * 6, skips
 PY
 kill "$pid"
 wait "$pid" 2>/dev/null || true
-echo 'all six bots started within one UTC minute without capacity skips'
+echo "six-bot scheduler burst verified: $T4PANEL_TEST_BURST_MODE"
 CONTAINER
