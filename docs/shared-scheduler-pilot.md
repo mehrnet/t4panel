@@ -2,7 +2,11 @@
 
 The agent now has a multi-tenant shared scheduler entry point (`scheduler`).
 It reads `/etc/t4panel-scheduler/bots.json`, a root-owned document with schema
-1 and a `botIds` array. The roster rejects unknown fields, duplicate or invalid
+1 and a `botIds` array. The optional `revisions` map stores a random revision
+for each bot whose membership has changed. Scheduler reports echo the revision
+they actually read, and a control request accepts an acknowledgment only for
+its own revision. Older agents reject the extended roster; install a compatible
+agent before using the new roster control. The roster rejects unknown fields, duplicate or invalid
 IDs, unsafe file ownership/modes, files larger than 64 KiB, and more than 2,048
 tenants. `deploy/shared-scheduler/bots.example.json` is intentionally empty.
 The service must not be enabled with a roster copied from an untrusted source.

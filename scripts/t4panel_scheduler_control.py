@@ -101,7 +101,7 @@ def scheduler_running():
     ).returncode == 0
 
 
-def wait_report(bot, enabled, timeout=12):
+def wait_report(bot, enabled, timeout=12, revision=None):
     deadline = time.monotonic() + timeout
     path = STATUS_ROOT / f"{bot}.json"
     while time.monotonic() < deadline:
@@ -122,7 +122,8 @@ def wait_report(bot, enabled, timeout=12):
             observed = report.get("observedAt")
             if (report.get("bot") == bot and report.get("enabled") is enabled
                     and isinstance(report.get("running"), bool)
-                    and isinstance(observed, int) and 0 <= time.time() - observed <= 10):
+                    and isinstance(observed, int) and 0 <= time.time() - observed <= 10
+                    and (revision is None or report.get("rosterRevision") == revision)):
                 return report
         except FileNotFoundError:
             pass
@@ -188,7 +189,7 @@ def control_locked(action, bot, roster=None):
                     "tenant PHP lock is busy; retry after the current cron drains"
                 )
             store.set_enabled(bot, True)
-            report = wait_report(bot, True)
+            report = wait_report(bot, True, revision=store.revision(bot))
             if report is None:
                 store.set_enabled(bot, False)
                 raise RuntimeError("shared scheduler did not acknowledge the roster update")
@@ -197,7 +198,9 @@ def control_locked(action, bot, roster=None):
     if action == "disable":
         store.set_enabled(bot, False)
     enabled = store.enabled(bot)
-    report = wait_report(bot, enabled) if scheduler_running() else None
+    revision = store.revision(bot) if action == "disable" else None
+    can_ack = action != "disable" or revision is not None
+    report = wait_report(bot, enabled, revision=revision) if can_ack and scheduler_running() else None
     pending = not enabled and runner_active(bot)
     return {"botId": bot, "enabled": enabled, "pendingDrain": pending,
             "applied": report is not None}

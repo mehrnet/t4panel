@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 import tempfile
 
@@ -30,7 +31,7 @@ class Roster:
                 or info.st_mode & 0o022 or os.path.realpath(path) != str(path)):
             raise ValueError(f"unsafe scheduler roster directory: {path}")
 
-    def _read(self, *, missing_ok=False):
+    def _document(self, *, missing_ok=False):
         self._directory(self.path.parent)
         try:
             descriptor = os.open(
@@ -39,7 +40,7 @@ class Roster:
             )
         except FileNotFoundError:
             if missing_ok:
-                return []
+                return {"schema": 1, "botIds": [], "revisions": {}}
             raise
         try:
             info = os.fstat(descriptor)
@@ -58,7 +59,8 @@ class Roster:
         finally:
             os.close(descriptor)
         document = json.loads(chunks)
-        if (not isinstance(document, dict) or set(document) != {"schema", "botIds"}
+        if (not isinstance(document, dict) or set(document) not in
+                ({"schema", "botIds"}, {"schema", "botIds", "revisions"})
                 or document["schema"] != 1 or not isinstance(document["botIds"], list)
                 or len(document["botIds"]) > MAX_BOTS):
             raise ValueError("invalid scheduler roster document")
@@ -66,7 +68,16 @@ class Roster:
         if (any(not isinstance(bot, str) or not BOT_ID.fullmatch(bot) for bot in bots)
                 or len(set(bots)) != len(bots)):
             raise ValueError("invalid or duplicate scheduler bot ID")
-        return bots
+        revisions = document.get("revisions", {})
+        if (not isinstance(revisions, dict) or len(revisions) > MAX_BOTS
+                or any(not isinstance(bot, str) or not BOT_ID.fullmatch(bot)
+                       or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{32}", value)
+                       for bot, value in revisions.items())):
+            raise ValueError("invalid scheduler roster revisions")
+        return {"schema": 1, "botIds": bots, "revisions": revisions}
+
+    def _read(self, *, missing_ok=False):
+        return self._document(missing_ok=missing_ok)["botIds"]
 
     def read(self, *, missing_ok=False):
         return self._read(missing_ok=missing_ok)
@@ -75,6 +86,11 @@ class Roster:
         if not isinstance(bot, str) or not BOT_ID.fullmatch(bot):
             raise ValueError("invalid bot ID")
         return bot in self._read(missing_ok=True)
+
+    def revision(self, bot):
+        if not isinstance(bot, str) or not BOT_ID.fullmatch(bot):
+            raise ValueError("invalid bot ID")
+        return self._document(missing_ok=True)["revisions"].get(bot)
 
     def set_enabled(self, bot, enabled):
         if (not isinstance(bot, str) or bot not in APPROVED_BOTS or not BOT_ID.fullmatch(bot)
@@ -92,20 +108,26 @@ class Roster:
                     or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
                 raise ValueError("unsafe scheduler roster lock")
             fcntl.flock(descriptor, fcntl.LOCK_EX)
-            bots = self._read(missing_ok=True)
+            document = self._document(missing_ok=True)
+            bots = document["botIds"]
             changed = bot not in bots if enabled else bot in bots
             if not changed:
                 return bots
             updated = sorted((*bots, bot)) if enabled else [item for item in bots if item != bot]
             if len(updated) > MAX_BOTS:
                 raise ValueError("scheduler tenant limit reached")
-            self._write(updated)
+            revisions = document["revisions"]
+            revisions[bot] = secrets.token_hex(16)
+            if len(revisions) > MAX_BOTS:
+                raise ValueError("scheduler revision limit reached")
+            self._write(updated, revisions)
             return updated
         finally:
             os.close(descriptor)
 
-    def _write(self, bots):
-        content = (json.dumps({"schema": 1, "botIds": bots}, separators=(",", ":"))
+    def _write(self, bots, revisions):
+        content = (json.dumps({"schema": 1, "botIds": bots, "revisions": revisions},
+                              separators=(",", ":"))
                    + "\n").encode()
         if len(content) > MAX_BYTES:
             raise ValueError("scheduler roster exceeds its size limit")

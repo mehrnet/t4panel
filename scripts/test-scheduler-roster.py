@@ -40,6 +40,9 @@ def run():
             writer.join()
         assert not failures
         assert roster.read() == list(BOTS)
+        first_revision = roster.revision(BOTS[0])
+        peer_revision = roster.revision(BOTS[1])
+        assert len(first_revision) == 32 and len(peer_revision) == 32
         metadata = (config / "bots.json").stat()
         assert metadata.st_uid == os.geteuid()
         assert metadata.st_gid == os.getegid()
@@ -47,7 +50,11 @@ def run():
         assert roster.set_enabled(BOTS[0], False) == [BOTS[1]]
         assert roster.enabled(BOTS[0]) is False
         assert roster.enabled(BOTS[1]) is True
+        assert roster.revision(BOTS[0]) != first_revision
+        assert roster.revision(BOTS[1]) == peer_revision
+        disabled_revision = roster.revision(BOTS[0])
         assert roster.set_enabled(BOTS[0], False) == [BOTS[1]]
+        assert roster.revision(BOTS[0]) == disabled_revision
 
         path = config / "bots.json"
         path.write_text('{"schema":1,"botIds":["8863203143","8863203143"]}')

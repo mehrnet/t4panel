@@ -108,10 +108,19 @@ fn dispatch_due(
     Ok(())
 }
 
-fn report_all(jobs: &[Job], active: &[bool]) -> io::Result<()> {
+fn report_all(
+    jobs: &[Job],
+    active: &[bool],
+    revisions: &HashMap<String, String>,
+) -> io::Result<()> {
     for (index, job) in jobs.iter().enumerate() {
         let draining = job.draining()?;
-        if let Err(error) = job.report(active[index], draining, job.enabled) {
+        if let Err(error) = job.report(
+            active[index],
+            draining,
+            job.enabled,
+            revisions.get(&job.bot).map(String::as_str),
+        ) {
             eprintln!("scheduler report failed for {}: {error}", job.bot);
         }
     }
@@ -123,6 +132,7 @@ fn reconcile_roster(
     bots: Vec<String>,
     current_minute: u64,
     current: u64,
+    revisions: &HashMap<String, String>,
 ) -> io::Result<()> {
     let enabled = bots.iter().cloned().collect::<HashSet<_>>();
     let mut previous = jobs
@@ -144,7 +154,12 @@ fn reconcile_roster(
         job.enabled = false;
         if job.poll(current)? {
             reconciled.push(job);
-        } else if let Err(error) = job.report(false, false, false) {
+        } else if let Err(error) = job.report(
+            false,
+            false,
+            false,
+            revisions.get(&job.bot).map(String::as_str),
+        ) {
             eprintln!("scheduler report failed for disabled {}: {error}", job.bot);
         }
     }
@@ -162,12 +177,20 @@ pub(crate) fn run() -> io::Result<()> {
     let mut cursor = 0;
     let mut next_report = Instant::now();
     let mut next_roster_refresh = Instant::now();
+    let mut revisions = HashMap::new();
     loop {
         current = now()?;
         let current_minute = minute(current);
         if Instant::now() >= next_roster_refresh {
-            let roster = scheduler_config::load(Path::new(ROSTER))?;
-            reconcile_roster(&mut jobs, roster, current_minute, current)?;
+            let (roster, latest_revisions) = scheduler_config::snapshot(Path::new(ROSTER))?;
+            reconcile_roster(
+                &mut jobs,
+                roster,
+                current_minute,
+                current,
+                &latest_revisions,
+            )?;
+            revisions = latest_revisions;
             next_roster_refresh = Instant::now() + ROSTER_REFRESH;
         }
         if current_minute > last_minute {
@@ -179,7 +202,7 @@ pub(crate) fn run() -> io::Result<()> {
         let mut active = poll(&mut jobs, current)?;
         dispatch_due(&mut jobs, &mut active, current, current_minute, cursor)?;
         if Instant::now() >= next_report {
-            report_all(&jobs, &active)?;
+            report_all(&jobs, &active, &revisions)?;
             next_report = Instant::now() + STATUS_INTERVAL;
         }
         thread::sleep(Duration::from_secs(1));

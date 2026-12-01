@@ -2,7 +2,7 @@
 use rustix::fs::{Mode, OFlags, open};
 use serde::Deserialize;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs,
     io::{self, Read},
     os::unix::fs::MetadataExt,
@@ -18,10 +18,16 @@ struct Document {
     schema: u64,
     #[serde(rename = "botIds")]
     bot_ids: Vec<String>,
+    #[serde(default)]
+    revisions: HashMap<String, String>,
 }
 
 pub(crate) fn load(path: &Path) -> io::Result<Vec<String>> {
     load_owned(path, 0)
+}
+
+pub(crate) fn snapshot(path: &Path) -> io::Result<(Vec<String>, HashMap<String, String>)> {
+    document_owned(path, 0).map(|document| (document.bot_ids, document.revisions))
 }
 
 pub(crate) fn enabled(path: &Path, bot: &str) -> io::Result<bool> {
@@ -29,6 +35,10 @@ pub(crate) fn enabled(path: &Path, bot: &str) -> io::Result<bool> {
 }
 
 fn load_owned(path: &Path, owner: u32) -> io::Result<Vec<String>> {
+    document_owned(path, owner).map(|document| document.bot_ids)
+}
+
+fn document_owned(path: &Path, owner: u32) -> io::Result<Document> {
     let parent = path
         .parent()
         .ok_or_else(|| io::Error::other("scheduler roster has no parent"))?;
@@ -61,6 +71,14 @@ fn load_owned(path: &Path, owner: u32) -> io::Result<Vec<String>> {
     let mut seen = HashSet::new();
     if document.schema != 1
         || document.bot_ids.len() > MAX_BOTS
+        || document.revisions.len() > MAX_BOTS
+        || document.revisions.iter().any(|(bot, revision)| {
+            !crate::bot_id::valid(bot)
+                || revision.len() != 32
+                || !revision
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        })
         || document
             .bot_ids
             .iter()
@@ -68,7 +86,7 @@ fn load_owned(path: &Path, owner: u32) -> io::Result<Vec<String>> {
     {
         return Err(io::Error::other("invalid scheduler roster"));
     }
-    Ok(document.bot_ids)
+    Ok(document)
 }
 
 #[cfg(test)]
@@ -90,6 +108,14 @@ mod tests {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
         let owner = fs::metadata(&directory).unwrap().uid();
         assert_eq!(load_owned(&path, owner).unwrap().len(), 2);
+        fs::write(&path, r#"{"schema":1,"botIds":[],"revisions":{"8863203143":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}"#).unwrap();
+        assert_eq!(document_owned(&path, owner).unwrap().revisions.len(), 1);
+        fs::write(
+            &path,
+            r#"{"schema":1,"botIds":[],"revisions":{"8863203143":"invalid"}}"#,
+        )
+        .unwrap();
+        assert!(document_owned(&path, owner).is_err());
         fs::write(
             &path,
             r#"{"schema":1,"botIds":["8863203143","8863203143"]}"#,

@@ -164,7 +164,13 @@ impl Job {
         }
     }
 
-    pub(crate) fn report(&self, running: bool, is_draining: bool, enabled: bool) -> io::Result<()> {
+    pub(crate) fn report(
+        &self,
+        running: bool,
+        is_draining: bool,
+        enabled: bool,
+        revision: Option<&str>,
+    ) -> io::Result<()> {
         let current = now()?;
         let paused = is_draining && !running;
         let active = running || self.state.running;
@@ -172,7 +178,7 @@ impl Job {
             "lastFinish":self.state.last_finish,"exitCode":self.state.exit_code,"running":active,
             "trackedRunning":self.state.running,"draining":is_draining,"paused":paused,
             "activity":activity(active, self.ownership_known, is_draining, paused, enabled),
-            "enabled":enabled,
+            "enabled":enabled,"rosterRevision":revision,
             "attempts":self.state.attempts,"succeeded":self.state.succeeded,"failed":self.state.failed,
             "skippedOrExit75":self.state.skipped_or_exit_75,"overlapSkips":self.state.overlap_skips,
             "capacitySkips":self.state.capacity_skips,"interrupted":self.state.interrupted});
