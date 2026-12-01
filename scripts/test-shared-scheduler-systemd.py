@@ -206,6 +206,10 @@ def verify_unit():
     disabled_result = scheduler_control.control("disable", BOTS[0][0], roster)
     if disabled_result["enabled"] or not disabled_result["applied"]:
         raise RuntimeError(f"scheduler did not apply the bot disable request: {disabled_result!r}")
+    if disabled_result["pendingDrain"] or roster.revision(BOTS[0][0]) is not None:
+        raise RuntimeError("idle acknowledged disable retained its roster revision")
+    if not roster.revision(BOTS[1][0]):
+        raise RuntimeError("retiring one bot changed its peer revision")
     disabled_status_path = Path("/run/t4panel-scheduler") / f"{BOTS[0][0]}.json"
     disabled = json.loads(disabled_status_path.read_text())
     if disabled.get("enabled") is not False:
