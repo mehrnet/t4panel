@@ -15,7 +15,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Nginx and PHP-FPM
-        run: sudo apt-get update && sudo apt-get install -y acl nginx php-fpm
+        timeout-minutes: 8
+        run: |
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y acl nginx php-fpm
       - name: Test generated multi-bot router, PHP, and Git isolation
         run: sudo python3 scripts/test-multi-bot-router.py
 
@@ -63,7 +66,10 @@ jobs:
         timeout-minutes: 6
         run: sh scripts/test-scheduler-container.sh
       - name: Install MariaDB and the static build toolchain
-        run: sudo apt-get update && sudo apt-get install -y acl mariadb-server mariadb-client musl-tools nginx php-cli php-fpm
+        timeout-minutes: 8
+        run: |
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y acl mariadb-server mariadb-client musl-tools nginx php-cli php-fpm
       - name: Test isolated shared-FPM runtime provisioning
         timeout-minutes: 2
         run: sudo python3 scripts/test-fpm-runtime-provision.py
@@ -77,6 +83,7 @@ jobs:
         timeout-minutes: 2
         run: sudo python3 scripts/test-runtime-bootstrap.py
       - name: Install the official Caddy package for ingress integration
+        timeout-minutes: 8
         run: |
           sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
           curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
