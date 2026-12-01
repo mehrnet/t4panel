@@ -45,6 +45,7 @@ def add_checked_file(archive, path, info, size, expected_hash, *, root_fd=None):
 def tree_entries(root):
     root_fd = paths.open_root(root)
     entries = []
+    total = 0
     try:
         for current, dirs, files, parent in os.fwalk(
                 ".", dir_fd=root_fd, follow_symlinks=False, onerror=reject_walk_error):
@@ -58,6 +59,9 @@ def tree_entries(root):
                 elif stat.S_ISDIR(info.st_mode):
                     record.update(type="dir")
                 elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                    total += info.st_size
+                    if total > spec.MAX_TOTAL:
+                        raise ValueError("snapshot exceeds uncompressed size limit")
                     record.update(type="file", size=info.st_size, sha256=digest_entry(root_fd, relative, info))
                 else:
                     raise ValueError("unsupported snapshot file type or hard link")
