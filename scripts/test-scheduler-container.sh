@@ -139,7 +139,7 @@ STOPPED
 chmod 0644 /var/lib/t4panel-lifecycle/8863203143.json
 # A corrupt bot-local state must not prevent a peer from being scheduled.
 mkdir /var/lib/t4panel-scheduler/8863203143.json
-/agent scheduler &
+/agent scheduler >/tmp/first-scheduler.log 2>&1 &
 first=$!
 i=0
 until [ -e /run/t4panel-scheduler/scheduler.lock ] &&
@@ -154,6 +154,7 @@ until [ -s /t4panel/8973044179/starts ]; do
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
 rmdir /var/lib/t4panel-scheduler/8863203143.json
+[ "$(grep -c 'scheduler initialization failed for 8863203143' /tmp/first-scheduler.log)" -eq 1 ]
 echo "peer cron started while bot-local scheduler state was invalid"
 set +e
 /agent scheduler >/tmp/duplicate-scheduler.log 2>&1
@@ -178,6 +179,7 @@ while :; do
   sleep 1; i=$((i+1)); [ "$i" -lt 12 ] || exit 1
 done
 [ ! -s /t4panel/8863203143/starts ]
+[ "$(grep -c 'scheduler poll failed for 8863203143' /tmp/first-scheduler.log)" -eq 1 ]
 chmod 0600 /run/lock/t4panel-8863203143-php.lock
 echo "unsafe tenant lock did not stop the scheduler or its healthy peer"
 cat > /var/lib/t4panel-lifecycle/8863203143.next <<'RUNNING'
