@@ -179,6 +179,24 @@ def main():
             assert active.read_bytes() == old_config
             wait_http(port, "/custom", 404)
             assert not journal.exists() and not backup.exists()
+
+            missing = Path(config["readyRoot"]) / "8973044179-public-ready"
+            missing.touch(mode=0o644)
+            missing.chmod(0o644)
+            APPLY.apply(config, validate, activate)
+            status = json.loads(Path(config["appliedPath"]).read_text())
+            assert "8863203143" in status["policies"] and "8973044179" not in status["policies"]
+            wait_http(port, "/custom", 200)
+            wait_http(port, "/normal", 404)
+            unsafe = Path(config["worktreeRoot"]) / "8973044179"
+            unsafe.symlink_to(Path(config["worktreeRoot"]) / "8863203143")
+            try:
+                APPLY.apply(config, validate, activate)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("symlinked worktree was accepted")
+            wait_http(port, "/normal", 404)
         finally:
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGTERM)

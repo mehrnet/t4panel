@@ -87,10 +87,15 @@ def inventory(module, config):
                 continue
             bot = match.group(1)
             marker = os.stat(name, dir_fd=ready_fd, follow_symlinks=False)
-            tree = os.stat(bot, dir_fd=worktrees_fd, follow_symlinks=False)
             if (not stat.S_ISREG(marker.st_mode) or marker.st_uid != 0
-                    or marker.st_mode & 0o022 or not stat.S_ISDIR(tree.st_mode)):
+                    or marker.st_mode & 0o022):
                 raise ValueError(f"unsafe public-ready entry for bot {bot}")
+            try:
+                tree = os.stat(bot, dir_fd=worktrees_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISDIR(tree.st_mode):
+                raise ValueError(f"unsafe public worktree for bot {bot}")
             paths, revision = read_policy(module, policies_fd, bot)
             bots.append({"botId": bot, "blockedPaths": paths})
             revisions[bot] = revision
