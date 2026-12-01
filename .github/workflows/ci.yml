@@ -40,6 +40,8 @@ jobs:
         run: sudo python3 scripts/test-scheduler-owner.py
       - name: Test scheduler handoff interruption and rollback
         run: sudo python3 scripts/test-scheduler-handoff.py
+      - name: Test isolated bot backup archive and restore
+        run: python3 scripts/test-backup-archive.py
       - name: Test legacy timer and service detection with systemd
         run: sudo python3 scripts/test-scheduler-legacy-systemd.py
       - name: Test scheduler restart with a surviving cron
@@ -87,6 +89,8 @@ jobs:
         run: sudo python3 scripts/test-scheduler-handoff-systemd.py target/debug/t4panel-agent
       - name: Test database operations against disposable MariaDB
         run: python3 scripts/test-mariadb.py
+      - name: Rehearse offline bot backup and MariaDB recovery
+        run: python3 scripts/test-backup-mariadb.py
       - name: Verify agent bundles
         env:
           T4PANEL_AGENT_TARGET: x86_64-unknown-linux-musl

@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Validate and unpack an offline backup into a new isolated directory."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+import tarfile
+import tempfile
+
+import t4panel_backup_manifest as spec
+
+
+def manifest_from(archive):
+    first = archive.next()
+    if first is None or first.name != "manifest.json" or not first.isfile() or first.size > spec.MAX_MANIFEST:
+        raise ValueError("backup manifest is missing or oversized")
+    source = archive.extractfile(first)
+    if source is None:
+        raise ValueError("cannot read backup manifest")
+    return spec.validate(json.loads(source.read(spec.MAX_MANIFEST + 1)))
+
+
+def copy_checked(source, target, expected_hash, size):
+    hasher = hashlib.sha256()
+    count = 0
+    with target.open("xb") as output:
+        while chunk := source.read(1024 * 1024):
+            count += len(chunk)
+            if count > size:
+                raise ValueError("backup file exceeds declared size")
+            hasher.update(chunk)
+            output.write(chunk)
+    if count != size or hasher.hexdigest() != expected_hash:
+        raise ValueError("backup file integrity mismatch")
+
+
+def unpack_entries(archive, staging, manifest):
+    sql = archive.next()
+    if (sql is None or sql.name != "database.sql" or not sql.isfile()
+            or sql.size > spec.MAX_FILE):
+        raise ValueError("backup SQL is missing or oversized")
+    source = archive.extractfile(sql)
+    if source is None:
+        raise ValueError("cannot read SQL snapshot")
+    copy_checked(source, staging / "database.sql", manifest["sqlSha256"], sql.size)
+    tree = staging / "tree"
+    tree.mkdir(mode=0o700)
+    links = []
+    directories = []
+    for item in manifest["files"]:
+        member = archive.next()
+        if member is None or member.name.rstrip("/") != "tree/" + item["path"]:
+            raise ValueError("backup entry does not match manifest")
+        target = tree / item["path"]
+        if item["type"] == "dir" and member.isdir():
+            target.mkdir(mode=0o700)
+            directories.append((target, item["mode"]))
+        elif item["type"] == "file" and member.isfile() and member.size == item["size"]:
+            source = archive.extractfile(member)
+            if source is None:
+                raise ValueError("cannot read backup file")
+            copy_checked(source, target, item["sha256"], item["size"])
+            target.chmod(item["mode"])
+        elif item["type"] == "link" and member.issym() and member.linkname == item["target"]:
+            links.append((target, item["target"]))
+        else:
+            raise ValueError("backup member type does not match manifest")
+    if archive.next() is not None:
+        raise ValueError("backup contains unexpected members")
+    for target, link in links:
+        target.symlink_to(link)
+    root = tree.resolve()
+    for target, _ in links:
+        resolved = target.resolve(strict=False)
+        if resolved != root and root not in resolved.parents:
+            raise ValueError("backup symlink resolves outside the worktree")
+    for target, mode in reversed(directories):
+        target.chmod(mode)
+
+
+def restore(archive_path, destination, expected_bot):
+    destination = Path(destination)
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError("restore destination already exists")
+    staging = Path(tempfile.mkdtemp(prefix=".t4panel-restore-", dir=destination.parent))
+    try:
+        with tarfile.open(archive_path, "r:gz") as archive:
+            manifest = manifest_from(archive)
+            if manifest["botId"] != expected_bot:
+                raise ValueError("backup belongs to another bot")
+            unpack_entries(archive, staging, manifest)
+        os.rename(staging, destination)
+        staging = None
+        return manifest
+    finally:
+        if staging is not None:
+            shutil.rmtree(staging, ignore_errors=True)

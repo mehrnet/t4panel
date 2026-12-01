@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Build an offline recovery archive from an already-fenced bot snapshot."""
+import hashlib
+import os
+from pathlib import Path
+import stat
+import tarfile
+import tempfile
+
+import t4panel_backup_manifest as spec
+
+
+def tree_entries(root):
+    root = Path(root)
+    if not root.is_dir() or root.is_symlink():
+        raise ValueError("snapshot worktree must be a real directory")
+    entries = []
+    for current, dirs, files in os.walk(root, followlinks=False):
+        for name in sorted(dirs + files):
+            path = Path(current) / name
+            relative = path.relative_to(root).as_posix()
+            info = path.lstat()
+            mode = stat.S_IMODE(info.st_mode) & 0o777
+            record = {"path": spec.safe_path(relative), "mode": mode}
+            if stat.S_ISLNK(info.st_mode):
+                record.update(type="link", target=spec.safe_link(relative, os.readlink(path)))
+            elif stat.S_ISDIR(info.st_mode):
+                record.update(type="dir")
+            elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                if info.st_size > spec.MAX_FILE:
+                    raise ValueError("snapshot file exceeds size limit")
+                record.update(type="file", size=info.st_size, sha256=spec.digest(path))
+            else:
+                raise ValueError("unsupported snapshot file type or hard link")
+            entries.append(record)
+            if len(entries) > spec.MAX_FILES:
+                raise ValueError("snapshot has too many files")
+    return sorted(entries, key=lambda item: item["path"])
+
+
+def add_worktree(archive, root, entries):
+    for item in entries:
+        path = root / item["path"]
+        info = archive.gettarinfo(str(path), arcname="tree/" + item["path"])
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        if item["type"] == "file":
+            if not info.isfile() or info.size != item["size"]:
+                raise ValueError("snapshot changed while creating archive")
+            with path.open("rb") as source:
+                archive.addfile(info, source)
+            if spec.digest(path) != item["sha256"]:
+                raise ValueError("snapshot changed while creating archive")
+        elif item["type"] == "dir" and info.isdir():
+            archive.addfile(info)
+        elif item["type"] == "link" and info.issym() and info.linkname == item["target"]:
+            archive.addfile(info)
+        else:
+            raise ValueError("snapshot changed while creating archive")
+
+
+def build(bot, tree, sql, destination):
+    tree, sql, destination = Path(tree), Path(sql), Path(destination)
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError("refusing to overwrite an existing backup")
+    if not sql.is_file() or sql.is_symlink() or sql.stat().st_size > spec.MAX_FILE:
+        raise ValueError("SQL snapshot is missing or exceeds size limit")
+    root = tree.resolve(strict=True)
+    if root == destination.resolve().parent or root in destination.resolve().parents:
+        raise ValueError("backup destination must be outside the snapshot tree")
+    entries = tree_entries(tree)
+    manifest = {"schema": 1, "botId": bot, "files": entries, "sqlSha256": spec.digest(sql)}
+    content = spec.encode(manifest)
+    descriptor, temporary = tempfile.mkstemp(prefix=".t4panel-backup-", dir=destination.parent)
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "wb") as output:
+            with tarfile.open(fileobj=output, mode="w:gz", format=tarfile.PAX_FORMAT) as archive:
+                import io
+                info = tarfile.TarInfo("manifest.json")
+                info.size = len(content)
+                info.mode = 0o600
+                archive.addfile(info, io.BytesIO(content))
+                archive.add(str(sql), arcname="database.sql", recursive=False)
+                add_worktree(archive, tree, entries)
+            output.flush()
+            os.fsync(output.fileno())
+        if spec.digest(sql) != manifest["sqlSha256"]:
+            raise ValueError("SQL snapshot changed while creating archive")
+        os.link(temporary, destination, follow_symlinks=False)
+        directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        os.unlink(temporary)
+    return manifest

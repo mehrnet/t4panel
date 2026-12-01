@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Exercise offline recovery archive integrity and path isolation in CI."""
+import io
+import json
+from pathlib import Path
+import tarfile
+import tempfile
+
+import t4panel_backup_build as build
+import t4panel_backup_manifest as spec
+import t4panel_backup_restore as restore
+
+
+BOT = "8863203143"
+
+
+def expect_rejected(callback):
+    try:
+        callback()
+    except (ValueError, FileExistsError, OSError):
+        return
+    raise AssertionError("unsafe backup was accepted")
+
+
+def check_malicious_manifest(manifest):
+    bad = dict(manifest)
+    for path in ("../escape", "/etc/passwd", "dir/../../escape", "a//b"):
+        bad["files"] = [{"path": path, "type": "dir", "mode": 0o755}]
+        expect_rejected(lambda: spec.validate(bad))
+    bad["files"] = [{"path": "link", "type": "link", "mode": 0o777,
+                     "target": "../outside"}]
+    expect_rejected(lambda: spec.validate(bad))
+    bad["files"] = [{"path": "link", "type": "link", "mode": 0o777, "target": "x"},
+                    {"path": "link/file", "type": "dir", "mode": 0o755}]
+    expect_rejected(lambda: spec.validate(bad))
+
+
+def run():
+    with tempfile.TemporaryDirectory(prefix="t4panel-backup-") as temporary:
+        root = Path(temporary)
+        tree = root / "tree"
+        (tree / ".git").mkdir(parents=True)
+        (tree / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
+        (tree / "config.php").write_text("private test config\n")
+        (tree / "link").symlink_to("config.php")
+        sql = root / "snapshot.sql"
+        sql.write_text("CREATE TABLE fixture (id INT);\nINSERT INTO fixture VALUES (1);\n")
+        archive = root / "backup.tar.gz"
+        manifest = build.build(BOT, tree, sql, archive)
+        assert archive.stat().st_mode & 0o777 == 0o600
+        check_malicious_manifest(manifest)
+        expect_rejected(lambda: restore.restore(archive, root / "wrong", "8973044179"))
+        restored = root / "restored"
+        restore.restore(archive, restored, BOT)
+        assert (restored / "tree/.git/HEAD").read_text() == (tree / ".git/HEAD").read_text()
+        assert (restored / "tree/config.php").read_text() == (tree / "config.php").read_text()
+        assert (restored / "tree/link").readlink().as_posix() == "config.php"
+        assert (restored / "database.sql").read_text() == sql.read_text()
+        expect_rejected(lambda: restore.restore(archive, restored, BOT))
+        broken = root / "broken.tar.gz"
+        with tarfile.open(archive, "r:gz") as source, tarfile.open(broken, "w:gz") as target:
+            for item in source:
+                content = source.extractfile(item) if item.isfile() else None
+                if item.name == "database.sql":
+                    item.size = 3
+                    content = io.BytesIO(b"bad")
+                target.addfile(item, content)
+        expect_rejected(lambda: restore.restore(broken, root / "broken-output", BOT))
+        assert not (root / "broken-output").exists()
+
+
+if __name__ == "__main__":
+    run()
+    print("offline backup integrity, scoped restore and unsafe paths passed")

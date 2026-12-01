@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Validate file names, link targets and manifests for offline bot backups."""
+import hashlib
+import json
+import posixpath
+import re
+
+
+MAX_FILES = 100000
+MAX_TOTAL = 20 * 1024 * 1024 * 1024
+MAX_FILE = 2 * 1024 * 1024 * 1024
+MAX_MANIFEST = 32 * 1024 * 1024
+HASH = re.compile(r"^[0-9a-f]{64}$")
+BOT = re.compile(r"^[1-9][0-9]{0,19}$")
+
+
+def safe_path(path):
+    if (not isinstance(path, str) or not path or len(path.encode("utf-8")) > 4096
+            or path.startswith("/") or "\\" in path or "\0" in path
+            or any(part in ("", ".", "..") for part in path.split("/"))):
+        raise ValueError("unsafe backup path")
+    return path
+
+
+def safe_link(path, target):
+    if (not isinstance(target, str) or not target or target.startswith("/")
+            or "\\" in target or "\0" in target or len(target.encode("utf-8")) > 4096):
+        raise ValueError("unsafe backup symlink")
+    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+    if resolved == ".." or resolved.startswith("../"):
+        raise ValueError("backup symlink escapes the worktree")
+    return target
+
+
+def validate(manifest):
+    if (not isinstance(manifest, dict) or set(manifest) != {"schema", "botId", "files", "sqlSha256"}
+            or type(manifest["schema"]) is not int or manifest["schema"] != 1
+            or not isinstance(manifest["botId"], str) or not BOT.fullmatch(manifest["botId"])
+            or not isinstance(manifest["sqlSha256"], str) or not HASH.fullmatch(manifest["sqlSha256"])
+            or not isinstance(manifest["files"], list) or len(manifest["files"]) > MAX_FILES):
+        raise ValueError("invalid backup manifest")
+    seen = set()
+    kinds = {}
+    total = 0
+    for item in manifest["files"]:
+        if not isinstance(item, dict) or item.get("type") not in ("file", "dir", "link"):
+            raise ValueError("invalid backup entry")
+        expected = {"path", "type", "mode"}
+        expected |= {"size", "sha256"} if item["type"] == "file" else set()
+        expected |= {"target"} if item["type"] == "link" else set()
+        path = safe_path(item.get("path"))
+        if (set(item) != expected or path in seen or type(item["mode"]) is not int
+                or not 0 <= item["mode"] <= 0o777):
+            raise ValueError("invalid or duplicate backup entry")
+        seen.add(path)
+        kinds[path] = item["type"]
+        if item["type"] == "file":
+            if (type(item["size"]) is not int or not 0 <= item["size"] <= MAX_FILE
+                    or not isinstance(item["sha256"], str) or not HASH.fullmatch(item["sha256"])):
+                raise ValueError("invalid backup file metadata")
+            total += item["size"]
+        if item["type"] == "link":
+            safe_link(path, item["target"])
+    if total > MAX_TOTAL:
+        raise ValueError("backup exceeds uncompressed size limit")
+    for path in seen:
+        parent = posixpath.dirname(path)
+        while parent:
+            if kinds.get(parent) != "dir":
+                raise ValueError("backup entry has a missing or non-directory parent")
+            parent = posixpath.dirname(parent)
+    return manifest
+
+
+def encode(manifest):
+    data = json.dumps(validate(manifest), ensure_ascii=False, separators=(",", ":")).encode()
+    if len(data) > MAX_MANIFEST:
+        raise ValueError("backup manifest exceeds size limit")
+    return data
+
+
+def digest(path):
+    hasher = hashlib.sha256()
+    with open(path, "rb") as source:
+        while chunk := source.read(1024 * 1024):
+            hasher.update(chunk)
+    return hasher.hexdigest()
