@@ -148,8 +148,13 @@ until [ -e /run/t4panel-scheduler/scheduler.lock ] &&
 done
 kill -0 "$first"
 [ ! -e /run/t4panel-scheduler/8863203143.json ]
+i=0
+until [ -s /t4panel/8973044179/starts ]; do
+  kill -0 "$first"
+  sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
+done
 rmdir /var/lib/t4panel-scheduler/8863203143.json
-echo "invalid bot-local scheduler state did not stop its peer"
+echo "peer cron started while bot-local scheduler state was invalid"
 set +e
 /agent scheduler >/tmp/duplicate-scheduler.log 2>&1
 duplicate_status=$?
