@@ -18,6 +18,9 @@ chmod 1777 /run/lock
 chmod 0750 /run/t4panel-scheduler
 chmod 0700 /var/lib/t4panel-scheduler
 chmod 0755 /var/lib/t4panel-lifecycle /opt/t4panel/runtime/php
+mkdir -m 1777 /tmp/burst-active
+touch /tmp/burst-count
+chmod 0666 /tmp/burst-count
 install -m 0755 /run-cron.py /usr/local/libexec/t4panel/run-cron.py
 install -m 0755 /check-t4panel-lifecycle.py /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
 install -m 0755 /check-t4panel-scheduler-owner.py /usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py
@@ -25,6 +28,9 @@ install -m 0644 /t4panel_scheduler_owner.py /usr/local/libexec/t4panel/t4panel_s
 printf '<?php\n' > /opt/t4panel/runtime/php/bootstrap.php
 cat > /usr/bin/php8.2 <<'PHP'
 #!/bin/sh
+touch "/tmp/burst-active/$T4PANEL_BOT_ID"
+trap 'rm -f "/tmp/burst-active/$T4PANEL_BOT_ID"' EXIT
+find /tmp/burst-active -type f | wc -l >> /tmp/burst-count
 printf '%s\n' started >> "$BOTSAZ_INSTANCE_DIR/starts"
 sleep 2
 PHP
@@ -63,6 +69,8 @@ import json
 import os
 from pathlib import Path
 bots = [str(7654321101 + n) for n in range(6)]
+concurrency = [int(value) for value in Path('/tmp/burst-count').read_text().splitlines()]
+assert len(concurrency) == 6 and max(concurrency) <= 4, concurrency
 skips = []
 for bot in bots:
     state = json.loads((Path('/var/lib/t4panel-scheduler') / f'{bot}.json').read_text())
