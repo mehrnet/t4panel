@@ -118,6 +118,20 @@ fn editable_type(kind: &str) -> bool {
     )
 }
 
+fn valid_edit(edit: &Edit) -> bool {
+    !edit.table.is_empty()
+        && edit.table.len() <= 256
+        && edit
+            .value
+            .as_ref()
+            .is_none_or(|value| value.len() <= 16_384)
+        && edit
+            .expected
+            .as_ref()
+            .is_none_or(|value| value.chars().count() < 1024)
+        && edit.key.chars().count() < 1024
+}
+
 pub(crate) async fn save(
     State(state): State<Arc<Access>>,
     Path(bot): Path<String>,
@@ -143,18 +157,7 @@ pub(crate) async fn save(
     }
     let fence =
         crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    if edit.table.is_empty()
-        || edit.table.len() > 256
-        || edit
-            .value
-            .as_ref()
-            .is_some_and(|value| value.len() > 16_384)
-        || edit
-            .expected
-            .as_ref()
-            .is_some_and(|value| value.chars().count() >= 1024)
-        || edit.key.chars().count() >= 1024
-    {
+    if !valid_edit(&edit) {
         return Err(StatusCode::BAD_REQUEST);
     }
     let settings = state
