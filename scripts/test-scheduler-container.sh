@@ -182,6 +182,18 @@ done
 [ "$(grep -c 'scheduler poll failed for 8863203143' /tmp/first-scheduler.log)" -eq 1 ]
 chmod 0600 /run/lock/t4panel-8863203143-php.lock
 echo "unsafe tenant lock did not stop the scheduler or its healthy peer"
+before=$after
+chmod 0777 /run/t4panel-runtime/8863203143
+i=0
+while :; do
+  kill -0 "$first"
+  after=$(python3 -c 'import json; print(json.load(open("/run/t4panel-scheduler/8973044179.json"))["observedAt"])')
+  [ "$after" -gt "$before" ] && break
+  sleep 1; i=$((i+1)); [ "$i" -lt 12 ] || exit 1
+done
+[ "$(grep -c 'scheduler drain check failed for 8863203143' /tmp/first-scheduler.log)" -eq 1 ]
+chmod 0750 /run/t4panel-runtime/8863203143
+echo "unsafe tenant drain state did not stop the scheduler or its healthy peer"
 cat > /var/lib/t4panel-lifecycle/8863203143.next <<'RUNNING'
 {"schema":1,"botId":"8863203143","state":"running","updatedAt":2}
 RUNNING
