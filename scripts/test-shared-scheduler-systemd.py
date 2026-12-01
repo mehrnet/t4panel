@@ -111,9 +111,12 @@ def install_fixture(agent):
         os.chown(tree, user.pw_uid, group.gr_gid)
         os.chown(cron, user.pw_uid, group.gr_gid)
         entry = cron / "run.php"
-        write(entry, "<?php\nfile_put_contents(getenv('BOTSAZ_INSTANCE_DIR') . '/cronbot/observed', "
+        write(entry, "<?php\n$status = file_get_contents('/proc/self/status');\n"
+              "$cap = preg_match('/^CapEff:\\s*([0-9a-f]+)$/m', $status, $matches) "
+              "? $matches[1] : 'missing';\n"
+              "file_put_contents(getenv('BOTSAZ_INSTANCE_DIR') . '/cronbot/observed', "
               "getenv('T4PANEL_BOT_ID') . '|' . PHP_VERSION . '|' . getenv('PHPRC') . "
-              "'|' . getcwd() . \"\\n\", FILE_APPEND | LOCK_EX);\n")
+              "'|' . getcwd() . '|' . $cap . \"\\n\", FILE_APPEND | LOCK_EX);\n")
         os.chown(entry, user.pw_uid, group.gr_gid)
         pool_dir = Path("/etc/t4panel/php-fpm") / version / "pools"
         pool_dir.mkdir(parents=True, exist_ok=True)
@@ -154,7 +157,8 @@ def verify_unit():
     capabilities = command([
         "systemctl", "show", UNIT, "--property=CapabilityBoundingSet", "--value"]
     ).stdout.lower().split()
-    if set(capabilities) != {"cap_setuid", "cap_setgid"}:
+    expected_capabilities = {"cap_dac_read_search", "cap_setuid", "cap_setgid"}
+    if set(capabilities) != expected_capabilities:
         raise RuntimeError(f"scheduler service has unexpected capabilities: {capabilities!r}")
     command(["systemctl", "start", UNIT])
     expected_php = command(["/usr/bin/php", "-r", "echo PHP_VERSION;"]).stdout.strip()
@@ -177,8 +181,9 @@ def verify_unit():
         observed = (Path("/t4panel") / bot / "cronbot/observed").read_text().strip().split("|")
         expected_ini = ("/etc/php/8.2/cli/php.ini" if version == "8.2"
                         else f"/opt/t4panel/php/{version}/config/php.ini")
-        if (len(observed) != 4 or observed[0] != bot or observed[1] != expected_php
-                or observed[2:] != [expected_ini, str(Path("/t4panel") / bot / "cronbot")]):
+        if (len(observed) != 5 or observed[0] != bot or observed[1] != expected_php
+                or observed[2:4] != [expected_ini, str(Path("/t4panel") / bot / "cronbot")]
+                or observed[4] != "0000000000000000"):
             raise RuntimeError(f"tenant {bot} ran with unexpected runtime: {observed!r}")
         state = json.loads((Path("/var/lib/t4panel-scheduler") / f"{bot}.json").read_text())
         if state["succeeded"] < 1 or state["exit_code"] != 0:

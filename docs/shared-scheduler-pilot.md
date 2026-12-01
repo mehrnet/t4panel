@@ -45,9 +45,12 @@ state, selected PHP pool, cron entrypoint, and scheduler service before
 enabling; it serializes and atomically replaces the root-owned roster. The
 scheduler reloads the roster every five seconds. Removing a bot prevents new
 ticks while a current child is allowed to finish; status reports the desired
-enablement and pending drain separately. The systemd unit grants only
-`CAP_SETUID` and `CAP_SETGID` so its root dispatcher can drop to the tenant
-identity while keeping the PHP process without those capabilities.
+enablement and pending drain separately. The systemd unit bounds capabilities
+to `CAP_DAC_READ_SEARCH`, `CAP_SETUID`, and `CAP_SETGID`. Read/search access
+lets the root supervisor validate protected bot-owned worktrees, while UID/GID
+switching launches the PHP process as that tenant. The supervisor receives no
+write-bypass capability, and the installed systemd rehearsal checks PHP has
+zero effective capabilities after the identity switch.
 
 ## CI evidence and limits
 
