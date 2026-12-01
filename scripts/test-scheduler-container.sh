@@ -10,6 +10,7 @@ docker run -i --rm --network none \
   -v "$repo/deploy/shared-scheduler/run-cron.py:/run-cron.py:ro" \
   -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
   -v "$repo/scripts/check-t4panel-scheduler-owner.py:/check-t4panel-scheduler-owner.py:ro" \
+  -v "$repo/scripts/t4panel_scheduler_owner.py:/t4panel_scheduler_owner.py:ro" \
   t4panel-scheduler-test:ci \
   /bin/sh -eu <<'CONTAINER'
 trap 'code=$?; if [ "$code" -ne 0 ]; then for bot in 8863203143 8973044179; do cat "/run/t4panel-scheduler/$bot.json" 2>/dev/null || true; cat "/var/lib/t4panel-scheduler/$bot.json" 2>/dev/null || true; ls -l "/run/lock/t4panel-$bot-php.lock" 2>/dev/null || true; done; fi; exit "$code"' EXIT
@@ -48,6 +49,7 @@ install -m 0755 /check-t4panel-lifecycle.py \
   /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
 install -m 0755 /check-t4panel-scheduler-owner.py \
   /usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py
+install -m 0644 /t4panel_scheduler_owner.py /usr/local/libexec/t4panel/t4panel_scheduler_owner.py
 printf '<?php\n' > /opt/t4panel/runtime/php/bootstrap.php
 printf '; Generated for PHP 8.2\n' > /etc/t4panel/php-fpm/8.2/pools/8863203143.conf
 printf '; Generated for PHP 8.5\n' > /etc/t4panel/php-fpm/8.5/pools/8973044179.conf

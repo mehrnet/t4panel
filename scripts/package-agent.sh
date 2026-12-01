@@ -41,6 +41,7 @@ runtime_archive="t4panel-runtime-config-$version.tar.gz"
 tar -czf "$output/$runtime_archive" \
   scripts/t4panel_lifecycle.py scripts/check-t4panel-lifecycle.py \
   scripts/check-t4panel-scheduler-owner.py \
+  scripts/t4panel_scheduler_owner.py \
   scripts/t4panel_scheduler_roster.py scripts/t4panel_scheduler_control.py \
   scripts/public-router-readiness.py \
   scripts/router-policy-inventory.py scripts/render-public-router.py \

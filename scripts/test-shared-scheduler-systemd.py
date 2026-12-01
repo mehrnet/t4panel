@@ -98,7 +98,8 @@ def install_fixture(agent):
     mkdir(Path("/usr/local/libexec/t4panel"))
     for source in (REPO / "deploy/shared-scheduler/run-cron.py",
                    REPO / "scripts/check-t4panel-lifecycle.py",
-                   REPO / "scripts/check-t4panel-scheduler-owner.py"):
+                   REPO / "scripts/check-t4panel-scheduler-owner.py",
+                   REPO / "scripts/t4panel_scheduler_owner.py"):
         destination = Path("/usr/local/libexec/t4panel") / Path(source).name
         shutil.copyfile(source, destination)
         destination.chmod(0o755)
