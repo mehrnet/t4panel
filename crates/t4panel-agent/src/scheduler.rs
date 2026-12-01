@@ -143,6 +143,7 @@ pub(crate) fn run() -> io::Result<()> {
     let mut unavailable = 0;
     let journal = Path::new(STATE_ROOT).join("fault-reservations.json");
     let mut unavailable_bots = crate::scheduler_faults::load(&journal)?;
+    let mut recorded_bots = unavailable_bots.clone();
     let mut poll_faults = HashSet::new();
     let mut drain_faults: HashSet<String> = HashSet::new();
     loop {
@@ -156,6 +157,7 @@ pub(crate) fn run() -> io::Result<()> {
                 &mut unavailable_bots,
                 &mut drain_faults,
                 &journal,
+                &mut recorded_bots,
             )?;
             next_roster_refresh = Instant::now() + ROSTER_REFRESH;
         }

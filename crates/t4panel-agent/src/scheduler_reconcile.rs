@@ -91,8 +91,8 @@ pub(crate) fn refresh_durable(
     unavailable_bots: &mut HashSet<String>,
     drain_faults: &mut HashSet<String>,
     journal: &Path,
+    recorded: &mut HashSet<String>,
 ) -> io::Result<(usize, HashMap<String, String>)> {
-    let previous = unavailable_bots.clone();
     let result = refresh(
         jobs,
         current_minute,
@@ -100,8 +100,13 @@ pub(crate) fn refresh_durable(
         unavailable_bots,
         drain_faults,
     )?;
-    if *unavailable_bots != previous {
-        crate::scheduler_faults::save(journal, unavailable_bots)?;
+    // Record all tracked bots before any new dispatch. If the process dies
+    // after a roster removal, a surviving runner remains reserved at restart.
+    let mut required = unavailable_bots.clone();
+    required.extend(jobs.iter().map(|job| job.bot.clone()));
+    if *recorded != required {
+        crate::scheduler_faults::save(journal, &required)?;
+        *recorded = required;
     }
     Ok(result)
 }
