@@ -14,6 +14,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from router_fixture_git import import_worktree
+
 
 REPO = Path(__file__).resolve().parents[1]
 MODULE_PATH = REPO / "scripts/render-public-router.py"
@@ -74,10 +76,7 @@ def fixture_tree(base):
         f'<?php echo @file_get_contents("{worktrees}/{BOT_B}/secret.txt") === false ? "denied" : "exposed";')
     for bot in (BOT_A, BOT_B):
         root = worktrees / bot
-        subprocess.run(["git", "init", "-q", str(root)], check=True)
-        subprocess.run(["git", "-C", str(root), "add", "--all"], check=True)
-        subprocess.run(["git", "-C", str(root), "-c", "user.name=CI", "-c",
-                        "user.email=ci@example.invalid", "commit", "-qm", "fixture"], check=True)
+        import_worktree(root, base / f"origin-{bot}.git")
         subprocess.run(["bash", str(REPO / "scripts/provision-worktree-acl.sh"), bot,
                         RUNTIME_USERS[bot], str(worktrees)], check=True)
     router = pwd.getpwnam("t4panel-router")
