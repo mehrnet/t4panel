@@ -1,5 +1,5 @@
 //! Bounded shared UTC-minute scheduler for the root-owned tenant roster.
-use crate::{scheduler_config, scheduler_job::Job};
+use crate::scheduler_job::Job;
 use rustix::fs::{FlockOperation, Mode, OFlags, flock, open};
 use std::{
     collections::{HashMap, HashSet},
@@ -11,7 +11,6 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const ROSTER: &str = "/etc/t4panel-scheduler/bots.json";
 const STATUS_ROOT: &str = "/run/t4panel-scheduler";
 const STATE_ROOT: &str = "/var/lib/t4panel-scheduler";
 const MAX_CONCURRENT: usize = 4;
@@ -131,59 +130,6 @@ fn report_all(
     }
 }
 
-fn reconcile_roster(
-    jobs: &mut Vec<Job>,
-    bots: Vec<String>,
-    current_minute: u64,
-    current: u64,
-    revisions: &HashMap<String, String>,
-    unavailable_bots: &mut HashSet<String>,
-) -> usize {
-    let enabled = bots.iter().cloned().collect::<HashSet<_>>();
-    let mut previous = jobs
-        .drain(..)
-        .map(|job| (job.bot.clone(), job))
-        .collect::<HashMap<_, _>>();
-    let mut reconciled = Vec::with_capacity(enabled.len() + previous.len());
-    for bot in bots {
-        let mut job = match previous.remove(&bot) {
-            Some(job) => job,
-            None => match Job::new(bot.clone(), current_minute) {
-                Ok(job) => job,
-                Err(error) => {
-                    if unavailable_bots.insert(bot.clone()) {
-                        eprintln!("scheduler initialization failed for {bot}: {error}");
-                    }
-                    continue;
-                }
-            },
-        };
-        unavailable_bots.remove(&job.bot);
-        job.enabled = true;
-        reconciled.push(job);
-    }
-    let mut retired = previous.into_values().collect::<Vec<_>>();
-    retired.sort_by(|left, right| left.bot.cmp(&right.bot));
-    for mut job in retired {
-        job.enabled = false;
-        if job.poll(current).unwrap_or_else(|error| {
-            eprintln!("scheduler retirement check failed for {}: {error}", job.bot);
-            true
-        }) {
-            reconciled.push(job);
-        } else if let Err(error) = job.report(
-            false,
-            false,
-            false,
-            revisions.get(&job.bot).map(String::as_str),
-        ) {
-            eprintln!("scheduler report failed for disabled {}: {error}", job.bot);
-        }
-    }
-    *jobs = reconciled;
-    unavailable_bots.len()
-}
-
 pub(crate) fn run() -> io::Result<()> {
     validate_directory(Path::new(STATUS_ROOT))?;
     validate_directory(Path::new(STATE_ROOT))?;
@@ -203,21 +149,13 @@ pub(crate) fn run() -> io::Result<()> {
         current = now()?;
         let current_minute = minute(current);
         if Instant::now() >= next_roster_refresh {
-            let (roster, latest_revisions) = scheduler_config::snapshot(Path::new(ROSTER))?;
-            unavailable = reconcile_roster(
+            (unavailable, revisions) = crate::scheduler_reconcile::refresh(
                 &mut jobs,
-                roster,
                 current_minute,
                 current,
-                &latest_revisions,
                 &mut unavailable_bots,
-            );
-            revisions = latest_revisions;
-            let present = jobs
-                .iter()
-                .map(|job| job.bot.as_str())
-                .collect::<HashSet<_>>();
-            drain_faults.retain(|bot| present.contains(bot.as_str()));
+                &mut drain_faults,
+            )?;
             next_roster_refresh = Instant::now() + ROSTER_REFRESH;
         }
         if current_minute > last_minute {

@@ -1,0 +1,85 @@
+//! Reconcile scheduler membership without taking healthy peers down.
+use crate::{scheduler_config, scheduler_job::Job};
+use std::{
+    collections::{HashMap, HashSet},
+    io,
+    path::Path,
+};
+
+fn reconcile_roster(
+    jobs: &mut Vec<Job>,
+    bots: Vec<String>,
+    current_minute: u64,
+    current: u64,
+    revisions: &HashMap<String, String>,
+    unavailable_bots: &mut HashSet<String>,
+) -> usize {
+    let enabled = bots.iter().cloned().collect::<HashSet<_>>();
+    let mut previous = jobs
+        .drain(..)
+        .map(|job| (job.bot.clone(), job))
+        .collect::<HashMap<_, _>>();
+    let mut reconciled = Vec::with_capacity(enabled.len() + previous.len());
+    for bot in bots {
+        let mut job = match previous.remove(&bot) {
+            Some(job) => job,
+            None => match Job::new(bot.clone(), current_minute) {
+                Ok(job) => job,
+                Err(error) => {
+                    if unavailable_bots.insert(bot.clone()) {
+                        eprintln!("scheduler initialization failed for {bot}: {error}");
+                    }
+                    continue;
+                }
+            },
+        };
+        unavailable_bots.remove(&job.bot);
+        job.enabled = true;
+        reconciled.push(job);
+    }
+    let mut retired = previous.into_values().collect::<Vec<_>>();
+    retired.sort_by(|left, right| left.bot.cmp(&right.bot));
+    for mut job in retired {
+        job.enabled = false;
+        if job.poll(current).unwrap_or_else(|error| {
+            eprintln!("scheduler retirement check failed for {}: {error}", job.bot);
+            true
+        }) {
+            reconciled.push(job);
+        } else if let Err(error) = job.report(
+            false,
+            false,
+            false,
+            revisions.get(&job.bot).map(String::as_str),
+        ) {
+            eprintln!("scheduler report failed for disabled {}: {error}", job.bot);
+        }
+    }
+    *jobs = reconciled;
+    unavailable_bots.len()
+}
+
+pub(crate) fn refresh(
+    jobs: &mut Vec<Job>,
+    current_minute: u64,
+    current: u64,
+    unavailable_bots: &mut HashSet<String>,
+    drain_faults: &mut HashSet<String>,
+) -> io::Result<(usize, HashMap<String, String>)> {
+    let (roster, revisions) =
+        scheduler_config::snapshot(Path::new("/etc/t4panel-scheduler/bots.json"))?;
+    let unavailable = reconcile_roster(
+        jobs,
+        roster,
+        current_minute,
+        current,
+        &revisions,
+        unavailable_bots,
+    );
+    let present = jobs
+        .iter()
+        .map(|job| job.bot.as_str())
+        .collect::<HashSet<_>>();
+    drain_faults.retain(|bot| present.contains(bot.as_str()));
+    Ok((unavailable, revisions))
+}
