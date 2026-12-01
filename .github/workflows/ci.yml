@@ -38,6 +38,8 @@ jobs:
         run: sudo python3 scripts/test-scheduler-control.py
       - name: Test durable scheduler ownership records
         run: sudo python3 scripts/test-scheduler-owner.py
+      - name: Test pilot mutation fence provisioning
+        run: sudo python3 scripts/test-mutation-fence-provision.py
       - name: Test scheduler handoff interruption and rollback
         run: sudo python3 scripts/test-scheduler-handoff.py
       - name: Test isolated bot backup archive and restore
@@ -124,6 +126,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_owner.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_handoff.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_handoff_journal.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-mutation-fence.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_bundle.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_restore.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_paths.py'
