@@ -10,6 +10,7 @@ import socket
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -113,6 +114,19 @@ def applied_state(config, bot):
     return bot in document["policies"]
 
 
+def apply_until_confirmed(config, bot, enabled, apply):
+    # systemd can coalesce a start with an older path-triggered apply that
+    # already read the previous marker. Request another apply in that case.
+    deadline = time.monotonic() + 5
+    while True:
+        apply()
+        if applied_state(config, bot) == enabled:
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError("router apply did not confirm the requested bot state")
+        time.sleep(0.05)
+
+
 def set_readiness(action, bot, config, apply=run_apply):
     if (action not in ("enable", "disable") or not BOT_ID.fullmatch(bot)
             or os.geteuid() != 0):
@@ -140,16 +154,14 @@ def set_readiness(action, bot, config, apply=run_apply):
                     write_marker(ready_fd, name, bot)
                 elif action == "disable" and previous:
                     remove_marker(ready_fd, name)
-                apply()
-                if applied_state(config, bot) != (action == "enable"):
-                    raise RuntimeError("router apply did not confirm the requested bot state")
+                apply_until_confirmed(config, bot, action == "enable", apply)
             except Exception as failure:
                 try:
                     if previous:
                         write_marker(ready_fd, name, bot)
                     else:
                         remove_marker(ready_fd, name)
-                    apply()
+                    apply_until_confirmed(config, bot, previous, apply)
                 except Exception as rollback:
                     raise RuntimeError(
                         f"readiness change failed ({failure}); rollback failed ({rollback})"

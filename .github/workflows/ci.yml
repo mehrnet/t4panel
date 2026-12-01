@@ -40,6 +40,8 @@ jobs:
         run: sudo python3 scripts/test-scheduler-owner.py
       - name: Test pilot mutation fence provisioning
         run: sudo python3 scripts/test-mutation-fence-provision.py
+      - name: Test coalesced router apply and rollback
+        run: sudo python3 scripts/test-router-readiness-race.py
       - name: Test scheduler handoff interruption and rollback
         run: sudo python3 scripts/test-scheduler-handoff.py
       - name: Test isolated bot backup archive and restore
