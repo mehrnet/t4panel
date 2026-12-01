@@ -25,7 +25,7 @@ SHARED_RUNNER_SHA256 = "79f53608430f5874825b709de96aa74e647d19e0e7e6c43389adc463
 OWNER_GUARD = Path("/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py")
 OWNER_LIBRARY = Path("/usr/local/libexec/t4panel/t4panel_scheduler_owner.py")
 OWNER_GUARD_SHA256 = "c2aa30bc4aaf4ae63895186193a8a01782c10198abcdc8e8c80d9ffd8e2c88d5"
-OWNER_LIBRARY_SHA256 = "cadb38f836fbc0525cc34c7336d555387add3ca3dd39f58cca04bc135e4065b5"
+OWNER_LIBRARY_SHA256 = "23e87ba25ddbee31a5460360703f3ba11a2d5080cf232a9a65c25cede07978b3"
 
 
 def systemctl(*args):

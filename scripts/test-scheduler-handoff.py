@@ -84,6 +84,19 @@ def run_fixture(state, lock):
     assert ownership.owner_for(handoff.BOT, state) == "transition"
     assert not active["timer"] and not active["enabled"] and not store.enabled(handoff.BOT)
     active["cron"] = False
+    original_write = handoff.write_owner
+
+    def interrupt_shared(bot, owner, root):
+        if owner == "shared":
+            raise RuntimeError("injected interruption before shared ownership")
+        return original_write(bot, owner, root)
+
+    handoff.write_owner = interrupt_shared
+    expect_retry(lambda: handoff.forward(store, journal.read(handoff.BOT, state)),
+                 "injected interruption")
+    assert ownership.owner_for(handoff.BOT, state) == "transition"
+    assert store.enabled(handoff.BOT)
+    handoff.write_owner = original_write
     data = journal.read(handoff.BOT, state)
     result = handoff.forward(store, data)
     assert result["phase"] == "shared" and store.enabled(handoff.BOT)

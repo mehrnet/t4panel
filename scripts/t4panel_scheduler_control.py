@@ -198,8 +198,8 @@ def control_locked(action, bot, roster=None):
     if action == "disable":
         store.set_enabled(bot, False)
     enabled = store.enabled(bot)
-    revision = store.revision(bot) if action == "disable" else None
-    can_ack = action != "disable" or revision is not None
+    revision = store.revision(bot) if action in ("enable", "disable") else None
+    can_ack = action == "status" or revision is not None
     report = wait_report(bot, enabled, revision=revision) if can_ack and scheduler_running() else None
     pending = not enabled and runner_active(bot)
     return {"botId": bot, "enabled": enabled, "pendingDrain": pending,

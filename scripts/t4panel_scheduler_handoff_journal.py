@@ -34,7 +34,8 @@ def read(bot, root):
         os.close(directory)
     if (not isinstance(data, dict)
             or set(data) != {"schema", "botId", "phase", "timerEnabled", "timerActive", "lockMode"}
-            or data["schema"] != 1 or data["botId"] != bot or data["phase"] not in PHASES
+            or type(data["schema"]) is not int or data["schema"] != 1
+            or data["botId"] != bot or data["phase"] not in PHASES
             or type(data["timerEnabled"]) is not bool or type(data["timerActive"]) is not bool
             or data["lockMode"] not in (0o600, 0o644)):
         raise ValueError("invalid scheduler handoff journal")

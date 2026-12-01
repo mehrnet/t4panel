@@ -44,7 +44,8 @@ def owner_for(bot, root=ROOT):
             document = json.loads(os.read(descriptor, 4097))
             if (not isinstance(document, dict)
                     or set(document) != {"schema", "botId", "owner"}
-                    or document["schema"] != 1 or document["botId"] != bot
+                    or type(document["schema"]) is not int or document["schema"] != 1
+                    or document["botId"] != bot
                     or document["owner"] not in OWNERS):
                 raise ValueError("invalid scheduler ownership document")
             return document["owner"]

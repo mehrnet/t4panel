@@ -161,6 +161,15 @@ def test_control_decisions():
         enabled = control.control("enable", BOTS[0], store)
         assert enabled == {"botId": BOTS[0], "enabled": True, "pendingDrain": False,
                            "applied": True, "phpVersion": "8.5"}
+        observed_revisions = []
+
+        def revision_report(_bot, _enabled, **kwargs):
+            observed_revisions.append(kwargs.get("revision"))
+            return {"enabled": True, "running": False}
+
+        control.wait_report = revision_report
+        assert control.control("enable", BOTS[0], store)["applied"] is True
+        assert observed_revisions == ["a" * 32]
         control.legacy_cron_active = lambda bot: bot == BOTS[0]
         expect_enable_rejected(store, BOTS[0], "legacy cron", expected_enabled=True)
         control.legacy_cron_active = lambda _bot: False
