@@ -101,7 +101,7 @@ def scheduler_running():
     ).returncode == 0
 
 
-def wait_report(bot, enabled, timeout=12):
+def wait_report(bot, enabled, timeout=12, after=None):
     deadline = time.monotonic() + timeout
     path = STATUS_ROOT / f"{bot}.json"
     while time.monotonic() < deadline:
@@ -122,7 +122,8 @@ def wait_report(bot, enabled, timeout=12):
             observed = report.get("observedAt")
             if (report.get("bot") == bot and report.get("enabled") is enabled
                     and isinstance(report.get("running"), bool)
-                    and isinstance(observed, int) and 0 <= time.time() - observed <= 10):
+                    and type(observed) is int and 0 <= time.time() - observed <= 10
+                    and (after is None or observed > after)):
                 return report
         except FileNotFoundError:
             pass
@@ -188,16 +189,19 @@ def control_locked(action, bot, roster=None):
                     "tenant PHP lock is busy; retry after the current cron drains"
                 )
             store.set_enabled(bot, True)
-            report = wait_report(bot, True)
+            after = int(time.time())
+            report = wait_report(bot, True, after=after)
             if report is None:
                 store.set_enabled(bot, False)
                 raise RuntimeError("shared scheduler did not acknowledge the roster update")
             return {"botId": bot, "enabled": True, "pendingDrain": report["running"],
                     "applied": True, "phpVersion": version}
+    after = None
     if action == "disable":
         store.set_enabled(bot, False)
+        after = int(time.time())
     enabled = store.enabled(bot)
-    report = wait_report(bot, enabled) if scheduler_running() else None
+    report = wait_report(bot, enabled, after=after) if scheduler_running() else None
     pending = not enabled and runner_active(bot)
     return {"botId": bot, "enabled": enabled, "pendingDrain": pending,
             "applied": report is not None}

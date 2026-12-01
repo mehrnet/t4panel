@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Exercise scheduler handoff checks and owner control decisions."""
 import fcntl
+import json
 import os
 from pathlib import Path
 import tempfile
+import time
 
 import t4panel_scheduler_control as control
 
@@ -29,6 +31,7 @@ class Roster:
 def run():
     test_legacy_unit_states()
     test_scheduler_lock_validation()
+    test_report_freshness()
     with tempfile.TemporaryDirectory() as temporary:
         original = control.CONTROL_ROOT
         control.CONTROL_ROOT = Path(temporary)
@@ -117,6 +120,21 @@ def expect_lock_error(bot, message):
         raise AssertionError(f"scheduler accepted lock state {message}")
 
 
+def test_report_freshness():
+    original = control.STATUS_ROOT
+    with tempfile.TemporaryDirectory() as temporary:
+        control.STATUS_ROOT = Path(temporary)
+        observed = int(time.time())
+        path = control.STATUS_ROOT / f"{BOTS[0]}.json"
+        path.write_text(json.dumps({"bot": BOTS[0], "enabled": True,
+                                    "running": False, "observedAt": observed}))
+        try:
+            assert control.wait_report(BOTS[0], True, timeout=1, after=observed - 1)
+            assert control.wait_report(BOTS[0], True, timeout=0.01, after=observed) is None
+        finally:
+            control.STATUS_ROOT = original
+
+
 def test_control_decisions():
     store = Roster()
     store.set_enabled(BOTS[1], True)
@@ -125,7 +143,7 @@ def test_control_decisions():
     try:
         control.scheduler_running = lambda: True
         control.check_bot_ready = lambda bot: "8.5" if bot == BOTS[0] else "8.6"
-        control.wait_report = lambda _bot, _enabled: {"enabled": True, "running": False}
+        control.wait_report = lambda _bot, _enabled, **_kwargs: {"enabled": True, "running": False}
         control.legacy_cron_active = lambda bot: bot == BOTS[0]
         control.runner_active = lambda _bot, require_present=False: False
         expect_enable_rejected(store, BOTS[0], "legacy cron")
@@ -147,7 +165,7 @@ def test_control_decisions():
         assert disabled == {"botId": BOTS[0], "enabled": False, "pendingDrain": True,
                             "applied": True}
 
-        control.wait_report = lambda _bot, _enabled: None
+        control.wait_report = lambda _bot, _enabled, **_kwargs: None
         expect_enable_rejected(store, BOTS[0], "did not acknowledge")
         assert store.enabled(BOTS[0]) is False
         unavailable = control.control("disable", BOTS[1], store)
