@@ -161,9 +161,18 @@ revocation and stale placement fail safely without affecting other bots.
   checks the exact Nginx config against host and sibling symlinks. This
   candidate has not been deployed. The generated multi-bot candidate now uses
   the same boundary in source and passed disposable CI integration tests. It
-  still needs safe apply/reload and tests for tenant PHP and imported Git trees
+  still needs upstream Git import tests and live provisioning verification
   before public routes are opened. See
   [router versioning](docs/router-versioning-next.md).
+- [x] Exercise the generated router as its unprivileged service identity with
+  two Git worktrees, distinct PHP-FPM users and the worktree ACL helper. Full
+  run [46629521531](https://github.com/mehrnet/t4panel/actions/runs/46629521531)
+  passed for `852cfa6959cf57f4ef279034d5758fc1fe50f6b7`, including peer-file
+  denial from PHP, public symlink denial and blocked Git metadata. All five
+  downloaded checksums verified; agent archive SHA-256:
+  `177d5bc11e493c25b641958508204e2a2712999088b5182945ffef36c1cafbce`.
+  The fixture uses local commits, not an external upstream import; production
+  provisioning, origin ingress and live rollout remain open.
 - [ ] Finish general bot-scoped working-tree provisioning and ownership. Verify
   PHP, cron, the file manager and the public route all use the same live tree,
   reconcile runtime-user ACLs automatically, and prove peer filesystem and
@@ -197,7 +206,15 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   agent cross-schema denial with two restricted MariaDB users. All five
   downloaded checksums verified; agent archive SHA-256:
   `4544b55eedb4e3b96620bebdfbcb12f087204d64cb0c3128eb73b21bd0ef6e71`.
-  Literal socket checks do not prove grant isolation or detect socket aliases.
+  That candidate's literal socket checks did not detect aliases or prove
+  grant isolation.
+- [x] Reject existing socket symlink aliases for conflicting bindings. Full run
+  [46625875134](https://github.com/mehrnet/t4panel/actions/runs/46625875134)
+  passed for `e3f2efd09db52f7440ad3b63b8c38d74e5e92a0a`; all five downloaded
+  checksums verified. Agent archive SHA-256:
+  `51df45e290a7bf52954f1d5f892f8311646bcd828e11c659d2f0547516dbd237`.
+  Different sockets may still reach the same server and paths can change;
+  actual server identity and restricted grants must be verified separately.
 - [ ] Complete the database-management contract and UI for supported schema,
   row and query operations. Address timeouts, large tables, constraints,
   triggers and engine limitations without misrepresenting unknown outcomes.
