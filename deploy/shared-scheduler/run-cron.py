@@ -20,6 +20,7 @@ RUNTIME_ROOT = Path("/run/t4panel-runtime")
 PHP_CONFIG_ROOT = Path("/etc/t4panel/php-fpm")
 BOOTSTRAP = Path("/opt/t4panel/runtime/php/bootstrap.php")
 LIFECYCLE_GUARD = Path("/usr/local/libexec/t4panel/check-t4panel-lifecycle.py")
+OWNER_GUARD = Path("/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py")
 
 
 def safe_directory(path, owner=0, group=None, exact_mode=None, allow_group_write=False):
@@ -132,6 +133,18 @@ def lifecycle_allows(bot):
     return True
 
 
+def ownership_allows(bot):
+    result = subprocess.run([str(OWNER_GUARD), bot, "shared"], stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                            env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
+                            close_fds=True, check=False)
+    if result.returncode == 75:
+        return False
+    if result.returncode:
+        raise ValueError("cannot verify scheduler ownership")
+    return True
+
+
 def php_version(bot):
     safe_directory(PHP_CONFIG_ROOT)
     found = []
@@ -214,7 +227,7 @@ def run(bot):
     if descriptor is None:
         return 75
     try:
-        if is_draining(bot, gid) or not lifecycle_allows(bot):
+        if is_draining(bot, gid) or not lifecycle_allows(bot) or not ownership_allows(bot):
             return 75
         return execute(bot, tree, script, runtime, user, configured["phpVersion"])
     finally:

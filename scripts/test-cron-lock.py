@@ -27,6 +27,10 @@ with tempfile.TemporaryDirectory(prefix="t4panel-cron-lock-") as temp:
         "/usr/local/libexec/t4panel/check-t4panel-lifecycle.py",
         str(root / "scripts/check-t4panel-lifecycle.py"),
     )
+    source = source.replace(
+        "/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py",
+        str(root / "scripts/check-t4panel-scheduler-owner.py"),
+    )
     source = source[:source.index(". /etc/t4panel-pizza-pilot/php-paths.sh")]
     source += f'printf "%s" "$T4PANEL_PHP_VERSION" > {started}\nexec /bin/sleep 3\n'
     runner.write_text(source)
@@ -71,6 +75,20 @@ with tempfile.TemporaryDirectory(prefix="t4panel-cron-lock-") as temp:
     state.write_text(json.dumps({"schema": 1, "botId": "8863203143",
                                  "state": "running", "updatedAt": 2}) + "\n")
     state.chmod(0o644)
+    owner = lifecycle / "scheduler-owner-8863203143.json"
+    owner.write_text(json.dumps({"schema": 1, "botId": "8863203143", "owner": "shared"}))
+    owner.chmod(0o644)
+    result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5,
+                            env=dict(env, T4PANEL_SCHEDULER="1"))
+    assert result.returncode == 75 and not started.exists(), "legacy cron ignored shared ownership"
+    owner.write_text(json.dumps({"schema": 1, "botId": "8863203143", "owner": "transition"}))
+    result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5,
+                            env=dict(env, T4PANEL_SCHEDULER="1"))
+    assert result.returncode == 75 and not started.exists(), "legacy cron ignored handoff fence"
+    owner.write_text("malformed ownership state\n")
+    result = subprocess.run(["/bin/sh", str(runner)], capture_output=True, timeout=5, env=env)
+    assert result.returncode == 74 and not started.exists(), "legacy cron ignored invalid ownership"
+    owner.unlink()
     job = subprocess.Popen(["/bin/sh", str(runner)], env=env)
     try:
         for _ in range(100):

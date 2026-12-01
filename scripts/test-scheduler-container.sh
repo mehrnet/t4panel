@@ -9,6 +9,7 @@ docker run -i --rm --network none \
   -v "$repo/target/debug/t4panel-agent:/agent:ro" \
   -v "$repo/deploy/shared-scheduler/run-cron.py:/run-cron.py:ro" \
   -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
+  -v "$repo/scripts/check-t4panel-scheduler-owner.py:/check-t4panel-scheduler-owner.py:ro" \
   t4panel-scheduler-test:ci \
   /bin/sh -eu <<'CONTAINER'
 trap 'code=$?; if [ "$code" -ne 0 ]; then for bot in 8863203143 8973044179; do cat "/run/t4panel-scheduler/$bot.json" 2>/dev/null || true; cat "/var/lib/t4panel-scheduler/$bot.json" 2>/dev/null || true; ls -l "/run/lock/t4panel-$bot-php.lock" 2>/dev/null || true; done; fi; exit "$code"' EXIT
@@ -45,6 +46,8 @@ chmod 0755 /opt/t4panel/runtime/php
 install -m 0755 /run-cron.py /usr/local/libexec/t4panel/run-cron.py
 install -m 0755 /check-t4panel-lifecycle.py \
   /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
+install -m 0755 /check-t4panel-scheduler-owner.py \
+  /usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py
 printf '<?php\n' > /opt/t4panel/runtime/php/bootstrap.php
 printf '; Generated for PHP 8.2\n' > /etc/t4panel/php-fpm/8.2/pools/8863203143.conf
 printf '; Generated for PHP 8.5\n' > /etc/t4panel/php-fpm/8.5/pools/8973044179.conf
@@ -86,6 +89,27 @@ set -e
 [ "$drain_status" -eq 75 ]
 rm /run/t4panel-runtime/8863203143/draining
 echo "root cron dispatcher enforced the tenant lock and drain fence"
+
+printf '%s\n' '{"schema":1,"botId":"8863203143","owner":"legacy"}' > /var/lib/t4panel-lifecycle/scheduler-owner-8863203143.json
+set +e
+/usr/local/libexec/t4panel/run-cron.py 8863203143
+owner_status=$?
+set -e
+[ "$owner_status" -eq 75 ]
+printf '%s\n' '{"schema":1,"botId":"8863203143","owner":"transition"}' > /var/lib/t4panel-lifecycle/scheduler-owner-8863203143.json
+set +e
+/usr/local/libexec/t4panel/run-cron.py 8863203143
+owner_status=$?
+set -e
+[ "$owner_status" -eq 75 ]
+printf '%s\n' 'invalid' > /var/lib/t4panel-lifecycle/scheduler-owner-8863203143.json
+set +e
+/usr/local/libexec/t4panel/run-cron.py 8863203143
+owner_status=$?
+set -e
+[ "$owner_status" -eq 74 ]
+rm /var/lib/t4panel-lifecycle/scheduler-owner-8863203143.json
+echo "shared cron dispatcher enforced durable legacy ownership"
 
 chown root:root /t4panel/8863203143
 set +e

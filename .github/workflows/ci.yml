@@ -109,6 +109,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_lifecycle.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/check-t4panel-lifecycle.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/check-t4panel-scheduler-owner.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle.socket'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle-control.py'

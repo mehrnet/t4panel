@@ -15,6 +15,20 @@ if [ -e /run/t4panel-runtime/8863203143/draining ]; then
     [ "${T4PANEL_SCHEDULER:-}" = 1 ] && exit 75
     exit 0
 fi
+# Keep legacy cron fenced after the scheduler owner changes, including reboot.
+owner_guard=${T4PANEL_SCHEDULER_OWNER_GUARD:-/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py}
+if /usr/bin/python3 "$owner_guard" 8863203143 legacy; then
+    :
+else
+    owner_status=$?
+    if [ "$owner_status" -eq 75 ]; then
+        echo 'Skipping cron: another scheduler owns this bot.' >&2
+        [ "${T4PANEL_SCHEDULER:-}" = 1 ] && exit 75
+        exit 0
+    fi
+    echo 'Cannot verify scheduler ownership; refusing to run cron.' >&2
+    exit 74
+fi
 # The /run marker is intentionally ephemeral. Keep legacy timer launches
 # fenced after reboot by consulting the durable lifecycle state as well.
 lifecycle_guard=${T4PANEL_LIFECYCLE_GUARD:-/usr/local/libexec/t4panel/check-t4panel-lifecycle.py}

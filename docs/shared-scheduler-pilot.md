@@ -42,6 +42,16 @@ and durable lifecycle states prevent new launches; a drained bot does not stop
 its peers. The service and `KillMode=process` unit are packaged candidates,
 not installed or active on Pizza.
 
+Both candidate cron runners check a root-owned
+`/var/lib/t4panel-lifecycle/scheduler-owner-<botId>.json` document while holding
+the PHP lock. Its fields are `schema` (1), `botId`, and `owner` (`legacy`,
+`shared`, or `transition`). A `transition` fences both runners. `legacy` or
+`shared` permits only that runner; malformed or unsafe documents fail closed.
+An absent document retains the existing pilot behavior for compatibility and
+is not evidence that a handoff has occurred. The helper
+`check-t4panel-scheduler-owner.py` must be installed with both runner updates;
+the handoff writer and recovery protocol remain to be implemented and rehearsed.
+
 The candidate agent has an owner-scoped scheduler toggle at
 `PUT /v1/php/{bot}/scheduler`. It forwards enable/disable through the
 peer-checked root lifecycle socket. The root helper checks the durable bot
