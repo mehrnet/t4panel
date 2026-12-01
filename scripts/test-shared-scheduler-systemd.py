@@ -160,6 +160,11 @@ def verify_unit():
     expected_capabilities = {"cap_dac_read_search", "cap_setuid", "cap_setgid"}
     if set(capabilities) != expected_capabilities:
         raise RuntimeError(f"scheduler service has unexpected capabilities: {capabilities!r}")
+    ambient = command([
+        "systemctl", "show", UNIT, "--property=AmbientCapabilities", "--value"]
+    ).stdout.lower().split()
+    if set(ambient) != expected_capabilities:
+        raise RuntimeError(f"scheduler service has unexpected ambient capabilities: {ambient!r}")
     command(["systemctl", "start", UNIT])
     expected_php = command(["/usr/bin/php", "-r", "echo PHP_VERSION;"]).stdout.strip()
     deadline = time.monotonic() + 75

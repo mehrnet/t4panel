@@ -20,6 +20,7 @@ ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SETUID CAP_SETGID
+AmbientCapabilities=CAP_DAC_READ_SEARCH CAP_SETUID CAP_SETGID
 InaccessiblePaths=-/var/lib/botsaz-zone -/run/botsaz-zone
 ReadWritePaths=/t4panel /run/lock
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
