@@ -11,6 +11,7 @@ docker run -i --rm --network none \
   -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
   -v "$repo/scripts/check-t4panel-scheduler-owner.py:/check-t4panel-scheduler-owner.py:ro" \
   -v "$repo/scripts/t4panel_scheduler_owner.py:/t4panel_scheduler_owner.py:ro" \
+  -v "$repo/scripts/provision-scheduler-state.py:/provision-scheduler-state.py:ro" \
   t4panel-scheduler-test:ci \
   /bin/sh -eu <<'CONTAINER'
 trap 'code=$?; if [ "$code" -ne 0 ]; then cat /tmp/first-scheduler.log 2>/dev/null || true; for bot in 8863203143 8973044179; do cat "/run/t4panel-scheduler/$bot.json" 2>/dev/null || true; cat "/var/lib/t4panel-scheduler/$bot.json" 2>/dev/null || true; ls -l "/run/lock/t4panel-$bot-php.lock" 2>/dev/null || true; done; fi; exit "$code"' EXIT
@@ -138,9 +139,7 @@ cat > /var/lib/t4panel-lifecycle/8863203143.json <<'STOPPED'
 STOPPED
 chmod 0644 /var/lib/t4panel-lifecycle/8863203143.json
 # A corrupt bot-local state must not prevent a peer from being scheduled.
-printf '%s\n' '{"schema":1,"bots":[]}' > /var/lib/t4panel-scheduler/fault-reservations.json
-printf '%s\n' '{"schema":1,"bots":[]}' > /var/lib/t4panel-scheduler/fault-reservations.initialized
-chmod 0600 /var/lib/t4panel-scheduler/fault-reservations.json /var/lib/t4panel-scheduler/fault-reservations.initialized
+python3 /provision-scheduler-state.py --fresh-offline-zone
 mkdir /var/lib/t4panel-scheduler/8863203143.json
 /agent scheduler >/tmp/first-scheduler.log 2>&1 &
 first=$!
@@ -280,5 +279,16 @@ set -e
 [ "$missing_status" -ne 0 ]
 grep -q 'scheduler fault journal is missing' /tmp/missing-journal.log
 echo "scheduler refused restart after its initialized checkpoint was removed"
+rm -rf /var/lib/t4panel-scheduler
+mkdir -m 0700 /var/lib/t4panel-scheduler
+set +e
+/agent scheduler >/tmp/missing-state.log 2>&1
+missing_state_status=$?
+python3 /provision-scheduler-state.py --fresh-offline-zone >/tmp/reinitialize.log 2>&1
+reinitialize_status=$?
+set -e
+[ "$missing_state_status" -ne 0 ]
+[ "$reinitialize_status" -ne 0 ]
+echo "scheduler and provisioner refused a lost state directory with an existing seal"
 echo "multi-tenant scheduler restart, per-bot drain, PHP selection and isolation passed"
 CONTAINER

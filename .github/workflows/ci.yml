@@ -58,6 +58,8 @@ jobs:
         run: python3 scripts/test-shared-php-switch.py
       - name: Test atomic scheduler roster updates
         run: python3 scripts/test-scheduler-roster.py
+      - name: Test scheduler state provisioning
+        run: sudo python3 scripts/test-scheduler-state-provision.py
       - name: Test scheduler enable and disable decisions
         run: sudo python3 scripts/test-scheduler-control.py
       - name: Test durable scheduler ownership records
@@ -160,6 +162,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_handoff.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_handoff_journal.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-mutation-fence.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-scheduler-state.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_bundle.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_restore.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_paths.py'

@@ -8,6 +8,7 @@ docker run -i --rm --network none -e "T4PANEL_TEST_BURST_MODE=${T4PANEL_TEST_BUR
   -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
   -v "$repo/scripts/check-t4panel-scheduler-owner.py:/check-t4panel-scheduler-owner.py:ro" \
   -v "$repo/scripts/t4panel_scheduler_owner.py:/t4panel_scheduler_owner.py:ro" \
+  -v "$repo/scripts/provision-scheduler-state.py:/provision-scheduler-state.py:ro" \
   t4panel-scheduler-test:ci /bin/sh -eu <<'CONTAINER'
 trap 'code=$?; if [ "$code" -ne 0 ]; then cat /tmp/scheduler.log 2>/dev/null || true; for bot in $bots; do cat "/var/lib/t4panel-scheduler/$bot.json" 2>/dev/null || true; done; fi; exit "$code"' EXIT
 bots="7654321101 7654321102 7654321103 7654321104 7654321105 7654321106"
@@ -17,6 +18,7 @@ mkdir -p /run/lock /usr/local/libexec/t4panel /etc/t4panel-scheduler \
 chmod 1777 /run/lock
 chmod 0750 /run/t4panel-scheduler
 chmod 0700 /var/lib/t4panel-scheduler
+python3 /provision-scheduler-state.py --fresh-offline-zone
 chmod 0755 /var/lib/t4panel-lifecycle /opt/t4panel/runtime/php
 mkdir -m 1777 /tmp/burst-active
 touch /tmp/burst-count

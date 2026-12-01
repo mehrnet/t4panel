@@ -85,6 +85,10 @@ def install_fixture(agent):
     shutil.copyfile(agent, agent_path)
     agent_path.chmod(0o755)
     mkdir(Path("/etc/t4panel-scheduler"))
+    mkdir(Path("/var/lib/t4panel-scheduler"), 0o700)
+    mkdir(Path("/run/t4panel-scheduler"), 0o750)
+    command(["python3", str(REPO / "scripts/provision-scheduler-state.py"),
+             "--fresh-offline-zone"])
     write(Path("/etc/t4panel-scheduler/bots.json"), json.dumps({
         "schema": 1, "botIds": [bot for bot, _ in BOTS],
         "revisions": {BOTS[1][0]: "2" * 32}}))
