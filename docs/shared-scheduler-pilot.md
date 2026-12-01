@@ -97,8 +97,17 @@ passed for `8b132665be5703f8799e102b3c3afc72d1d4fbbd`, including restart
 refusal after checkpoint removal. All five downloaded checksums verified;
 agent archive SHA-256:
 `32a400a0fc3fb5ce5b93f1fb39e091bb8846ee88c838191c46ba7ad52d1e45f2`.
-Loss of the entire state directory, operator recovery, reboot and all handoff
-interruption boundaries still need verification.
+The newer source candidate requires a separate initialization seal under
+`/etc/t4panel-scheduler/`. It refuses to start if the seal, state marker or
+journal is missing. On a new isolated zone with the scheduler stopped and
+root-owned config, runtime and empty state directories already provisioned,
+`provision-scheduler-state.py --fresh-offline-zone` creates the journal and
+marker, then publishes the seal last while holding the scheduler singleton
+lock. It refuses to overwrite an existing seal or nonempty state. This is a
+first-install operation, not a recovery command: an interrupted provisioning or
+lost state requires an operator recovery procedure. The seal candidate needs
+CI and has not been installed on Pizza. Whole-host loss, operator recovery,
+reboot and all handoff interruption boundaries still need verification.
 
 The unit reports one atomic status file per bot under
 `/run/t4panel-scheduler/` every five seconds. The API accepts only a fresh
@@ -263,7 +272,10 @@ rollout remain unverified.
   Telegram API routing, worktree permissions, drain marker, and lock before
   enabling its cron entry.
 - Load test representative tenant counts and cron workloads on isolated
-  infrastructure. Resolve capacity skips before using the scheduler for
-  production jobs.
+  infrastructure. Establish acceptable coalescing and latency limits before
+  using the scheduler for production jobs.
+- Bound roster churn against surviving runners and unresolved reservations from
+  earlier rosters. A roster's own capacity limit does not bound the combined
+  set accumulated across successive roster changes.
 - Keep both approved bots on their current owner until each full cutover is
   explicitly rehearsed. No live service was changed by this implementation.

@@ -85,6 +85,38 @@ check. Verify actual services, versions, grants and ownership before acting.
   bootstrap, shared scheduler and legacy cron runner, but Telegram webhook
   registration and installed systemd handoff remain open. See [scheduler pilot](docs/shared-scheduler-pilot.md)
   and [lifecycle control](docs/bot-lifecycle.md).
+- [x] Rehearse revision retirement after an idle bot disable, with a separate
+  peer revision and a required root-owned runner lock. Full CI run
+  [46703010030](https://github.com/mehrnet/t4panel/actions/runs/46703010030)
+  passed for `9b66b4e6a35f83795829e37dfa83e4737396400c`; all six downloaded
+  artifact checksums verified. The agent archive SHA-256 is
+  `52a77ede1a433cf633aab1212ea74ff947341a79747b5a81864d8848b5ec64b4`.
+  None of these candidates has been activated on Pizza.
+- [x] Reconstruct retired disabled entries to acknowledge repeated disable
+  requests without re-enabling them, and reject a journal disappearing at open.
+  Full CI run [46703650350](https://github.com/mehrnet/t4panel/actions/runs/46703650350)
+  passed for `71e41e714596b8a88a0e9180549805ee2593673d`; all six downloaded
+  artifact checksums verified. The agent archive SHA-256 is
+  `ad0dc91dac3dea38840cf0a416794d8edced83271fcceec2e110f43cf4944c3d`.
+- [x] Enforce the combined enabled and retiring roster limit in the writer and
+  agent parser. Full CI run [46704013562](https://github.com/mehrnet/t4panel/actions/runs/46704013562)
+  passed for `2d62df4f04727ac86df1d424a45b484be9f747be`; all six downloaded
+  artifact checksums verified. The agent archive SHA-256 is
+  `72833eaf8a2a777254469a9ff73673e34917ac7886231eefa50e2474f327eb1a`.
+  Reservations surviving across multiple roster changes remain a separate limit.
+- [x] Rehearse disable retries across a scheduler restart, support legacy
+  enabled entries without revisions, and keep unacknowledged or active drains
+  pending. Full CI run [46706573387](https://github.com/mehrnet/t4panel/actions/runs/46706573387)
+  passed for `0690b4474fba9c71603dcc3c19d106a95dadf92c`; all six downloaded
+  artifact checksums verified. The agent archive SHA-256 is
+  `d28ae5766d6e1154fbe24eb3ca8ef53a1f07f249b64816cb952d73ff88686ae4`.
+  The candidate agent and scheduler have not been activated on Pizza.
+- [x] Warn when a database query write has an uncertain outcome after a
+  connection or service failure. The CI-built web artifact from run
+  [46706573387](https://github.com/mehrnet/t4panel/actions/runs/46706573387)
+  was deployed to `t4panel.mehrnet.com` as Worker version
+  `985bf976-ae53-434f-bd32-926d6e805507`; the live index and referenced assets
+  matched that artifact. Durable result tracking remains open.
 - [ ] Reconcile older README and runbook descriptions with the actual live
   pilot; several still describe a read-only or pre-cutover design.
 
@@ -155,6 +187,13 @@ revocation and stale placement fail safely without affecting other bots.
   the isolated-zone Caddy/TLS rehearsal. Existing generated-router isolation
   tests passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)
   and [46337456961](https://github.com/mehrnet/t4panel/actions/runs/46337456961).
+- [x] Omit a missing bot worktree from router reconciliation while retaining
+  healthy peer routes; continue to reject symlinked worktrees. Full run
+  [46696026965](https://github.com/mehrnet/t4panel/actions/runs/46696026965)
+  passed for `fe420ec7d60e428579260785ed435ce744d8954c`; all five downloaded
+  artifact checksums verified. Agent archive SHA-256:
+  `f6676643163e5761f42051ecf1694c0013014064330f473a54de15dedcc6697c`.
+  The candidate router has not been installed or reloaded on Pizza.
 - [ ] Prevent symlink escape from a bot's public root. The Caddy `file_server`
   model does not sandbox symlink targets. The repository's fixed Pizza pilot
   candidate proxies through Nginx with `disable_symlinks on`; GitHub Actions

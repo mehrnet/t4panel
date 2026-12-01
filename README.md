@@ -7,7 +7,7 @@ t4panel is an owner workspace for PHP Telegram bots. Each bot ID and password op
 | Path | Component | Responsibility |
 | --- | --- | --- |
 | `web/` | SolidJS and TypeScript | Owner workspace for `t4panel.mehrnet.com` |
-| `api/` | TypeScript | Owner sessions, bot ownership, zone assignment, and routing requests to the assigned agent |
+| `api/` | TypeScript | Owner authentication, bot placement and grants for direct zone access |
 | `crates/t4panel-agent/` | Rust | Zone-local access to bot files and MariaDB using bot-scoped permissions |
 | `contracts/` | TypeScript | Shared workspace routes and view identifiers |
 
@@ -22,11 +22,18 @@ the returned 60-minute access token.
 | `/<botId>/filemanager` | File manager |
 | `/<botId>/database` | Database viewer |
 
-## First Botsaz integration
+## Botsaz pilot
 
-Start by giving `8863203143` (@aex_test_2_bot) a read-only workspace. Verify isolation against `8973044179` (@aex_test_1_bot) before enabling access for both. Botsaz will continue to run PHP, MariaDB, Telegram webhooks, and cron during the pilot. The agent will use existing deployment metadata to resolve file paths and a bot-scoped, read-only MariaDB account to list tables.
+The recorded Pizza pilot includes a writable workspace and a live working tree
+for `8863203143` (@aex_test_2_bot). Runtime ownership and installed versions
+can change; verify them before operating on the bot. File and database write
+access is bot-scoped and depends on the installed agent's configuration.
+`8973044179` (@aex_test_1_bot) is the other authorized test bot.
 
-Live development and testing are limited to these two bots. Shared-service changes and disruptive tests run on isolated infrastructure.
+Live development and testing are limited to these two bots. Shared-service
+changes and disruptive tests run on isolated infrastructure. The target shared
+router, FPM and scheduler are candidates, not a completed production rollout.
+See [TODO.md](TODO.md) for verified features, open gaps and rollout evidence.
 
 ## Target runtime
 
@@ -54,8 +61,9 @@ bot's selected PHP version, as does webhook and web execution. Profiled
 workers begin with OPcache disabled. A cache-enabled configuration must
 verify live-file revalidation before use.
 
-The live-write path is planned. The read-only pilot and earlier
-deployment experiments provide the integration and isolation groundwork.
+The target runtime describes the intended design. Package updates, full backup
+and recovery, webhook handoff and a production shared-runtime rollout remain
+open; the pilot does not establish that these are ready for customer migration.
 
 ## Static website
 
@@ -89,12 +97,19 @@ npm run dev
 npm run check
 ```
 
-Open the URL printed by Vite to see the web scaffold. Run `npm run build` to compile the TypeScript workspaces and build the web app into `web/dist/`. Run `cargo build --workspace --locked` to build the agent crate.
+On an authorized build host, `npm run build` compiles the TypeScript workspaces
+and web app into `web/dist/`; `cargo build --workspace --locked` builds the agent.
 
 `npm run check` runs API tests, builds the shared contract, checks and builds the web app, verifies source line budgets, and runs Rust formatting, Clippy, and Cargo tests. TypeScript and TSX source files have a 250-line file limit and a 50-line function limit. Rust source files have a 250-line file limit. Clippy enforces a 50-line function threshold and a cognitive complexity threshold of 15.
 
-The repository includes owner access, HTTP forwarding, read-only file and database access, and offline fixtures. Live pilot enrollment and live working tree management are pending.
+The repository includes owner access, bot-scoped file and database operations,
+and isolated runtime and recovery fixtures. See [workspace operations](docs/workspace-operations.md)
+for operation limits and the recorded pilot status.
 
 ## CI and agent artifacts
 
-The [CI workflow](.github/workflows/ci.yml) runs the repository checks on pushes and pull requests. It uploads a versioned agent source bundle and SHA-256 checksum under an artifact named for the source commit. CI verifies both the source and platform-specific executable bundles, runs the Rust tests from the extracted source, and smoke-tests the extracted executable. Run `cargo run --locked -p t4panel-agent -- capabilities` locally to inspect the agent contract response. Service installation and rollback testing are tracked in [TODO.md](TODO.md).
+The [CI workflow](.github/workflows/ci.yml) runs repository checks on pushes
+and pull requests. It uploads source, executable, runtime, router, offline
+backup and web bundles with SHA-256 checksums under artifacts named for the
+source commit. CI tests the extracted agent and its contracts. Service
+installation and rollback testing are tracked in [TODO.md](TODO.md).
