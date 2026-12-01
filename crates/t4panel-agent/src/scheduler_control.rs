@@ -15,8 +15,8 @@ use std::{
 
 const SOCKET: &str = "/run/t4panel-lifecycle/control.sock";
 
-pub(crate) fn routes() -> axum::routing::MethodRouter<Arc<FileAccess>> {
-    axum::routing::put(change)
+pub(crate) fn routes() -> axum::Router<Arc<FileAccess>> {
+    axum::Router::new().route("/v1/php/{bot}/scheduler", axum::routing::put(change))
 }
 
 #[derive(Deserialize)]
