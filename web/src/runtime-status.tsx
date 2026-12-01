@@ -1,5 +1,6 @@
 import { createResource, createSignal, Show } from "solid-js";
-import { freshSession, setBotScheduler } from "./api";
+import { freshSession } from "./api";
+import { setBotScheduler } from "./scheduler-api";
 import { RuntimeControls } from "./runtime-controls";
 
 type Report = { lifecycle: { state: string; canChange: boolean }; php: { health: string }; webhook: { health: string }; scheduler: { health: string; enabled?: boolean | null; activity?: string; lastStart?: number | null; lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number; failed?: number; skippedOrExit75?: number; overlapSkips?: number; capacitySkips?: number; interrupted?: number }; logs: { phpErrorTail: string | null } };
