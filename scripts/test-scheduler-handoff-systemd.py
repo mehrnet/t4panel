@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Rehearse the pilot scheduler handoff on a disposable systemd CI host."""
+import fcntl
+import importlib.util
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+import t4panel_scheduler_handoff as handoff
+import t4panel_scheduler_handoff_journal as journal
+from t4panel_scheduler_owner import owner_for
+from t4panel_scheduler_roster import Roster
+
+
+REPO = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("scheduler_fixture", REPO / "scripts/test-shared-scheduler-systemd.py")
+fixture = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(fixture)
+LEGACY_ROOT = Path("/etc/t4panel-pizza-pilot")
+TIMER_PATH = Path("/etc/systemd/system") / handoff.TIMER
+SERVICE = f"t4panel-{handoff.BOT}-cron.service"
+SERVICE_PATH = Path("/etc/systemd/system") / SERVICE
+
+
+def command(*args):
+    return subprocess.run(args, check=True, text=True, capture_output=True, timeout=20)
+
+
+def install_legacy():
+    if any(path.exists() or path.is_symlink() for path in (LEGACY_ROOT, TIMER_PATH, SERVICE_PATH)):
+        raise RuntimeError("refusing to overwrite an existing legacy scheduler fixture")
+    LEGACY_ROOT.mkdir(mode=0o755)
+    shutil.copyfile(REPO / "deploy/pizza-pilot/run-cron.sh", handoff.LEGACY_RUNNER)
+    handoff.LEGACY_RUNNER.chmod(0o755)
+    SERVICE_PATH.write_text("[Service]\nType=simple\n"
+                            f"ExecStart=/usr/bin/flock {handoff.LOCK} /usr/bin/sleep 12\n")
+    TIMER_PATH.write_text(f"[Timer]\nOnActiveSec=1h\nUnit={SERVICE}\n\n"
+                          "[Install]\nWantedBy=timers.target\n")
+    command("systemctl", "daemon-reload")
+    command("systemctl", "enable", "--now", handoff.TIMER)
+    command("systemctl", "start", SERVICE)
+
+
+def expect_busy(callback):
+    try:
+        callback()
+    except RuntimeError as error:
+        if not any(text in str(error) for text in ("legacy cron is still active", "cron still holds")):
+            raise
+    else:
+        raise AssertionError("handoff did not wait for the running cron")
+
+
+def acquire_when_idle(handle):
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                raise RuntimeError("shared cron did not become idle")
+            time.sleep(0.1)
+
+
+def exercise():
+    store = Roster()
+    store.set_enabled(handoff.BOT, False)
+    handoff.LOCK.chmod(0o644)
+    install_legacy()
+    command("systemctl", "start", fixture.UNIT)
+    data = handoff.begin(store)
+    expect_busy(lambda: handoff.forward(store, data))
+    assert owner_for(handoff.BOT) == "transition"
+    assert store.enabled("8973044179") and not store.enabled(handoff.BOT)
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        result = subprocess.run(["systemctl", "is-active", "--quiet", SERVICE], check=False)
+        if result.returncode != 0:
+            break
+        time.sleep(0.25)
+    else:
+        raise RuntimeError("legacy fixture did not finish its cron")
+    data = handoff.forward(store, journal.read(handoff.BOT, handoff.ROOT))
+    assert data["phase"] == "shared" and owner_for(handoff.BOT) == "shared"
+    assert store.enabled(handoff.BOT) and store.enabled("8973044179")
+    with handoff.LOCK.open("r") as running:
+        acquire_when_idle(running)
+        expect_busy(lambda: handoff.rollback(store, data))
+        assert owner_for(handoff.BOT) == "transition"
+        fcntl.flock(running, fcntl.LOCK_UN)
+    data = handoff.rollback(store, journal.read(handoff.BOT, handoff.ROOT))
+    assert data["phase"] == "legacy" and owner_for(handoff.BOT) == "legacy"
+    assert not store.enabled(handoff.BOT) and store.enabled("8973044179")
+    assert handoff.LOCK.stat().st_mode & 0o777 == 0o644
+    assert handoff.timer_state() == (True, True)
+
+
+def cleanup():
+    for args in (("systemctl", "stop", handoff.TIMER, SERVICE),
+                 ("systemctl", "disable", handoff.TIMER)):
+        subprocess.run(args, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    TIMER_PATH.unlink(missing_ok=True)
+    SERVICE_PATH.unlink(missing_ok=True)
+    shutil.rmtree(LEGACY_ROOT, ignore_errors=True)
+    subprocess.run(("systemctl", "daemon-reload"), check=False)
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise RuntimeError("pass the CI-built agent binary")
+    agent = Path(sys.argv[1]).resolve()
+    fixture.preflight(agent)
+    if any(path.exists() or path.is_symlink() for path in (LEGACY_ROOT, TIMER_PATH, SERVICE_PATH)):
+        raise RuntimeError("legacy fixture paths already exist")
+    try:
+        fixture.install_fixture(agent)
+        exercise()
+    except Exception:
+        fixture.diagnostics()
+        raise
+    finally:
+        cleanup()
+        fixture.cleanup()
+    print("installed systemd scheduler handoff, drain and rollback passed")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"scheduler handoff systemd rehearsal: {error}", file=sys.stderr)
+        raise SystemExit(1)

@@ -82,6 +82,9 @@ jobs:
       - name: Rehearse installed shared scheduler systemd unit
         timeout-minutes: 4
         run: sudo python3 scripts/test-shared-scheduler-systemd.py target/debug/t4panel-agent
+      - name: Rehearse legacy scheduler handoff and rollback under systemd
+        timeout-minutes: 5
+        run: sudo python3 scripts/test-scheduler-handoff-systemd.py target/debug/t4panel-agent
       - name: Test database operations against disposable MariaDB
         run: python3 scripts/test-mariadb.py
       - name: Verify agent bundles
