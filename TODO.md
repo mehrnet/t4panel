@@ -284,6 +284,13 @@ package upgrade plus recovery from a failed schema change.
   roster preservation. The downloaded agent archive SHA-256 is
   `fc828d7206947509eaa5c7de606a4882302d4aa1ed13484b485ea1ca58c5707e`.
   This does not verify a host reboot, actual bot code, or a live cutover.
+- [x] Require explicit shared scheduler ownership before the shared cron can
+  run. Verify the legacy runner exits cleanly when the shared scheduler owns
+  the bot and its lock is root-only. Full CI run
+  [46590521415](https://github.com/mehrnet/t4panel/actions/runs/46590521415)
+  passed for `aed1ca82e8d15dfd82ed6fa6cb4d34d41aeb2330`. The downloaded agent
+  archive SHA-256 is
+  `8208f3f0589ede01f3787d11bdfdfc63d35ecd76605c273205cb681de7f52e08`.
 - [ ] Rehearse host reboot and interruption recovery for each handoff stage,
   real cron side effects and capacity saturation on isolated infrastructure.
   Verify the host's exact deployed files and recovery path before any live

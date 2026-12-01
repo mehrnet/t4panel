@@ -172,6 +172,17 @@ the agent archive SHA-256 is
 This did not reboot the host, execute bot code, contact Telegram, or deploy on
 Pizza.
 
+Run [46590521415](https://github.com/mehrnet/t4panel/actions/runs/46590521415)
+passed for candidate `aed1ca82e8d15dfd82ed6fa6cb4d34d41aeb2330`. The shared
+runner required an explicit owner, and the real legacy service exited cleanly
+when started after shared ownership had made its PHP lock root-only. Handoff,
+rollback, peer roster preservation, scheduler restart, and MariaDB checks
+passed in isolated CI. All four downloaded artifact manifests verified; the
+agent archive SHA-256 is
+`8208f3f0589ede01f3787d11bdfdfc63d35ecd76605c273205cb681de7f52e08`.
+No live bot was used; host reboot, real cron behavior, capacity and production
+rollout remain unverified.
+
 ## Remaining rollout gates
 
 - Rehearse an actual host reboot and interruption recovery during every
