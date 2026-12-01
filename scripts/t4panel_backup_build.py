@@ -83,8 +83,14 @@ def digest_entry(root_fd, relative, expected):
                 or (actual.st_dev, actual.st_ino) != (expected.st_dev, expected.st_ino)):
             raise ValueError("snapshot file changed while scanning")
         hasher = hashlib.sha256()
+        count = 0
         while chunk := source.read(1024 * 1024):
+            count += len(chunk)
+            if count > expected.st_size:
+                raise ValueError("snapshot file grew while scanning")
             hasher.update(chunk)
+        if count != expected.st_size:
+            raise ValueError("snapshot file changed while scanning")
         return hasher.hexdigest()
 
 

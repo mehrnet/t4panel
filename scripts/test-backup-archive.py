@@ -97,6 +97,24 @@ def check_symlink_race(tree, root):
         os.close(root_fd)
 
 
+def check_growing_file(tree):
+    root_fd = paths.open_root(tree)
+    try:
+        expected, _ = paths.metadata(root_fd, "config.php")
+        original_open = paths.open_file
+
+        def append_after_open(descriptor, path):
+            result = original_open(descriptor, path)
+            with (tree / "config.php").open("a") as output:
+                output.write("growing")
+            return result
+
+        with patch.object(paths, "open_file", side_effect=append_after_open):
+            expect_rejected(lambda: build.digest_entry(root_fd, "config.php", expected))
+    finally:
+        os.close(root_fd)
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix="t4panel-backup-") as temporary:
         root = Path(temporary)
@@ -159,6 +177,7 @@ def run():
         assert (restored / "database.sql").read_text() == sql.read_text()
         check_symlink_race(tree, root)
         check_unreadable_tree(tree, sql, root)
+        check_growing_file(tree)
         check_snapshot_changes(tree, sql, root)
         expect_rejected(lambda: restore.restore(archive, restored, BOT))
         racing = root / "concurrent"
