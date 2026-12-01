@@ -206,6 +206,8 @@ def control_locked(action, bot, roster=None, *, allow_transition=False):
     can_ack = action == "status" or revision is not None
     report = wait_report(bot, enabled, revision=revision) if can_ack and scheduler_running() else None
     pending = not enabled and runner_active(bot)
+    if action == "disable" and report is not None and not report["running"] and not pending:
+        store.retire_revision(bot, revision)
     return {"botId": bot, "enabled": enabled, "pendingDrain": pending,
             "applied": report is not None}
 

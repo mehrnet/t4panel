@@ -16,6 +16,7 @@ BOTS = ("8863203143", "8973044179")
 class Roster:
     def __init__(self):
         self.bots = set()
+        self.retired = []
 
     def enabled(self, bot):
         return bot in self.bots
@@ -29,6 +30,10 @@ class Roster:
 
     def revision(self, _bot):
         return "a" * 32
+
+    def retire_revision(self, bot, revision):
+        self.retired.append((bot, revision))
+        return True
 
 
 def run():
@@ -183,8 +188,15 @@ def test_control_decisions():
         disabled = control.control("disable", BOTS[0], store)
         assert disabled == {"botId": BOTS[0], "enabled": False, "pendingDrain": True,
                             "applied": True}
+        assert store.retired == []
+        control.runner_active = lambda _bot, require_present=False: False
+        control.wait_report = lambda _bot, _enabled, **_kwargs: {"enabled": False, "running": False}
+        disabled = control.control("disable", BOTS[0], store)
+        assert disabled["applied"] and not disabled["pendingDrain"]
+        assert store.retired == [(BOTS[0], "a" * 32)]
 
         control.wait_report = lambda _bot, _enabled, **_kwargs: None
+        control.runner_active = lambda _bot, require_present=False: not require_present
         expect_enable_rejected(store, BOTS[0], "did not acknowledge")
         assert store.enabled(BOTS[0]) is False
         unavailable = control.control("disable", BOTS[1], store)

@@ -125,6 +125,28 @@ class Roster:
         finally:
             os.close(descriptor)
 
+    def retire_revision(self, bot, revision):
+        if (bot not in APPROVED_BOTS or not isinstance(revision, str)
+                or not re.fullmatch(r"[0-9a-f]{32}", revision)):
+            raise ValueError("invalid scheduler revision retirement")
+        self._directory(self.lock_path.parent)
+        descriptor = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
+                             | os.O_CLOEXEC | os.O_NONBLOCK, 0o600)
+        try:
+            info = os.fstat(descriptor)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != self.root_uid
+                    or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
+                raise ValueError("unsafe scheduler roster lock")
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+            document = self._document(missing_ok=True)
+            if bot in document["botIds"] or document["revisions"].get(bot) != revision:
+                return False
+            del document["revisions"][bot]
+            self._write(document["botIds"], document["revisions"])
+            return True
+        finally:
+            os.close(descriptor)
+
     def _write(self, bots, revisions):
         content = (json.dumps({"schema": 1, "botIds": bots, "revisions": revisions},
                               separators=(",", ":"))
