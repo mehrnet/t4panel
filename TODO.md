@@ -173,6 +173,14 @@ revocation and stale placement fail safely without affecting other bots.
   `177d5bc11e493c25b641958508204e2a2712999088b5182945ffef36c1cafbce`.
   The fixture uses local commits, not an external upstream import; production
   provisioning, origin ingress and live rollout remain open.
+- [x] Repeat the PHP and router isolation rehearsal with worktrees cloned from
+  disposable local bare Git origins. Full run
+  [46633354715](https://github.com/mehrnet/t4panel/actions/runs/46633354715)
+  passed for `f8cdda6e80a87121bfe1ad044646d9924af9ccf2`; all five downloaded
+  artifact checksums verified. Agent archive SHA-256:
+  `5638c1be3a6a57da0bde3d0e7163f086b86ceb47e4396ec388b1b12566afffce`.
+  This does not test remote untrusted origins, update/merge behavior or live
+  provisioning.
 - [ ] Finish general bot-scoped working-tree provisioning and ownership. Verify
   PHP, cron, the file manager and the public route all use the same live tree,
   reconcile runtime-user ACLs automatically, and prove peer filesystem and
@@ -337,6 +345,34 @@ package upgrade plus recovery from a failed schema change.
   logs, manual execution, stop/drain behavior, and restart recovery. Preserve
   the user's no forced timeout requirement for the current pilot unless it is
   deliberately changed.
+- [x] Align the roster file size limit with its 2,048-bot entry limit in both
+  Rust and Python. Full run
+  [46661590346](https://github.com/mehrnet/t4panel/actions/runs/46661590346)
+  passed for `6eabe0d1eb3f19efa4567a62e7c478266a028858`, including full-size
+  20-digit IDs and revisions. All five downloaded checksums verified; agent
+  archive SHA-256:
+  `88ecaf328e4e5e45b1f21758153eac9a42f5affc81da9ec6fc02f6e119f51820`.
+  The four-worker scheduler still skips excess due ticks; a full roster does
+  not establish scheduling throughput or durable execution. The revisions
+  map also retains disabled bots, so safe acknowledgment-aware cleanup is
+  needed before supporting unlimited tenant turnover.
+- [x] Isolate bot-local scheduler state and lock errors from healthy peers,
+  reserving capacity for unknown execution ownership. Full run
+  [46663459304](https://github.com/mehrnet/t4panel/actions/runs/46663459304)
+  passed for `59357cda391160a36d473384be47b0303383c0c0`: a peer cron started
+  while another bot's state was invalid, and an unsafe lock did not stop peer
+  reporting. All five downloaded checksums verified; agent archive SHA-256:
+  `86a97ceb9ada381ecbe1228f01ae6cb1041cc4839c1b06c66d4a8e0e1660d417`.
+  This is an isolated rehearsal; global corruption, reboot recovery and
+  sustained-capacity behavior remain separate concerns.
+- [x] Suppress recurring per-bot scheduler fault logs and rehearse corrupt
+  state, unsafe locks and unsafe drain directories without stopping a peer. Full
+  run [46666030072](https://github.com/mehrnet/t4panel/actions/runs/46666030072)
+  passed for `3c3a32b47e995a3e7291c3fb3223169a404e9344`; all five downloaded
+  checksums verified. Agent archive SHA-256:
+  `741de5a7226e4119ca346ccf8ef1ab1c15850dd31a021b3161f639d1b8554d89`.
+  Reservations for uninitialized bots removed from the roster are in memory;
+  durable recovery and capacity saturation handling are not complete.
 - [x] Scope runtime PHP and scheduler status observations by validated bot ID;
   reject cross-bot scheduler reports and mark missing or stale reports unknown.
   Full CI run [46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175)

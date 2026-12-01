@@ -7,9 +7,15 @@ for each bot whose membership has changed. Scheduler reports echo the revision
 they actually read, and a control request accepts an acknowledgment only for
 its own revision. Older agents reject the extended roster; install a compatible
 agent before using the new roster control. The roster rejects unknown fields, duplicate or invalid
-IDs, unsafe file ownership/modes, files larger than 64 KiB, and more than 2,048
+IDs, unsafe file ownership/modes, files larger than 256 KiB, and more than 2,048
 tenants. `deploy/shared-scheduler/bots.example.json` is intentionally empty.
 The service must not be enabled with a roster copied from an untrusted source.
+Full run [46661590346](https://github.com/mehrnet/t4panel/actions/runs/46661590346)
+passed for `6eabe0d1eb3f19efa4567a62e7c478266a028858`, including maximum-length
+IDs and revisions in a 2,048-bot roster in both implementations. All five
+downloaded artifact checksums verified; the agent archive SHA-256 is
+`88ecaf328e4e5e45b1f21758153eac9a42f5affc81da9ec6fc02f6e119f51820`.
+The roster can hold that many entries; this is not a throughput guarantee.
 
 For every configured bot, the root-owned dispatcher derives the Unix identity
 `t4b<botId>`, worktree `/t4panel/<botId>`, runtime marker, and shared PHP lock.
@@ -32,6 +38,18 @@ production rollout is blocked on load testing and on deciding how scheduled
 work must be retained when a zone reaches capacity. State transitions are
 durable; skip counters are atomically written without per-event fsync and may
 lose their latest increments after a sudden power loss.
+
+Bot-local initialization, lock and drain-check failures are isolated in the
+candidate: the affected bot is not launched or given a fresh healthy report,
+and unknown ownership reserves a concurrency slot. Recurring initialization,
+poll and drain errors are logged once per continuous fault. Full run
+[46666030072](https://github.com/mehrnet/t4panel/actions/runs/46666030072)
+passed for `3c3a32b47e995a3e7291c3fb3223169a404e9344`, including peer cron
+execution during corrupt state and peer reporting during unsafe lock and drain
+states. All five downloaded checksums verified; agent archive SHA-256:
+`741de5a7226e4119ca346ccf8ef1ab1c15850dd31a021b3161f639d1b8554d89`.
+Uninitialized-bot reservations are retained in process memory if that bot is
+removed from the roster; durable recovery across restart is still required.
 
 The unit reports one atomic status file per bot under
 `/run/t4panel-scheduler/` every five seconds. The API accepts only a fresh
