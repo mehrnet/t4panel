@@ -138,6 +138,9 @@ cat > /var/lib/t4panel-lifecycle/8863203143.json <<'STOPPED'
 STOPPED
 chmod 0644 /var/lib/t4panel-lifecycle/8863203143.json
 # A corrupt bot-local state must not prevent a peer from being scheduled.
+printf '%s\n' '{"schema":1,"bots":[]}' > /var/lib/t4panel-scheduler/fault-reservations.json
+printf '%s\n' '{"schema":1,"bots":[]}' > /var/lib/t4panel-scheduler/fault-reservations.initialized
+chmod 0600 /var/lib/t4panel-scheduler/fault-reservations.json /var/lib/t4panel-scheduler/fault-reservations.initialized
 mkdir /var/lib/t4panel-scheduler/8863203143.json
 /agent scheduler >/tmp/first-scheduler.log 2>&1 &
 first=$!
