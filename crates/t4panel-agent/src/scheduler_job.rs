@@ -29,6 +29,12 @@ pub(crate) struct Job {
 impl Job {
     pub(crate) fn new(bot: String, current_minute: u64) -> io::Result<Self> {
         let state = State::load(&state_path(&bot))?;
+        let job = Self::from_state(bot, current_minute, state)?;
+        job.save()?;
+        Ok(job)
+    }
+
+    fn from_state(bot: String, current_minute: u64, state: State) -> io::Result<Self> {
         let pending = state.pending_minute;
         if !crate::scheduler_capacity::valid_pending(pending, current_minute) {
             return Err(io::Error::other("invalid pending scheduler minute"));
@@ -44,7 +50,6 @@ impl Job {
             write_fault: false,
         };
         job.state.recover();
-        job.save()?;
         Ok(job)
     }
 
