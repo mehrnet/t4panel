@@ -179,7 +179,15 @@ def run_fixture():
         prefix = base / "prefix"
         (prefix / "logs").mkdir(parents=True)
         config = nginx_config(base, port, worktrees, runs, ready)
-        checked = subprocess.run(["nginx", "-t", "-p", f"{prefix}/", "-c", str(config)],
+        pid = runs / "t4panel-router" / "nginx.pid"
+        access = subprocess.run(["runuser", "-u", "t4panel-router", "--", "touch", str(pid)],
+                                capture_output=True, text=True)
+        if access.returncode:
+            detail = subprocess.run(["namei", "-l", str(pid)], capture_output=True, text=True)
+            raise AssertionError(f"router cannot create PID: {access.stderr}\n{detail.stdout}")
+        pid.unlink()
+        checked = subprocess.run(["runuser", "-u", "t4panel-router", "--", "nginx", "-t",
+                                  "-p", f"{prefix}/", "-c", str(config)],
                                  capture_output=True, text=True)
         if checked.returncode:
             raise AssertionError(f"nginx -t failed: {checked.stdout}{checked.stderr}")
