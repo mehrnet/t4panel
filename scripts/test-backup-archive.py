@@ -57,6 +57,13 @@ def run():
         assert (restored / "tree/link").readlink().as_posix() == "config.php"
         assert (restored / "database.sql").read_text() == sql.read_text()
         expect_rejected(lambda: restore.restore(archive, restored, BOT))
+        racing = root / "concurrent"
+        racing.mkdir()
+        (racing / "keep").write_text("existing")
+        staged = root / "staged"
+        staged.mkdir()
+        expect_rejected(lambda: restore.publish_new(staged, racing))
+        assert (racing / "keep").read_text() == "existing" and staged.is_dir()
         broken = root / "broken.tar.gz"
         with tarfile.open(archive, "r:gz") as source, tarfile.open(broken, "w:gz") as target:
             for item in source:

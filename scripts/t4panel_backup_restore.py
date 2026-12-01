@@ -1,15 +1,29 @@
 #!/usr/bin/env python3
 """Validate and unpack an offline backup into a new isolated directory."""
 import hashlib
+import ctypes
+import errno
 import json
 import os
 from pathlib import Path
 import shutil
-import stat
 import tarfile
 import tempfile
 
 import t4panel_backup_manifest as spec
+
+
+def publish_new(staging, destination):
+    """Publish atomically without replacing a concurrently created destination."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    rename = libc.renameat2
+    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    rename.restype = ctypes.c_int
+    if rename(-100, os.fsencode(staging), -100, os.fsencode(destination), 1) != 0:
+        code = ctypes.get_errno()
+        if code == errno.EEXIST:
+            raise FileExistsError(code, os.strerror(code), str(destination))
+        raise OSError(code, os.strerror(code), str(destination))
 
 
 def manifest_from(archive):
@@ -91,7 +105,7 @@ def restore(archive_path, destination, expected_bot):
             if manifest["botId"] != expected_bot:
                 raise ValueError("backup belongs to another bot")
             unpack_entries(archive, staging, manifest)
-        os.rename(staging, destination)
+        publish_new(staging, destination)
         staging = None
         return manifest
     finally:

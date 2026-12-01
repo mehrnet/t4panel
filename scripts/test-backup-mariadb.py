@@ -23,10 +23,14 @@ def create_database(client):
 CREATE DATABASE source_db CHARACTER SET utf8mb4;
 CREATE TABLE source_db.items (id INT PRIMARY KEY, label VARCHAR(100), INDEX label_idx(label));
 CREATE TABLE source_db.audit (id INT);
+CREATE TABLE source_db.children (id INT PRIMARY KEY, parent_id INT,
+  CONSTRAINT child_parent FOREIGN KEY (parent_id) REFERENCES source_db.items(id));
 CREATE TRIGGER source_db.item_insert AFTER INSERT ON source_db.items
   FOR EACH ROW INSERT INTO source_db.audit VALUES (NEW.id);
 INSERT INTO source_db.items VALUES (1, 'fixture'), (2, 'private');
+INSERT INTO source_db.children VALUES (10, 1);
 CREATE VIEW source_db.item_view AS SELECT id, label FROM source_db.items;
+CREATE PROCEDURE source_db.item_count(OUT n INT) SELECT COUNT(*) INTO n FROM source_db.items;
 """
     command(client, input=sql.encode())
 
@@ -66,6 +70,12 @@ def run_fixture(root, socket):
     result = command(client + ["--batch", "--skip-column-names", "source_db", "-e",
                                "SELECT COUNT(*) FROM audit"]).stdout
     assert result.strip() == b"3"
+    result = command(client + ["--batch", "--skip-column-names", "source_db", "-e",
+                               "CALL item_count(@n); SELECT @n; SELECT COUNT(*) FROM children"]).stdout
+    assert result.splitlines() == [b"3", b"1"]
+    rejected = subprocess.run(client + ["source_db", "-e",
+                              "INSERT INTO children VALUES (11, 999)"], capture_output=True)
+    assert rejected.returncode != 0, "restored foreign key was not enforced"
 
 
 def main():
