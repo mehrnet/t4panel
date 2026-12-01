@@ -151,6 +151,13 @@ def main():
         exercise()
     except Exception:
         fixture.diagnostics()
+        for unit in (handoff.TIMER, SERVICE):
+            result = subprocess.run(("systemctl", "status", unit, "--no-pager"),
+                                    check=False, capture_output=True, text=True)
+            sys.stderr.write(result.stdout + result.stderr)
+        result = subprocess.run(("journalctl", "-u", SERVICE, "--no-pager", "-n", "100"),
+                                check=False, capture_output=True, text=True)
+        sys.stderr.write(result.stdout + result.stderr)
         raise
     finally:
         cleanup()
