@@ -2,7 +2,17 @@
 
 ## Latest read-only Pizza state
 
-The latest read-only inspection was on 2026-11-30. It made no changes. On
+On 2026-12-01 a narrower read-only check on Pizza found
+`t8panel-agent.service` active, executing
+`/opt/t8panel-agent/current/t8panel-agent` with SHA-256
+`91e8adb4881c5b72c1f1f466293cb27093f5de4be941c2e7dbf94cf89094c3f4`.
+`t4panel-agent.service` and the shared `t4panel-scheduler.service` were
+inactive. The `8863203143` PHP, webhook and cron timer units were active;
+its worktree and PHP socket existed. This checks unit state and file/socket
+existence only: it does not prove webhook delivery, bot health, current central
+placement, or a recoverable backup. No service or bot was changed.
+
+The previous, broader read-only inspection was on 2026-11-30. It made no changes. On
 Pizza, `t4panel-8863203143-php.service`,
 `t4panel-8863203143-webhook.service`, and
 `t4panel-8863203143-cron.timer` were active; the cron service was inactive

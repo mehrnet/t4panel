@@ -55,6 +55,22 @@ users and external file access require separate fencing, and timeout/cancellatio
 semantics require an end-to-end rehearsal before using it as a consistency
 guarantee.
 
+The candidate retains its lock if a browser disconnects or its HTTP request
+times out while a database operation is still running in the agent. Its
+outcome remains unknown to the caller, and a stuck database operation can hold
+the lock and a database permit until it finishes. Agent crashes or database
+connection failures can still leave server-side work with an uncertain outcome.
+Direct database and filesystem access are also outside this fence. Never use it
+alone as evidence of a consistent snapshot.
+
+Run [46619553505](https://github.com/mehrnet/t4panel/actions/runs/46619553505)
+passed for `21bbc3b9a2b611fa5fe8c8d31aa6befe98f99c14`. A disposable MariaDB
+trigger held an owner write beyond its HTTP deadline; the packaged agent kept
+the bot's fence locked until that write completed. The run also checked peer
+isolation, all owner database write routes and the disconnected-caller case.
+All five downloaded artifact checksums verified; the agent archive SHA-256 is
+`75a97f365ef73a0bbabf1020f3bfbfacbca9fe10a4f89ece89ba3537d09fef60`.
+
 Run [46600271926](https://github.com/mehrnet/t4panel/actions/runs/46600271926)
 passed for `f959f6bbec3a29343235bc46b0a5e9c76a1ee377`. It created the SQL dump
 with the bounded helper, rejected a size-limited dump, restored the archive to a
@@ -88,3 +104,9 @@ verified preservation of file, directory and symlink modification times and
 rejected an unreadable snapshot directory rather than omitting it. All four
 artifact checksums verified; the agent archive SHA-256 is
 `2abb731f07cdfd39e971ee44f300d2032aff1632bba73aebb6fee31c20db6635`.
+
+Run [46613874947](https://github.com/mehrnet/t4panel/actions/runs/46613874947)
+passed for `7a7b2328b0a2576d5596cf556444c4a150cbc1ef`. It repeated archive and
+MariaDB recovery tests using the extracted offline backup package itself; all
+downloaded artifact checksums verified. Its backup package SHA-256 is
+`a9f19a71c937833bf6f636123a01ee95a12df672da95467eb055af86e5d6dbe4`.

@@ -193,6 +193,8 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Complete the database-management contract and UI for supported schema,
   row and query operations. Address timeouts, large tables, constraints,
   triggers and engine limitations without misrepresenting unknown outcomes.
+  In particular, a timed-out write may still finish after its HTTP response;
+  persist and expose its eventual outcome before offering automatic retries.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
@@ -203,7 +205,7 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `6a963e0045ef55471f2c69ba03dfdc818e193bfb`. The x86_64 agent
   archive SHA-256 is
   `ad5ca91ddbb4a934ea026fe0bb1d589db052bb4376667c9f7f9c753c56c40b76`.
-  The archive helper is not packaged into the agent or exposed to owners.
+  That historical agent artifact did not package the helper or expose it to owners.
   Live fencing, coordinated dump creation, authenticated storage, cleanup and restore
   orchestration remain open.
 - [x] Add an offline bounded MariaDB dump helper and rehearse recovery into a
@@ -213,6 +215,30 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   artifact checksums verified. Fencing database writers, obtaining scoped
   credentials and integrating the helper into authenticated backup jobs remain
   open. See [offline backup candidate](docs/offline-backup-candidate.md).
+- [x] Package the offline backup tools separately and test the extracted exact
+  artifact against a separate MariaDB server. Full run
+  [46613874947](https://github.com/mehrnet/t4panel/actions/runs/46613874947)
+  passed for `7a7b2328b0a2576d5596cf556444c4a150cbc1ef`; all downloaded
+  checksums verified. The offline archive SHA-256 is
+  `a9f19a71c937833bf6f636123a01ee95a12df672da95467eb055af86e5d6dbe4`.
+  No live backup or owner endpoint is enabled by this artifact.
+- [x] Add an opt-in per-bot fence for owner file and database mutations and
+  exercise it through the packaged agent against disposable MariaDB. Full run
+  [46617491165](https://github.com/mehrnet/t4panel/actions/runs/46617491165)
+  passed for `93847a3de977cf2b648019a09e63e980c29832fa`; all five downloaded
+  artifact checksums verified. The agent archive SHA-256 is
+  `3788754285e75aa7d79b70e2a14eb20e82f82d464c51bafc23f24af3a6a2989e`.
+  This fence is not enabled on a zone and does not establish a safe live
+  snapshot; PHP, cron, direct writers and interrupted database work remain
+  separate concerns.
+- [x] Retain the owner write fence after an HTTP disconnect or response timeout
+  while the agent's database task continues. Full run
+  [46619553505](https://github.com/mehrnet/t4panel/actions/runs/46619553505)
+  passed for `21bbc3b9a2b611fa5fe8c8d31aa6befe98f99c14`, including an actual
+  slow MariaDB write through the extracted packaged agent; all downloaded
+  checksums verified. Agent archive SHA-256:
+  `75a97f365ef73a0bbabf1020f3bfbfacbca9fe10a4f89ece89ba3537d09fef60`.
+  Agent crashes, external writers and eventual-result tracking remain open.
 - [ ] Restore a full backup into an isolated fresh instance and verify file,
   Git, database and configuration integrity before offering live restore.
 - [ ] Implement SQL-only owner import with size and content validation,
