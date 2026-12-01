@@ -57,6 +57,24 @@ chmod 0644 /etc/t4panel-scheduler/bots.json
 /agent scheduler >/tmp/scheduler.log 2>&1 &
 pid=$!
 i=0
+if [ "$T4PANEL_TEST_BURST_MODE" = saturation ]; then
+  until python3 - 2>/dev/null <<'PY'
+import json
+from pathlib import Path
+waiting = []
+for path in Path('/run/t4panel-scheduler').glob('*.json'):
+    status = json.loads(path.read_text())
+    if status.get('activity') == 'waiting' and isinstance(status.get('queuedSince'), int):
+        waiting.append(status)
+assert len(waiting) == 2
+PY
+  do
+    kill -0 "$pid"
+    sleep 1; i=$((i+1)); [ "$i" -lt 75 ] || exit 1
+  done
+  echo 'two capacity-limited bots reported waiting and their queued time'
+fi
+i=0
 while :; do
   kill -0 "$pid"
   count=0
