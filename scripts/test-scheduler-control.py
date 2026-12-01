@@ -219,6 +219,10 @@ def test_control_decisions():
         unavailable = control.control("disable", BOTS[1], store)
         assert unavailable == {"botId": BOTS[1], "enabled": False, "pendingDrain": True,
                               "applied": False}
+        control.runner_active = lambda _bot, require_present=False: False
+        unavailable = control.control("disable", BOTS[1], store)
+        assert unavailable == {"botId": BOTS[1], "enabled": False, "pendingDrain": True,
+                               "applied": False}
         try:
             control.control("enable", "7654321098", store)
         except ValueError:
