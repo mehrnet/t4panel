@@ -114,6 +114,9 @@ def exercise():
     data = handoff.forward(store, journal.read(handoff.BOT, handoff.ROOT))
     assert data["phase"] == "shared" and owner_for(handoff.BOT) == "shared"
     assert store.enabled(handoff.BOT) and store.enabled("8973044179")
+    command("systemctl", "start", SERVICE)
+    if Path(f"/t4panel/{handoff.BOT}/legacy-starts").read_text().splitlines() != ["start"]:
+        raise RuntimeError("legacy cron ran after shared scheduler ownership")
     with handoff.LOCK.open("r") as running:
         acquire_when_idle(running)
         expect_busy(lambda: handoff.rollback(store, data))

@@ -1,5 +1,20 @@
 #!/bin/sh
 set -eu
+# An explicitly assigned shared owner may have made the PHP lock root-only.
+# Check before opening it, then check again after acquiring it below.
+owner_guard=${T4PANEL_SCHEDULER_OWNER_GUARD:-/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py}
+if /usr/bin/python3 "$owner_guard" 8863203143 legacy; then
+    :
+else
+    owner_status=$?
+    if [ "$owner_status" -eq 75 ]; then
+        echo 'Skipping cron: another scheduler owns this bot.' >&2
+        [ "${T4PANEL_SCHEDULER:-}" = 1 ] && exit 75
+        exit 0
+    fi
+    echo 'Cannot verify scheduler ownership; refusing to run cron.' >&2
+    exit 74
+fi
 # Share the version switcher's exclusive lock for the entire PHP process.
 # Open read-only so the tenant cannot replace a root-owned lock in /run/lock.
 exec 9</run/lock/t4panel-8863203143-php.lock
@@ -16,7 +31,6 @@ if [ -e /run/t4panel-runtime/8863203143/draining ]; then
     exit 0
 fi
 # Keep legacy cron fenced after the scheduler owner changes, including reboot.
-owner_guard=${T4PANEL_SCHEDULER_OWNER_GUARD:-/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py}
 if /usr/bin/python3 "$owner_guard" 8863203143 legacy; then
     :
 else
