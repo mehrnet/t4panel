@@ -275,10 +275,19 @@ package upgrade plus recovery from a failed schema change.
   `sha256:a81b101f181fac91cf96acac53110be85461821384aa2095a4309a6196092fa1`.
   Fake PHP wrappers verified selected versions, tenant identity and zero child
   capabilities; no live bot code or Telegram API was used.
-- [ ] Rehearse legacy-timer handoff and rollback with a running cron on
-  isolated infrastructure. Prove the old timer is disabled and drained before
-  lock permissions or roster ownership change, and that rollback cannot
-  overlap a shared-scheduler child.
+- [x] Rehearse legacy-timer handoff and rollback with a running cron on
+  isolated infrastructure. Full CI run
+  [46588170647](https://github.com/mehrnet/t4panel/actions/runs/46588170647)
+  passed for `e1fa36c660c0a96e376414cf13dd385749bfca9b`. It exercised the
+  actual legacy unit and runner with a disposable PHP process, a scheduler
+  restart during the ownership fence, a held lock during rollback and peer
+  roster preservation. The downloaded agent archive SHA-256 is
+  `fc828d7206947509eaa5c7de606a4882302d4aa1ed13484b485ea1ca58c5707e`.
+  This does not verify a host reboot, actual bot code, or a live cutover.
+- [ ] Rehearse host reboot and interruption recovery for each handoff stage,
+  real cron side effects and capacity saturation on isolated infrastructure.
+  Verify the host's exact deployed files and recovery path before any live
+  test-bot handoff.
 - [x] Guard shared-scheduler enable against active or enabled legacy timers,
   an active legacy cron service and missing, unsafe or busy PHP locks. Serialize
   scheduler control per bot and roll back an unacknowledged roster enable.

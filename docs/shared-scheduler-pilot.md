@@ -63,7 +63,8 @@ and only then finishes the journal. Interrupted operations leave a durable
 `transition` owner or a journal to retry. It verifies exact hashes for both
 fenced runners and the ownership guard before proceeding. The helper is an
 isolated candidate and must not be used on Pizza until the real systemd
-handoff, interruption recovery and rollback rehearsal has passed.
+handoff's reboot recovery and the actual host's installed files and recovery
+path have been verified.
 
 The candidate agent has an owner-scoped scheduler toggle at
 `PUT /v1/php/{bot}/scheduler`. It forwards enable/disable through the
@@ -160,12 +161,24 @@ SHA-256 is `332dad0908564df662243d9a373dab3107d33b36b30eac02c41eae3c6484379a`;
 all downloaded artifact manifests verified. The test did not hand off a
 running legacy cron or contact live bots.
 
+Run [46588170647](https://github.com/mehrnet/t4panel/actions/runs/46588170647)
+passed for candidate `e1fa36c660c0a96e376414cf13dd385749bfca9b`. On a disposable
+systemd host it ran the actual legacy unit and runner with a fake PHP process,
+waited for an active cron to drain, restarted the shared scheduler while both
+runners were fenced, checked that the legacy runner could not start again,
+completed the handoff, and rolled back after a held-lock interruption. The peer
+bot remained in the roster. All four downloaded artifact checksums verified;
+the agent archive SHA-256 is
+`fc828d7206947509eaa5c7de606a4882302d4aa1ed13484b485ea1ca58c5707e`.
+This did not reboot the host, execute bot code, contact Telegram, or deploy on
+Pizza.
+
 ## Remaining rollout gates
 
-- Rehearse handoff from the existing per-bot timer, including a running cron,
-  durable stopped state, rollback, and proof that no second owner runs. The
-  installed shared unit, systemd sandbox, disposable PHP execution, selected
-  versions and restart containment passed isolated CI run 46578352332.
+- Rehearse an actual host reboot and interruption recovery during every
+  handoff stage, then verify the exact deployed unit files, bot identity and
+  recovery path before trying the pilot on Pizza. The real-unit handoff and
+  rollback rehearsal passed isolated CI run 46588170647.
 - Connect bot provisioning and lifecycle reconciliation to a root-owned roster
   updater with atomic edits and safe scheduler reload. Do not edit the roster
   from an owner-controlled request directly.
