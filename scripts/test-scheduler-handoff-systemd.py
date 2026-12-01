@@ -36,13 +36,14 @@ def install_legacy():
            for path in (LEGACY_ROOT, TIMER_PATH, SERVICE_PATH, *BOTSAZ_PATHS)):
         raise RuntimeError("refusing to overwrite an existing legacy scheduler fixture")
     fixture.ensure_identity("t4pilot886320")
-    command("setfacl", "-m", "u:t4pilot886320:rx", f"/t4panel/{handoff.BOT}")
+    command("setfacl", "-m", "u:t4pilot886320:rwx", f"/t4panel/{handoff.BOT}")
     LEGACY_ROOT.mkdir(mode=0o755)
     shutil.copyfile(REPO / "deploy/pizza-pilot/run-cron.sh", handoff.LEGACY_RUNNER)
     handoff.LEGACY_RUNNER.chmod(0o755)
     (LEGACY_ROOT / "php-version.env").write_text("T4PANEL_PHP_VERSION=8.5\n")
     (LEGACY_ROOT / "php-paths.sh").write_text(f"T4PANEL_PHP_CLI={FAKE_PHP}\n")
-    FAKE_PHP.write_text("#!/bin/sh\nexec /usr/bin/sleep 12\n")
+    FAKE_PHP.write_text(f"#!/bin/sh\nprintf 'start\\n' >> /t4panel/{handoff.BOT}/legacy-starts\n"
+                        "exec /usr/bin/sleep 12\n")
     FAKE_PHP.chmod(0o755)
     for path in BOTSAZ_PATHS:
         path.mkdir(mode=0o755)
@@ -50,7 +51,17 @@ def install_legacy():
     shutil.copyfile(REPO / "deploy/pizza-pilot" / handoff.TIMER, TIMER_PATH)
     command("systemctl", "daemon-reload")
     command("systemctl", "enable", "--now", handoff.TIMER)
-    command("systemctl", "start", SERVICE)
+    command("systemctl", "start", "--no-block", SERVICE)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        with handoff.LOCK.open("r") as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(handle, fcntl.LOCK_UN)
+            except BlockingIOError:
+                return
+        time.sleep(0.1)
+    raise RuntimeError("legacy fixture did not acquire its cron lock")
 
 
 def expect_busy(callback):
@@ -93,6 +104,12 @@ def exercise():
         time.sleep(0.25)
     else:
         raise RuntimeError("legacy fixture did not finish its cron")
+    command("systemctl", "daemon-reload")
+    command("systemctl", "restart", fixture.UNIT)
+    command("systemctl", "start", SERVICE)
+    starts = Path(f"/t4panel/{handoff.BOT}/legacy-starts").read_text().splitlines()
+    if starts != ["start"]:
+        raise RuntimeError("the legacy runner executed while ownership was fenced")
     data = handoff.forward(store, journal.read(handoff.BOT, handoff.ROOT))
     assert data["phase"] == "shared" and owner_for(handoff.BOT) == "shared"
     assert store.enabled(handoff.BOT) and store.enabled("8973044179")
