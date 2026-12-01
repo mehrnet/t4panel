@@ -137,6 +137,8 @@ cat > /var/lib/t4panel-lifecycle/8863203143.json <<'STOPPED'
 {"schema":1,"botId":"8863203143","state":"stopped","updatedAt":1}
 STOPPED
 chmod 0644 /var/lib/t4panel-lifecycle/8863203143.json
+# A corrupt bot-local state must not prevent a peer from being scheduled.
+mkdir /var/lib/t4panel-scheduler/8863203143.json
 /agent scheduler &
 first=$!
 i=0
@@ -144,6 +146,10 @@ until [ -e /run/t4panel-scheduler/scheduler.lock ] &&
       [ -s /run/t4panel-scheduler/8973044179.json ]; do
   sleep .1; i=$((i+1)); [ "$i" -lt 50 ] || exit 1
 done
+kill -0 "$first"
+[ ! -e /run/t4panel-scheduler/8863203143.json ]
+rmdir /var/lib/t4panel-scheduler/8863203143.json
+echo "invalid bot-local scheduler state did not stop its peer"
 set +e
 /agent scheduler >/tmp/duplicate-scheduler.log 2>&1
 duplicate_status=$?
@@ -157,6 +163,18 @@ until grep -q '"paused":true' /run/t4panel-scheduler/8863203143.json 2>/dev/null
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
 grep -q "8973044179 $(id -u t4b8973044179) /opt/t4panel/php/8.5/config/php.ini /t4panel/8973044179" /t4panel/8973044179/execution
+before=$(python3 -c 'import json; print(json.load(open("/run/t4panel-scheduler/8973044179.json"))["observedAt"])')
+chmod 0666 /run/lock/t4panel-8863203143-php.lock
+i=0
+while :; do
+  kill -0 "$first"
+  after=$(python3 -c 'import json; print(json.load(open("/run/t4panel-scheduler/8973044179.json"))["observedAt"])')
+  [ "$after" -gt "$before" ] && break
+  sleep 1; i=$((i+1)); [ "$i" -lt 12 ] || exit 1
+done
+[ ! -s /t4panel/8863203143/starts ]
+chmod 0600 /run/lock/t4panel-8863203143-php.lock
+echo "unsafe tenant lock did not stop the scheduler or its healthy peer"
 cat > /var/lib/t4panel-lifecycle/8863203143.next <<'RUNNING'
 {"schema":1,"botId":"8863203143","state":"running","updatedAt":2}
 RUNNING

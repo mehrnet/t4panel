@@ -62,28 +62,16 @@ fn singleton_lock() -> io::Result<File> {
     Ok(file)
 }
 
-fn poll(jobs: &mut [Job], current: u64) -> io::Result<Vec<bool>> {
-    let mut active = Vec::with_capacity(jobs.len());
-    for job in jobs {
-        match job.poll(current) {
-            Ok(running) => active.push(running),
-            Err(error) => {
-                eprintln!("scheduler poll failed for {}: {error}", job.bot);
-                return Err(error);
-            }
-        }
-    }
-    Ok(active)
-}
-
 fn dispatch_due(
     jobs: &mut [Job],
-    active: &mut [bool],
+    active: &mut [Option<bool>],
     current: u64,
     current_minute: u64,
     cursor: usize,
-) -> io::Result<()> {
-    let mut active_count = active.iter().filter(|running| **running).count();
+    unavailable: usize,
+) {
+    // Unknown ownership may hide an active process, so reserve a slot for it.
+    let mut active_count = crate::scheduler_poll::occupied_slots(active, unavailable);
     for offset in 0..jobs.len() {
         let index = (cursor + offset) % jobs.len();
         if !jobs[index].enabled {
@@ -93,30 +81,48 @@ fn dispatch_due(
         if current_minute <= jobs[index].last_minute {
             continue;
         }
-        if active[index] {
+        let Some(running) = active[index] else {
+            continue;
+        };
+        if running {
             jobs[index].skipped(current_minute, true);
-        } else if jobs[index].draining()? {
+        } else if match jobs[index].draining() {
+            Ok(draining) => draining,
+            Err(error) => {
+                eprintln!(
+                    "scheduler drain check failed for {}: {error}",
+                    jobs[index].bot
+                );
+                active[index] = None;
+                active_count += 1;
+                continue;
+            }
+        } {
             jobs[index].skipped(current_minute, false);
         } else if active_count >= MAX_CONCURRENT {
             jobs[index].capacity_skipped(current_minute);
         } else {
             jobs[index].start(current_minute, current);
-            active[index] = true;
+            active[index] = Some(true);
             active_count += 1;
         }
     }
-    Ok(())
 }
 
-fn report_all(
-    jobs: &[Job],
-    active: &[bool],
-    revisions: &HashMap<String, String>,
-) -> io::Result<()> {
+fn report_all(jobs: &[Job], active: &[Option<bool>], revisions: &HashMap<String, String>) {
     for (index, job) in jobs.iter().enumerate() {
-        let draining = job.draining()?;
+        let Some(running) = active[index] else {
+            continue;
+        };
+        let draining = match job.draining() {
+            Ok(draining) => draining,
+            Err(error) => {
+                eprintln!("scheduler drain report failed for {}: {error}", job.bot);
+                continue;
+            }
+        };
         if let Err(error) = job.report(
-            active[index],
+            running,
             draining,
             job.enabled,
             revisions.get(&job.bot).map(String::as_str),
@@ -124,7 +130,6 @@ fn report_all(
             eprintln!("scheduler report failed for {}: {error}", job.bot);
         }
     }
-    Ok(())
 }
 
 fn reconcile_roster(
@@ -133,7 +138,8 @@ fn reconcile_roster(
     current_minute: u64,
     current: u64,
     revisions: &HashMap<String, String>,
-) -> io::Result<()> {
+    unavailable_bots: &mut HashSet<String>,
+) -> usize {
     let enabled = bots.iter().cloned().collect::<HashSet<_>>();
     let mut previous = jobs
         .drain(..)
@@ -143,8 +149,16 @@ fn reconcile_roster(
     for bot in bots {
         let mut job = match previous.remove(&bot) {
             Some(job) => job,
-            None => Job::new(bot, current_minute)?,
+            None => match Job::new(bot.clone(), current_minute) {
+                Ok(job) => job,
+                Err(error) => {
+                    eprintln!("scheduler initialization failed for {bot}: {error}");
+                    unavailable_bots.insert(bot);
+                    continue;
+                }
+            },
         };
+        unavailable_bots.remove(&job.bot);
         job.enabled = true;
         reconciled.push(job);
     }
@@ -152,7 +166,10 @@ fn reconcile_roster(
     retired.sort_by(|left, right| left.bot.cmp(&right.bot));
     for mut job in retired {
         job.enabled = false;
-        if job.poll(current)? {
+        if job.poll(current).unwrap_or_else(|error| {
+            eprintln!("scheduler retirement check failed for {}: {error}", job.bot);
+            true
+        }) {
             reconciled.push(job);
         } else if let Err(error) = job.report(
             false,
@@ -164,7 +181,7 @@ fn reconcile_roster(
         }
     }
     *jobs = reconciled;
-    Ok(())
+    unavailable_bots.len()
 }
 
 pub(crate) fn run() -> io::Result<()> {
@@ -178,18 +195,21 @@ pub(crate) fn run() -> io::Result<()> {
     let mut next_report = Instant::now();
     let mut next_roster_refresh = Instant::now();
     let mut revisions = HashMap::new();
+    let mut unavailable = 0;
+    let mut unavailable_bots = HashSet::new();
     loop {
         current = now()?;
         let current_minute = minute(current);
         if Instant::now() >= next_roster_refresh {
             let (roster, latest_revisions) = scheduler_config::snapshot(Path::new(ROSTER))?;
-            reconcile_roster(
+            unavailable = reconcile_roster(
                 &mut jobs,
                 roster,
                 current_minute,
                 current,
                 &latest_revisions,
-            )?;
+                &mut unavailable_bots,
+            );
             revisions = latest_revisions;
             next_roster_refresh = Instant::now() + ROSTER_REFRESH;
         }
@@ -199,10 +219,17 @@ pub(crate) fn run() -> io::Result<()> {
                 cursor = (cursor + 1) % jobs.len();
             }
         }
-        let mut active = poll(&mut jobs, current)?;
-        dispatch_due(&mut jobs, &mut active, current, current_minute, cursor)?;
+        let mut active = crate::scheduler_poll::poll(&mut jobs, current);
+        dispatch_due(
+            &mut jobs,
+            &mut active,
+            current,
+            current_minute,
+            cursor,
+            unavailable,
+        );
         if Instant::now() >= next_report {
-            report_all(&jobs, &active, &revisions)?;
+            report_all(&jobs, &active, &revisions);
             next_report = Instant::now() + STATUS_INTERVAL;
         }
         thread::sleep(Duration::from_secs(1));
@@ -210,20 +237,5 @@ pub(crate) fn run() -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn utc_minutes_use_epoch_boundaries() {
-        assert_eq!(minute(0), 0);
-        assert_eq!(minute(59), 0);
-        assert_eq!(minute(60), 1);
-        assert_eq!(minute(3599), 59);
-        assert_eq!(minute(3600), 60);
-    }
-    #[test]
-    fn service_concurrency_stays_bounded() {
-        assert_eq!(MAX_CONCURRENT, 4);
-        assert!(STATUS_INTERVAL < Duration::from_secs(10));
-    }
-}
+#[path = "scheduler_tests.rs"]
+mod tests;
