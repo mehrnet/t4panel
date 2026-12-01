@@ -19,6 +19,7 @@ const RUNNER: &str = "/usr/local/libexec/t4panel/run-cron.py";
 pub(crate) struct Job {
     pub bot: String,
     pub last_minute: u64,
+    pub pending_minute: Option<u64>,
     pub enabled: bool,
     child: Option<Child>,
     state: State,
@@ -31,6 +32,7 @@ impl Job {
             state: State::load(&state_path(&bot))?,
             bot,
             last_minute: current_minute,
+            pending_minute: None,
             enabled: true,
             child: None,
             ownership_known: false,
@@ -121,6 +123,7 @@ impl Job {
     }
 
     pub(crate) fn start(&mut self, current_minute: u64, now: u64) {
+        self.pending_minute = None;
         self.last_minute = current_minute;
         match Command::new(RUNNER)
             .arg(&self.bot)
@@ -145,6 +148,7 @@ impl Job {
     }
 
     pub(crate) fn skipped(&mut self, current_minute: u64, overlap: bool) {
+        self.pending_minute = None;
         self.last_minute = current_minute;
         if overlap {
             self.state.overlap_skips = self.state.overlap_skips.saturating_add(1);
@@ -157,6 +161,7 @@ impl Job {
     }
 
     pub(crate) fn capacity_skipped(&mut self, current_minute: u64) {
+        self.pending_minute = None;
         self.last_minute = current_minute;
         self.state.capacity_skips = self.state.capacity_skips.saturating_add(1);
         if let Err(error) = self.state.save_transient(&state_path(&self.bot)) {

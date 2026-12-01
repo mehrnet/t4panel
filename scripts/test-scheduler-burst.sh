@@ -1,0 +1,70 @@
+#!/bin/sh
+# Six disposable bots must all run within a minute with four worker slots.
+set -eu
+repo=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+docker run -i --rm --network none \
+  -v "$repo/target/debug/t4panel-agent:/agent:ro" \
+  -v "$repo/deploy/shared-scheduler/run-cron.py:/run-cron.py:ro" \
+  -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
+  -v "$repo/scripts/check-t4panel-scheduler-owner.py:/check-t4panel-scheduler-owner.py:ro" \
+  -v "$repo/scripts/t4panel_scheduler_owner.py:/t4panel_scheduler_owner.py:ro" \
+  t4panel-scheduler-test:ci /bin/sh -eu <<'CONTAINER'
+trap 'code=$?; if [ "$code" -ne 0 ]; then cat /tmp/scheduler.log 2>/dev/null || true; for bot in $bots; do cat "/var/lib/t4panel-scheduler/$bot.json" 2>/dev/null || true; done; fi; exit "$code"' EXIT
+bots="7654321101 7654321102 7654321103 7654321104 7654321105 7654321106"
+mkdir -p /run/lock /usr/local/libexec/t4panel /etc/t4panel-scheduler \
+  /etc/t4panel/php-fpm/8.2/pools /run/t4panel-scheduler /var/lib/t4panel-scheduler \
+  /var/lib/t4panel-lifecycle /opt/t4panel/runtime/php
+chmod 1777 /run/lock
+chmod 0750 /run/t4panel-scheduler
+chmod 0700 /var/lib/t4panel-scheduler
+chmod 0755 /var/lib/t4panel-lifecycle /opt/t4panel/runtime/php
+install -m 0755 /run-cron.py /usr/local/libexec/t4panel/run-cron.py
+install -m 0755 /check-t4panel-lifecycle.py /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
+install -m 0755 /check-t4panel-scheduler-owner.py /usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py
+install -m 0644 /t4panel_scheduler_owner.py /usr/local/libexec/t4panel/t4panel_scheduler_owner.py
+printf '<?php\n' > /opt/t4panel/runtime/php/bootstrap.php
+cat > /usr/bin/php8.2 <<'PHP'
+#!/bin/sh
+printf '%s\n' started >> "$BOTSAZ_INSTANCE_DIR/starts"
+sleep 2
+PHP
+chmod 0755 /usr/bin/php8.2
+for bot in $bots; do
+  user="t4b$bot"
+  groupadd --system "$user"
+  useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --gid "$user" "$user"
+  mkdir -p "/t4panel/$bot/cronbot" "/run/t4panel-runtime/$bot"
+  touch "/t4panel/$bot/cronbot/run.php" "/run/lock/t4panel-$bot-php.lock"
+  chown -R "$user:$user" "/t4panel/$bot"
+  chmod 0750 "/t4panel/$bot" "/t4panel/$bot/cronbot"
+  chown "root:$user" "/run/t4panel-runtime/$bot"
+  chmod 0750 "/run/t4panel-runtime/$bot"
+  chmod 0600 "/run/lock/t4panel-$bot-php.lock"
+  printf '; Generated for PHP 8.2\n' > "/etc/t4panel/php-fpm/8.2/pools/$bot.conf"
+  printf '{"schema":1,"botId":"%s","owner":"shared"}\n' "$bot" > "/var/lib/t4panel-lifecycle/scheduler-owner-$bot.json"
+done
+printf '%s\n' '{"schema":1,"botIds":["7654321101","7654321102","7654321103","7654321104","7654321105","7654321106"]}' > /etc/t4panel-scheduler/bots.json
+chmod 0644 /etc/t4panel-scheduler/bots.json
+/agent scheduler >/tmp/scheduler.log 2>&1 &
+pid=$!
+i=0
+while :; do
+  kill -0 "$pid"
+  count=0
+  for bot in $bots; do [ ! -s "/t4panel/$bot/starts" ] || count=$((count+1)); done
+  [ "$count" -eq 6 ] && break
+  sleep 1; i=$((i+1)); [ "$i" -lt 85 ] || exit 1
+done
+python3 - <<'PY'
+import json
+from pathlib import Path
+bots = [str(7654321101 + n) for n in range(6)]
+for bot in bots:
+    state = json.loads((Path('/var/lib/t4panel-scheduler') / f'{bot}.json').read_text())
+    assert state['attempts'] == 1, (bot, state)
+    assert state['capacity_skips'] == 0, (bot, state)
+PY
+kill "$pid"
+wait "$pid" 2>/dev/null || true
+echo 'all six bots started within one UTC minute without capacity skips'
+CONTAINER
