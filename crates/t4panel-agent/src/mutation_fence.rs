@@ -121,7 +121,7 @@ mod tests {
                         fs::remove_file(path).unwrap();
                         return;
                     }
-                    tokio::task::yield_now().await;
+                    tokio::time::sleep(Duration::from_millis(10)).await;
                 }
                 panic!("completed operation did not release its lock");
             });
@@ -153,7 +153,7 @@ mod tests {
                         fs::remove_file(path).unwrap();
                         return;
                     }
-                    tokio::task::yield_now().await;
+                    tokio::time::sleep(Duration::from_millis(10)).await;
                 }
                 panic!("completed operation did not release its lock");
             });
