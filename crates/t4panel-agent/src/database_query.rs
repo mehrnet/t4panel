@@ -103,6 +103,7 @@ pub(crate) async fn execute(
     } else {
         None
     };
+    let fenced = fence.is_some();
     let settings = state
         .connections
         .get(&bot)
@@ -129,7 +130,7 @@ pub(crate) async fn execute(
                     run(&mut db, &sql).await
                 }
             };
-            if write {
+            if write && fenced {
                 operation.await
             } else {
                 tokio::time::timeout(Duration::from_secs(5), operation)

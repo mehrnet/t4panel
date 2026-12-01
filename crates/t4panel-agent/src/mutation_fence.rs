@@ -16,13 +16,19 @@ pub(crate) async fn finish<T: Send + 'static>(
     operation: impl Future<Output = T> + Send + 'static,
 ) -> Result<T, axum::http::StatusCode> {
     let task = tokio::spawn(async move {
-        let _fence = fence;
-        operation.await
+        let held_fence = fence;
+        if held_fence.is_some() {
+            Ok(operation.await)
+        } else {
+            tokio::time::timeout(deadline, operation)
+                .await
+                .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)
+        }
     });
     tokio::time::timeout(deadline, task)
         .await
         .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)?
-        .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)
+        .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)?
 }
 
 pub(crate) fn acquire(bot: &str) -> io::Result<Option<File>> {
@@ -156,6 +162,29 @@ mod tests {
                     tokio::time::sleep(Duration::from_millis(10)).await;
                 }
                 panic!("completed operation did not release its lock");
+            });
+    }
+
+    #[test]
+    fn unfenced_operation_remains_bounded() {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let (sender, receiver) = tokio::sync::oneshot::channel::<()>();
+                let result = finish(None, Duration::from_millis(10), async move {
+                    let _sender = sender;
+                    std::future::pending::<()>().await;
+                })
+                .await;
+                assert_eq!(result, Err(axum::http::StatusCode::SERVICE_UNAVAILABLE));
+                assert!(
+                    tokio::time::timeout(Duration::from_secs(1), receiver)
+                        .await
+                        .unwrap()
+                        .is_err()
+                );
             });
     }
 }
