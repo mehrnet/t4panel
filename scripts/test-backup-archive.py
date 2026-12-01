@@ -59,6 +59,20 @@ def check_snapshot_changes(tree, sql, root):
     assert not (root / "changed.tar.gz").exists()
 
 
+def check_unreadable_tree(tree, sql, root):
+    if os.geteuid() == 0:
+        return
+    restricted = tree / "restricted"
+    restricted.mkdir()
+    (restricted / "secret").write_text("must not be silently omitted")
+    restricted.chmod(0)
+    try:
+        expect_rejected(lambda: build.build(BOT, tree, sql, root / "incomplete.tar.gz"))
+        assert not (root / "incomplete.tar.gz").exists()
+    finally:
+        restricted.chmod(0o700)
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix="t4panel-backup-") as temporary:
         root = Path(temporary)
@@ -116,6 +130,7 @@ def run():
         for path in (restored / "tree/.git", restored / "tree/config.php", restored / "tree/link"):
             assert path.lstat().st_mtime_ns == timestamp
         assert (restored / "database.sql").read_text() == sql.read_text()
+        check_unreadable_tree(tree, sql, root)
         check_snapshot_changes(tree, sql, root)
         expect_rejected(lambda: restore.restore(archive, restored, BOT))
         racing = root / "concurrent"

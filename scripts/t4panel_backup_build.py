@@ -24,6 +24,10 @@ class DigestReader:
         return data
 
 
+def reject_walk_error(error):
+    raise ValueError("cannot enumerate the complete snapshot tree") from error
+
+
 def add_checked_file(archive, path, info, size, expected_hash):
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as source:
@@ -41,7 +45,7 @@ def tree_entries(root):
     if not root.is_dir() or root.is_symlink():
         raise ValueError("snapshot worktree must be a real directory")
     entries = []
-    for current, dirs, files in os.walk(root, followlinks=False):
+    for current, dirs, files in os.walk(root, followlinks=False, onerror=reject_walk_error):
         for name in sorted(dirs + files):
             path = Path(current) / name
             relative = path.relative_to(root).as_posix()
