@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::mysql::MySqlConnectOptions;
 use sqlx::{Connection, MySqlConnection};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::{
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -178,6 +178,8 @@ pub(crate) fn load_connections(
 ) -> Result<HashMap<String, MySqlConnectOptions>, Box<dyn std::error::Error>> {
     let settings: HashMap<String, Vec<String>> = serde_json::from_str(raw)?;
     let mut connections = HashMap::new();
+    let mut schemas = HashSet::new();
+    let mut users = HashSet::new();
     for (bot, settings) in settings {
         let [socket, database, user, password] = settings.as_slice() else {
             return Err("Expected socket, database, user and password".into());
@@ -189,6 +191,13 @@ pub(crate) fn load_connections(
             || password.is_empty()
         {
             return Err("Invalid database binding".into());
+        }
+        if !schemas.insert((socket.clone(), database.clone()))
+            || !users.insert((socket.clone(), user.clone()))
+        {
+            return Err(
+                "Database bindings must have a unique schema and account per socket".into(),
+            );
         }
         connections.insert(
             bot,

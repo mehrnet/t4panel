@@ -1,5 +1,11 @@
 # Direct browser access
 
+Agent candidates reject configured bots that reuse a schema or MariaDB account
+on the same literal socket path. This catches accidental shared bindings; it
+does not identify socket aliases or verify server grants. Provisioning must
+still establish the actual database server identity, bot-specific credentials
+and cross-schema denial before a zone can be trusted.
+
 The static frontend sends bot IDs and generated passwords only to
 `https://t4panel-api.mehrnet.com/v1/bot-session`. The Worker verifies
 the stored digest in D1 and looks up the bot's assigned zone. It sends

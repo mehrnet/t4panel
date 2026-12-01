@@ -9,6 +9,18 @@ fn database_bindings_accept_other_valid_numeric_bot_ids() {
 }
 
 #[test]
+fn database_bindings_reject_reused_schema_or_database_account() {
+    let separate = r#"{"8863203143":["/run/mysql.sock","one","user_one","x"],"8973044179":["/run/mysql.sock","two","user_two","y"]}"#;
+    assert_eq!(load_connections(separate).unwrap().len(), 2);
+    let same_schema = r#"{"8863203143":["/run/mysql.sock","one","user_one","x"],"8973044179":["/run/mysql.sock","one","user_two","y"]}"#;
+    assert!(load_connections(same_schema).is_err());
+    let same_user = r#"{"8863203143":["/run/mysql.sock","one","shared","x"],"8973044179":["/run/mysql.sock","two","shared","y"]}"#;
+    assert!(load_connections(same_user).is_err());
+    let distinct_servers = r#"{"8863203143":["/run/a.sock","one","shared","x"],"8973044179":["/run/b.sock","one","shared","y"]}"#;
+    assert_eq!(load_connections(distinct_servers).unwrap().len(), 2);
+}
+
+#[test]
 fn parser_accepts_only_expected_table_columns_and_hex_values() {
     let columns = vec!["id".into(), "value".into()];
     let good = crate::database_integrity::seal(
