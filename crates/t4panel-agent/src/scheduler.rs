@@ -80,10 +80,8 @@ fn dispatch_due(
             }
             continue;
         }
-        if jobs[index].pending_minute.is_some() {
-            if !jobs[index].coalesce_capacity(current_minute) {
-                continue;
-            }
+        if jobs[index].pending_minute.is_some() && !jobs[index].coalesce_capacity(current_minute) {
+            continue;
         }
         if jobs[index].pending_minute.is_none() && current_minute <= jobs[index].last_minute {
             continue;

@@ -54,7 +54,7 @@ impl Job {
         }
         let mut job = Self {
             last_minute: state.last_start.map_or_else(
-                || pending.map_or(current_minute, |minute| minute),
+                || pending.unwrap_or(current_minute),
                 |started| {
                     pending.map_or(current_minute.max(started / 60), |minute| {
                         minute.max(started / 60)
