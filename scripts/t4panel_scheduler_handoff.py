@@ -28,7 +28,7 @@ FENCED_RUNNER_SHA256 = "4d735e5751d22816a286c674ac1f934e78d5ea42aecba31b7756eb55
 SHARED_RUNNER_SHA256 = "79f53608430f5874825b709de96aa74e647d19e0e7e6c43389adc463016407d6"
 OWNER_GUARD = Path("/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py")
 OWNER_LIBRARY = Path("/usr/local/libexec/t4panel/t4panel_scheduler_owner.py")
-OWNER_GUARD_SHA256 = "c2aa30bc4aaf4ae63895186193a8a01782c10198abcdc8e8c80d9ffd8e2c88d5"
+OWNER_GUARD_SHA256 = "eed3603514959a3f7d9fdfa5bd3e010c7850c657a2196691c3fea2bacb7e24a4"
 OWNER_LIBRARY_SHA256 = "23e87ba25ddbee31a5460360703f3ba11a2d5080cf232a9a65c25cede07978b3"
 
 
@@ -150,7 +150,7 @@ def forward(store, data):
     if control.legacy_cron_active(BOT):
         raise RuntimeError("legacy cron is still active; retry after it drains")
     change_lock_mode(0o600)
-    result = control.control_locked("enable", BOT, store)
+    result = control.control_locked("enable", BOT, store, allow_transition=True)
     if not result["enabled"] or not result["applied"]:
         raise RuntimeError("shared scheduler has not acknowledged the roster")
     write_owner(BOT, "shared", ROOT)
@@ -173,7 +173,7 @@ def rollback(store, data):
     change_lock_mode(0o600)
     result = control.control_locked("disable", BOT, store)
     if not result["applied"]:
-        enabled = control.control_locked("enable", BOT, store)
+        enabled = control.control_locked("enable", BOT, store, allow_transition=True)
         if not enabled["enabled"] or not enabled["applied"]:
             raise RuntimeError("shared scheduler did not acknowledge the recovery fence")
         result = control.control_locked("disable", BOT, store)

@@ -89,6 +89,7 @@ def acquire_when_idle(handle):
 def exercise():
     store = Roster()
     store.set_enabled(handoff.BOT, False)
+    (handoff.ROOT / f"scheduler-owner-{handoff.BOT}.json").unlink()
     handoff.LOCK.chmod(0o644)
     install_legacy()
     command("systemctl", "start", fixture.UNIT)

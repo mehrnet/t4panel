@@ -142,11 +142,18 @@ def test_control_decisions():
     store = Roster()
     store.set_enabled(BOTS[1], True)
     original = (control.scheduler_running, control.check_bot_ready,
-                control.wait_report, control.runner_active, control.legacy_cron_active)
+                control.wait_report, control.runner_active, control.legacy_cron_active,
+                control.owner_for)
     try:
         control.scheduler_running = lambda: True
+        control.owner_for = lambda _bot, _root: "shared"
         control.check_bot_ready = lambda bot: "8.5" if bot == BOTS[0] else "8.6"
         control.wait_report = lambda _bot, _enabled, **_kwargs: {"enabled": True, "running": False}
+        control.owner_for = lambda _bot, _root: None
+        expect_enable_rejected(store, BOTS[0], "not assigned")
+        control.owner_for = lambda _bot, _root: "transition"
+        expect_enable_rejected(store, BOTS[0], "not assigned")
+        control.owner_for = lambda _bot, _root: "shared"
         control.legacy_cron_active = lambda bot: bot == BOTS[0]
         control.runner_active = lambda _bot, require_present=False: False
         expect_enable_rejected(store, BOTS[0], "legacy cron")
@@ -191,7 +198,8 @@ def test_control_decisions():
             raise AssertionError("scheduler control accepted an unapproved bot")
     finally:
         (control.scheduler_running, control.check_bot_ready,
-         control.wait_report, control.runner_active, control.legacy_cron_active) = original
+         control.wait_report, control.runner_active, control.legacy_cron_active,
+         control.owner_for) = original
 
 
 def expect_enable_rejected(store, bot, message, expected_enabled=False):

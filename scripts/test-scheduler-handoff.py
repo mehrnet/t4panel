@@ -69,7 +69,7 @@ def run_fixture(state, lock):
         else:
             active["enabled"] = action == "enable"
 
-    def control(action, bot, store):
+    def control(action, bot, store, **_kwargs):
         assert ownership.owner_for(bot, state) == "transition"
         if action == "enable":
             store.bots.add(bot)

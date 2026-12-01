@@ -134,6 +134,8 @@ def install_fixture(agent):
         os.chown(scheduler_lock, 0, 0)
         write(Path("/var/lib/t4panel-lifecycle") / f"{bot}.json", json.dumps({
             "schema": 1, "botId": bot, "state": "running", "updatedAt": int(time.time())}))
+        write(Path("/var/lib/t4panel-lifecycle") / f"scheduler-owner-{bot}.json", json.dumps({
+            "schema": 1, "botId": bot, "owner": "shared"}))
 
     for version in sorted({version for _, version in BOTS}):
         php_root = Path("/opt/t4panel/php") / version

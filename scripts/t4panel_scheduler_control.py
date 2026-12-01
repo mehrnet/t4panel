@@ -11,6 +11,7 @@ import sys
 import time
 
 from t4panel_scheduler_roster import APPROVED_BOTS, Roster
+from t4panel_scheduler_owner import owner_for
 
 
 RUNNER = Path("/usr/local/libexec/t4panel/run-cron.py")
@@ -173,9 +174,12 @@ def control(action, bot, roster=None):
         return control_locked(action, bot, roster)
 
 
-def control_locked(action, bot, roster=None):
+def control_locked(action, bot, roster=None, *, allow_transition=False):
     store = roster or Roster()
     if action == "enable":
+        owner = owner_for(bot, CONTROL_ROOT)
+        if owner != "shared" and not (allow_transition and owner == "transition"):
+            raise RuntimeError("bot is not assigned to the shared scheduler")
         if legacy_cron_active(bot):
             raise RuntimeError(
                 "legacy cron must be disabled and stopped before shared scheduling"

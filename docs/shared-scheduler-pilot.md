@@ -47,8 +47,7 @@ Both candidate cron runners check a root-owned
 the PHP lock. Its fields are `schema` (1), `botId`, and `owner` (`legacy`,
 `shared`, or `transition`). A `transition` fences both runners. `legacy` or
 `shared` permits only that runner; malformed or unsafe documents fail closed.
-An absent document retains the existing pilot behavior for compatibility and
-is not evidence that a handoff has occurred. The helper
+An absent document permits the legacy runner and fences the shared runner. The helper
 `check-t4panel-scheduler-owner.py` must be installed with both runner updates;
 the candidate handoff writer and recovery protocol remain to be rehearsed
 with the installed legacy timer and scheduler together.

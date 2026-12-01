@@ -44,6 +44,10 @@ chmod 0750 /run/t4panel-scheduler
 chmod 0700 /var/lib/t4panel-scheduler
 chmod 0755 /var/lib/t4panel-lifecycle
 chmod 0755 /opt/t4panel/runtime/php
+for bot in $users; do
+  printf '{"schema":1,"botId":"%s","owner":"shared"}\n' "$bot" \
+    > "/var/lib/t4panel-lifecycle/scheduler-owner-$bot.json"
+done
 install -m 0755 /run-cron.py /usr/local/libexec/t4panel/run-cron.py
 install -m 0755 /check-t4panel-lifecycle.py \
   /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
@@ -74,6 +78,13 @@ ROSTER
 chmod 0644 /etc/t4panel-scheduler/bots.json
 
 # The root dispatcher must refuse both lock contention and a bot-local drain.
+rm /var/lib/t4panel-lifecycle/scheduler-owner-8863203143.json
+set +e
+/usr/local/libexec/t4panel/run-cron.py 8863203143
+owner_status=$?
+set -e
+[ "$owner_status" -eq 75 ]
+printf '%s\n' '{"schema":1,"botId":"8863203143","owner":"shared"}' > /var/lib/t4panel-lifecycle/scheduler-owner-8863203143.json
 exec 8</run/lock/t4panel-8863203143-php.lock
 flock -n 8
 set +e
@@ -110,7 +121,7 @@ set +e
 owner_status=$?
 set -e
 [ "$owner_status" -eq 74 ]
-rm /var/lib/t4panel-lifecycle/scheduler-owner-8863203143.json
+printf '%s\n' '{"schema":1,"botId":"8863203143","owner":"shared"}' > /var/lib/t4panel-lifecycle/scheduler-owner-8863203143.json
 echo "shared cron dispatcher enforced durable legacy ownership"
 
 chown root:root /t4panel/8863203143

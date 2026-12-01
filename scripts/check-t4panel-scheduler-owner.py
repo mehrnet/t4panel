@@ -19,7 +19,8 @@ def main():
     except Exception as error:
         print(f"t4panel scheduler ownership guard: {error}", file=sys.stderr)
         return 74
-    return 0 if owner is None or owner == args.owner else 75
+    allowed = owner == args.owner or (owner is None and args.owner == "legacy")
+    return 0 if allowed else 75
 
 
 if __name__ == "__main__":
