@@ -286,6 +286,13 @@ package upgrade plus recovery from a failed schema change.
   passed for `749037a804cccc06e46ee8008f50c2755f0c21bf`. Its agent archive
   SHA-256 is `f554315fb9774078cf3e370bba6124568d7820cb02c4b58b7aba46ca0b8850f7`.
   The legacy-unit checks use synthetic states; this is not a handoff rehearsal.
+- [x] Exercise legacy timer/service detection against disposable systemd units,
+  and bind scheduler acknowledgments to per-bot roster revisions. Full CI run
+  [46584238046](https://github.com/mehrnet/t4panel/actions/runs/46584238046)
+  passed for `452097a7e16cab176bfa1c56fb06b8e0647c32a8`; the x86_64 agent
+  archive SHA-256 is
+  `332dad0908564df662243d9a373dab3107d33b36b30eac02c41eae3c6484379a`.
+  This still does not rehearse a legacy timer handoff or rollback.
 - [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
   owner. Report unavailable or stale information honestly; do not expose
   systemd unit state as the product's bot health model. PHP and scheduler

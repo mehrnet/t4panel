@@ -129,6 +129,14 @@ all downloaded artifact manifests verified. Legacy state checks use fixtures;
 they do not prove an actual timer handoff or prevent an administrator from
 starting the old timer after the check.
 
+Run [46584238046](https://github.com/mehrnet/t4panel/actions/runs/46584238046)
+passed for `452097a7e16cab176bfa1c56fb06b8e0647c32a8`. It exercised disposable
+systemd legacy timer/service states, revision-aware roster updates and the
+installed scheduler's disable/re-enable cycle. The downloaded agent archive's
+SHA-256 is `332dad0908564df662243d9a373dab3107d33b36b30eac02c41eae3c6484379a`;
+all downloaded artifact manifests verified. The test did not hand off a
+running legacy cron or contact live bots.
+
 ## Remaining rollout gates
 
 - Rehearse handoff from the existing per-bot timer, including a running cron,
