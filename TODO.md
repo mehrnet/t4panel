@@ -204,8 +204,15 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   archive SHA-256 is
   `ad5ca91ddbb4a934ea026fe0bb1d589db052bb4376667c9f7f9c753c56c40b76`.
   The archive helper is not packaged into the agent or exposed to owners.
-  Live fencing, dump creation, authenticated storage, cleanup and restore
+  Live fencing, coordinated dump creation, authenticated storage, cleanup and restore
   orchestration remain open.
+- [x] Add an offline bounded MariaDB dump helper and rehearse recovery into a
+  separate disposable database server. Full run
+  [46600271926](https://github.com/mehrnet/t4panel/actions/runs/46600271926)
+  passed for `f959f6bbec3a29343235bc46b0a5e9c76a1ee377`; all downloaded
+  artifact checksums verified. Fencing database writers, obtaining scoped
+  credentials and integrating the helper into authenticated backup jobs remain
+  open. See [offline backup candidate](docs/offline-backup-candidate.md).
 - [ ] Restore a full backup into an isolated fresh instance and verify file,
   Git, database and configuration integrity before offering live restore.
 - [ ] Implement SQL-only owner import with size and content validation,
