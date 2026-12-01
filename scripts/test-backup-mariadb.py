@@ -7,6 +7,7 @@ import tempfile
 import time
 
 import t4panel_backup_build as build
+import t4panel_backup_bundle as bundle
 import t4panel_backup_restore as restore
 import t4panel_backup_sql as backup_sql
 
@@ -100,6 +101,34 @@ def run_fixture(root, socket, target_socket):
     source_count = command(client + ["--batch", "--skip-column-names", "source_db", "-e",
                                      "SELECT COUNT(*) FROM items"]).stdout
     assert source_count.strip() == b"2", "restore changed the source database"
+    verify_bundle(root, tree, credentials, target_client)
+
+
+def verify_bundle(root, tree, credentials, target_client):
+    key_path = root / "backup.key"
+    key_path.write_bytes(b"fixture-key-" * 4)
+    key_path.chmod(0o600)
+    archive = root / "authenticated-backup"
+    bundle.create(BOT, tree, "source_db", credentials, key_path, archive)
+    assert archive.stat().st_mode & 0o777 == 0o700
+    assert sorted(path.name for path in archive.iterdir()) == ["backup.tar.gz", "receipt.json"]
+    restored = root / "bundle-restored"
+    bundle.restore_bundle(BOT, archive, key_path, restored)
+    assert (restored / "tree/secret.txt").read_text() == "untracked private file\n"
+    command(target_client + ["-e", "DROP DATABASE source_db; CREATE DATABASE source_db"])
+    command(target_client + ["source_db"], input=(restored / "database.sql").read_bytes())
+    result = command(target_client + ["--batch", "--skip-column-names", "source_db", "-e",
+                                     "SELECT COUNT(*) FROM items"]).stdout
+    assert result.strip() == b"2"
+    with (archive / "backup.tar.gz").open("ab") as output:
+        output.write(b"tampered")
+    try:
+        bundle.restore_bundle(BOT, archive, key_path, root / "tampered-output")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("tampered authenticated bundle was accepted")
+    assert not (root / "tampered-output").exists()
 
 
 def check_dump_rejections(root, credentials):
