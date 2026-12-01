@@ -43,7 +43,11 @@ def start_database(root):
     sql = ("CREATE DATABASE fence_test; CREATE USER 'fence'@'localhost' IDENTIFIED BY 'fixture'; "
            "GRANT ALL ON fence_test.* TO 'fence'@'localhost'; "
            "CREATE TABLE fence_test.items (id INT PRIMARY KEY, value VARCHAR(32)); "
-           "INSERT INTO fence_test.items VALUES (1,'initial')")
+           "INSERT INTO fence_test.items VALUES (1,'initial'); "
+           "CREATE DATABASE peer_test; CREATE USER 'peer'@'localhost' IDENTIFIED BY 'fixture'; "
+           "GRANT ALL ON peer_test.* TO 'peer'@'localhost'; "
+           "CREATE TABLE peer_test.items (id INT PRIMARY KEY, value VARCHAR(32)); "
+           "INSERT INTO peer_test.items VALUES (1,'peer')")
     subprocess.run(client + ["-e", sql], check=True)
     return server, sock, client
 
@@ -51,6 +55,10 @@ def start_database(root):
 def exercise_database(base, grants, locks, client):
     bot = BOTS[0]
     root = f"/v1/database/{bot}"
+    for source, target in ((BOTS[0], "peer_test"), (BOTS[1], "fence_test")):
+        code, body = worktrees.call(base, "POST", f"/v1/database/{source}/query", grants[source],
+                                    {"sql": f"SELECT * FROM {target}.items"})
+        worktrees.expect(code, 422, body)
     requests = [
         ("PUT", root, {"table": "items", "column": "value", "key": "1",
                        "expected": "initial", "value": "edited"}),
@@ -169,7 +177,9 @@ def main():
                     "T4PANEL_AGENT_DYNAMIC_WORKTREES": "1",
                     "T4PANEL_AGENT_MUTATION_FENCE_ROOT": str(locks),
                     "T4PANEL_AGENT_DATABASE_EDIT_BOT": BOTS[0],
-                    "T4PANEL_AGENT_DATABASES": json.dumps({BOTS[0]: [str(socket_path), "fence_test", "fence", "fixture"]})})
+                    "T4PANEL_AGENT_DATABASES": json.dumps({
+                        BOTS[0]: [str(socket_path), "fence_test", "fence", "fixture"],
+                        BOTS[1]: [str(socket_path), "peer_test", "peer", "fixture"]})})
         logs = tempfile.TemporaryFile()
         server = subprocess.Popen([str(binary), "serve"], env=env, stdout=logs,
                                   stderr=subprocess.STDOUT, start_new_session=True)
