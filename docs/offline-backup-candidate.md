@@ -50,7 +50,9 @@ with the bounded helper, rejected a size-limited dump, restored the archive to a
 separate disposable MariaDB instance, and confirmed that the source remained
 unchanged. All downloaded artifact checksums verified; the agent archive
 SHA-256 is `940d3e139165991f644ec62837a9fd6bd47cade8da1062d79d6fdb8afb9e01d3`.
-The backup scripts are not included in that artifact and remain offline only.
+That artifact does not include the backup scripts. Subsequent CI builds package
+them separately as `t4panel-backup-offline-*.tar.gz`; the package is an offline
+candidate and does not install or activate backup operations on a zone.
 
 Run [46601715575](https://github.com/mehrnet/t4panel/actions/runs/46601715575)
 passed for `d88b8d87d25d68598b68cefe7e6a8c7caea6a497`. It additionally

@@ -64,3 +64,13 @@ tar -czf "$output/$runtime_archive" \
   deploy/t4panel-php-fpm@.service \
   deploy/runtime/php/bootstrap.php docs/shared-fpm-pools.md
 (cd "$output" && sha256sum "$runtime_archive" > "$runtime_archive.sha256")
+
+# Offline-only recovery prototype. It is not installed by the agent package and
+# must not be used on live bots until lifecycle and all writers are fenced.
+backup_archive="t4panel-backup-offline-$version.tar.gz"
+tar -czf "$output/$backup_archive" \
+  scripts/t4panel_backup_auth.py scripts/t4panel_backup_build.py \
+  scripts/t4panel_backup_bundle.py scripts/t4panel_backup_manifest.py \
+  scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
+  scripts/t4panel_backup_sql.py docs/offline-backup-candidate.md
+(cd "$output" && sha256sum "$backup_archive" > "$backup_archive.sha256")
