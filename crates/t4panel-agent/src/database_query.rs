@@ -108,7 +108,7 @@ pub(crate) async fn execute(
         .get(&bot)
         .ok_or(StatusCode::NOT_FOUND)?
         .clone();
-    let result = tokio::task::spawn_blocking(move || {
+    let task = tokio::task::spawn_blocking(move || {
         let _fence = fence;
         let _permit = state
             .permits
@@ -119,7 +119,7 @@ pub(crate) async fn execute(
             .build()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         runtime.block_on(async {
-            tokio::time::timeout(Duration::from_secs(5), async {
+            let operation = async {
                 let mut db = MySqlConnection::connect_with(&settings)
                     .await
                     .map_err(db_error)?;
@@ -128,13 +128,20 @@ pub(crate) async fn execute(
                 } else {
                     run(&mut db, &sql).await
                 }
-            })
-            .await
-            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+            };
+            if write {
+                operation.await
+            } else {
+                tokio::time::timeout(Duration::from_secs(5), operation)
+                    .await
+                    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+            }
         })
-    })
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    });
+    let result = tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     result.map(Json)
 }
 

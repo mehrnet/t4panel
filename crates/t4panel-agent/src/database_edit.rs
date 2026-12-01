@@ -165,19 +165,15 @@ pub(crate) async fn save(
         .get(&bot)
         .ok_or(StatusCode::NOT_FOUND)?
         .clone();
-    crate::mutation_fence::finish(fence, async move {
+    crate::mutation_fence::finish(fence, Duration::from_secs(2), async move {
         let _permit = state
             .permits
             .try_acquire()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        tokio::time::timeout(Duration::from_secs(2), async {
-            let mut db = MySqlConnection::connect_with(&settings)
-                .await
-                .map_err(db_error)?;
-            update(&mut db, edit).await
-        })
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        let mut db = MySqlConnection::connect_with(&settings)
+            .await
+            .map_err(db_error)?;
+        update(&mut db, edit).await
     })
     .await??;
     Ok(Json(json!({"ok": true})))

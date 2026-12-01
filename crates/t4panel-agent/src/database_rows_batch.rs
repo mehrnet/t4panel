@@ -55,19 +55,15 @@ pub(crate) async fn handle(
         .ok_or(StatusCode::NOT_FOUND)?
         .clone();
     let count = batch.rows.len();
-    crate::mutation_fence::finish(fence, async move {
+    crate::mutation_fence::finish(fence, Duration::from_secs(10), async move {
         let _permit = state
             .permits
             .try_acquire()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        tokio::time::timeout(Duration::from_secs(10), async {
-            let mut db = MySqlConnection::connect_with(&settings)
-                .await
-                .map_err(db_error)?;
-            delete(&mut db, &batch).await
-        })
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        let mut db = MySqlConnection::connect_with(&settings)
+            .await
+            .map_err(db_error)?;
+        delete(&mut db, &batch).await
     })
     .await??;
     Ok(Json(json!({"ok":true,"deleted":count})))

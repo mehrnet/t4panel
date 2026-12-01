@@ -6,19 +6,23 @@ use std::{
     io,
     os::unix::fs::MetadataExt,
     path::Path,
+    time::Duration,
 };
 
 /// A disconnected HTTP client must not drop the fence while a write is running.
 pub(crate) async fn finish<T: Send + 'static>(
     fence: Option<File>,
+    deadline: Duration,
     operation: impl Future<Output = T> + Send + 'static,
 ) -> Result<T, axum::http::StatusCode> {
-    tokio::spawn(async move {
+    let task = tokio::spawn(async move {
         let _fence = fence;
         operation.await
-    })
-    .await
-    .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)
+    });
+    tokio::time::timeout(deadline, task)
+        .await
+        .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)?
+        .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)
 }
 
 pub(crate) fn acquire(bot: &str) -> io::Result<Option<File>> {
@@ -102,12 +106,45 @@ mod tests {
                 flock(&held, FlockOperation::NonBlockingLockShared).unwrap();
                 let (started_tx, started_rx) = tokio::sync::oneshot::channel();
                 let (release_tx, release_rx) = tokio::sync::oneshot::channel();
-                let caller = tokio::spawn(finish(Some(held), async move {
-                    started_tx.send(()).unwrap();
-                    let _ = release_rx.await;
-                }));
+                let caller =
+                    tokio::spawn(finish(Some(held), Duration::from_secs(60), async move {
+                        started_tx.send(()).unwrap();
+                        let _ = release_rx.await;
+                    }));
                 started_rx.await.unwrap();
                 caller.abort();
+                let probe = File::open(&path).unwrap();
+                assert!(flock(&probe, FlockOperation::NonBlockingLockExclusive).is_err());
+                release_tx.send(()).unwrap();
+                for _ in 0..100 {
+                    if flock(&probe, FlockOperation::NonBlockingLockExclusive).is_ok() {
+                        fs::remove_file(path).unwrap();
+                        return;
+                    }
+                    tokio::task::yield_now().await;
+                }
+                panic!("completed operation did not release its lock");
+            });
+    }
+
+    #[test]
+    fn response_timeout_does_not_release_inflight_lock() {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let path =
+                    std::env::temp_dir().join(format!("t4-fence-timeout-{}", std::process::id()));
+                fs::write(&path, "").unwrap();
+                let held = File::open(&path).unwrap();
+                flock(&held, FlockOperation::NonBlockingLockShared).unwrap();
+                let (release_tx, release_rx) = tokio::sync::oneshot::channel();
+                let result = finish(Some(held), Duration::from_millis(10), async move {
+                    let _ = release_rx.await;
+                })
+                .await;
+                assert_eq!(result, Err(axum::http::StatusCode::SERVICE_UNAVAILABLE));
                 let probe = File::open(&path).unwrap();
                 assert!(flock(&probe, FlockOperation::NonBlockingLockExclusive).is_err());
                 release_tx.send(()).unwrap();
