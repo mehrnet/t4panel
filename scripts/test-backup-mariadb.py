@@ -8,6 +8,7 @@ import time
 
 import t4panel_backup_build as build
 import t4panel_backup_restore as restore
+import t4panel_backup_sql as backup_sql
 
 
 BOT = "8863203143"
@@ -50,9 +51,18 @@ def run_fixture(root, socket, target_socket):
     (tree / "secret.txt").write_text("untracked private file\n")
     original_head = command(["git", "-C", str(tree), "rev-parse", "HEAD"]).stdout
     sql = root / "snapshot.sql"
-    dump = command(["mariadb-dump", "--no-defaults", f"--socket={socket}", "-uroot",
-                    "--single-transaction", "--routines", "--events", "--triggers", "source_db"])
-    sql.write_bytes(dump.stdout)
+    credentials = root / "database.cnf"
+    credentials.write_text(f"[client]\nuser=root\nsocket={socket}\n")
+    credentials.chmod(0o600)
+    backup_sql.dump("source_db", credentials, sql)
+    assert sql.stat().st_mode & 0o777 == 0o600
+    try:
+        backup_sql.dump("source_db", credentials, root / "too-small.sql", max_bytes=128)
+    except (RuntimeError, ValueError):
+        pass
+    else:
+        raise AssertionError("oversized SQL snapshot was accepted")
+    assert not (root / "too-small.sql").exists()
     archive = root / "backup.tar.gz"
     build.build(BOT, tree, sql, archive)
     target = root / "restored"
