@@ -352,8 +352,8 @@ package upgrade plus recovery from a failed schema change.
   20-digit IDs and revisions. All five downloaded checksums verified; agent
   archive SHA-256:
   `88ecaf328e4e5e45b1f21758153eac9a42f5affc81da9ec6fc02f6e119f51820`.
-  The four-worker scheduler still skips excess due ticks; a full roster does
-  not establish scheduling throughput or durable execution. The revisions
+  The four-worker scheduler's in-memory burst queue does not establish
+  scheduling throughput or durable execution. The revisions
   map also retains disabled bots, so safe acknowledgment-aware cleanup is
   needed before supporting unlimited tenant turnover.
 - [x] Isolate bot-local scheduler state and lock errors from healthy peers,
@@ -390,6 +390,21 @@ package upgrade plus recovery from a failed schema change.
   `32a400a0fc3fb5ce5b93f1fb39e091bb8846ee88c838191c46ba7ad52d1e45f2`.
   Complete state-directory loss remains indistinguishable from first install;
   existing state needs an explicit migration and recovery procedure.
+- [x] Reconstruct removed checkpointed bots after scheduler restart and retire
+  them only after their runner locks are idle. Full run
+  [46683052008](https://github.com/mehrnet/t4panel/actions/runs/46683052008)
+  passed for `21907b8450d8ab5a419e818f2844d61e8bfdbc3b`; all five downloaded
+  checksums verified. Agent archive SHA-256:
+  `464ec7d4942752e40dc250e8ecb94eb00615d1090095d8410668607cf7a030c8`.
+  Malformed state still requires operator recovery.
+- [x] Defer capacity-limited ticks within their UTC minute. Full run
+  [46683971722](https://github.com/mehrnet/t4panel/actions/runs/46683971722)
+  passed for `66e6f5fd9c389477e77d5d2895f0f63f8cb50475`, including six bots
+  with four worker slots. All five downloaded artifact checksums verified;
+  agent archive SHA-256:
+  `3e8a15ba295a090e646cfc7ef691831449bb3765827bad2f8b47b418f2a1b10c`.
+  Queued ticks are in memory, and sustained overload can still miss a tick;
+  durable recovery and production load testing remain open.
 - [x] Scope runtime PHP and scheduler status observations by validated bot ID;
   reject cross-bot scheduler reports and mark missing or stale reports unknown.
   Full CI run [46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175)

@@ -31,11 +31,17 @@ lifecycle identity.
 
 Ticks use UTC epoch-minute boundaries. The shared process allows four active
 tenant runners at once, rotates its priority through the roster each minute,
-and reports overlap, drain, and capacity skips per bot. When all four slots are
-occupied, that bot's tick is skipped and counted; it is not replayed late. This
-is a deliberate fail-visible limit, not a production capacity guarantee. A
-production rollout is blocked on load testing and on deciding how scheduled
-work must be retained when a zone reaches capacity. State transitions are
+and reports overlap, drain, and capacity skips per bot. The newer candidate
+waits for a free slot within the current UTC minute when capacity is full. A
+tick still waiting at the next minute is counted as missed, and is not replayed.
+Full run [46683971722](https://github.com/mehrnet/t4panel/actions/runs/46683971722)
+passed for `66e6f5fd9c389477e77d5d2895f0f63f8cb50475`, including a six-bot
+short-burst test with four workers. All five downloaded checksums verified;
+agent archive SHA-256:
+`3e8a15ba295a090e646cfc7ef691831449bb3765827bad2f8b47b418f2a1b10c`.
+The pending tick is only in memory and is lost on restart; sustained overload
+still drops ticks. Production rollout is blocked on durable work retention and
+representative load testing. State transitions are
 durable; skip counters are atomically written without per-event fsync and may
 lose their latest increments after a sudden power loss.
 
@@ -49,15 +55,21 @@ execution during corrupt state and peer reporting during unsafe lock and drain
 states. All five downloaded checksums verified; agent archive SHA-256:
 `741de5a7226e4119ca346ccf8ef1ab1c15850dd31a021b3161f639d1b8554d89`.
 The newer candidate durably checkpoints all tracked bot IDs before dispatch.
-On restart, IDs missing from the roster remain conservative reservations until
-they are reintroduced and initialized. Full run
+The first version retained removed IDs until they were reintroduced and
+initialized. Full run
 [46676351718](https://github.com/mehrnet/t4panel/actions/runs/46676351718)
 passed for `808df874084de2e1dc949f8e727e06a575298858`, including removal and
 restart with a faulted bot and a surviving peer cron. All five downloaded
 checksums verified; agent archive SHA-256:
 `e25d98578a061d701661840259636c083f79463f7547ee1a64e714b842c276d7`.
-This favors safety over availability: a removed bot remains reserved until
-reintroduced. An initialization marker now makes a missing checkpoint fail
+The newer candidate reconstructs removed, checkpointed bots and
+retires them only after their runner locks report idle. Full run
+[46683052008](https://github.com/mehrnet/t4panel/actions/runs/46683052008)
+passed for `21907b8450d8ab5a419e818f2844d61e8bfdbc3b`, including a surviving
+cron across restart and eventual retirement. All five downloaded checksums
+verified; agent archive SHA-256:
+`464ec7d4942752e40dc250e8ecb94eb00615d1090095d8410668607cf7a030c8`.
+Malformed state remains reserved until repaired. An initialization marker makes a missing checkpoint fail
 closed; a nonempty pre-existing state directory requires deliberate migration.
 Full run [46680578093](https://github.com/mehrnet/t4panel/actions/runs/46680578093)
 passed for `8b132665be5703f8799e102b3c3afc72d1d4fbbd`, including restart

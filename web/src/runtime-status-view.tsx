@@ -7,7 +7,7 @@ export type Report = {
   php: { health: string };
   webhook: { health: string };
   scheduler: {
-    health: string; enabled?: boolean | null; activity?: string; lastStart?: number | null;
+    health: string; enabled?: boolean | null; activity?: string; queuedSince?: number | null; lastStart?: number | null;
     lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number;
     failed?: number; skippedOrExit75?: number; overlapSkips?: number; capacitySkips?: number;
     interrupted?: number;
@@ -21,6 +21,9 @@ const when = (seconds: number | null | undefined) => seconds == null
 function SchedulerMetrics(props: { scheduler: Report["scheduler"] }) {
   return <Show when={props.scheduler.health === "active"}>
     <div><dt>Current cron</dt><dd>{props.scheduler.activity ?? "Unknown"}</dd></div>
+    <Show when={props.scheduler.activity === "waiting" && props.scheduler.queuedSince != null}>
+      <div><dt>Waiting since</dt><dd>{when(props.scheduler.queuedSince)}</dd></div>
+    </Show>
     <div><dt>Last cron started</dt><dd>{when(props.scheduler.lastStart)}</dd></div>
     <div><dt>Last cron finished</dt><dd>{when(props.scheduler.lastFinish)}</dd></div>
     <div><dt>Last cron result</dt><dd>{props.scheduler.exitCode === 75 ? "Skipped or exited 75" : props.scheduler.exitCode == null ? "Not reported" : props.scheduler.exitCode === 0 ? "Succeeded" : `Failed (${props.scheduler.exitCode})`}</dd></div>
