@@ -24,3 +24,24 @@ fn journal_survives_reload_and_rejects_unsafe_state() {
     assert!(load_owned(&path, owner).is_err());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn initialized_scheduler_refuses_missing_or_unsafe_journal() {
+    let root = std::env::temp_dir().join(format!("t4panel-fault-bootstrap-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+    let path = root.join("fault-reservations.json");
+    let marker = root.join("fault-reservations.initialized");
+    let owner = fs::metadata(&root).unwrap().uid();
+    assert!(load_or_initialize(&path, owner).unwrap().is_empty());
+    assert!(load_or_initialize(&path, owner).unwrap().is_empty());
+    fs::remove_file(&path).unwrap();
+    assert!(load_or_initialize(&path, owner).is_err());
+    fs::remove_file(&marker).unwrap();
+    fs::write(root.join("old-state.json"), "{}").unwrap();
+    assert!(load_or_initialize(&path, owner).is_err());
+    fs::remove_file(root.join("old-state.json")).unwrap();
+    std::os::unix::fs::symlink("missing", &marker).unwrap();
+    assert!(load_or_initialize(&path, owner).is_err());
+    fs::remove_dir_all(root).unwrap();
+}

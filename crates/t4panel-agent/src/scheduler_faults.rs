@@ -21,7 +21,36 @@ struct Document {
 }
 
 pub(crate) fn load(path: &Path) -> io::Result<HashSet<String>> {
-    load_owned(path, 0)
+    load_or_initialize(path, 0)
+}
+
+fn load_or_initialize(path: &Path, owner: u32) -> io::Result<HashSet<String>> {
+    let marker = path.with_file_name("fault-reservations.initialized");
+    match fs::symlink_metadata(&marker) {
+        Ok(_) => {
+            if !load_owned(&marker, owner)?.is_empty() {
+                return Err(io::Error::other("invalid scheduler initialization marker"));
+            }
+            fs::symlink_metadata(path)
+                .map_err(|_| io::Error::other("scheduler fault journal is missing"))?;
+            load_owned(path, owner)
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let parent = path
+                .parent()
+                .ok_or_else(|| io::Error::other("missing journal parent"))?;
+            if parent.read_dir()?.next().transpose()?.is_some() {
+                return Err(io::Error::other(
+                    "scheduler journal bootstrap requires an empty state directory",
+                ));
+            }
+            let empty = HashSet::new();
+            save(path, &empty)?;
+            save(&marker, &empty)?;
+            Ok(empty)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 fn load_owned(path: &Path, owner: u32) -> io::Result<HashSet<String>> {

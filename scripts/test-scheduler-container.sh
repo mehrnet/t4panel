@@ -259,5 +259,13 @@ done
 grep -q '"interrupted":1' /var/lib/t4panel-scheduler/8863203143.json
 kill "$second"
 wait "$second" 2>/dev/null || true
+rm /var/lib/t4panel-scheduler/fault-reservations.json
+set +e
+/agent scheduler >/tmp/missing-journal.log 2>&1
+missing_status=$?
+set -e
+[ "$missing_status" -ne 0 ]
+grep -q 'scheduler fault journal is missing' /tmp/missing-journal.log
+echo "scheduler refused restart after its initialized checkpoint was removed"
 echo "multi-tenant scheduler restart, per-bot drain, PHP selection and isolation passed"
 CONTAINER
