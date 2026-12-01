@@ -5,6 +5,10 @@ use std::process::{Command, Stdio};
 
 const RUNNER: &str = "/usr/local/libexec/t4panel/run-cron.py";
 
+fn coalesced_minutes(state: &State, pending: u64, now: u64) -> u64 {
+    now.saturating_sub(state.capacity_counted_through.unwrap_or(pending))
+}
+
 impl Job {
     fn commit(&mut self, change: impl FnOnce(&mut State)) -> bool {
         match crate::scheduler_commit::update(&mut self.state, &state_path(&self.bot), change) {
@@ -33,7 +37,10 @@ impl Job {
         if self.pending_minute.is_none() {
             return true;
         }
-        if !self.commit(|state| state.pending_minute = None) {
+        if !self.commit(|state| {
+            state.pending_minute = None;
+            state.capacity_counted_through = None;
+        }) {
             return false;
         }
         self.pending_minute = None;
@@ -43,6 +50,7 @@ impl Job {
     pub(crate) fn start(&mut self, minute: u64, now: u64) -> bool {
         if !self.commit(|state| {
             state.pending_minute = None;
+            state.capacity_counted_through = None;
             state.start(now);
         }) {
             return false;
@@ -71,6 +79,7 @@ impl Job {
     pub(crate) fn skipped(&mut self, minute: u64, overlap: bool) {
         let change = |state: &mut State| {
             state.pending_minute = None;
+            state.capacity_counted_through = None;
             if overlap {
                 state.overlap_skips = state.overlap_skips.saturating_add(1);
             } else {
@@ -91,15 +100,32 @@ impl Job {
         self.last_minute = minute;
     }
 
-    pub(crate) fn capacity_skipped(&mut self, minute: u64) -> bool {
+    pub(crate) fn coalesce_capacity(&mut self, minute: u64) -> bool {
+        let missed = coalesced_minutes(&self.state, self.pending_minute.unwrap_or(minute), minute);
+        if missed == 0 {
+            return true;
+        }
         if !self.commit(|state| {
-            state.pending_minute = None;
-            state.capacity_skips = state.capacity_skips.saturating_add(1);
+            state.capacity_coalesced = state.capacity_coalesced.saturating_add(missed);
+            state.capacity_counted_through = Some(minute);
         }) {
             return false;
         }
-        self.pending_minute = None;
         self.last_minute = minute;
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn counts_each_later_minute_once_even_after_restart() {
+        let mut state = State::default();
+        assert_eq!(coalesced_minutes(&state, 100, 103), 3);
+        state.capacity_counted_through = Some(103);
+        assert_eq!(coalesced_minutes(&state, 100, 103), 0);
+        assert_eq!(coalesced_minutes(&state, 100, 104), 1);
     }
 }

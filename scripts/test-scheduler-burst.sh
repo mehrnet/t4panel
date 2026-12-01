@@ -107,15 +107,17 @@ from pathlib import Path
 bots = [str(7654321101 + n) for n in range(6)]
 concurrency = [int(value) for value in Path('/tmp/burst-count').read_text().splitlines()]
 assert len(concurrency) == 6 and max(concurrency) <= 4, concurrency
-skips = []
+skips, coalesced = [], []
 for bot in bots:
     state = json.loads((Path('/var/lib/t4panel-scheduler') / f'{bot}.json').read_text())
     assert state['attempts'] == 1, (bot, state)
     skips.append(state['capacity_skips'])
+    coalesced.append(state.get('capacity_coalesced', 0))
 if os.environ['T4PANEL_TEST_BURST_MODE'] == 'saturation':
-    assert sorted(skips) == [0, 0, 0, 0, 1, 1], skips
+    assert sorted(coalesced) == [0, 0, 0, 0, 1, 1], coalesced
 else:
-    assert skips == [0] * 6, skips
+    assert coalesced == [0] * 6, coalesced
+assert skips == [0] * 6, skips
 PY
 kill "$pid"
 wait "$pid" 2>/dev/null || true

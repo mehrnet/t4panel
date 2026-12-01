@@ -9,7 +9,7 @@ export type Report = {
   scheduler: {
     health: string; enabled?: boolean | null; activity?: string; queuedSince?: number | null; lastStart?: number | null;
     lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number;
-    failed?: number; skippedOrExit75?: number; overlapSkips?: number; capacitySkips?: number;
+    failed?: number; skippedOrExit75?: number; overlapSkips?: number; capacitySkips?: number; capacityCoalesced?: number;
     interrupted?: number;
   };
   logs: { phpErrorTail: string | null };
@@ -34,6 +34,7 @@ function SchedulerMetrics(props: { scheduler: Report["scheduler"] }) {
       <div><dt>Skipped or exit 75</dt><dd>{props.scheduler.skippedOrExit75}</dd></div>
       <div><dt>Skipped while running</dt><dd>{props.scheduler.overlapSkips}</dd></div>
       <div><dt>Skipped at zone capacity</dt><dd>{props.scheduler.capacitySkips ?? "Not reported"}</dd></div>
+      <div><dt>Combined while waiting for capacity</dt><dd>{props.scheduler.capacityCoalesced ?? "Not reported"}</dd></div>
       <div><dt>Tracking interrupted by restart</dt><dd>{props.scheduler.interrupted}</dd></div>
     </Show>
   </Show>;

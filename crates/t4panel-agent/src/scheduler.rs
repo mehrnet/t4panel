@@ -80,14 +80,12 @@ fn dispatch_due(
             }
             continue;
         }
-        if let Some(expired) =
-            crate::scheduler_capacity::expired(jobs[index].pending_minute, current_minute)
-        {
-            if !jobs[index].capacity_skipped(expired) {
+        if jobs[index].pending_minute.is_some() {
+            if !jobs[index].coalesce_capacity(current_minute) {
                 continue;
             }
         }
-        if current_minute <= jobs[index].last_minute {
+        if jobs[index].pending_minute.is_none() && current_minute <= jobs[index].last_minute {
             continue;
         }
         let Some(running) = active[index] else {

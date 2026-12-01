@@ -16,6 +16,8 @@ pub(crate) struct State {
     pub skipped_or_exit_75: u64,
     pub overlap_skips: u64,
     pub capacity_skips: u64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub capacity_coalesced: u64,
     pub interrupted: u64,
     pub last_start: Option<u64>,
     pub last_finish: Option<u64>,
@@ -23,6 +25,12 @@ pub(crate) struct State {
     pub running: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_minute: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capacity_counted_through: Option<u64>,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 impl State {
@@ -38,7 +46,13 @@ impl State {
             return Err(io::Error::other("scheduler state too large"));
         }
         let state: Self = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
-        if state.running && state.pending_minute.is_some() {
+        if (state.running && state.pending_minute.is_some())
+            || (state.pending_minute.is_none() && state.capacity_counted_through.is_some())
+            || state
+                .capacity_counted_through
+                .zip(state.pending_minute)
+                .is_some_and(|(counted, pending)| counted < pending)
+        {
             return Err(io::Error::other(
                 "scheduler state cannot be running and pending",
             ));

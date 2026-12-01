@@ -36,7 +36,11 @@ impl Job {
 
     fn from_state(bot: String, current_minute: u64, state: State) -> io::Result<Self> {
         let pending = state.pending_minute;
-        if !crate::scheduler_capacity::valid_pending(pending, current_minute) {
+        if !crate::scheduler_capacity::valid_pending(pending, current_minute)
+            || state
+                .capacity_counted_through
+                .is_some_and(|minute| minute > current_minute)
+        {
             return Err(io::Error::other("invalid pending scheduler minute"));
         }
         if pending.is_some_and(|minute| {
@@ -50,10 +54,10 @@ impl Job {
         }
         let mut job = Self {
             last_minute: state.last_start.map_or_else(
-                || pending.map_or(current_minute, |minute| minute.saturating_sub(1)),
+                || pending.map_or(current_minute, |minute| minute),
                 |started| {
                     pending.map_or(current_minute.max(started / 60), |minute| {
-                        minute.saturating_sub(1).max(started / 60)
+                        minute.max(started / 60)
                     })
                 },
             ),
@@ -168,7 +172,8 @@ impl Job {
             "enabled":enabled,"rosterRevision":revision,
             "attempts":self.state.attempts,"succeeded":self.state.succeeded,"failed":self.state.failed,
             "skippedOrExit75":self.state.skipped_or_exit_75,"overlapSkips":self.state.overlap_skips,
-            "capacitySkips":self.state.capacity_skips,"interrupted":self.state.interrupted});
+            "capacitySkips":self.state.capacity_skips,"capacityCoalesced":self.state.capacity_coalesced,
+            "interrupted":self.state.interrupted});
         let path = status_path(&self.bot);
         let temp = path.with_extension(format!("tmp.{}", std::process::id()));
         let mut file = OpenOptions::new()

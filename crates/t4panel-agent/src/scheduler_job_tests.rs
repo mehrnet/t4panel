@@ -17,7 +17,7 @@ fn restored_pending_tick_is_due_but_future_tick_is_rejected() {
     };
     let job = Job::from_state("8863203143".into(), 100, state.clone()).unwrap();
     assert_eq!(job.pending_minute, Some(100));
-    assert_eq!(job.last_minute, 99);
+    assert_eq!(job.last_minute, 100);
     assert!(Job::from_state("8863203143".into(), 99, state).is_err());
 }
 
