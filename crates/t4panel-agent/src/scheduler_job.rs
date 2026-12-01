@@ -30,6 +30,9 @@ impl Job {
     pub(crate) fn new(bot: String, current_minute: u64) -> io::Result<Self> {
         let state = State::load(&state_path(&bot))?;
         let pending = state.pending_minute;
+        if !crate::scheduler_capacity::valid_pending(pending, current_minute) {
+            return Err(io::Error::other("invalid pending scheduler minute"));
+        }
         let mut job = Self {
             state,
             bot,
