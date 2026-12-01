@@ -419,8 +419,9 @@ def verify_lifecycle(request_fn):
         raise AssertionError(f"lifecycle stop failed: {stopped!r}")
     if stopped["data"].get("publicRoute") != "disabled":
         raise AssertionError(f"stop did not withdraw the public route: {stopped!r}")
-    if request_fn("/hello.txt")[0] != 421:
-        raise AssertionError("withdrawn route still accepted public requests")
+    withdrawn = wait_response(request_fn, "/hello.txt", 503)
+    if withdrawn[1] == b"router systemd fixture":
+        raise AssertionError("withdrawn route served the bot's public fixture")
     restarted = lifecycle_call("t4panel-agent", "start", BOT)
     if restarted.get("ok") is not True or restarted["data"].get("state") != "running":
         raise AssertionError(f"lifecycle restart failed: {restarted!r}")
