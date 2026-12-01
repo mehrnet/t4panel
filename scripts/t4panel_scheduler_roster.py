@@ -12,7 +12,7 @@ import tempfile
 
 ROSTER = Path("/etc/t4panel-scheduler/bots.json")
 LOCK = Path("/var/lib/t4panel-lifecycle/scheduler-roster.lock")
-MAX_BYTES = 64 * 1024
+MAX_BYTES = 256 * 1024
 MAX_BOTS = 2048
 BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
 APPROVED_BOTS = frozenset(("8863203143", "8973044179"))

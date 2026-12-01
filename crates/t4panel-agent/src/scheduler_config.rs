@@ -9,7 +9,8 @@ use std::{
     path::Path,
 };
 
-const MAX_BYTES: u64 = 64 * 1024;
+// Accommodates 2,048 maximum-length IDs and 2,048 per-bot revisions.
+const MAX_BYTES: u64 = 256 * 1024;
 const MAX_BOTS: usize = 2048;
 
 #[derive(Deserialize)]
@@ -93,6 +94,34 @@ fn document_owned(path: &Path, owner: u32) -> io::Result<Document> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn maximum_length_ids_and_revisions_fit_the_roster() {
+        let directory =
+            std::env::temp_dir().join(format!("t4-roster-capacity-{}", std::process::id()));
+        fs::create_dir(&directory).unwrap();
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
+        let path = directory.join("bots.json");
+        let bots: Vec<String> = (0..MAX_BOTS)
+            .map(|id| format!("{}", 10_000_000_000_000_000_000_u64 + id as u64))
+            .collect();
+        let revisions: HashMap<_, _> = bots
+            .iter()
+            .map(|bot| (bot.clone(), "a".repeat(32)))
+            .collect();
+        let bytes = serde_json::to_vec(
+            &serde_json::json!({"schema": 1, "botIds": bots, "revisions": revisions}),
+        )
+        .unwrap();
+        assert!(bytes.len() > 64 * 1024 && bytes.len() as u64 <= MAX_BYTES);
+        fs::write(&path, bytes).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let owner = fs::metadata(&directory).unwrap().uid();
+        let document = document_owned(&path, owner).unwrap();
+        assert_eq!(document.bot_ids.len(), MAX_BOTS);
+        assert_eq!(document.revisions.len(), MAX_BOTS);
+        fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn validates_schema_ids_duplicates_size_and_file_type() {

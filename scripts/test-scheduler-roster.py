@@ -57,6 +57,16 @@ def run():
         assert roster.revision(BOTS[0]) == disabled_revision
 
         path = config / "bots.json"
+        bots = [str(10_000_000_000_000_000_000 + i)
+                for i in range(scheduler_roster.MAX_BOTS - 1)] + [BOTS[0]]
+        revisions = {bot: "a" * 32 for bot in bots}
+        roster._write(bots, revisions)
+        assert 64 * 1024 < path.stat().st_size <= scheduler_roster.MAX_BYTES
+        assert len(roster.read()) == scheduler_roster.MAX_BOTS
+        assert len(roster.set_enabled(BOTS[0], False)) == scheduler_roster.MAX_BOTS - 1
+        assert len(roster.set_enabled(BOTS[0], True)) == scheduler_roster.MAX_BOTS
+        assert roster.revision(bots[0]) == "a" * 32
+
         path.write_text('{"schema":1,"botIds":["8863203143","8863203143"]}')
         path.chmod(0o644)
         try:
