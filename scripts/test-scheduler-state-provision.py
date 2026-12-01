@@ -68,7 +68,24 @@ def upgrade_existing(config, state, runtime):
     else:
         raise AssertionError('upgrade accepted duplicate journal fields')
     assert not (config / provision.SEAL).exists()
+    journal.write_bytes(b'{"schema":1,"bots":["0123"]}')
+    try:
+        provision.provision(config, state, runtime, existing=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('upgrade accepted an invalid bot ID')
     journal.write_bytes(original)
+    journal.rename(state / 'journal-target')
+    journal.symlink_to(state / 'journal-target')
+    try:
+        provision.provision(config, state, runtime, existing=True)
+    except OSError:
+        pass
+    else:
+        raise AssertionError('upgrade followed a journal symlink')
+    journal.unlink()
+    (state / 'journal-target').rename(journal)
     marker.chmod(0o644)
     try:
         provision.provision(config, state, runtime, existing=True)
