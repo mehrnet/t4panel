@@ -17,7 +17,7 @@ LOCK_ROOT = Path("/run/lock")
 STATUS_ROOT = Path("/run/t4panel-scheduler")
 
 
-def runner_active(bot):
+def runner_active(bot, require_present=False):
     parent = LOCK_ROOT.lstat()
     mode = stat.S_IMODE(parent.st_mode)
     if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0
@@ -31,6 +31,8 @@ def runner_active(bot):
             os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
         )
     except FileNotFoundError:
+        if require_present:
+            raise ValueError("root-owned scheduler lock is not provisioned")
         return False
     try:
         info = os.fstat(descriptor)
@@ -45,6 +47,25 @@ def runner_active(bot):
         return False
     finally:
         os.close(descriptor)
+
+
+def legacy_cron_active(bot):
+    timer = f"t4panel-{bot}-cron.timer"
+    service = f"t4panel-{bot}-cron.service"
+    environment = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
+    checks = (("is-active", timer), ("is-active", service), ("is-enabled", timer))
+    for action, unit in checks:
+        result = subprocess.run(
+            ["/usr/bin/systemctl", action, "--quiet", unit], stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env=environment, timeout=5, check=False,
+        )
+        if result.returncode == 0:
+            return True
+        inactive_codes = (3, 4) if action == "is-active" else (1, 2, 4)
+        if result.returncode not in inactive_codes:
+            raise RuntimeError(f"cannot verify legacy cron unit {unit}")
+    return False
 
 
 def scheduler_running():
@@ -124,16 +145,26 @@ def control(action, bot, roster=None):
     if action not in ("enable", "disable", "status") or bot not in APPROVED_BOTS:
         raise ValueError("invalid scheduler request")
     store = roster or Roster()
-    if action == "enable" and not store.enabled(bot):
-        if not scheduler_running():
-            raise RuntimeError("shared scheduler service is not active")
-        version = check_bot_ready(bot)
-        store.set_enabled(bot, True)
-        report = wait_report(bot, True)
-        if report is None:
-            raise RuntimeError("shared scheduler did not acknowledge the roster update")
-        return {"botId": bot, "enabled": True, "pendingDrain": report["running"],
-                "applied": True, "phpVersion": version}
+    if action == "enable":
+        if legacy_cron_active(bot):
+            raise RuntimeError(
+                "legacy cron must be disabled and stopped before shared scheduling"
+            )
+        if not store.enabled(bot):
+            if not scheduler_running():
+                raise RuntimeError("shared scheduler service is not active")
+            version = check_bot_ready(bot)
+            if runner_active(bot, require_present=True):
+                raise RuntimeError(
+                    "tenant PHP lock is busy; retry after the current cron drains"
+                )
+            store.set_enabled(bot, True)
+            report = wait_report(bot, True)
+            if report is None:
+                store.set_enabled(bot, False)
+                raise RuntimeError("shared scheduler did not acknowledge the roster update")
+            return {"botId": bot, "enabled": True, "pendingDrain": report["running"],
+                    "applied": True, "phpVersion": version}
     if action == "disable":
         store.set_enabled(bot, False)
     enabled = store.enabled(bot)

@@ -266,12 +266,19 @@ package upgrade plus recovery from a failed schema change.
   reject cross-bot scheduler reports and mark missing or stale reports unknown.
   Full CI run [46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175)
   passed the Rust checks and packaged-agent verification.
-- [ ] Rehearse the installed shared-scheduler systemd unit and sandbox, PHP
-  version switching, legacy-timer handoff and rollback together on isolated
-  infrastructure. CI currently covers runner drain/restart contention in a
-  disposable container and the PHP-switch rollback model; it does not verify
-  the installed unit sandbox or the service handoff. Prove surviving cron
-  children cannot overlap after restart before cutover.
+- [x] Rehearse the installed shared-scheduler systemd unit and sandbox, PHP
+  version selection, roster toggle and restart containment on an isolated CI
+  runner. Full run
+  [46578352332](https://github.com/mehrnet/t4panel/actions/runs/46578352332)
+  passed for candidate `0894542c5033ca5a5f3aac9b84536d6d63a38393`; the x86_64
+  musl agent digest is
+  `sha256:a81b101f181fac91cf96acac53110be85461821384aa2095a4309a6196092fa1`.
+  Fake PHP wrappers verified selected versions, tenant identity and zero child
+  capabilities; no live bot code or Telegram API was used.
+- [ ] Rehearse legacy-timer handoff and rollback with a running cron on
+  isolated infrastructure. Prove the old timer is disabled and drained before
+  lock permissions or roster ownership change, and that rollback cannot
+  overlap a shared-scheduler child.
 - [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
   owner. Report unavailable or stale information honestly; do not expose
   systemd unit state as the product's bot health model. PHP and scheduler

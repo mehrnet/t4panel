@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Exercise the scheduler control decision contract without host services."""
+"""Exercise scheduler handoff checks and owner control decisions."""
+import fcntl
+import os
+from pathlib import Path
+import tempfile
+
 import t4panel_scheduler_control as control
 
 
@@ -22,24 +27,111 @@ class Roster:
 
 
 def run():
+    test_legacy_unit_states()
+    test_scheduler_lock_validation()
+    test_control_decisions()
+
+
+def test_legacy_unit_states():
+    original = control.subprocess.run
+    cases = (((0,), True), ((3, 0), True), ((3, 3, 0), True), ((3, 3, 1), False))
+    try:
+        for return_codes, expected in cases:
+            observed = []
+
+            def fake_run(args, **_kwargs):
+                observed.append(args[-1])
+                index = len(observed) - 1
+                return type("Result", (), {"returncode": return_codes[index]})()
+
+            control.subprocess.run = fake_run
+            assert control.legacy_cron_active(BOTS[0]) is expected
+            expected_units = [f"t4panel-{BOTS[0]}-cron.timer",
+                              f"t4panel-{BOTS[0]}-cron.service",
+                              f"t4panel-{BOTS[0]}-cron.timer"]
+            assert observed == expected_units[:len(return_codes)]
+    finally:
+        control.subprocess.run = original
+    control.subprocess.run = lambda _args, **_kwargs: type(
+        "Result", (), {"returncode": 1}
+    )()
+    try:
+        control.legacy_cron_active(BOTS[0])
+    except RuntimeError as error:
+        assert "cannot verify" in str(error)
+    else:
+        raise AssertionError("systemd state errors were treated as a stopped legacy cron")
+    finally:
+        control.subprocess.run = original
+
+
+def test_scheduler_lock_validation():
+    original = control.LOCK_ROOT
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary) / "locks"
+        root.mkdir(mode=0o755)
+        control.LOCK_ROOT = root
+        path = root / f"t4panel-{BOTS[0]}-php.lock"
+        try:
+            expect_lock_error(BOTS[0], "not provisioned")
+            path.touch(mode=0o600)
+            path.chmod(0o600)
+            assert control.runner_active(BOTS[0], require_present=True) is False
+            descriptor = os.open(path, os.O_RDONLY | os.O_CLOEXEC)
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                assert control.runner_active(BOTS[0], require_present=True) is True
+                fcntl.flock(descriptor, fcntl.LOCK_UN)
+            finally:
+                os.close(descriptor)
+            path.chmod(0o644)
+            expect_lock_error(BOTS[0], "unsafe tenant PHP lock")
+        finally:
+            control.LOCK_ROOT = original
+
+
+def expect_lock_error(bot, message):
+    try:
+        control.runner_active(bot, require_present=True)
+    except ValueError as error:
+        assert message in str(error)
+    else:
+        raise AssertionError(f"scheduler accepted lock state {message}")
+
+
+def test_control_decisions():
     store = Roster()
+    store.set_enabled(BOTS[1], True)
     original = (control.scheduler_running, control.check_bot_ready,
-                control.wait_report, control.runner_active)
+                control.wait_report, control.runner_active, control.legacy_cron_active)
     try:
         control.scheduler_running = lambda: True
         control.check_bot_ready = lambda bot: "8.5" if bot == BOTS[0] else "8.6"
         control.wait_report = lambda _bot, _enabled: {"enabled": True, "running": False}
-        control.runner_active = lambda _bot: True
+        control.legacy_cron_active = lambda bot: bot == BOTS[0]
+        control.runner_active = lambda _bot, require_present=False: False
+        expect_enable_rejected(store, BOTS[0], "legacy cron")
+        assert store.enabled(BOTS[1]) is True
 
+        control.legacy_cron_active = lambda _bot: False
+        control.runner_active = lambda _bot, require_present=False: require_present
+        expect_enable_rejected(store, BOTS[0], "lock is busy")
+        assert store.enabled(BOTS[1]) is True
+
+        control.runner_active = lambda _bot, require_present=False: not require_present
         enabled = control.control("enable", BOTS[0], store)
         assert enabled == {"botId": BOTS[0], "enabled": True, "pendingDrain": False,
                            "applied": True, "phpVersion": "8.5"}
+        control.legacy_cron_active = lambda bot: bot == BOTS[0]
+        expect_enable_rejected(store, BOTS[0], "legacy cron", expected_enabled=True)
+        control.legacy_cron_active = lambda _bot: False
         disabled = control.control("disable", BOTS[0], store)
         assert disabled == {"botId": BOTS[0], "enabled": False, "pendingDrain": True,
                             "applied": True}
-        assert store.enabled(BOTS[0]) is False
 
         control.wait_report = lambda _bot, _enabled: None
+        expect_enable_rejected(store, BOTS[0], "did not acknowledge")
+        assert store.enabled(BOTS[0]) is False
         unavailable = control.control("disable", BOTS[1], store)
         assert unavailable == {"botId": BOTS[1], "enabled": False, "pendingDrain": True,
                               "applied": False}
@@ -51,9 +143,19 @@ def run():
             raise AssertionError("scheduler control accepted an unapproved bot")
     finally:
         (control.scheduler_running, control.check_bot_ready,
-         control.wait_report, control.runner_active) = original
+         control.wait_report, control.runner_active, control.legacy_cron_active) = original
+
+
+def expect_enable_rejected(store, bot, message, expected_enabled=False):
+    try:
+        control.control("enable", bot, store)
+    except RuntimeError as error:
+        assert message in str(error)
+    else:
+        raise AssertionError(f"shared scheduler enable ignored {message}")
+    assert store.enabled(bot) is expected_enabled
 
 
 if __name__ == "__main__":
     run()
-    print("scheduler enable, disable, pending drain and readiness behavior passed")
+    print("scheduler legacy handoff guards, lock validation and controls passed")

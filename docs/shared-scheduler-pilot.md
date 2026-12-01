@@ -42,15 +42,20 @@ The candidate agent has an owner-scoped scheduler toggle at
 `PUT /v1/php/{bot}/scheduler`. It forwards enable/disable through the
 peer-checked root lifecycle socket. The root helper checks the durable bot
 state, selected PHP pool, cron entrypoint, and scheduler service before
-enabling; it serializes and atomically replaces the root-owned roster. The
+enabling. It also refuses while the legacy per-bot timer is active or enabled,
+the legacy cron service is running, or the root-owned shared PHP lock is absent,
+unsafe, or busy. These preflight rejections leave the roster unchanged, and an
+unacknowledged enable rolls its roster entry back. It serializes and atomically
+replaces the root-owned roster. The
 scheduler reloads the roster every five seconds. Removing a bot prevents new
 ticks while a current child is allowed to finish; status reports the desired
 enablement and pending drain separately. The systemd unit bounds capabilities
-to `CAP_DAC_READ_SEARCH`, `CAP_SETUID`, and `CAP_SETGID`. Read/search access
-lets the root supervisor validate protected bot-owned worktrees, while UID/GID
-switching launches the PHP process as that tenant. The supervisor receives no
-write-bypass capability, and the installed systemd rehearsal checks PHP has
-zero effective capabilities after the identity switch.
+to `CAP_DAC_READ_SEARCH`, `CAP_SETUID`, and `CAP_SETGID`, and explicitly adds
+that same set to the ambient capabilities needed by the root supervisor.
+Read/search access lets it validate protected bot-owned worktrees, while UID/GID
+switching launches PHP as that tenant. The supervisor receives no write-bypass
+capability, and the installed systemd rehearsal checks PHP has zero effective
+capabilities after the identity switch.
 
 ## CI evidence and limits
 
@@ -60,11 +65,12 @@ that write a small identity record and sleep. It checks distinct Unix users,
 selected PHP 8.2 and 8.5 from separate pool configs, cross-worktree denial,
 runner-lock contention, a durable stopped state, one-bot drain while its peer
 continues, and restart detection of surviving child locks. It has no network
-and runs no bot code. PHP-FPM, Telegram webhooks, real cron behavior, the
-installed systemd sandbox, roster updates from the API, legacy timer handoff,
-rollback, and production load remain unverified. In particular, the current
-Pizza lock is mode `0644`; it must be changed only during a fenced scheduler
-handoff because the legacy runner may still depend on it. The new provisioner
+and runs no bot code. The installed systemd rehearsal below uses fake PHP
+wrappers and verifies both selected versions, identity isolation, and roster
+updates. It does not verify Telegram webhooks, real bot cron behavior, legacy
+timer handoff/rollback, or production load. In particular, the current Pizza
+lock is mode `0644`; it must be changed only during a fenced scheduler handoff
+because the legacy runner may still depend on it. The new provisioner
 intentionally rejects that legacy mode.
 
 The preceding single-bot rehearsal was the full CI run
@@ -85,21 +91,39 @@ sha256:94a4c1658d0567b4f3b866200901e785e29b6407872c81fbbceed90cfdf22645.
 
 The test ran in a network-disabled container with fake PHP executables; it did
 not run bot code or contact either live bot. The installed systemd service
-sandbox and real PHP CLI execution still need a separate isolated CI
-rehearsal. This candidate has not been installed or activated on Pizza.
+sandbox and real PHP CLI execution were not covered by this earlier run.
+This candidate has not been installed or activated on Pizza.
+
+## Installed systemd candidate evidence
+
+Full GitHub Actions run
+[46578352332](https://github.com/mehrnet/t4panel/actions/runs/46578352332)
+passed for candidate `0894542c5033ca5a5f3aac9b84536d6d63a38393`. It installed
+the exact packaged systemd unit on an isolated runner, exercised the unit's
+capability sandbox, ran both disposable tenant crons with distinct PHP
+selections, verified the PHP children had zero effective capabilities, and
+checked one-bot disable/re-enable while the peer continued. The restart test
+also verified that a surviving cron child is not duplicated. The x86_64 musl
+agent archive digest is
+`sha256:a81b101f181fac91cf96acac53110be85461821384aa2095a4309a6196092fa1`;
+all four CI artifacts passed their SHA-256 manifest checks.
+
+This was isolated CI, not a Pizza install. The fake PHP programs did not execute
+Mirzabot/Faoxima or contact Telegram. Legacy timer handoff/rollback, webhook
+ownership, real cron side effects and production load remain unverified.
 
 ## Remaining rollout gates
 
-- Install the candidate on isolated infrastructure and rehearse the exact
-  systemd unit, sandbox, stop/restart and rollback with real PHP CLI binaries.
+- Rehearse handoff from the existing per-bot timer, including a running cron,
+  durable stopped state, rollback, and proof that no second owner runs. The
+  installed shared unit, systemd sandbox, disposable PHP execution, selected
+  versions and restart containment passed isolated CI run 46578352332.
 - Connect bot provisioning and lifecycle reconciliation to a root-owned roster
   updater with atomic edits and safe scheduler reload. Do not edit the roster
   from an owner-controlled request directly.
 - Verify a bot's active PHP-FPM pool, selected CLI version, bootstrap, local
   Telegram API routing, worktree permissions, drain marker, and lock before
   enabling its cron entry.
-- Rehearse handoff from the existing scheduler, including a running cron,
-  durable stopped state, rollback, and proof that no second owner runs.
 - Load test representative tenant counts and cron workloads on isolated
   infrastructure. Resolve capacity skips before using the scheduler for
   production jobs.

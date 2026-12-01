@@ -35,7 +35,7 @@ jobs:
       - name: Test atomic scheduler roster updates
         run: python3 scripts/test-scheduler-roster.py
       - name: Test scheduler enable and disable decisions
-        run: python3 scripts/test-scheduler-control.py
+        run: sudo python3 scripts/test-scheduler-control.py
       - name: Test scheduler restart with a surviving cron
         timeout-minutes: 6
         run: sh scripts/test-scheduler-container.sh
