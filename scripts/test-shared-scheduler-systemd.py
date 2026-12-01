@@ -85,8 +85,9 @@ def install_fixture(agent):
     mkdir(Path("/run/t4panel-runtime"))
     mkdir(Path("/t4panel"))
     mkdir(Path("/opt/t4panel/runtime/php"))
-    shutil.copyfile(REPO / "deploy/runtime/php/bootstrap.php",
-                    Path("/opt/t4panel/runtime/php/bootstrap.php"))
+    bootstrap = Path("/opt/t4panel/runtime/php/bootstrap.php")
+    shutil.copyfile(REPO / "deploy/runtime/php/bootstrap.php", bootstrap)
+    bootstrap.chmod(0o644)
     mkdir(Path("/usr/local/libexec/t4panel"))
     for source in (REPO / "deploy/shared-scheduler/run-cron.py",
                    REPO / "scripts/check-t4panel-lifecycle.py"):
