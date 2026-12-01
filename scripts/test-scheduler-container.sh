@@ -289,6 +289,8 @@ reinitialize_status=$?
 set -e
 [ "$missing_state_status" -ne 0 ]
 [ "$reinitialize_status" -ne 0 ]
+grep -q 'scheduler initialization marker' /tmp/missing-state.log
+grep -q 'scheduler initialization seal already exists' /tmp/reinitialize.log
 echo "scheduler and provisioner refused a lost state directory with an existing seal"
 echo "multi-tenant scheduler restart, per-bot drain, PHP selection and isolation passed"
 CONTAINER

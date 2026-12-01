@@ -37,7 +37,12 @@ fn initialized_scheduler_refuses_missing_or_unsafe_journal() {
     fs::set_permissions(&seal_dir, fs::Permissions::from_mode(0o700)).unwrap();
     let seal = seal_dir.join("fault-reservations.seal");
     let owner = fs::metadata(&root).unwrap().uid();
-    assert!(load_initialized(&path, &seal, owner).is_err());
+    assert!(
+        load_initialized(&path, &seal, owner)
+            .unwrap_err()
+            .to_string()
+            .contains("scheduler initialization seal")
+    );
     save(&path, &HashSet::new()).unwrap();
     save(&marker, &HashSet::new()).unwrap();
     assert!(load_initialized(&path, &seal, owner).is_err());
@@ -46,7 +51,12 @@ fn initialized_scheduler_refuses_missing_or_unsafe_journal() {
     fs::remove_file(&path).unwrap();
     assert!(load_initialized(&path, &seal, owner).is_err());
     fs::remove_file(&marker).unwrap();
-    assert!(load_initialized(&path, &seal, owner).is_err());
+    assert!(
+        load_initialized(&path, &seal, owner)
+            .unwrap_err()
+            .to_string()
+            .contains("scheduler initialization marker")
+    );
     std::os::unix::fs::symlink("missing", &marker).unwrap();
     assert!(load_initialized(&path, &seal, owner).is_err());
     fs::remove_file(&marker).unwrap();

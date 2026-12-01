@@ -36,11 +36,15 @@ fn load_initialized(path: &Path, seal: &Path, owner: u32) -> io::Result<HashSet<
     if !info.is_dir() || info.uid() != owner || info.mode() & 0o022 != 0 {
         return Err(io::Error::other("unsafe scheduler seal directory"));
     }
-    if !load_owned(seal, owner)?.is_empty() {
+    let sealed = load_owned(seal, owner)
+        .map_err(|error| io::Error::other(format!("scheduler initialization seal: {error}")))?;
+    if !sealed.is_empty() {
         return Err(io::Error::other("invalid scheduler initialization seal"));
     }
     let marker = path.with_file_name("fault-reservations.initialized");
-    if !load_owned(&marker, owner)?.is_empty() {
+    let initialized = load_owned(&marker, owner)
+        .map_err(|error| io::Error::other(format!("scheduler initialization marker: {error}")))?;
+    if !initialized.is_empty() {
         return Err(io::Error::other("invalid scheduler initialization marker"));
     }
     load_owned(path, owner).map_err(|error| {
