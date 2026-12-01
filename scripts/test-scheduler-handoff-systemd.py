@@ -23,6 +23,8 @@ LEGACY_ROOT = Path("/etc/t4panel-pizza-pilot")
 TIMER_PATH = Path("/etc/systemd/system") / handoff.TIMER
 SERVICE = f"t4panel-{handoff.BOT}-cron.service"
 SERVICE_PATH = Path("/etc/systemd/system") / SERVICE
+BOTSAZ_PATHS = (Path("/var/lib/botsaz-zone"), Path("/run/botsaz-zone"))
+FAKE_PHP = Path("/usr/local/libexec/t4panel/fake-legacy-php")
 
 
 def command(*args):
@@ -30,15 +32,22 @@ def command(*args):
 
 
 def install_legacy():
-    if any(path.exists() or path.is_symlink() for path in (LEGACY_ROOT, TIMER_PATH, SERVICE_PATH)):
+    if any(path.exists() or path.is_symlink()
+           for path in (LEGACY_ROOT, TIMER_PATH, SERVICE_PATH, *BOTSAZ_PATHS)):
         raise RuntimeError("refusing to overwrite an existing legacy scheduler fixture")
+    fixture.ensure_identity("t4pilot886320")
+    command("setfacl", "-m", "u:t4pilot886320:rx", f"/t4panel/{handoff.BOT}")
     LEGACY_ROOT.mkdir(mode=0o755)
     shutil.copyfile(REPO / "deploy/pizza-pilot/run-cron.sh", handoff.LEGACY_RUNNER)
     handoff.LEGACY_RUNNER.chmod(0o755)
-    SERVICE_PATH.write_text("[Service]\nType=simple\n"
-                            f"ExecStart=/usr/bin/flock {handoff.LOCK} /usr/bin/sleep 12\n")
-    TIMER_PATH.write_text(f"[Timer]\nOnActiveSec=1h\nUnit={SERVICE}\n\n"
-                          "[Install]\nWantedBy=timers.target\n")
+    (LEGACY_ROOT / "php-version.env").write_text("T4PANEL_PHP_VERSION=8.5\n")
+    (LEGACY_ROOT / "php-paths.sh").write_text(f"T4PANEL_PHP_CLI={FAKE_PHP}\n")
+    FAKE_PHP.write_text("#!/bin/sh\nexec /usr/bin/sleep 12\n")
+    FAKE_PHP.chmod(0o755)
+    for path in BOTSAZ_PATHS:
+        path.mkdir(mode=0o755)
+    shutil.copyfile(REPO / "deploy/pizza-pilot" / SERVICE, SERVICE_PATH)
+    shutil.copyfile(REPO / "deploy/pizza-pilot" / handoff.TIMER, TIMER_PATH)
     command("systemctl", "daemon-reload")
     command("systemctl", "enable", "--now", handoff.TIMER)
     command("systemctl", "start", SERVICE)
@@ -106,6 +115,9 @@ def cleanup():
     TIMER_PATH.unlink(missing_ok=True)
     SERVICE_PATH.unlink(missing_ok=True)
     shutil.rmtree(LEGACY_ROOT, ignore_errors=True)
+    for path in BOTSAZ_PATHS:
+        if path.is_dir():
+            path.rmdir()
     subprocess.run(("systemctl", "daemon-reload"), check=False)
 
 
@@ -114,7 +126,8 @@ def main():
         raise RuntimeError("pass the CI-built agent binary")
     agent = Path(sys.argv[1]).resolve()
     fixture.preflight(agent)
-    if any(path.exists() or path.is_symlink() for path in (LEGACY_ROOT, TIMER_PATH, SERVICE_PATH)):
+    if any(path.exists() or path.is_symlink()
+           for path in (LEGACY_ROOT, TIMER_PATH, SERVICE_PATH, *BOTSAZ_PATHS)):
         raise RuntimeError("legacy fixture paths already exist")
     try:
         fixture.install_fixture(agent)

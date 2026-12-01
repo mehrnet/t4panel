@@ -19,6 +19,10 @@ BOT = "8863203143"
 ROOT = Path("/var/lib/t4panel-lifecycle")
 LOCK = Path(f"/run/lock/t4panel-{BOT}-php.lock")
 TIMER = f"t4panel-{BOT}-cron.timer"
+SERVICE = f"t4panel-{BOT}-cron.service"
+UNIT_ROOT = Path("/etc/systemd/system")
+TIMER_SHA256 = "305e8581495c7c24f86392dac7676a76482528173d79605d64d2cb6da532f563"
+SERVICE_SHA256 = "02938c52fdaf8fc9941c3e40e6e640a4d717f9a1d75ebb55a22ac54ea5a11f3b"
 LEGACY_RUNNER = Path("/etc/t4panel-pizza-pilot/run-cron.sh")
 FENCED_RUNNER_SHA256 = "4d735e5751d22816a286c674ac1f934e78d5ea42aecba31b7756eb55ad9b969d"
 SHARED_RUNNER_SHA256 = "79f53608430f5874825b709de96aa74e647d19e0e7e6c43389adc463016407d6"
@@ -62,6 +66,7 @@ def runner_digest(path):
 
 
 def verify_legacy_runner():
+    verify_legacy_units()
     if runner_digest(LEGACY_RUNNER) != FENCED_RUNNER_SHA256:
         raise RuntimeError("legacy runner does not match the verified ownership-fenced runner")
     if runner_digest(control.RUNNER) != SHARED_RUNNER_SHA256:
@@ -69,6 +74,19 @@ def verify_legacy_runner():
     if (runner_digest(OWNER_GUARD) != OWNER_GUARD_SHA256
             or runner_digest(OWNER_LIBRARY) != OWNER_LIBRARY_SHA256):
         raise RuntimeError("scheduler ownership guard does not match the verified candidate")
+
+
+def verify_legacy_units():
+    for unit, expected in ((TIMER, TIMER_SHA256), (SERVICE, SERVICE_SHA256)):
+        path = UNIT_ROOT / unit
+        if runner_digest(path) != expected:
+            raise RuntimeError(f"legacy unit {unit} does not match the verified candidate")
+        text = systemctl("show", unit, "--property=LoadState", "--property=FragmentPath",
+                         "--property=DropInPaths")
+        fields = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+        if (fields.get("LoadState") != "loaded" or fields.get("FragmentPath") != str(path)
+                or fields.get("DropInPaths", "")):
+            raise RuntimeError(f"legacy unit {unit} has unverified systemd configuration")
 
 
 def open_php_lock():

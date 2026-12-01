@@ -46,6 +46,8 @@ def check_candidate_hashes():
     root = Path(__file__).resolve().parent.parent
     cases = (("deploy/pizza-pilot/run-cron.sh", handoff.FENCED_RUNNER_SHA256),
              ("deploy/shared-scheduler/run-cron.py", handoff.SHARED_RUNNER_SHA256),
+             ("deploy/pizza-pilot/t4panel-8863203143-cron.service", handoff.SERVICE_SHA256),
+             ("deploy/pizza-pilot/t4panel-8863203143-cron.timer", handoff.TIMER_SHA256),
              ("scripts/check-t4panel-scheduler-owner.py", handoff.OWNER_GUARD_SHA256),
              ("scripts/t4panel_scheduler_owner.py", handoff.OWNER_LIBRARY_SHA256))
     for path, expected in cases:
