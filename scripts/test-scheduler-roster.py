@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Exercise atomic scheduler roster updates with isolated temporary paths."""
+import json
+import os
+from pathlib import Path
+import threading
+import tempfile
+
+import t4panel_scheduler_roster as scheduler_roster
+
+
+BOTS = ("8863203143", "8973044179")
+
+
+def run():
+    with tempfile.TemporaryDirectory(prefix="t4panel-roster-") as temporary:
+        root = Path(temporary)
+        config = root / "etc" / "t4panel-scheduler"
+        state = root / "var" / "lib" / "t4panel-lifecycle"
+        config.mkdir(parents=True, mode=0o750)
+        state.mkdir(parents=True, mode=0o755)
+        config.chmod(0o750)
+        state.chmod(0o755)
+        roster = scheduler_roster.Roster(
+            config / "bots.json", state / "scheduler-roster.lock",
+            root_uid=os.geteuid(), root_gid=os.getegid())
+        assert roster.read(missing_ok=True) == []
+        failures = []
+
+        def enable(bot):
+            try:
+                roster.set_enabled(bot, True)
+            except Exception as error:
+                failures.append(error)
+
+        writers = [threading.Thread(target=enable, args=(bot,)) for bot in BOTS]
+        for writer in writers:
+            writer.start()
+        for writer in writers:
+            writer.join()
+        assert not failures
+        assert roster.read() == list(BOTS)
+        metadata = (config / "bots.json").stat()
+        assert metadata.st_uid == os.geteuid()
+        assert metadata.st_gid == os.getegid()
+        assert metadata.st_mode & 0o777 == 0o644
+        assert roster.set_enabled(BOTS[0], False) == [BOTS[1]]
+        assert roster.enabled(BOTS[0]) is False
+        assert roster.enabled(BOTS[1]) is True
+        assert roster.set_enabled(BOTS[0], False) == [BOTS[1]]
+
+        path = config / "bots.json"
+        path.write_text('{"schema":1,"botIds":["8863203143","8863203143"]}')
+        path.chmod(0o644)
+        try:
+            roster.read()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("duplicate bot IDs were accepted")
+
+        path.write_text(json.dumps({"schema": 1, "botIds": ["8863203143"]}))
+        path.chmod(0o664)
+        try:
+            roster.read()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("group-writable roster was accepted")
+
+        path.unlink()
+        target = config / "target.json"
+        target.write_text('{"schema":1,"botIds":[]}')
+        target.chmod(0o644)
+        path.symlink_to(target)
+        try:
+            roster.read()
+        except OSError:
+            pass
+        else:
+            raise AssertionError("symlink roster was accepted")
+
+        for bot, enabled in (("7654321098", True), (BOTS[0], 1)):
+            try:
+                roster.set_enabled(bot, enabled)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("invalid scheduler roster update was accepted")
+
+
+if __name__ == "__main__":
+    run()
+    print("atomic scheduler roster updates, safe reads and peer preservation passed")

@@ -24,6 +24,10 @@ pub(crate) fn load(path: &Path) -> io::Result<Vec<String>> {
     load_owned(path, 0)
 }
 
+pub(crate) fn enabled(path: &Path, bot: &str) -> io::Result<bool> {
+    load(path).map(|bots| bots.iter().any(|candidate| candidate == bot))
+}
+
 fn load_owned(path: &Path, owner: u32) -> io::Result<Vec<String>> {
     let parent = path
         .parent()

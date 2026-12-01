@@ -19,6 +19,7 @@ const RUNNER: &str = "/usr/local/libexec/t4panel/run-cron.py";
 pub(crate) struct Job {
     pub bot: String,
     pub last_minute: u64,
+    pub enabled: bool,
     child: Option<Child>,
     state: State,
     ownership_known: bool,
@@ -30,6 +31,7 @@ impl Job {
             state: State::load(&state_path(&bot))?,
             bot,
             last_minute: current_minute,
+            enabled: true,
             child: None,
             ownership_known: false,
         };
@@ -162,14 +164,15 @@ impl Job {
         }
     }
 
-    pub(crate) fn report(&self, running: bool, is_draining: bool) -> io::Result<()> {
+    pub(crate) fn report(&self, running: bool, is_draining: bool, enabled: bool) -> io::Result<()> {
         let current = now()?;
         let paused = is_draining && !running;
         let active = running || self.state.running;
         let data = json!({"bot":self.bot,"observedAt":current,"lastStart":self.state.last_start,
             "lastFinish":self.state.last_finish,"exitCode":self.state.exit_code,"running":active,
             "trackedRunning":self.state.running,"draining":is_draining,"paused":paused,
-            "activity":activity(active, self.ownership_known, is_draining, paused),
+            "activity":activity(active, self.ownership_known, is_draining, paused, enabled),
+            "enabled":enabled,
             "attempts":self.state.attempts,"succeeded":self.state.succeeded,"failed":self.state.failed,
             "skippedOrExit75":self.state.skipped_or_exit_75,"overlapSkips":self.state.overlap_skips,
             "capacitySkips":self.state.capacity_skips,"interrupted":self.state.interrupted});
@@ -202,9 +205,17 @@ fn now() -> io::Result<u64> {
         .map(|d| d.as_secs())
         .map_err(io::Error::other)
 }
-fn activity(running: bool, known: bool, draining: bool, paused: bool) -> &'static str {
-    if running && draining {
+fn activity(
+    running: bool,
+    known: bool,
+    draining: bool,
+    paused: bool,
+    enabled: bool,
+) -> &'static str {
+    if running && (!enabled || draining) {
         "draining"
+    } else if !enabled {
+        "disabled"
     } else if running {
         "running"
     } else if paused {

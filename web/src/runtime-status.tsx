@@ -1,8 +1,8 @@
-import { createResource, Show } from "solid-js";
-import { freshSession } from "./api";
+import { createResource, createSignal, Show } from "solid-js";
+import { freshSession, setBotScheduler } from "./api";
 import { RuntimeControls } from "./runtime-controls";
 
-type Report = { lifecycle: { state: string; canChange: boolean }; php: { health: string }; webhook: { health: string }; scheduler: { health: string; activity?: string; lastStart?: number | null; lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number; failed?: number; skippedOrExit75?: number; overlapSkips?: number; capacitySkips?: number; interrupted?: number }; logs: { phpErrorTail: string | null } };
+type Report = { lifecycle: { state: string; canChange: boolean }; php: { health: string }; webhook: { health: string }; scheduler: { health: string; enabled?: boolean | null; activity?: string; lastStart?: number | null; lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number; failed?: number; skippedOrExit75?: number; overlapSkips?: number; capacitySkips?: number; interrupted?: number }; logs: { phpErrorTail: string | null } };
 const when = (seconds: number | null | undefined) => seconds == null ? "Not reported" : new Date(seconds * 1000).toLocaleString();
 async function runtimeReport(botId: string) {
   const result = await freshSession(botId);
@@ -15,6 +15,30 @@ async function runtimeReport(botId: string) {
 }
 export function RuntimeStatus(props: { botId: string }) {
   const [status, { refetch }] = createResource(() => props.botId, runtimeReport);
+  const [schedulerBusy, setSchedulerBusy] = createSignal(false);
+  const [schedulerMessage, setSchedulerMessage] = createSignal("");
+  async function changeScheduler(enabled: boolean) {
+    setSchedulerBusy(true);
+    setSchedulerMessage("");
+    const result = await setBotScheduler(props.botId, enabled);
+    setSchedulerBusy(false);
+    if (!result.ok) {
+      setSchedulerMessage(result.status === 409
+        ? "The bot must be running with a ready PHP runtime before scheduled runs can be enabled."
+        : "Could not update the scheduled runner.");
+    } else if (enabled) {
+      setSchedulerMessage(result.data.applied
+        ? result.data.pendingDrain
+          ? "Scheduled runs are enabled. The existing cron is finishing before another run starts."
+          : `Scheduled runs enabled with PHP ${result.data.phpVersion ?? "selected"}.`
+        : "The scheduler has not acknowledged the change yet.");
+    } else {
+      setSchedulerMessage(result.data.pendingDrain
+        ? "New runs are disabled. The current cron is finishing."
+        : result.data.applied ? "Scheduled runs disabled." : "The scheduler will apply this change when it is available.");
+    }
+    void refetch();
+  }
   return <section class="panel">
     <div class="panel-head"><h2>Bot health</h2><button type="button" disabled={status.loading} onClick={() => void refetch()}>Refresh</button></div>
     <Show when={!status.loading} fallback={<p>Loading bot health…</p>}>
@@ -24,6 +48,7 @@ export function RuntimeStatus(props: { botId: string }) {
           <div><dt>PHP socket</dt><dd>{report().php.health}</dd></div>
           <div><dt>Webhook delivery</dt><dd>{report().webhook.health}</dd></div>
           <div><dt>Scheduler</dt><dd>{report().scheduler.health}</dd></div>
+          <div><dt>Scheduled runs</dt><dd>{report().scheduler.enabled == null ? "Unknown" : report().scheduler.enabled ? "Enabled" : "Disabled"}</dd></div>
           <Show when={report().scheduler.health === "active"}>
             <div><dt>Current cron</dt><dd>{report().scheduler.activity ?? "Unknown"}</dd></div>
             <div><dt>Last cron started</dt><dd>{when(report().scheduler.lastStart)}</dd></div>
@@ -44,6 +69,14 @@ export function RuntimeStatus(props: { botId: string }) {
         </Show>
         <Show when={report().lifecycle.canChange}>
           <RuntimeControls botId={props.botId} state={report().lifecycle.state} refresh={() => void refetch()} />
+          <Show when={typeof report().scheduler.enabled === "boolean"}>
+            <div class="runtime-controls">
+              <button type="button" disabled={schedulerBusy()} onClick={() => void changeScheduler(!report().scheduler.enabled)}>
+                {report().scheduler.enabled ? "Disable scheduled runs" : "Enable scheduled runs"}
+              </button>
+              <Show when={schedulerMessage()}><p role="status">{schedulerMessage()}</p></Show>
+            </div>
+          </Show>
         </Show></>}
       </Show>
     </Show>

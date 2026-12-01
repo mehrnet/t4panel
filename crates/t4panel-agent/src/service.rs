@@ -136,6 +136,10 @@ fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Res
         .route("/v1/download/{bot}/{*path}", crate::file_download::routes())
         .route("/v1/php/{bot}", crate::php_versions::routes())
         .route("/v1/php/{bot}/runtime", get(crate::runtime_status::read))
+        .route(
+            "/v1/php/{bot}/scheduler",
+            crate::scheduler_control::routes(),
+        )
         .route("/v1/php/{bot}/lifecycle", crate::lifecycle::routes())
         .merge(crate::router_policy::routes())
         .layer(DefaultBodyLimit::max(15_000_000))

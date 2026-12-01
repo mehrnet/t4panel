@@ -116,6 +116,18 @@ capacity skips, and interrupted-run counters. The lifecycle route controls do no
 candidate can report every bot in its root-owned roster, but it is not installed
 on Pizza and no live scheduler data has been verified there. See the
 [scheduler candidate](shared-scheduler-pilot.md).
+
+Runtime status also reports `scheduler.enabled` from the root-owned scheduler
+roster (`true`, `false`, or `null` when the roster is missing or invalid).
+`PUT /v1/php/{bot}/scheduler` accepts `{"enabled":true}` or `false` only from
+that bot's owner session. The root bridge accepts only the two approved test
+bot IDs. Enabling requires a running lifecycle state, a valid selected PHP pool
+and cron entrypoint, and an active shared scheduler. Roster changes are locked,
+schema-checked, and atomically replaced. The scheduler reloads the roster and
+acknowledges the desired state; `pendingDrain` means an already-running cron is
+finishing, and `applied` reports whether the shared scheduler observed the
+change. No running cron is killed to disable future runs.
+
 This bot-scoped status behavior passed the full CI workflow in
 [run 46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175),
 including the agent build, Rust tests and artifact verification.

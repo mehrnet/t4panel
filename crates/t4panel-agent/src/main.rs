@@ -22,6 +22,7 @@ mod lifecycle_state;
 mod php_versions;
 mod scheduler;
 mod scheduler_config;
+mod scheduler_control;
 mod scheduler_job;
 mod scheduler_state;
 mod service;

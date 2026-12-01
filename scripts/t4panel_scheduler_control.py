@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Root-owned, bot-scoped enable/disable control for shared cron execution."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import time
+
+from t4panel_scheduler_roster import APPROVED_BOTS, Roster
+
+
+RUNNER = Path("/usr/local/libexec/t4panel/run-cron.py")
+LOCK_ROOT = Path("/run/lock")
+STATUS_ROOT = Path("/run/t4panel-scheduler")
+
+
+def runner_active(bot):
+    parent = LOCK_ROOT.lstat()
+    mode = stat.S_IMODE(parent.st_mode)
+    if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0
+            or os.path.realpath(LOCK_ROOT) != str(LOCK_ROOT)
+            or (mode & 0o022 and not mode & stat.S_ISVTX)):
+        raise ValueError("unsafe PHP lock directory")
+    path = LOCK_ROOT / f"t4panel-{bot}-php.lock"
+    try:
+        descriptor = os.open(
+            path,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
+        )
+    except FileNotFoundError:
+        return False
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600):
+            raise ValueError("unsafe tenant PHP lock")
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(descriptor)
+
+
+def scheduler_running():
+    return subprocess.run(
+        ["/usr/bin/systemctl", "is-active", "--quiet", "t4panel-scheduler.service"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"},
+        timeout=5, check=False,
+    ).returncode == 0
+
+
+def wait_report(bot, enabled, timeout=12):
+    deadline = time.monotonic() + timeout
+    path = STATUS_ROOT / f"{bot}.json"
+    while time.monotonic() < deadline:
+        try:
+            descriptor = os.open(
+                path,
+                os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
+            )
+            try:
+                info = os.fstat(descriptor)
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+                        or info.st_nlink != 1 or info.st_size > 4096
+                        or info.st_mode & 0o022):
+                    raise ValueError("unsafe scheduler status report")
+                report = json.loads(os.read(descriptor, 4097))
+            finally:
+                os.close(descriptor)
+            observed = report.get("observedAt")
+            if (report.get("bot") == bot and report.get("enabled") is enabled
+                    and isinstance(report.get("running"), bool)
+                    and isinstance(observed, int) and 0 <= time.time() - observed <= 10):
+                return report
+        except FileNotFoundError:
+            pass
+        time.sleep(0.25)
+    return None
+
+
+def check_bot_ready(bot):
+    if bot not in APPROVED_BOTS:
+        raise ValueError("scheduler control is limited to the approved test bots")
+    if os.geteuid() != 0:
+        raise PermissionError("scheduler control must run as root")
+    # Import the shared lifecycle validator so the roster cannot re-enable a
+    # tenant whose durable state or drain fence says it must remain stopped.
+    from t4panel_lifecycle import Manager
+
+    class ReadOnlyReadiness:
+        def enabled(self, _bot):
+            return True
+
+        def set(self, _action, _bot):
+            raise RuntimeError("scheduler control cannot change public routing")
+
+    lifecycle = Manager(ReadOnlyReadiness())
+    if lifecycle._read_state(bot) != "running" or lifecycle._marker_exists(bot):
+        raise ValueError("bot lifecycle is not running")
+    result = subprocess.run(
+        [str(RUNNER), "--check", bot], stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"},
+        timeout=10, check=False,
+    )
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", "replace").strip()
+        raise ValueError(detail or "bot scheduler runtime is not ready")
+    report = json.loads(result.stdout)
+    if (not isinstance(report, dict) or report.get("botId") != bot
+            or not isinstance(report.get("phpVersion"), str)):
+        raise ValueError("invalid scheduler readiness response")
+    return report["phpVersion"]
+
+
+def control(action, bot, roster=None):
+    if action not in ("enable", "disable", "status") or bot not in APPROVED_BOTS:
+        raise ValueError("invalid scheduler request")
+    store = roster or Roster()
+    if action == "enable" and not store.enabled(bot):
+        if not scheduler_running():
+            raise RuntimeError("shared scheduler service is not active")
+        version = check_bot_ready(bot)
+        store.set_enabled(bot, True)
+        report = wait_report(bot, True)
+        if report is None:
+            raise RuntimeError("shared scheduler did not acknowledge the roster update")
+        return {"botId": bot, "enabled": True, "pendingDrain": report["running"],
+                "applied": True, "phpVersion": version}
+    if action == "disable":
+        store.set_enabled(bot, False)
+    enabled = store.enabled(bot)
+    report = wait_report(bot, enabled) if scheduler_running() else None
+    pending = not enabled and runner_active(bot)
+    return {"botId": bot, "enabled": enabled, "pendingDrain": pending,
+            "applied": report is not None}
+
+
+def main():
+    if os.geteuid() != 0 or len(sys.argv) != 3:
+        print("scheduler control requires root, an action and one bot ID", file=sys.stderr)
+        return 74
+    try:
+        print(json.dumps(control(sys.argv[1], sys.argv[2]), separators=(",", ":")))
+        return 0
+    except Exception as error:
+        print(f"t4panel scheduler control: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -32,6 +32,10 @@ jobs:
         run: sudo python3 scripts/test-cron-lock.py
       - name: Test shared scheduler PHP switching and rollback
         run: python3 scripts/test-shared-php-switch.py
+      - name: Test atomic scheduler roster updates
+        run: python3 scripts/test-scheduler-roster.py
+      - name: Test scheduler enable and disable decisions
+        run: python3 scripts/test-scheduler-control.py
       - name: Test scheduler restart with a surviving cron
         timeout-minutes: 6
         run: sh scripts/test-scheduler-container.sh
@@ -70,7 +74,7 @@ jobs:
       - name: Test bot worktree ACL handoff
         run: sudo bash scripts/test-worktree-acl.sh
       - name: Rehearse installed shared scheduler systemd unit
-        timeout-minutes: 3
+        timeout-minutes: 4
         run: sudo python3 scripts/test-shared-scheduler-systemd.py target/debug/t4panel-agent
       - name: Test database operations against disposable MariaDB
         run: python3 scripts/test-mariadb.py
@@ -88,6 +92,8 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/shared-fpm-master.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-fpm-runtime.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/reconcile-fpm-pool.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_roster.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-php-fpm@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-pilot-lock.conf'

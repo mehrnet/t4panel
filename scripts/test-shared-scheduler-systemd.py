@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install the packaged scheduler unit on the isolated GitHub Actions host."""
 import grp
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,12 @@ import time
 
 
 REPO = Path(__file__).resolve().parents[1]
+ROSTER_MODULE = importlib.util.spec_from_file_location(
+    "t4panel_scheduler_roster", REPO / "scripts/t4panel_scheduler_roster.py")
+ROSTER = importlib.util.module_from_spec(ROSTER_MODULE)
+ROSTER_MODULE.loader.exec_module(ROSTER)
+import t4panel_scheduler_control as scheduler_control
+
 BOTS = (("8863203143", "8.5"), ("8973044179", "8.6"))
 UNIT = "t4panel-scheduler.service"
 ROOTS = tuple(Path(path) for path in (
@@ -144,6 +151,11 @@ def verify_unit():
         result = command(["systemctl", "show", UNIT, f"--property={key}", "--value"])
         if result.stdout.strip() != value:
             raise RuntimeError(f"scheduler service {key} is {result.stdout.strip()!r}")
+    capabilities = command([
+        "systemctl", "show", UNIT, "--property=CapabilityBoundingSet", "--value"]
+    ).stdout.lower().split()
+    if set(capabilities) != {"cap_setuid", "cap_setgid"}:
+        raise RuntimeError(f"scheduler service has unexpected capabilities: {capabilities!r}")
     command(["systemctl", "start", UNIT])
     expected_php = command(["/usr/bin/php", "-r", "echo PHP_VERSION;"]).stdout.strip()
     deadline = time.monotonic() + 75
@@ -171,10 +183,51 @@ def verify_unit():
         state = json.loads((Path("/var/lib/t4panel-scheduler") / f"{bot}.json").read_text())
         if state["succeeded"] < 1 or state["exit_code"] != 0:
             raise RuntimeError(f"scheduler did not record successful tenant {bot}: {state!r}")
+        checked = json.loads(command([
+            "/usr/local/libexec/t4panel/run-cron.py", "--check", bot]).stdout)
+        if checked.get("botId") != bot or checked.get("phpVersion") != version:
+            raise RuntimeError(f"scheduler readiness selected the wrong PHP version: {checked!r}")
+    roster = ROSTER.Roster()
+    peer_state_path = Path("/var/lib/t4panel-scheduler") / f"{BOTS[1][0]}.json"
+    disabled_result = scheduler_control.control("disable", BOTS[0][0], roster)
+    if disabled_result["enabled"] or not disabled_result["applied"]:
+        raise RuntimeError(f"scheduler did not apply the bot disable request: {disabled_result!r}")
+    disabled_status_path = Path("/run/t4panel-scheduler") / f"{BOTS[0][0]}.json"
+    disabled = json.loads(disabled_status_path.read_text())
+    if disabled.get("enabled") is not False:
+        raise RuntimeError("scheduler status did not acknowledge a one-bot roster change")
+    disabled_state_path = Path("/var/lib/t4panel-scheduler") / f"{BOTS[0][0]}.json"
+    disabled_attempts = json.loads(disabled_state_path.read_text())["attempts"]
+    peer = json.loads(peer_state_path.read_text())
+    peer_attempts = peer["attempts"]
+    deadline = time.monotonic() + 70
+    while time.monotonic() < deadline:
+        peer = json.loads(peer_state_path.read_text())
+        if peer.get("attempts", 0) > peer_attempts:
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError("enabled peer did not continue after a roster change")
+    disabled_state = json.loads(disabled_state_path.read_text())
+    if disabled_state["attempts"] != disabled_attempts:
+        raise RuntimeError("a disabled bot received another scheduled run")
+    enabled_result = scheduler_control.control("enable", BOTS[0][0], roster)
+    if (not enabled_result["enabled"] or not enabled_result["applied"]
+            or enabled_result.get("phpVersion") != BOTS[0][1]):
+        raise RuntimeError(f"scheduler did not re-enable the tenant: {enabled_result!r}")
+    if roster.read() != sorted(bot for bot, _ in BOTS):
+        raise RuntimeError("scheduler roster could not re-enable the tenant atomically")
     active = command(["systemctl", "is-active", UNIT]).stdout.strip()
     if active != "active":
         raise RuntimeError(f"scheduler unit is not active: {active}")
     command(["systemctl", "stop", UNIT])
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if not any(scheduler_control.runner_active(bot) for bot, _ in BOTS):
+            break
+        time.sleep(0.25)
+    else:
+        raise RuntimeError("scheduler fixture left a cron child running after service stop")
 
 
 def cleanup():

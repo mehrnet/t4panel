@@ -38,6 +38,17 @@ and durable lifecycle states prevent new launches; a drained bot does not stop
 its peers. The service and `KillMode=process` unit are packaged candidates,
 not installed or active on Pizza.
 
+The candidate agent has an owner-scoped scheduler toggle at
+`PUT /v1/php/{bot}/scheduler`. It forwards enable/disable through the
+peer-checked root lifecycle socket. The root helper checks the durable bot
+state, selected PHP pool, cron entrypoint, and scheduler service before
+enabling; it serializes and atomically replaces the root-owned roster. The
+scheduler reloads the roster every five seconds. Removing a bot prevents new
+ticks while a current child is allowed to finish; status reports the desired
+enablement and pending drain separately. The systemd unit grants only
+`CAP_SETUID` and `CAP_SETGID` so its root dispatcher can drop to the tenant
+identity while keeping the PHP process without those capabilities.
+
 ## CI evidence and limits
 
 The GitHub Actions container test runs the real agent scheduler and root-owned

@@ -184,6 +184,15 @@ export async function setBotLifecycle(botId: string, action: "start" | "stop") {
     });
 }
 
+export async function setBotScheduler(botId: string, enabled: boolean) {
+  const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
+  return request<{ botId: string; enabled: boolean; pendingDrain: boolean; applied: boolean; phpVersion?: string }>(
+    `${active.zoneEndpoint}/v1/php/${botId}/scheduler`, {
+      method: "PUT", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }), signal: AbortSignal.timeout(45000),
+    });
+}
+
 export async function queryDatabase(botId: string, sql: string, confirmWrite = false) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
   return request<{ columns: string[]; rows: (string | null)[][]; truncated: boolean; readOnly: boolean; affectedRows?: number }>(

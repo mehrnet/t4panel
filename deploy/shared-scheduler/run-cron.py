@@ -2,6 +2,7 @@
 """Root-owned per-tenant CLI supervisor for the shared scheduler."""
 import fcntl
 import grp
+import json
 import os
 from pathlib import Path
 import pwd
@@ -186,9 +187,26 @@ def execute(bot, tree, script, runtime, user, version):
                           close_fds=True, check=False).returncode
 
 
-def run(bot):
+def validate(bot):
     if not BOT_ID.fullmatch(bot):
         raise ValueError("invalid bot ID")
+    user, uid, gid = tenant_identity(bot)
+    tree, script = worktree(bot, uid, gid)
+    safe_directory(RUNTIME_ROOT)
+    safe_directory(RUNTIME_ROOT / bot, group=gid, exact_mode=0o750)
+    version = php_version(bot)
+    php, _, _ = php_paths(version)
+    binary = os.stat(php)
+    if (not stat.S_ISREG(binary.st_mode) or binary.st_uid != 0
+            or binary.st_mode & 0o022 or not os.access(php, os.X_OK)):
+        raise ValueError(f"selected PHP CLI {version} is unavailable")
+    if not secure_root_file(BOOTSTRAP):
+        raise ValueError("managed PHP bootstrap is empty")
+    return {"botId": bot, "phpVersion": version, "entrypoint": str(script)}
+
+
+def run(bot):
+    configured = validate(bot)
     user, uid, gid = tenant_identity(bot)
     tree, script = worktree(bot, uid, gid)
     runtime = RUNTIME_ROOT / bot
@@ -198,17 +216,21 @@ def run(bot):
     try:
         if is_draining(bot, gid) or not lifecycle_allows(bot):
             return 75
-        version = php_version(bot)
-        return execute(bot, tree, script, runtime, user, version)
+        return execute(bot, tree, script, runtime, user, configured["phpVersion"])
     finally:
         os.close(descriptor)
 
 
 def main():
-    if os.geteuid() != 0 or len(sys.argv) != 2:
+    if os.geteuid() != 0 or len(sys.argv) not in (2, 3):
         print("t4panel cron supervisor requires root and one bot ID", file=sys.stderr)
         return 74
     try:
+        if len(sys.argv) == 3 and sys.argv[1] == "--check":
+            print(json.dumps(validate(sys.argv[2]), separators=(",", ":")))
+            return 0
+        if len(sys.argv) != 2:
+            raise ValueError("invalid supervisor arguments")
         return run(sys.argv[1])
     except Exception as error:
         print(f"t4panel cron supervisor: {error}", file=sys.stderr)

@@ -27,6 +27,17 @@ state means the lifecycle manager has not taken ownership yet.
 The cron wrapper checks durable state as well as the ephemeral marker, so a
 legacy timer cannot resume a stopped bot after reboot.
 
+`PUT /v1/php/{bot}/scheduler` lets the same owner enable or disable that bot's
+entry in the shared scheduler. The agent forwards the change through the
+peer-checked root bridge. Enabling requires the bot to be running, its selected
+PHP pool and cron entrypoint to pass the root runner's readiness check, and the
+shared scheduler service to be active. A root-owned lock serializes roster
+changes; the JSON is validated and atomically replaced. The scheduler reloads
+the roster and confirms the desired state. Disabling prevents later ticks but
+does not kill an in-flight cron; the response reports `pendingDrain` until its
+shared PHP lock is released. The owner UI shows desired enablement separately
+from recent scheduler health.
+
 This controls t4panel's local PHP entry points, public route, and scheduled
 runner. It does not call Telegram `deleteWebhook` or change Telegram's registered
 webhook URL. While stopped, deliveries reaching the withdrawn route are

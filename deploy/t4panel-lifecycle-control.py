@@ -10,6 +10,12 @@ import sys
 
 ALLOWED = frozenset(("8863203143", "8973044179"))
 MANAGER = "/usr/local/libexec/t4panel/t4panel_lifecycle.py"
+SCHEDULER = "/usr/local/libexec/t4panel/t4panel_scheduler_control.py"
+SCHEDULER_ACTIONS = {
+    "scheduler-enable": "enable",
+    "scheduler-disable": "disable",
+    "scheduler-status": "status",
+}
 
 
 def serve(sock):
@@ -24,10 +30,38 @@ def serve(sock):
         raise ValueError("invalid request size")
     request = json.loads(line)
     if (not isinstance(request, dict) or set(request) != {"action", "botId"}
-            or request["action"] not in ("start", "stop", "status")
+            or request["action"] not in ("start", "stop", "status", *SCHEDULER_ACTIONS)
             or request["botId"] not in ALLOWED):
         raise ValueError("invalid lifecycle request")
     sock.settimeout(340)
+    scheduler_action = SCHEDULER_ACTIONS.get(request["action"])
+    if scheduler_action:
+        result = subprocess.run(
+            ["/usr/bin/python3", SCHEDULER, scheduler_action, request["botId"]],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"},
+            timeout=30, check=False,
+        )
+        if result.returncode:
+            message = result.stderr.decode("utf-8", "replace")
+            detail = " ".join(message.split())[-768:]
+            print(f"t4panel scheduler manager rejected {scheduler_action} for "
+                  f"{request['botId']}: {detail or 'no diagnostic output'}", file=sys.stderr)
+            readiness_error = any(
+                text in message
+                for text in ("not ready", "not active", "lifecycle is not running")
+            )
+            error = "scheduler_not_ready" if readiness_error else "scheduler_failed"
+            sock.sendall((json.dumps({"ok": False, "error": error}) + "\n").encode())
+            return
+        data = json.loads(result.stdout)
+        if (not isinstance(data, dict) or data.get("botId") != request["botId"]
+                or not isinstance(data.get("enabled"), bool)
+                or not isinstance(data.get("pendingDrain"), bool)
+                or not isinstance(data.get("applied"), bool)):
+            raise ValueError("invalid scheduler manager response")
+        sock.sendall((json.dumps({"ok": True, "data": data}, separators=(",", ":")) + "\n").encode())
+        return
     result = subprocess.run(
         ["/usr/bin/python3", MANAGER, request["action"], request["botId"]],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

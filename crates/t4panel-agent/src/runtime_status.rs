@@ -99,9 +99,16 @@ pub(crate) async fn read(
         let php = php_socket_path(&bot)
             .and_then(|path| path.to_str().map(str::to_owned))
             .map_or("unknown", |path| php_health(&path));
-        let scheduler = scheduler_status_path(&bot)
+        let mut scheduler = scheduler_status_path(&bot)
             .map(|path| scheduler_health(&path, &bot, time))
             .unwrap_or_else(|| json!({"health":"unknown"}));
+        scheduler["enabled"] = match crate::scheduler_config::enabled(
+            std::path::Path::new("/etc/t4panel-scheduler/bots.json"),
+            &bot,
+        ) {
+            Ok(enabled) => json!(enabled),
+            Err(_) => Value::Null,
+        };
         let lifecycle = lifecycle_status(
             &std::path::Path::new("/var/lib/t4panel-lifecycle").join(format!("{bot}.json")),
             &bot,
