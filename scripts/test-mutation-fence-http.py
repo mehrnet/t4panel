@@ -45,10 +45,10 @@ def start_database(root):
            "CREATE TABLE fence_test.items (id INT PRIMARY KEY, value VARCHAR(32)); "
            "INSERT INTO fence_test.items VALUES (1,'initial')")
     subprocess.run(client + ["-e", sql], check=True)
-    return server, sock
+    return server, sock, client
 
 
-def exercise_database(base, grants, locks):
+def exercise_database(base, grants, locks, client):
     bot = BOTS[0]
     root = f"/v1/database/{bot}"
     requests = [
@@ -76,6 +76,31 @@ def exercise_database(base, grants, locks):
                                 {"sql": "SELECT * FROM items"})
     worktrees.expect(code, 200, body)
     assert json.loads(body)["rows"] == [["1", "edited"]]
+    subprocess.run(client + ["-e", "CREATE TRIGGER fence_test.slow_update BEFORE UPDATE ON "
+                             "fence_test.items FOR EACH ROW SET @slow = SLEEP(5)"], check=True)
+    slow = {"table": "items", "column": "value", "key": "1",
+            "expected": "edited", "value": "slow"}
+    code, body = worktrees.call(base, "PUT", root, grants[bot], slow)
+    worktrees.expect(code, 503, body)
+    with (locks / f"{bot}.lock").open("r") as probe:
+        try:
+            fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pass
+        else:
+            raise AssertionError("timed-out write released its lock while still executing")
+        for _ in range(100):
+            try:
+                fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                time.sleep(.1)
+        else:
+            raise AssertionError("completed write did not release its lock")
+    code, body = worktrees.call(base, "POST", root + "/query", grants[bot],
+                                {"sql": "SELECT * FROM items"})
+    worktrees.expect(code, 200, body)
+    assert json.loads(body)["rows"] == [["1", "slow"]]
 
 
 def exercise(base, grants, locks, trees):
@@ -122,7 +147,7 @@ def main():
         snapshot = root / "snapshot"
         for path in (locks, trees, snapshot):
             path.mkdir(mode=0o700)
-        database, socket_path = start_database(root)
+        database, socket_path, client = start_database(root)
         for bot, value in zip(BOTS, ("alpha", "beta")):
             (trees / bot).mkdir()
             (trees / bot / "same.txt").write_text(value)
@@ -154,7 +179,7 @@ def main():
             expiry = int(time.time()) + 1800
             grants = {bot: worktrees.token(f"zone:{bot}:{zone}:{expiry}:{expiry}", key)
                       for bot in BOTS}
-            exercise_database(base, grants, locks)
+            exercise_database(base, grants, locks, client)
             exercise(base, grants, locks, trees)
         except Exception:
             logs.seek(0)
