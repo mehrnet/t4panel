@@ -54,15 +54,12 @@ fn load_or_initialize(path: &Path, owner: u32) -> io::Result<HashSet<String>> {
 }
 
 fn load_owned(path: &Path, owner: u32) -> io::Result<HashSet<String>> {
-    let fd = match open(
+    let fd = open(
         path,
         OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK,
         Mode::empty(),
-    ) {
-        Ok(fd) => fd,
-        Err(rustix::io::Errno::NOENT) => return Ok(HashSet::new()),
-        Err(error) => return Err(error.into()),
-    };
+    )
+    .map_err(io::Error::from)?;
     let file = File::from(fd);
     let info = file.metadata()?;
     if !info.is_file()

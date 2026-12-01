@@ -30,6 +30,36 @@ fn restore_removed(
     }
 }
 
+fn retire_jobs(
+    previous: HashMap<String, Job>,
+    reconciled: &mut Vec<Job>,
+    current: u64,
+    revisions: &HashMap<String, String>,
+) {
+    let mut retired = previous.into_values().collect::<Vec<_>>();
+    retired.sort_by(|left, right| left.bot.cmp(&right.bot));
+    for mut job in retired {
+        job.enabled = false;
+        if !job.cancel_pending() {
+            reconciled.push(job);
+            continue;
+        }
+        if job.poll(current).unwrap_or_else(|error| {
+            eprintln!("scheduler retirement check failed for {}: {error}", job.bot);
+            true
+        }) {
+            reconciled.push(job);
+        } else if let Err(error) = job.report(
+            false,
+            false,
+            false,
+            revisions.get(&job.bot).map(String::as_str),
+        ) {
+            eprintln!("scheduler report failed for disabled {}: {error}", job.bot);
+        }
+    }
+}
+
 fn reconcile_roster(
     jobs: &mut Vec<Job>,
     bots: Vec<String>,
@@ -71,28 +101,7 @@ fn reconcile_roster(
         job.enabled = true;
         reconciled.push(job);
     }
-    let mut retired = previous.into_values().collect::<Vec<_>>();
-    retired.sort_by(|left, right| left.bot.cmp(&right.bot));
-    for mut job in retired {
-        job.enabled = false;
-        if !job.cancel_pending() {
-            reconciled.push(job);
-            continue;
-        }
-        if job.poll(current).unwrap_or_else(|error| {
-            eprintln!("scheduler retirement check failed for {}: {error}", job.bot);
-            true
-        }) {
-            reconciled.push(job);
-        } else if let Err(error) = job.report(
-            false,
-            false,
-            false,
-            revisions.get(&job.bot).map(String::as_str),
-        ) {
-            eprintln!("scheduler report failed for disabled {}: {error}", job.bot);
-        }
-    }
+    retire_jobs(previous, &mut reconciled, current, revisions);
     *jobs = reconciled;
     unavailable_bots.len()
 }
