@@ -114,6 +114,17 @@ This was isolated CI, not a Pizza install. The fake PHP programs did not execute
 Mirzabot/Faoxima or contact Telegram. Legacy timer handoff/rollback, webhook
 ownership, real cron side effects and production load remain unverified.
 
+Run [46581871868](https://github.com/mehrnet/t4panel/actions/runs/46581871868)
+passed for candidate `749037a804cccc06e46ee8008f50c2755f0c21bf`. It covers
+legacy timer/service state checks, safe lock modes, scheduler control
+serialization, roster rollback on missing acknowledgment, the installed unit,
+and the existing router, PHP-FPM and database rehearsals. The downloaded agent
+archive SHA-256 is
+`f554315fb9774078cf3e370bba6124568d7820cb02c4b58b7aba46ca0b8850f7`;
+all downloaded artifact manifests verified. Legacy state checks use fixtures;
+they do not prove an actual timer handoff or prevent an administrator from
+starting the old timer after the check.
+
 ## Remaining rollout gates
 
 - Rehearse handoff from the existing per-bot timer, including a running cron,

@@ -279,6 +279,13 @@ package upgrade plus recovery from a failed schema change.
   isolated infrastructure. Prove the old timer is disabled and drained before
   lock permissions or roster ownership change, and that rollback cannot
   overlap a shared-scheduler child.
+- [x] Guard shared-scheduler enable against active or enabled legacy timers,
+  an active legacy cron service and missing, unsafe or busy PHP locks. Serialize
+  scheduler control per bot and roll back an unacknowledged roster enable.
+  Full CI run [46581871868](https://github.com/mehrnet/t4panel/actions/runs/46581871868)
+  passed for `749037a804cccc06e46ee8008f50c2755f0c21bf`. Its agent archive
+  SHA-256 is `f554315fb9774078cf3e370bba6124568d7820cb02c4b58b7aba46ca0b8850f7`.
+  The legacy-unit checks use synthetic states; this is not a handoff rehearsal.
 - [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
   owner. Report unavailable or stale information honestly; do not expose
   systemd unit state as the product's bot health model. PHP and scheduler
