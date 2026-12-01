@@ -379,8 +379,17 @@ package upgrade plus recovery from a failed schema change.
   bot and a running bot from the roster before restart. All five downloaded
   artifact checksums verified; agent archive SHA-256:
   `e25d98578a061d701661840259636c083f79463f7547ee1a64e714b842c276d7`.
-  Removed bots remain reserved until reintroduced. Journal-loss detection,
-  operator recovery, reboot and capacity saturation handling remain open.
+  Removed bots remain reserved until reintroduced. Operator recovery, reboot
+  and capacity saturation handling remain open.
+- [x] Refuse scheduler startup when its initialized checkpoint is missing;
+  require a fresh empty state directory for automatic initialization. Full run
+  [46680578093](https://github.com/mehrnet/t4panel/actions/runs/46680578093)
+  passed for `8b132665be5703f8799e102b3c3afc72d1d4fbbd`, including a real
+  scheduler restart after checkpoint deletion. All five downloaded checksums
+  verified; agent archive SHA-256:
+  `32a400a0fc3fb5ce5b93f1fb39e091bb8846ee88c838191c46ba7ad52d1e45f2`.
+  Complete state-directory loss remains indistinguishable from first install;
+  existing state needs an explicit migration and recovery procedure.
 - [x] Scope runtime PHP and scheduler status observations by validated bot ID;
   reject cross-bot scheduler reports and mark missing or stale reports unknown.
   Full CI run [46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175)

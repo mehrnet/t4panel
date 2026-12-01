@@ -57,8 +57,15 @@ restart with a faulted bot and a surviving peer cron. All five downloaded
 checksums verified; agent archive SHA-256:
 `e25d98578a061d701661840259636c083f79463f7547ee1a64e714b842c276d7`.
 This favors safety over availability: a removed bot remains reserved until
-reintroduced. Journal-loss detection, operator recovery, reboot and all
-handoff interruption boundaries still need verification.
+reintroduced. An initialization marker now makes a missing checkpoint fail
+closed; a nonempty pre-existing state directory requires deliberate migration.
+Full run [46680578093](https://github.com/mehrnet/t4panel/actions/runs/46680578093)
+passed for `8b132665be5703f8799e102b3c3afc72d1d4fbbd`, including restart
+refusal after checkpoint removal. All five downloaded checksums verified;
+agent archive SHA-256:
+`32a400a0fc3fb5ce5b93f1fb39e091bb8846ee88c838191c46ba7ad52d1e45f2`.
+Loss of the entire state directory, operator recovery, reboot and all handoff
+interruption boundaries still need verification.
 
 The unit reports one atomic status file per bot under
 `/run/t4panel-scheduler/` every five seconds. The API accepts only a fresh
