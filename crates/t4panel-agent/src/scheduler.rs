@@ -198,7 +198,7 @@ pub(crate) fn run() -> io::Result<()> {
     let mut unavailable = 0;
     let mut unavailable_bots = HashSet::new();
     let mut poll_faults = HashSet::new();
-    let mut drain_faults = HashSet::new();
+    let mut drain_faults: HashSet<String> = HashSet::new();
     loop {
         current = now()?;
         let current_minute = minute(current);
