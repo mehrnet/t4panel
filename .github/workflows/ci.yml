@@ -8,6 +8,17 @@ permissions:
   contents: read
 
 jobs:
+  router-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install Nginx and PHP-FPM
+        run: sudo apt-get update && sudo apt-get install -y nginx php-fpm
+      - name: Test generated multi-bot router, PHP, and Git isolation
+        run: sudo python3 scripts/test-multi-bot-router.py
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -79,8 +90,6 @@ jobs:
         run: sudo python3 scripts/test-router-systemd.py
       - name: Test symlink-safe public router ingress
         run: sudo python3 scripts/test-public-router.py
-      - name: Test generated multi-bot router isolation
-        run: sudo python3 scripts/test-multi-bot-router.py
       - name: Test atomic router apply and rollback
         run: sudo python3 scripts/test-router-apply.py
       - name: Test bot worktree ACL handoff
