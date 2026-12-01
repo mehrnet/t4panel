@@ -11,6 +11,9 @@ inactive. The `8863203143` PHP, webhook and cron timer units were active;
 its worktree and PHP socket existed. This checks unit state and file/socket
 existence only: it does not prove webhook delivery, bot health, current central
 placement, or a recoverable backup. No service or bot was changed.
+The legacy agent runs as `t8panel-agent` with three service drop-ins; the test
+bot's PHP master executable was `/opt/t4panel/php/8.5/usr/sbin/php-fpm8.5`.
+Its cron service was inactive between timer runs.
 
 The previous, broader read-only inspection was on 2026-11-30. It made no changes. On
 Pizza, `t4panel-8863203143-php.service`,

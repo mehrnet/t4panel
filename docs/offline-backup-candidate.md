@@ -71,6 +71,13 @@ isolation, all owner database write routes and the disconnected-caller case.
 All five downloaded artifact checksums verified; the agent archive SHA-256 is
 `75a97f365ef73a0bbabf1020f3bfbfacbca9fe10a4f89ece89ba3537d09fef60`.
 
+Run [46621980012](https://github.com/mehrnet/t4panel/actions/runs/46621980012)
+passed for `ba2e6931980d56619c05022399c156bb6cda578c`, preserving the existing
+bounded operation timeout when fencing is disabled while repeating the
+packaged-agent slow-write rehearsal. All five downloaded checksums verified;
+agent archive SHA-256:
+`c3df8cacb2eb8b60fa2a63bc580b0d6bec5bd6bc1bb20dc20544dcde4ad287c1`.
+
 Run [46600271926](https://github.com/mehrnet/t4panel/actions/runs/46600271926)
 passed for `f959f6bbec3a29343235bc46b0a5e9c76a1ee377`. It created the SQL dump
 with the bounded helper, rejected a size-limited dump, restored the archive to a

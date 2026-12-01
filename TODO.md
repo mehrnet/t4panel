@@ -239,6 +239,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   checksums verified. Agent archive SHA-256:
   `75a97f365ef73a0bbabf1020f3bfbfacbca9fe10a4f89ece89ba3537d09fef60`.
   Agent crashes, external writers and eventual-result tracking remain open.
+- [x] Preserve the normal operation timeout when the experimental fence is
+  disabled. Full run
+  [46621980012](https://github.com/mehrnet/t4panel/actions/runs/46621980012)
+  passed for `ba2e6931980d56619c05022399c156bb6cda578c`; the extracted
+  packaged agent also passed the fenced slow-write rehearsal. All downloaded
+  checksums verified; agent archive SHA-256:
+  `c3df8cacb2eb8b60fa2a63bc580b0d6bec5bd6bc1bb20dc20544dcde4ad287c1`.
 - [ ] Restore a full backup into an isolated fresh instance and verify file,
   Git, database and configuration integrity before offering live restore.
 - [ ] Implement SQL-only owner import with size and content validation,
