@@ -25,7 +25,7 @@ struct Change {
     enabled: bool,
 }
 
-pub(crate) async fn change(
+async fn change(
     State(state): State<Arc<FileAccess>>,
     Path(bot): Path<String>,
     headers: HeaderMap,
@@ -95,6 +95,12 @@ fn exchange(bot: &str, enabled: bool) -> Result<Value, StatusCode> {
     Ok(data.clone())
 }
 
+fn authorized(token: &str, bot: &str, zone: &str, key: &[u8; 32], now: u64) -> bool {
+    crate::lifecycle::controls_available(bot)
+        && crate::browser_grant::session_bot(token, key, zone, now, "zone")
+            .is_some_and(|(subject, _)| subject == bot)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,10 +123,4 @@ mod tests {
         assert!(!authorized(&grant, "8863203143", "pasta", &key, 100));
         assert!(!authorized(&grant, "7654321098", "pizza", &key, 100));
     }
-}
-
-fn authorized(token: &str, bot: &str, zone: &str, key: &[u8; 32], now: u64) -> bool {
-    crate::lifecycle::controls_available(bot)
-        && crate::browser_grant::session_bot(token, key, zone, now, "zone")
-            .is_some_and(|(subject, _)| subject == bot)
 }
