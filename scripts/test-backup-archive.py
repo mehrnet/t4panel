@@ -8,6 +8,7 @@ import tempfile
 from unittest.mock import patch
 
 import t4panel_backup_build as build
+import t4panel_backup_auth as auth
 import t4panel_backup_manifest as spec
 import t4panel_backup_restore as restore
 
@@ -69,6 +70,26 @@ def run():
         sql.write_text("CREATE TABLE fixture (id INT);\nINSERT INTO fixture VALUES (1);\n")
         archive = root / "backup.tar.gz"
         manifest = build.build(BOT, tree, sql, archive)
+        key_path = root / "backup.key"
+        key_path.write_bytes(b"a" * 32)
+        key_path.chmod(0o600)
+        key = auth.read_key(key_path)
+        with archive.open("rb") as source:
+            tag = auth.signature(source, BOT, key)
+        restored_signed = root / "restored-signed"
+        restore.restore(archive, restored_signed, BOT, key=key, tag=tag)
+        expect_rejected(lambda: restore.restore(archive, root / "bad-tag", BOT,
+                                               key=key, tag="0" * 64))
+        expect_rejected(lambda: restore.restore(archive, root / "wrong-key", BOT,
+                                               key=b"b" * 32, tag=tag))
+        expect_rejected(lambda: restore.restore(archive, root / "wrong-signed-bot", "8973044179",
+                                               key=key, tag=tag))
+        key_path.chmod(0o644)
+        expect_rejected(lambda: auth.read_key(key_path))
+        key_path.chmod(0o600)
+        key_link = root / "key-link"
+        key_link.symlink_to(key_path)
+        expect_rejected(lambda: auth.read_key(key_link))
         assert archive.stat().st_mode & 0o777 == 0o600
         check_malicious_manifest(manifest)
         expect_rejected(lambda: restore.restore(archive, root / "wrong", "8973044179"))

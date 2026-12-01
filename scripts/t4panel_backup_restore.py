@@ -7,10 +7,12 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import tarfile
 import tempfile
 
 import t4panel_backup_manifest as spec
+import t4panel_backup_auth as auth
 
 
 def publish_new(staging, destination):
@@ -94,17 +96,25 @@ def unpack_entries(archive, staging, manifest):
         target.chmod(mode)
 
 
-def restore(archive_path, destination, expected_bot):
+def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
     destination = Path(destination)
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("restore destination already exists")
     staging = Path(tempfile.mkdtemp(prefix=".t4panel-restore-", dir=destination.parent))
     try:
-        with tarfile.open(archive_path, "r:gz") as archive:
-            manifest = manifest_from(archive)
-            if manifest["botId"] != expected_bot:
-                raise ValueError("backup belongs to another bot")
-            unpack_entries(archive, staging, manifest)
+        descriptor = os.open(archive_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as source:
+            info = os.fstat(source.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("backup must be a regular file")
+            if key is not None or tag is not None:
+                auth.authenticate(source, expected_bot, key, tag)
+                source.seek(0)
+            with tarfile.open(fileobj=source, mode="r:gz") as archive:
+                manifest = manifest_from(archive)
+                if manifest["botId"] != expected_bot:
+                    raise ValueError("backup belongs to another bot")
+                unpack_entries(archive, staging, manifest)
         publish_new(staging, destination)
         staging = None
         return manifest
