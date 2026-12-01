@@ -195,6 +195,20 @@ def test_control_decisions():
         assert disabled["applied"] and not disabled["pendingDrain"]
         assert store.retired == [(BOTS[0], "a" * 32)]
 
+        def missing_lock(_bot, require_present=False):
+            if require_present:
+                raise ValueError("root-owned scheduler lock is not provisioned")
+            return False
+
+        control.runner_active = missing_lock
+        try:
+            control.control("disable", BOTS[0], store)
+        except ValueError as error:
+            assert "not provisioned" in str(error)
+        else:
+            raise AssertionError("scheduler retired a revision without its runner lock")
+        assert store.retired == [(BOTS[0], "a" * 32)]
+
         control.wait_report = lambda _bot, _enabled, **_kwargs: None
         control.runner_active = lambda _bot, require_present=False: not require_present
         expect_enable_rejected(store, BOTS[0], "did not acknowledge")

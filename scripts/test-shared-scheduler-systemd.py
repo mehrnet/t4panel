@@ -86,7 +86,8 @@ def install_fixture(agent):
     agent_path.chmod(0o755)
     mkdir(Path("/etc/t4panel-scheduler"))
     write(Path("/etc/t4panel-scheduler/bots.json"), json.dumps({
-        "schema": 1, "botIds": [bot for bot, _ in BOTS]}))
+        "schema": 1, "botIds": [bot for bot, _ in BOTS],
+        "revisions": {bot: f"{index + 1:032x}" for index, (bot, _) in enumerate(BOTS)}}))
     mkdir(Path("/etc/t4panel/php-fpm"))
     mkdir(Path("/var/lib/t4panel-lifecycle"))
     mkdir(Path("/run/t4panel-runtime"))
@@ -202,13 +203,14 @@ def verify_unit():
         if checked.get("botId") != bot or checked.get("phpVersion") != version:
             raise RuntimeError(f"scheduler readiness selected the wrong PHP version: {checked!r}")
     roster = ROSTER.Roster()
+    peer_revision = roster.revision(BOTS[1][0])
     peer_state_path = Path("/var/lib/t4panel-scheduler") / f"{BOTS[1][0]}.json"
     disabled_result = scheduler_control.control("disable", BOTS[0][0], roster)
     if disabled_result["enabled"] or not disabled_result["applied"]:
         raise RuntimeError(f"scheduler did not apply the bot disable request: {disabled_result!r}")
     if disabled_result["pendingDrain"] or roster.revision(BOTS[0][0]) is not None:
         raise RuntimeError("idle acknowledged disable retained its roster revision")
-    if not roster.revision(BOTS[1][0]):
+    if not peer_revision or roster.revision(BOTS[1][0]) != peer_revision:
         raise RuntimeError("retiring one bot changed its peer revision")
     disabled_status_path = Path("/run/t4panel-scheduler") / f"{BOTS[0][0]}.json"
     disabled = json.loads(disabled_status_path.read_text())
