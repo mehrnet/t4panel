@@ -68,3 +68,10 @@ verified; the agent archive SHA-256 is
 `2618b1d4b95a866e3f3aa784fede28e11308646a4c898f410cfeb4e2c1a55054`.
 Key lifecycle, tenant authorization, live fencing, metadata preservation,
 and automated SQL restoration remain open.
+
+Run [46608942913](https://github.com/mehrnet/t4panel/actions/runs/46608942913)
+passed for `e9e2c4074f2198c6c35999d5443c7885daba4e5c`. It additionally
+verified preservation of file, directory and symlink modification times and
+rejected an unreadable snapshot directory rather than omitting it. All four
+artifact checksums verified; the agent archive SHA-256 is
+`2abb731f07cdfd39e971ee44f300d2032aff1632bba73aebb6fee31c20db6635`.
