@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build an offline recovery archive from an already-fenced bot snapshot."""
 import hashlib
+import io
 import os
 from pathlib import Path
 import stat
@@ -8,6 +9,31 @@ import tarfile
 import tempfile
 
 import t4panel_backup_manifest as spec
+
+
+class DigestReader:
+    def __init__(self, source):
+        self.source = source
+        self.hasher = hashlib.sha256()
+        self.size = 0
+
+    def read(self, length):
+        data = self.source.read(length)
+        self.hasher.update(data)
+        self.size += len(data)
+        return data
+
+
+def add_checked_file(archive, path, info, size, expected_hash):
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as source:
+        metadata = os.fstat(source.fileno())
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1 or metadata.st_size != size:
+            raise ValueError("snapshot file changed while creating archive")
+        reader = DigestReader(source)
+        archive.addfile(info, reader)
+        if reader.size != size or reader.hasher.hexdigest() != expected_hash:
+            raise ValueError("snapshot file changed while creating archive")
 
 
 def tree_entries(root):
@@ -44,13 +70,12 @@ def add_worktree(archive, root, entries):
         info = archive.gettarinfo(str(path), arcname="tree/" + item["path"])
         info.uid = info.gid = 0
         info.uname = info.gname = ""
+        if stat.S_IMODE(path.lstat().st_mode) & 0o777 != item["mode"]:
+            raise ValueError("snapshot permissions changed while creating archive")
         if item["type"] == "file":
             if not info.isfile() or info.size != item["size"]:
                 raise ValueError("snapshot changed while creating archive")
-            with path.open("rb") as source:
-                archive.addfile(info, source)
-            if spec.digest(path) != item["sha256"]:
-                raise ValueError("snapshot changed while creating archive")
+            add_checked_file(archive, path, info, item["size"], item["sha256"])
         elif item["type"] == "dir" and info.isdir():
             archive.addfile(info)
         elif item["type"] == "link" and info.issym() and info.linkname == item["target"]:
@@ -76,17 +101,19 @@ def build(bot, tree, sql, destination):
         os.fchmod(descriptor, 0o600)
         with os.fdopen(descriptor, "wb") as output:
             with tarfile.open(fileobj=output, mode="w:gz", format=tarfile.PAX_FORMAT) as archive:
-                import io
                 info = tarfile.TarInfo("manifest.json")
                 info.size = len(content)
                 info.mode = 0o600
                 archive.addfile(info, io.BytesIO(content))
-                archive.add(str(sql), arcname="database.sql", recursive=False)
+                sql_info = archive.gettarinfo(str(sql), arcname="database.sql")
+                if not sql_info.isfile():
+                    raise ValueError("SQL snapshot changed while creating archive")
+                add_checked_file(archive, sql, sql_info, sql_info.size, manifest["sqlSha256"])
                 add_worktree(archive, tree, entries)
             output.flush()
             os.fsync(output.fileno())
-        if spec.digest(sql) != manifest["sqlSha256"]:
-            raise ValueError("SQL snapshot changed while creating archive")
+        if tree_entries(tree) != entries:
+            raise ValueError("snapshot changed while creating archive")
         os.link(temporary, destination, follow_symlinks=False)
         directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:

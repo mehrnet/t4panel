@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tarfile
 import tempfile
+from unittest.mock import patch
 
 import t4panel_backup_build as build
 import t4panel_backup_manifest as spec
@@ -35,6 +36,27 @@ def check_malicious_manifest(manifest):
     expect_rejected(lambda: spec.validate(bad))
 
 
+def check_snapshot_changes(tree, sql, root):
+    original = build.add_worktree
+
+    def add_then_mutate(archive, path, entries):
+        original(archive, path, entries)
+        (tree / "late.txt").write_text("changed during backup")
+
+    with patch.object(build, "add_worktree", side_effect=add_then_mutate):
+        expect_rejected(lambda: build.build(BOT, tree, sql, root / "mutated.tar.gz"))
+    assert not (root / "mutated.tar.gz").exists()
+    (tree / "late.txt").unlink()
+
+    def alter_before_archive(archive, path, entries):
+        (tree / "config.php").write_text("changed after manifest")
+        original(archive, path, entries)
+
+    with patch.object(build, "add_worktree", side_effect=alter_before_archive):
+        expect_rejected(lambda: build.build(BOT, tree, sql, root / "changed.tar.gz"))
+    assert not (root / "changed.tar.gz").exists()
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix="t4panel-backup-") as temporary:
         root = Path(temporary)
@@ -56,6 +78,7 @@ def run():
         assert (restored / "tree/config.php").read_text() == (tree / "config.php").read_text()
         assert (restored / "tree/link").readlink().as_posix() == "config.php"
         assert (restored / "database.sql").read_text() == sql.read_text()
+        check_snapshot_changes(tree, sql, root)
         expect_rejected(lambda: restore.restore(archive, restored, BOT))
         racing = root / "concurrent"
         racing.mkdir()
