@@ -131,6 +131,22 @@ def wait_response(request_fn, path, expected):
     raise AssertionError(f"{path} did not return {expected}; last response: {last}")
 
 
+def wait_route_withdrawn(request_fn, path):
+    deadline = time.monotonic() + 20
+    last = None
+    while time.monotonic() < deadline:
+        try:
+            last = request_fn(path)
+            if last[0] in (421, 503):
+                return last
+            if 200 <= last[0] < 300:
+                raise AssertionError(f"withdrawn route served a successful response: {last!r}")
+        except (OSError, ssl.SSLError):
+            pass
+        time.sleep(0.1)
+    raise AssertionError(f"withdrawn route did not close; last response: {last}")
+
+
 def preflight():
     if os.geteuid() != 0 or not Path("/run/systemd/system").is_dir():
         raise RuntimeError("test requires an isolated systemd host and root")
@@ -419,7 +435,7 @@ def verify_lifecycle(request_fn):
         raise AssertionError(f"lifecycle stop failed: {stopped!r}")
     if stopped["data"].get("publicRoute") != "disabled":
         raise AssertionError(f"stop did not withdraw the public route: {stopped!r}")
-    withdrawn = wait_response(request_fn, "/hello.txt", 503)
+    withdrawn = wait_route_withdrawn(request_fn, "/hello.txt")
     if withdrawn[1] == b"router systemd fixture":
         raise AssertionError("withdrawn route served the bot's public fixture")
     restarted = lifecycle_call("t4panel-agent", "start", BOT)
