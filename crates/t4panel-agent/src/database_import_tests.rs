@@ -21,6 +21,22 @@ fn database_bindings_reject_reused_schema_or_database_account() {
 }
 
 #[test]
+fn database_bindings_reject_existing_socket_symlink_aliases() {
+    let root = std::env::temp_dir().join(format!("t4panel-db-socket-alias-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let socket = root.join("socket");
+    let alias = root.join("alias");
+    std::fs::write(&socket, "").unwrap();
+    std::os::unix::fs::symlink(&socket, &alias).unwrap();
+    let raw = serde_json::json!({
+        "8863203143": [socket, "one", "shared", "x"],
+        "8973044179": [alias, "two", "shared", "y"]
+    });
+    assert!(load_connections(&raw.to_string()).is_err());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn parser_accepts_only_expected_table_columns_and_hex_values() {
     let columns = vec!["id".into(), "value".into()];
     let good = crate::database_integrity::seal(

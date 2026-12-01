@@ -192,8 +192,13 @@ pub(crate) fn load_connections(
         {
             return Err("Invalid database binding".into());
         }
-        if !schemas.insert((socket.clone(), database.clone()))
-            || !users.insert((socket.clone(), user.clone()))
+        // Existing symlink aliases for the same socket must share an identity.
+        // An unavailable socket remains usable as configuration, so provisioning
+        // must independently verify server identity and grants before activation.
+        let socket_id = std::fs::canonicalize(socket)
+            .unwrap_or_else(|_| std::path::PathBuf::from(socket.as_str()));
+        if !schemas.insert((socket_id.clone(), database.clone()))
+            || !users.insert((socket_id, user.clone()))
         {
             return Err(
                 "Database bindings must have a unique schema and account per socket".into(),
