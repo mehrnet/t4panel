@@ -208,7 +208,7 @@ def control_locked(action, bot, roster=None, *, allow_transition=False):
     revision = store.revision(bot) if action in ("enable", "disable") else None
     can_ack = action == "status" or revision is not None
     report = wait_report(bot, enabled, revision=revision) if can_ack and scheduler_running() else None
-    pending = not enabled and runner_active(bot)
+    pending = not enabled and (runner_active(bot) or (report is not None and report["running"]))
     if action == "disable" and report is not None and not report["running"] and not pending:
         # A missing lock is not evidence that a surviving runner has drained.
         # Preserve its revision so a later retry can prove the lock is idle.

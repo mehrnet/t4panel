@@ -190,6 +190,9 @@ def test_control_decisions():
                             "applied": True}
         assert store.retired == []
         control.runner_active = lambda _bot, require_present=False: False
+        control.wait_report = lambda _bot, _enabled, **_kwargs: {"enabled": False, "running": True}
+        disabled = control.control("disable", BOTS[0], store)
+        assert disabled["pendingDrain"] and not store.retired
         control.wait_report = lambda _bot, _enabled, **_kwargs: {"enabled": False, "running": False}
         disabled = control.control("disable", BOTS[0], store)
         assert disabled["applied"] and not disabled["pendingDrain"]
