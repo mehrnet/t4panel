@@ -2,6 +2,7 @@
 """Exercise the packaged agent's opt-in write fence through its HTTP API."""
 import fcntl
 import importlib.util
+import json
 import os
 from pathlib import Path
 import socket
@@ -15,6 +16,66 @@ SPEC = importlib.util.spec_from_file_location("worktrees", SOURCE)
 worktrees = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(worktrees)
 BOTS = ("8863203143", "8973044179")
+
+
+def start_database(root):
+    data = root / "mariadb"
+    sock = root / "mysql.sock"
+    subprocess.run(["mariadb-install-db", "--no-defaults", "--user=root", f"--datadir={data}",
+                    "--auth-root-authentication-method=normal", "--skip-test-db"],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    server = subprocess.Popen(["mariadbd", "--no-defaults", "--user=root", f"--datadir={data}",
+                               f"--socket={sock}", f"--pid-file={root}/mysql.pid", "--skip-networking",
+                               f"--log-error={root}/mysql.log"])
+    client = ["mariadb", "--no-defaults", f"--socket={sock}", "-uroot"]
+    for _ in range(150):
+        if server.poll() is not None:
+            raise RuntimeError("disposable MariaDB exited during startup")
+        if sock.exists() and subprocess.run(client + ["-e", "SELECT 1"],
+                                            stdout=subprocess.DEVNULL,
+                                            stderr=subprocess.DEVNULL).returncode == 0:
+            break
+        time.sleep(.1)
+    else:
+        server.terminate()
+        server.wait(timeout=15)
+        raise RuntimeError("disposable MariaDB did not start")
+    sql = ("CREATE DATABASE fence_test; CREATE USER 'fence'@'localhost' IDENTIFIED BY 'fixture'; "
+           "GRANT ALL ON fence_test.* TO 'fence'@'localhost'; "
+           "CREATE TABLE fence_test.items (id INT PRIMARY KEY, value VARCHAR(32)); "
+           "INSERT INTO fence_test.items VALUES (1,'initial')")
+    subprocess.run(client + ["-e", sql], check=True)
+    return server, sock
+
+
+def exercise_database(base, grants, locks):
+    bot = BOTS[0]
+    root = f"/v1/database/{bot}"
+    requests = [
+        ("PUT", root, {"table": "items", "column": "value", "key": "1",
+                       "expected": "initial", "value": "edited"}),
+        ("POST", root + "/rows", {"action": "insert", "table": "items",
+                                  "values": {"id": "2", "value": "two"}}),
+        ("POST", root + "/rows/batch-delete", {"table": "items",
+                                               "rows": [{"id": "1", "value": "initial"}]}),
+        ("POST", root + "/query", {"sql": "UPDATE items SET value = 'blocked'", "confirm_write": True}),
+        ("POST", root + "/table-import", {"table": "items", "sql": "invalid", "apply": True}),
+    ]
+    with (locks / f"{bot}.lock").open("r") as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for method, path, payload in requests:
+            code, body = worktrees.call(base, method, path, grants[bot], payload)
+            worktrees.expect(code, 503, body)
+        code, body = worktrees.call(base, "POST", root + "/query", grants[bot],
+                                    {"sql": "SELECT * FROM items"})
+        worktrees.expect(code, 200, body)
+        assert json.loads(body)["rows"] == [["1", "initial"]]
+    code, body = worktrees.call(base, *requests[0][:2], grants[bot], requests[0][2])
+    worktrees.expect(code, 200, body)
+    code, body = worktrees.call(base, "POST", root + "/query", grants[bot],
+                                {"sql": "SELECT * FROM items"})
+    worktrees.expect(code, 200, body)
+    assert json.loads(body)["rows"] == [["1", "edited"]]
 
 
 def exercise(base, grants, locks, trees):
@@ -61,6 +122,7 @@ def main():
         snapshot = root / "snapshot"
         for path in (locks, trees, snapshot):
             path.mkdir(mode=0o700)
+        database, socket_path = start_database(root)
         for bot, value in zip(BOTS, ("alpha", "beta")):
             (trees / bot).mkdir()
             (trees / bot / "same.txt").write_text(value)
@@ -80,7 +142,9 @@ def main():
                     "T4PANEL_AGENT_FILE_ROOT": str(snapshot),
                     "T4PANEL_AGENT_WORKTREE_PARENT": str(trees),
                     "T4PANEL_AGENT_DYNAMIC_WORKTREES": "1",
-                    "T4PANEL_AGENT_MUTATION_FENCE_ROOT": str(locks)})
+                    "T4PANEL_AGENT_MUTATION_FENCE_ROOT": str(locks),
+                    "T4PANEL_AGENT_DATABASE_EDIT_BOT": BOTS[0],
+                    "T4PANEL_AGENT_DATABASES": json.dumps({BOTS[0]: [str(socket_path), "fence_test", "fence", "fixture"]})})
         logs = tempfile.TemporaryFile()
         server = subprocess.Popen([str(binary), "serve"], env=env, stdout=logs,
                                   stderr=subprocess.STDOUT, start_new_session=True)
@@ -90,6 +154,7 @@ def main():
             expiry = int(time.time()) + 1800
             grants = {bot: worktrees.token(f"zone:{bot}:{zone}:{expiry}:{expiry}", key)
                       for bot in BOTS}
+            exercise_database(base, grants, locks)
             exercise(base, grants, locks, trees)
         except Exception:
             logs.seek(0)
@@ -97,6 +162,8 @@ def main():
             raise
         finally:
             worktrees.stop_server(server, logs)
+            database.terminate()
+            database.wait(timeout=15)
     print("packaged agent mutation fence HTTP isolation passed")
 
 
