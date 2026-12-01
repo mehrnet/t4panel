@@ -7,8 +7,7 @@ use axum::{
     routing::{get, post},
 };
 use serde_json::Value;
-use std::net::SocketAddr;
-use std::sync::Arc;
+use std::{net::SocketAddr, sync::Arc};
 use subtle::ConstantTimeEq;
 pub fn capabilities() -> Value {
     serde_json::json!({"version": 1, "kind": "capabilities", "readOnly": true})
@@ -57,8 +56,7 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
         (None, None) => {}
         _ => return Err("Agent zone and grant key must be configured together".into()),
     }
-    listen(addr, app)?;
-    Ok(())
+    listen(addr, app).map_err(Into::into)
 }
 fn listen(addr: SocketAddr, app: Router) -> std::io::Result<()> {
     tokio::runtime::Builder::new_current_thread()
@@ -213,6 +211,8 @@ async fn save_file(
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
+        let _fence =
+            crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         if state.worktrees.configured() {
             let tree = state
                 .worktrees

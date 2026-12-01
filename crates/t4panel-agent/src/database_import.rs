@@ -53,6 +53,11 @@ pub(crate) async fn handle(
     Json(request): Json<Import>,
 ) -> Result<Json<Value>, StatusCode> {
     authorized(&headers, &state, &bot)?;
+    let _fence = if request.apply {
+        crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    } else {
+        None
+    };
     if request.sql.len() > MAX_SQL
         || request.table.is_empty()
         || request.table.len() > 256

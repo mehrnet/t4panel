@@ -44,6 +44,17 @@ restore to a separately isolated instance with documented database identity,
 metadata and secret handling. It also needs interruption recovery, quotas,
 concurrent-mutation defenses and tests for the supported SQL object types.
 
+An opt-in agent candidate recognizes `T4PANEL_AGENT_MUTATION_FENCE_ROOT` as a
+root-owned, non-writable directory containing one root-owned mode-0640 file
+named `<botId>.lock` per bot. When configured, owner file mutations and database
+writes acquire a nonblocking shared lock for their duration; a future snapshot
+coordinator can acquire the exclusive lock to drain and block these operations.
+Missing, unsafe or locked files reject mutations. The option is not configured
+by default and no backup coordinator is wired to it. PHP, cron, direct database
+users and external file access require separate fencing, and timeout/cancellation
+semantics require an end-to-end rehearsal before using it as a consistency
+guarantee.
+
 Run [46600271926](https://github.com/mehrnet/t4panel/actions/runs/46600271926)
 passed for `f959f6bbec3a29343235bc46b0a5e9c76a1ee377`. It created the SQL dump
 with the bounded helper, rejected a size-limited dump, restored the archive to a

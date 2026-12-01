@@ -56,6 +56,8 @@ pub(crate) async fn handle(
     if !crate::database_edit::enabled(&bot) {
         return Err(StatusCode::FORBIDDEN);
     }
+    let _fence =
+        crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     if !valid(&change) {
         return Err(StatusCode::BAD_REQUEST);
     }

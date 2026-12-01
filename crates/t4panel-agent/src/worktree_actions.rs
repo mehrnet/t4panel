@@ -181,6 +181,8 @@ pub(crate) async fn handle(
         return Err(StatusCode::UNAUTHORIZED);
     }
     tokio::task::spawn_blocking(move || {
+        let _fence =
+            crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         let root = state
             .worktrees
             .open(&bot)

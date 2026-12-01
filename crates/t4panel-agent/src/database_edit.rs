@@ -141,6 +141,8 @@ pub(crate) async fn save(
     if !enabled(&bot) {
         return Err(StatusCode::FORBIDDEN);
     }
+    let _fence =
+        crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     if edit.table.is_empty()
         || edit.table.len() > 256
         || edit

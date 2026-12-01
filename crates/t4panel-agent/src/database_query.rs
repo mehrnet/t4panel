@@ -98,12 +98,18 @@ pub(crate) async fn execute(
 ) -> Result<Json<Value>, StatusCode> {
     authorize(&headers, &state, &bot)?;
     let (sql, write) = query_for(&request, crate::database_edit::enabled(&bot))?;
+    let fence = if write {
+        crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    } else {
+        None
+    };
     let settings = state
         .connections
         .get(&bot)
         .ok_or(StatusCode::NOT_FOUND)?
         .clone();
     let result = tokio::task::spawn_blocking(move || {
+        let _fence = fence;
         let _permit = state
             .permits
             .try_acquire()

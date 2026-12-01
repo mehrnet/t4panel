@@ -19,6 +19,7 @@ mod file_edits;
 mod files;
 mod lifecycle;
 mod lifecycle_state;
+mod mutation_fence;
 mod php_versions;
 mod scheduler;
 mod scheduler_config;
