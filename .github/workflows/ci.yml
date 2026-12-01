@@ -38,6 +38,13 @@ jobs:
           targets: x86_64-unknown-linux-musl
       - run: npm ci
       - run: npm run check
+      - name: Package checked static web build
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-web.tar.gz" -C web/dist .
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-web.tar.gz > t4panel-web.tar.gz.sha256
+          sha256sum --check t4panel-web.tar.gz.sha256
+          tar -tzf t4panel-web.tar.gz | grep -Fx './index.html'
       - name: Measure durable scheduler tick writes on the CI runner
         timeout-minutes: 3
         run: T4PANEL_TEST_DURABLE_BENCH=1 cargo test --locked -p t4panel-agent scheduler_commit::tests::measure_thousand_durable_tick_commits_when_requested -- --nocapture
@@ -186,4 +193,11 @@ jobs:
           path: |
             ${{ runner.temp }}/agent/*.tar.gz
             ${{ runner.temp }}/agent/*.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-web-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-web.tar.gz
+            ${{ runner.temp }}/t4panel-web.tar.gz.sha256
           if-no-files-found: error
