@@ -8,13 +8,12 @@ use std::{
     os::fd::AsFd,
     os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::Child,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 const STATUS_ROOT: &str = "/run/t4panel-scheduler";
 const STATE_ROOT: &str = "/var/lib/t4panel-scheduler";
-const RUNNER: &str = "/usr/local/libexec/t4panel/run-cron.py";
 
 pub(crate) struct Job {
     pub bot: String,
@@ -24,18 +23,22 @@ pub(crate) struct Job {
     child: Option<Child>,
     state: State,
     ownership_known: bool,
+    write_fault: bool,
 }
 
 impl Job {
     pub(crate) fn new(bot: String, current_minute: u64) -> io::Result<Self> {
+        let state = State::load(&state_path(&bot))?;
+        let pending = state.pending_minute;
         let mut job = Self {
-            state: State::load(&state_path(&bot))?,
+            state,
             bot,
-            last_minute: current_minute,
-            pending_minute: None,
+            last_minute: pending.map_or(current_minute, |minute| minute.saturating_sub(1)),
+            pending_minute: pending,
             enabled: true,
             child: None,
             ownership_known: false,
+            write_fault: false,
         };
         job.state.recover();
         job.save()?;
@@ -50,8 +53,9 @@ impl Job {
             .transpose()?
             .flatten();
         if let Some(status) = finished {
-            self.state.finish(now, status.code());
-            self.save()?;
+            crate::scheduler_commit::update(&mut self.state, &state_path(&self.bot), |state| {
+                state.finish(now, status.code());
+            })?;
             self.ownership_known |= status.success();
             self.child = None;
         }
@@ -122,53 +126,6 @@ impl Job {
         Ok(marked || crate::lifecycle_state::blocks(&state, &self.bot, 0)?)
     }
 
-    pub(crate) fn start(&mut self, current_minute: u64, now: u64) {
-        self.pending_minute = None;
-        self.last_minute = current_minute;
-        match Command::new(RUNNER)
-            .arg(&self.bot)
-            .env_clear()
-            .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
-            .stdin(Stdio::null())
-            .spawn()
-        {
-            Ok(child) => {
-                self.child = Some(child);
-                self.state.start(now);
-            }
-            Err(error) => {
-                eprintln!("scheduler spawn failed for {}: {error}", self.bot);
-                self.state.start(now);
-                self.state.finish(now, Some(-1));
-            }
-        }
-        if let Err(error) = self.save() {
-            eprintln!("scheduler state save failed for {}: {error}", self.bot);
-        }
-    }
-
-    pub(crate) fn skipped(&mut self, current_minute: u64, overlap: bool) {
-        self.pending_minute = None;
-        self.last_minute = current_minute;
-        if overlap {
-            self.state.overlap_skips = self.state.overlap_skips.saturating_add(1);
-        } else {
-            self.state.skipped_or_exit_75 = self.state.skipped_or_exit_75.saturating_add(1);
-        }
-        if let Err(error) = self.state.save_transient(&state_path(&self.bot)) {
-            eprintln!("scheduler state save failed for {}: {error}", self.bot);
-        }
-    }
-
-    pub(crate) fn capacity_skipped(&mut self, current_minute: u64) {
-        self.pending_minute = None;
-        self.last_minute = current_minute;
-        self.state.capacity_skips = self.state.capacity_skips.saturating_add(1);
-        if let Err(error) = self.state.save_transient(&state_path(&self.bot)) {
-            eprintln!("scheduler state save failed for {}: {error}", self.bot);
-        }
-    }
-
     pub(crate) fn report(
         &self,
         running: bool,
@@ -182,7 +139,7 @@ impl Job {
         let data = json!({"bot":self.bot,"observedAt":current,"lastStart":self.state.last_start,
             "lastFinish":self.state.last_finish,"exitCode":self.state.exit_code,"running":active,
             "trackedRunning":self.state.running,"draining":is_draining,"paused":paused,
-            "activity":activity(active, self.ownership_known, is_draining, paused, enabled, self.pending_minute.is_some()),
+            "activity":if self.write_fault { "state_error" } else { activity(active, self.ownership_known, is_draining, paused, enabled, self.pending_minute.is_some()) },
             "queuedSince":self.pending_minute.map(|minute| minute.saturating_mul(60)),
             "enabled":enabled,"rosterRevision":revision,
             "attempts":self.state.attempts,"succeeded":self.state.succeeded,"failed":self.state.failed,
@@ -245,3 +202,6 @@ fn activity(
 #[cfg(test)]
 #[path = "scheduler_job_tests.rs"]
 mod tests;
+
+#[path = "scheduler_job_commit.rs"]
+mod scheduler_job_commit;

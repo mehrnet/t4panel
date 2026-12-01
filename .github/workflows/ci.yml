@@ -38,6 +38,9 @@ jobs:
           targets: x86_64-unknown-linux-musl
       - run: npm ci
       - run: npm run check
+      - name: Measure durable scheduler tick writes on the CI runner
+        timeout-minutes: 3
+        run: T4PANEL_TEST_DURABLE_BENCH=1 cargo test --locked -p t4panel-agent scheduler_commit::tests::measure_thousand_durable_tick_commits_when_requested -- --nocapture
       - name: Check pilot control socket identity
         run: python3 scripts/test-pilot-control-identities.py
       - name: Test bot lifecycle drain and rollback

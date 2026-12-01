@@ -75,14 +75,17 @@ fn dispatch_due(
     for offset in 0..jobs.len() {
         let index = (cursor + offset) % jobs.len();
         if !jobs[index].enabled {
-            jobs[index].pending_minute = None;
-            jobs[index].last_minute = current_minute;
+            if jobs[index].cancel_pending() {
+                jobs[index].last_minute = current_minute;
+            }
             continue;
         }
         if let Some(expired) =
-            crate::scheduler_capacity::expired(&mut jobs[index].pending_minute, current_minute)
+            crate::scheduler_capacity::expired(jobs[index].pending_minute, current_minute)
         {
-            jobs[index].capacity_skipped(expired);
+            if !jobs[index].capacity_skipped(expired) {
+                continue;
+            }
         }
         if current_minute <= jobs[index].last_minute {
             continue;
@@ -102,9 +105,8 @@ fn dispatch_due(
         } {
             jobs[index].skipped(current_minute, false);
         } else if active_count >= MAX_CONCURRENT {
-            crate::scheduler_capacity::defer(&mut jobs[index].pending_minute, current_minute);
-        } else {
-            jobs[index].start(current_minute, current);
+            jobs[index].defer_capacity(current_minute);
+        } else if jobs[index].start(current_minute, current) {
             active[index] = Some(true);
             active_count += 1;
         }

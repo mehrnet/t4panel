@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct State {
     pub attempts: u64,
@@ -21,6 +21,8 @@ pub(crate) struct State {
     pub last_finish: Option<u64>,
     pub exit_code: Option<i32>,
     pub running: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending_minute: Option<u64>,
 }
 
 impl State {
@@ -35,7 +37,13 @@ impl State {
         if bytes.len() > 4096 {
             return Err(io::Error::other("scheduler state too large"));
         }
-        serde_json::from_slice(&bytes).map_err(io::Error::other)
+        let state: Self = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
+        if state.running && state.pending_minute.is_some() {
+            return Err(io::Error::other(
+                "scheduler state cannot be running and pending",
+            ));
+        }
+        Ok(state)
     }
     pub fn save(&self, path: &Path) -> io::Result<()> {
         self.persist(path, true)

@@ -23,6 +23,7 @@ mod mutation_fence;
 mod php_versions;
 mod scheduler;
 mod scheduler_capacity;
+mod scheduler_commit;
 mod scheduler_config;
 mod scheduler_control;
 mod scheduler_faults;

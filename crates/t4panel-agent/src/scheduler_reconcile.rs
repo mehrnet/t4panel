@@ -65,6 +65,10 @@ fn reconcile_roster(
     retired.sort_by(|left, right| left.bot.cmp(&right.bot));
     for mut job in retired {
         job.enabled = false;
+        if !job.cancel_pending() {
+            reconciled.push(job);
+            continue;
+        }
         if job.poll(current).unwrap_or_else(|error| {
             eprintln!("scheduler retirement check failed for {}: {error}", job.bot);
             true

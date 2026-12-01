@@ -73,6 +73,24 @@ PY
     sleep 1; i=$((i+1)); [ "$i" -lt 75 ] || exit 1
   done
   echo 'two capacity-limited bots reported waiting and their queued time'
+  kill -9 "$pid"
+  wait "$pid" 2>/dev/null || true
+  /agent scheduler >>/tmp/scheduler.log 2>&1 &
+  pid=$!
+  restart=0
+  until python3 - 2>/dev/null <<'PY'
+import json
+from pathlib import Path
+states = [json.loads(path.read_text()) for path in Path('/var/lib/t4panel-scheduler').glob('765432*.json')]
+assert len(states) == 6
+assert sum(state.get('pending_minute') is not None for state in states) == 2
+assert sum(state.get('interrupted', 0) for state in states) == 4
+PY
+  do
+    kill -0 "$pid"
+    sleep 1; restart=$((restart+1)); [ "$restart" -lt 12 ] || exit 1
+  done
+  echo 'scheduler restored two pending ticks without restarting four surviving runners'
 fi
 i=0
 while :; do
