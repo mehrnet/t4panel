@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Nginx and PHP-FPM
-        run: sudo apt-get update && sudo apt-get install -y nginx php-fpm
+        run: sudo apt-get update && sudo apt-get install -y acl nginx php-fpm
       - name: Test generated multi-bot router, PHP, and Git isolation
         run: sudo python3 scripts/test-multi-bot-router.py
 

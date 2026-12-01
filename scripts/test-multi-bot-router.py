@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Exercise the generated multi-bot Nginx router using disposable worktrees."""
 import importlib.util
+import grp
 import os
+import pwd
 import signal
 import shutil
 import socket
@@ -21,6 +23,18 @@ SPEC.loader.exec_module(MODULE)
 DOMAIN = "zone.example.test"
 BOT_A = "8863203143"
 BOT_B = "8973044179"
+RUNTIME_USERS = {BOT_A: "t4panel-ci-a", BOT_B: "t4panel-ci-b"}
+
+
+def ensure_users():
+    created = []
+    for user in ("t4panel-router", "t4panel-agent", *RUNTIME_USERS.values()):
+        try:
+            pwd.getpwnam(user)
+        except KeyError:
+            subprocess.run(["useradd", "--system", "--no-create-home", user], check=True)
+            created.append(user)
+    return created
 
 
 def call(port, host, path):
@@ -45,6 +59,7 @@ def fixture_tree(base):
         (runs / f"t4panel-{bot}").mkdir(mode=0o755)
         (root / "ok.txt").write_text(f"public-{bot}")
         (root / "index.php").write_text(f'<?php echo "php-{bot}";')
+        (root / "secret.txt").write_text(f"secret-{bot}")
     (worktrees / BOT_A / "manual").write_text("blocked")
     (worktrees / BOT_A / "manualx").write_text("neighbor")
     (worktrees / BOT_A / "config.php").write_text("private")
@@ -52,12 +67,20 @@ def fixture_tree(base):
     (worktrees / BOT_A / "host-link").symlink_to("/etc/passwd")
     (worktrees / BOT_A / "peer.php").symlink_to(worktrees / BOT_B / "index.php")
     (worktrees / BOT_A / "host.php").symlink_to("/etc/passwd")
+    (worktrees / BOT_A / "peer-check.php").write_text(
+        f'<?php echo @file_get_contents("{worktrees}/{BOT_B}/secret.txt") === false ? "denied" : "exposed";')
     for bot in (BOT_A, BOT_B):
         root = worktrees / bot
         subprocess.run(["git", "init", "-q", str(root)], check=True)
         subprocess.run(["git", "-C", str(root), "add", "--all"], check=True)
         subprocess.run(["git", "-C", str(root), "-c", "user.name=CI", "-c",
                         "user.email=ci@example.invalid", "commit", "-qm", "fixture"], check=True)
+        subprocess.run(["bash", str(REPO / "scripts/provision-worktree-acl.sh"), bot,
+                        RUNTIME_USERS[bot], str(worktrees)], check=True)
+    router = pwd.getpwnam("t4panel-router")
+    for path in (runs / "t4panel-router", runs / "t4panel-router" / "client_body",
+                 runs / "t4panel-router" / "fastcgi"):
+        os.chown(path, router.pw_uid, router.pw_gid)
     (ready / f"{BOT_A}-public-ready").touch()
     return worktrees, runs, ready
 
@@ -70,7 +93,9 @@ def start_fpm(base, runs):
     config = base / "php-fpm.conf"
     contents = "[global]\ndaemonize = no\nerror_log = stderr\n"
     for bot in (BOT_A, BOT_B):
-        contents += (f"\n[bot{bot}]\nuser = www-data\ngroup = www-data\n"
+        account = pwd.getpwnam(RUNTIME_USERS[bot])
+        group = grp.getgrgid(account.pw_gid).gr_name
+        contents += (f"\n[bot{bot}]\nuser = {RUNTIME_USERS[bot]}\ngroup = {group}\n"
                      f"listen = {runs}/t4panel-{bot}/web.sock\nlisten.mode = 0666\n"
                      "pm = static\npm.max_children = 1\n")
     config.write_text(contents)
@@ -99,7 +124,7 @@ def stop_process(process):
 
 
 def nginx_config(base, port, worktrees, runs, ready):
-    pid = base / "nginx.pid"
+    pid = runs / "t4panel-router" / "nginx.pid"
     config = MODULE.render(
         {"bots": [
             {"botId": BOT_A, "blockedPaths": ["/manual"]},
@@ -132,6 +157,15 @@ def assert_rejects_invalid_inventory():
 def main():
     if os.geteuid() != 0:
         raise SystemExit("run as root so the fixture uses the configured www-data worker")
+    created = ensure_users()
+    try:
+        run_fixture()
+    finally:
+        for user in reversed(created):
+            subprocess.run(["userdel", user], check=False)
+
+
+def run_fixture():
     assert_rejects_invalid_inventory()
     with tempfile.TemporaryDirectory(prefix="t4panel-multi-router-") as raw:
         base = Path(raw)
@@ -147,7 +181,8 @@ def main():
         if checked.returncode:
             raise AssertionError(f"nginx -t failed: {checked.stdout}{checked.stderr}")
         fpm = start_fpm(base, runs)
-        process = subprocess.Popen(["nginx", "-p", f"{prefix}/", "-c", str(config),
+        process = subprocess.Popen(["runuser", "-u", "t4panel-router", "--", "nginx",
+                                    "-p", f"{prefix}/", "-c", str(config),
                                     "-g", "daemon off;"], stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, start_new_session=True)
         try:
@@ -174,6 +209,7 @@ def main():
             expect(port, BOT_A, "/peer-link", (403, 404))
             expect(port, BOT_A, "/host-link", (403, 404))
             expect(port, BOT_A, "/index.php", 200, f"php-{BOT_A}".encode())
+            expect(port, BOT_A, "/peer-check.php", 200, b"denied")
             expect(port, BOT_A, "/peer.php", (403, 404))
             expect(port, BOT_A, "/host.php", (403, 404))
             expect(port, BOT_A, "/ok.txt", 421, host="unknown.zone.example.test")
