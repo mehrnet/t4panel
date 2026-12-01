@@ -195,6 +195,18 @@ def cleanup():
             pass
 
 
+def diagnostics():
+    for args in (["systemctl", "status", UNIT, "--no-pager"],
+                 ["journalctl", "-u", UNIT, "--no-pager", "-n", "100"]):
+        result = command(args, check=False)
+        sys.stderr.write(result.stdout + result.stderr)
+    for root in (Path("/run/t4panel-scheduler"), Path("/var/lib/t4panel-scheduler")):
+        for bot, _ in BOTS:
+            path = root / f"{bot}.json"
+            if path.exists():
+                sys.stderr.write(f"{path}: {path.read_text()}\n")
+
+
 def main():
     if len(sys.argv) != 2:
         raise RuntimeError("pass the CI-built t4panel-agent binary")
@@ -204,7 +216,7 @@ def main():
         install_fixture(agent)
         verify_unit()
     except Exception:
-        command(["journalctl", "-u", UNIT, "--no-pager", "-n", "100"], check=False)
+        diagnostics()
         raise
     finally:
         cleanup()
