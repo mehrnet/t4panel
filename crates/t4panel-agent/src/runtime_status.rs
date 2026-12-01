@@ -59,7 +59,11 @@ fn scheduler_health(path: &std::path::Path, bot: &str, now: u64) -> Value {
     if !valid {
         return unknown();
     }
-    report["health"] = json!("active");
+    report["health"] = json!(if report["activity"].as_str() == Some("state_error") {
+        "error"
+    } else {
+        "active"
+    });
     report
 }
 
@@ -170,6 +174,19 @@ mod tests {
         );
         assert_eq!(
             scheduler_health(&path, "8863203143", 94)["health"],
+            "unknown"
+        );
+        std::fs::write(
+            &path,
+            r#"{"bot":"8863203143","observedAt":100,"running":false,"activity":"state_error"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            scheduler_health(&path, "8863203143", 100)["health"],
+            "error"
+        );
+        assert_eq!(
+            scheduler_health(&path, "8863203143", 111)["health"],
             "unknown"
         );
         std::fs::write(&path, r#"{"bot":"other","observedAt":100,"running":false}"#).unwrap();

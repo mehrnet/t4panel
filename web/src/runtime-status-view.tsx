@@ -19,7 +19,7 @@ const when = (seconds: number | null | undefined) => seconds == null
   ? "Not reported" : new Date(seconds * 1000).toLocaleString();
 
 function SchedulerMetrics(props: { scheduler: Report["scheduler"] }) {
-  return <Show when={props.scheduler.health === "active"}>
+  return <Show when={props.scheduler.health === "active" || props.scheduler.health === "error"}>
     <div><dt>Current cron</dt><dd>{props.scheduler.activity ?? "Unknown"}</dd></div>
     <Show when={props.scheduler.activity === "waiting" && props.scheduler.queuedSince != null}>
       <div><dt>Waiting since</dt><dd>{when(props.scheduler.queuedSince)}</dd></div>
