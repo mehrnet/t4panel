@@ -371,8 +371,16 @@ package upgrade plus recovery from a failed schema change.
   passed for `3c3a32b47e995a3e7291c3fb3223169a404e9344`; all five downloaded
   checksums verified. Agent archive SHA-256:
   `741de5a7226e4119ca346ccf8ef1ab1c15850dd31a021b3161f639d1b8554d89`.
-  Reservations for uninitialized bots removed from the roster are in memory;
-  durable recovery and capacity saturation handling are not complete.
+  That candidate retained removed-bot reservations only in memory.
+- [x] Checkpoint all tracked bot IDs before dispatch and preserve conservative
+  reservations across a scheduler restart. Full run
+  [46676351718](https://github.com/mehrnet/t4panel/actions/runs/46676351718)
+  passed for `808df874084de2e1dc949f8e727e06a575298858`; it removed a faulted
+  bot and a running bot from the roster before restart. All five downloaded
+  artifact checksums verified; agent archive SHA-256:
+  `e25d98578a061d701661840259636c083f79463f7547ee1a64e714b842c276d7`.
+  Removed bots remain reserved until reintroduced. Journal-loss detection,
+  operator recovery, reboot and capacity saturation handling remain open.
 - [x] Scope runtime PHP and scheduler status observations by validated bot ID;
   reject cross-bot scheduler reports and mark missing or stale reports unknown.
   Full CI run [46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175)

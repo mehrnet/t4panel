@@ -48,8 +48,17 @@ passed for `3c3a32b47e995a3e7291c3fb3223169a404e9344`, including peer cron
 execution during corrupt state and peer reporting during unsafe lock and drain
 states. All five downloaded checksums verified; agent archive SHA-256:
 `741de5a7226e4119ca346ccf8ef1ab1c15850dd31a021b3161f639d1b8554d89`.
-Uninitialized-bot reservations are retained in process memory if that bot is
-removed from the roster; durable recovery across restart is still required.
+The newer candidate durably checkpoints all tracked bot IDs before dispatch.
+On restart, IDs missing from the roster remain conservative reservations until
+they are reintroduced and initialized. Full run
+[46676351718](https://github.com/mehrnet/t4panel/actions/runs/46676351718)
+passed for `808df874084de2e1dc949f8e727e06a575298858`, including removal and
+restart with a faulted bot and a surviving peer cron. All five downloaded
+checksums verified; agent archive SHA-256:
+`e25d98578a061d701661840259636c083f79463f7547ee1a64e714b842c276d7`.
+This favors safety over availability: a removed bot remains reserved until
+reintroduced. Journal-loss detection, operator recovery, reboot and all
+handoff interruption boundaries still need verification.
 
 The unit reports one atomic status file per bot under
 `/run/t4panel-scheduler/` every five seconds. The API accepts only a fresh
