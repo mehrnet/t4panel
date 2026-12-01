@@ -153,6 +153,21 @@ until [ -s /t4panel/8973044179/starts ]; do
   kill -0 "$first"
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
+python3 -c 'import json; assert "8863203143" in json.load(open("/var/lib/t4panel-scheduler/fault-reservations.json"))["bots"]'
+printf '%s\n' '{"schema":1,"botIds":["8973044179"]}' > /etc/t4panel-scheduler/bots.next
+chmod 0644 /etc/t4panel-scheduler/bots.next
+mv /etc/t4panel-scheduler/bots.next /etc/t4panel-scheduler/bots.json
+sleep 6
+kill -9 "$first"
+wait "$first" 2>/dev/null || true
+/agent scheduler >>/tmp/first-scheduler.log 2>&1 &
+first=$!
+sleep 2
+kill -0 "$first"
+python3 -c 'import json; assert "8863203143" in json.load(open("/var/lib/t4panel-scheduler/fault-reservations.json"))["bots"]'
+printf '%s\n' '{"schema":1,"botIds":["8863203143","8973044179"]}' > /etc/t4panel-scheduler/bots.next
+chmod 0644 /etc/t4panel-scheduler/bots.next
+mv /etc/t4panel-scheduler/bots.next /etc/t4panel-scheduler/bots.json
 rmdir /var/lib/t4panel-scheduler/8863203143.json
 [ "$(grep -c 'scheduler initialization failed for 8863203143' /tmp/first-scheduler.log)" -eq 1 ]
 echo "peer cron started while bot-local scheduler state was invalid"
@@ -168,6 +183,7 @@ until grep -q '"paused":true' /run/t4panel-scheduler/8863203143.json 2>/dev/null
       [ -s /t4panel/8973044179/starts ]; do
   sleep 1; i=$((i+1)); [ "$i" -lt 70 ] || exit 1
 done
+python3 -c 'import json; assert "8863203143" not in json.load(open("/var/lib/t4panel-scheduler/fault-reservations.json"))["bots"]'
 grep -q "8973044179 $(id -u t4b8973044179) /opt/t4panel/php/8.5/config/php.ini /t4panel/8973044179" /t4panel/8973044179/execution
 before=$(python3 -c 'import json; print(json.load(open("/run/t4panel-scheduler/8973044179.json"))["observedAt"])')
 chmod 0666 /run/lock/t4panel-8863203143-php.lock

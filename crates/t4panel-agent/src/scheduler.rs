@@ -142,13 +142,15 @@ pub(crate) fn run() -> io::Result<()> {
     let mut next_roster_refresh = Instant::now();
     let mut revisions = HashMap::new();
     let mut unavailable = 0;
-    let mut unavailable_bots = HashSet::new();
+    let journal = Path::new(STATE_ROOT).join("fault-reservations.json");
+    let mut unavailable_bots = crate::scheduler_faults::load(&journal)?;
     let mut poll_faults = HashSet::new();
     let mut drain_faults: HashSet<String> = HashSet::new();
     loop {
         current = now()?;
         let current_minute = minute(current);
         if Instant::now() >= next_roster_refresh {
+            let previous_faults = unavailable_bots.clone();
             (unavailable, revisions) = crate::scheduler_reconcile::refresh(
                 &mut jobs,
                 current_minute,
@@ -156,6 +158,9 @@ pub(crate) fn run() -> io::Result<()> {
                 &mut unavailable_bots,
                 &mut drain_faults,
             )?;
+            if unavailable_bots != previous_faults {
+                crate::scheduler_faults::save(&journal, &unavailable_bots)?;
+            }
             next_roster_refresh = Instant::now() + ROSTER_REFRESH;
         }
         if current_minute > last_minute {

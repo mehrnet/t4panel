@@ -24,6 +24,7 @@ mod php_versions;
 mod scheduler;
 mod scheduler_config;
 mod scheduler_control;
+mod scheduler_faults;
 mod scheduler_job;
 mod scheduler_poll;
 mod scheduler_reconcile;
