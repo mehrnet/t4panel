@@ -31,17 +31,38 @@ lifecycle identity.
 
 Ticks use UTC epoch-minute boundaries. The shared process allows four active
 tenant runners at once, rotates its priority through the roster each minute,
-and reports overlap, drain, and capacity skips per bot. The newer candidate
-waits for a free slot within the current UTC minute when capacity is full. A
-tick still waiting at the next minute is counted as missed, and is not replayed.
+and reports overlap, drain, and capacity counters per bot. The earlier candidate
+waited for a free slot within the current UTC minute and counted a tick still
+waiting at the next minute as missed.
 Full run [46683971722](https://github.com/mehrnet/t4panel/actions/runs/46683971722)
 passed for `66e6f5fd9c389477e77d5d2895f0f63f8cb50475`, including a six-bot
 short-burst test with four workers. All five downloaded checksums verified;
 agent archive SHA-256:
 `3e8a15ba295a090e646cfc7ef691831449bb3765827bad2f8b47b418f2a1b10c`.
-The pending tick is only in memory and is lost on restart; sustained overload
-still drops ticks. Production rollout is blocked on durable work retention and
-representative load testing. State transitions are
+Full run [46686327600](https://github.com/mehrnet/t4panel/actions/runs/46686327600)
+passed for `f52b2d39c7d8a58cc953d09c4970c80a500ed1de`, including measured
+process concurrency and a six-bot saturation test spanning a minute boundary.
+All five downloaded checksums verified; agent archive SHA-256:
+`19372fc2d7f92d77530a0ed901bea3226f1b3cc76d71ae4d0392165fbf877de1`.
+The newer candidate durably saves a deferred tick and records execution intent
+before spawning the runner. Full run
+[46690132986](https://github.com/mehrnet/t4panel/actions/runs/46690132986)
+passed for `f87ecfc60a932ab783b71ab7b5c45486f7fe95c9`; it restarted the
+scheduler with two pending ticks and four surviving runners. All five
+downloaded checksums verified; agent archive SHA-256:
+`3a9e885abb8385b47b8318d0e3ea49b39655081e409eb2424d581ee9067c4486`.
+That GitHub runner took 630 ms for 1,000 sequential durable queued-tick
+commits; this is not a Pizza or production-scale measurement. The newer
+candidate retains one pending tick per bot across minute boundaries and
+coalesces additional due ticks, recording their count. Full run
+[46695215862](https://github.com/mehrnet/t4panel/actions/runs/46695215862)
+passed for `2519d53cc77c726e45042b4fea98fcf87e700aa9`, including restart and
+sustained saturation. All five downloaded checksums verified; agent archive
+SHA-256:
+`883c8cd5cbcfa117b9211dd05fa499ea8da102a7a0aa78d5b97955d17d62ff9e`.
+An interrupted launch has an uncertain outcome and is not automatically
+repeated. Production rollout remains blocked on broader interruption recovery
+and representative load testing. State transitions are
 durable; skip counters are atomically written without per-event fsync and may
 lose their latest increments after a sudden power loss.
 

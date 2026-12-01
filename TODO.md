@@ -352,7 +352,7 @@ package upgrade plus recovery from a failed schema change.
   20-digit IDs and revisions. All five downloaded checksums verified; agent
   archive SHA-256:
   `88ecaf328e4e5e45b1f21758153eac9a42f5affc81da9ec6fc02f6e119f51820`.
-  The four-worker scheduler's in-memory burst queue does not establish
+  The four-worker scheduler's burst queue does not establish
   scheduling throughput or durable execution. The revisions
   map also retains disabled bots, so safe acknowledgment-aware cleanup is
   needed before supporting unlimited tenant turnover.
@@ -403,8 +403,59 @@ package upgrade plus recovery from a failed schema change.
   with four worker slots. All five downloaded artifact checksums verified;
   agent archive SHA-256:
   `3e8a15ba295a090e646cfc7ef691831449bb3765827bad2f8b47b418f2a1b10c`.
-  Queued ticks are in memory, and sustained overload can still miss a tick;
-  durable recovery and production load testing remain open.
+  That candidate held queued ticks in memory and could miss ticks under
+  sustained overload; newer recovery work and production load testing follow.
+- [x] Rehearse a six-bot capacity burst across a UTC minute boundary with
+  measured process concurrency. Full run
+  [46686327600](https://github.com/mehrnet/t4panel/actions/runs/46686327600)
+  passed for `f52b2d39c7d8a58cc953d09c4970c80a500ed1de`; all five downloaded
+  checksums verified. Agent archive SHA-256:
+  `19372fc2d7f92d77530a0ed901bea3226f1b3cc76d71ae4d0392165fbf877de1`.
+  This small fixture is not a production-scale load test.
+- [x] Report waiting ticks and their queued time to the owner workspace. Full
+  run [46688009534](https://github.com/mehrnet/t4panel/actions/runs/46688009534)
+  passed for `3b67becb72ae55b4b49e3fb268e1c41b7f714851`, including waiting
+  telemetry during a real six-bot saturation fixture. All five downloaded
+  checksums verified; agent archive SHA-256:
+  `69d2eb48b43fa59dc6ad81d0503a428c9132389f448bd3fcfe2963cc6e18b1b0`.
+  The web build from full run
+  [46694049103](https://github.com/mehrnet/t4panel/actions/runs/46694049103)
+  for `aa6ef0432cc7592035dc76f68638f8368dcbdfed` was deployed to the custom
+  domain as Worker version `3a880829-ace9-40a1-bb29-1b19a89d9627`; its live
+  index and referenced assets matched the downloaded CI artifact. The agent
+  candidate has not been deployed.
+- [x] Persist capacity-deferred ticks and execution intent before launching
+  PHP. Full run
+  [46690132986](https://github.com/mehrnet/t4panel/actions/runs/46690132986)
+  passed for `f87ecfc60a932ab783b71ab7b5c45486f7fe95c9`, including restart
+  with two pending ticks and four surviving runners. All five downloaded
+  checksums verified; agent archive SHA-256:
+  `3a9e885abb8385b47b8318d0e3ea49b39655081e409eb2424d581ee9067c4486`.
+  A GitHub runner took 630 ms for 1,000 sequential durable tick writes; this
+  does not measure Pizza. Sustained overload, interrupted launch uncertainty,
+  automatic outcome reconciliation and production-scale testing remain open.
+- [x] Retain one durable pending tick per bot across sustained saturation and
+  count coalesced later ticks. Full run
+  [46695215862](https://github.com/mehrnet/t4panel/actions/runs/46695215862)
+  passed for `2519d53cc77c726e45042b4fea98fcf87e700aa9`; all five downloaded
+  checksums verified. Agent archive SHA-256:
+  `883c8cd5cbcfa117b9211dd05fa499ea8da102a7a0aa78d5b97955d17d62ff9e`.
+  A coalesced tick is not a separate execution; interrupted side effects and
+  production-scale capacity still require explicit handling and testing.
+- [x] Reject invalid future-dated pending ticks on scheduler restart. Full run
+  [46692647955](https://github.com/mehrnet/t4panel/actions/runs/46692647955)
+  passed for `6bdd5f19123175972875e14a618e2f25edeecfe1`; all five downloaded
+  checksums verified. Agent archive SHA-256:
+  `707ca910442c4a3f3c9cd1ba87a638ac7be768778d5cd65652fd24e5980681a3`.
+  This candidate remains uninstalled.
+- [x] Preserve the last launch minute across a backward system-clock change
+  and reject pending ticks that conflict with prior execution. Full run
+  [46693301706](https://github.com/mehrnet/t4panel/actions/runs/46693301706)
+  passed for `c223ffcf4a4f1906c282d440cdc252e3ce535b76`; all five downloaded
+  checksums verified. Agent archive SHA-256:
+  `c76439c2ecef291e8ef07f6c54c7633517beb6234d708f4f6752acf9abd9c889`.
+  A system clock rollback was exercised with deterministic unit inputs, not
+  by changing a production host clock.
 - [x] Scope runtime PHP and scheduler status observations by validated bot ID;
   reject cross-bot scheduler reports and mark missing or stale reports unknown.
   Full CI run [46371392175](https://github.com/mehrnet/t4panel/actions/runs/46371392175)

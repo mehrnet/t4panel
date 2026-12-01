@@ -60,11 +60,16 @@ deployment experiments provide the integration and isolation groundwork.
 ## Static website
 
 `t4panel.mehrnet.com` serves the SolidJS build from Cloudflare Workers
-Static Assets. Deploy the web component with:
+Static Assets. Build and verify the web artifact in GitHub Actions, download
+the successful commit's `t4panel-web-<commit>` artifact, and verify its
+SHA-256 manifest. Extract it into an isolated directory and deploy it using a
+copy of `web/wrangler.jsonc` whose assets directory points to that extraction:
 
 ```sh
-npm run build --workspace t4panel-web
-wrangler deploy --config web/wrangler.jsonc
+sha256sum --check t4panel-web.tar.gz.sha256
+mkdir -p dist
+tar -xzf t4panel-web.tar.gz -C dist
+wrangler deploy --config wrangler.json
 ```
 
 The web Worker serves static assets. The central login Worker and zone
