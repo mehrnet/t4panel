@@ -15,7 +15,9 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
     setBusy(false);
     if (!response.ok) {
       if (response.status === 401) props.onExpired();
-      setError(response.status === 400 ? "Enter one SELECT, INSERT, UPDATE or DELETE statement without comments."
+      setError(write && (response.status === 0 || response.status === 408 || response.status >= 500)
+        ? "The connection or service failed. The write may have completed; inspect the data before retrying."
+        : response.status === 400 ? "Enter one SELECT, INSERT, UPDATE or DELETE statement without comments."
         : response.status === 403 ? "Database writes are not enabled for this bot."
         : response.status === 413 ? "The result is too large. Select fewer or shorter columns and try again."
         : response.status === 503 ? "The query timed out or the service is unavailable. The outcome may be unknown; refresh before retrying."
