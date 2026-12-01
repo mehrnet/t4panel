@@ -196,6 +196,16 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
+- [x] Add an offline archive and restore candidate for a previously fenced
+  snapshot, and rehearse Git history, private files and a disposable MariaDB
+  database. Full CI run
+  [46592518757](https://github.com/mehrnet/t4panel/actions/runs/46592518757)
+  passed for `6a963e0045ef55471f2c69ba03dfdc818e193bfb`. The x86_64 agent
+  archive SHA-256 is
+  `ad5ca91ddbb4a934ea026fe0bb1d589db052bb4376667c9f7f9c753c56c40b76`.
+  The archive helper is not packaged into the agent or exposed to owners.
+  Live fencing, dump creation, authenticated storage, cleanup and restore
+  orchestration remain open.
 - [ ] Restore a full backup into an isolated fresh instance and verify file,
   Git, database and configuration integrity before offering live restore.
 - [ ] Implement SQL-only owner import with size and content validation,
