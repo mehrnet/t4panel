@@ -2,7 +2,6 @@
 """Create a bounded MariaDB dump from an already-quiesced database."""
 import os
 from pathlib import Path
-import re
 import resource
 import signal
 import stat
@@ -12,7 +11,6 @@ import tempfile
 import t4panel_backup_manifest as spec
 
 
-DATABASE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_$]{0,63}$")
 MAX_TIMEOUT = 3600
 
 
@@ -32,7 +30,7 @@ def checked_credentials(path):
 
 def dump(database, credentials, destination, timeout=300, max_bytes=spec.MAX_FILE):
     """The caller must fence all application and external database writers first."""
-    if (not isinstance(database, str) or not DATABASE.fullmatch(database)
+    if (not isinstance(database, str) or not spec.DATABASE.fullmatch(database)
             or type(timeout) is not int or not 1 <= timeout <= MAX_TIMEOUT
             or type(max_bytes) is not int or not 1 <= max_bytes <= spec.MAX_FILE):
         raise ValueError("invalid database snapshot parameters")

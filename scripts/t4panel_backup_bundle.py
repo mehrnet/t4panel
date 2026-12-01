@@ -27,7 +27,7 @@ def create(bot, tree, database, credentials, key_path, destination):
         snapshot = staging / "snapshot.sql"
         archive = staging / "backup.tar.gz"
         sql.dump(database, credentials, snapshot)
-        build.build(bot, tree, snapshot, archive)
+        build.build(bot, tree, snapshot, archive, database=database)
         snapshot.unlink()
         with archive.open("rb") as source:
             tag = auth.signature(source, bot, key)

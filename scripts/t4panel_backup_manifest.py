@@ -12,6 +12,7 @@ MAX_FILE = 2 * 1024 * 1024 * 1024
 MAX_MANIFEST = 32 * 1024 * 1024
 HASH = re.compile(r"^[0-9a-f]{64}$")
 BOT = re.compile(r"^[1-9][0-9]{0,19}$")
+DATABASE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_$]{0,63}$")
 
 
 def safe_path(path):
@@ -33,12 +34,17 @@ def safe_link(path, target):
 
 
 def validate(manifest):
-    if (not isinstance(manifest, dict) or set(manifest) != {"schema", "botId", "files", "sqlSha256"}
+    if (not isinstance(manifest, dict) or set(manifest) not in
+            ({"schema", "botId", "files", "sqlSha256"},
+             {"schema", "botId", "files", "sqlSha256", "database"})
             or type(manifest["schema"]) is not int or manifest["schema"] != 1
             or not isinstance(manifest["botId"], str) or not BOT.fullmatch(manifest["botId"])
             or not isinstance(manifest["sqlSha256"], str) or not HASH.fullmatch(manifest["sqlSha256"])
             or not isinstance(manifest["files"], list) or len(manifest["files"]) > MAX_FILES):
         raise ValueError("invalid backup manifest")
+    if ("database" in manifest and (not isinstance(manifest["database"], str)
+                                    or not DATABASE.fullmatch(manifest["database"]))):
+        raise ValueError("invalid backup database identity")
     seen = set()
     kinds = {}
     total = 0

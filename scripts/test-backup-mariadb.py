@@ -113,7 +113,8 @@ def verify_bundle(root, tree, credentials, target_client):
     assert archive.stat().st_mode & 0o777 == 0o700
     assert sorted(path.name for path in archive.iterdir()) == ["backup.tar.gz", "receipt.json"]
     restored = root / "bundle-restored"
-    bundle.restore_bundle(BOT, archive, key_path, restored)
+    manifest = bundle.restore_bundle(BOT, archive, key_path, restored)
+    assert manifest["database"] == "source_db"
     assert (restored / "tree/secret.txt").read_text() == "untracked private file\n"
     command(target_client + ["-e", "DROP DATABASE source_db; CREATE DATABASE source_db"])
     command(target_client + ["source_db"], input=(restored / "database.sql").read_bytes())

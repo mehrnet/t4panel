@@ -84,7 +84,7 @@ def add_worktree(archive, root, entries):
             raise ValueError("snapshot changed while creating archive")
 
 
-def build(bot, tree, sql, destination):
+def build(bot, tree, sql, destination, *, database=None):
     tree, sql, destination = Path(tree), Path(sql), Path(destination)
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("refusing to overwrite an existing backup")
@@ -95,6 +95,8 @@ def build(bot, tree, sql, destination):
         raise ValueError("backup destination must be outside the snapshot tree")
     entries = tree_entries(tree)
     manifest = {"schema": 1, "botId": bot, "files": entries, "sqlSha256": spec.digest(sql)}
+    if database is not None:
+        manifest["database"] = database
     content = spec.encode(manifest)
     descriptor, temporary = tempfile.mkstemp(prefix=".t4panel-backup-", dir=destination.parent)
     try:
