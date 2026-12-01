@@ -190,6 +190,14 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   database or bot backup, and do not run arbitrary uploaded SQL.
 - [x] Test the database operations against a disposable MariaDB instance,
   including restricted metadata access and schema mismatch handling.
+- [x] Reject duplicate schema or database-account assignments on the same
+  configured socket. Full run
+  [46624012160](https://github.com/mehrnet/t4panel/actions/runs/46624012160)
+  passed for `7574a34de80a0655242a450ce44d10ffb82d242a`, including packaged
+  agent cross-schema denial with two restricted MariaDB users. All five
+  downloaded checksums verified; agent archive SHA-256:
+  `4544b55eedb4e3b96620bebdfbcb12f087204d64cb0c3128eb73b21bd0ef6e71`.
+  Literal socket checks do not prove grant isolation or detect socket aliases.
 - [ ] Complete the database-management contract and UI for supported schema,
   row and query operations. Address timeouts, large tables, constraints,
   triggers and engine limitations without misrepresenting unknown outcomes.
