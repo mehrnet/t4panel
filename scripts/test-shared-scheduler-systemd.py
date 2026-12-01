@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Install the packaged scheduler unit on the isolated GitHub Actions host."""
+import grp
+import json
+import os
+from pathlib import Path
+import pwd
+import shutil
+import subprocess
+import sys
+import time
+
+
+REPO = Path(__file__).resolve().parents[1]
+BOTS = (("8863203143", "8.5"), ("8973044179", "8.6"))
+UNIT = "t4panel-scheduler.service"
+ROOTS = tuple(Path(path) for path in (
+    "/etc/t4panel-scheduler", "/etc/t4panel/php-fpm",
+    "/var/lib/t4panel-lifecycle", "/var/lib/t4panel-scheduler",
+    "/run/t4panel-runtime", "/run/t4panel-scheduler", "/t4panel",
+    "/opt/t4panel-agent", "/opt/t4panel/runtime/php", "/opt/t4panel/php",
+    "/usr/local/libexec/t4panel"))
+UNIT_PATH = Path("/etc/systemd/system") / UNIT
+LOCK_PATHS = tuple(Path("/run/lock") / f"t4panel-{bot}-php.lock" for bot, _ in BOTS)
+created_users, created_groups = [], []
+
+
+def command(args, *, check=True):
+    return subprocess.run(args, check=check, text=True, capture_output=True)
+
+
+def ensure_identity(name):
+    try:
+        group = grp.getgrnam(name)
+    except KeyError:
+        command(["groupadd", "--system", name])
+        created_groups.append(name)
+        group = grp.getgrnam(name)
+    try:
+        user = pwd.getpwnam(name)
+    except KeyError:
+        command(["useradd", "--system", "--no-create-home", "--home-dir", "/nonexistent",
+                 "--shell", "/usr/sbin/nologin", "--gid", name, name])
+        created_users.append(name)
+        user = pwd.getpwnam(name)
+    if user.pw_uid == 0 or user.pw_gid != group.gr_gid:
+        raise RuntimeError(f"unsafe test identity {name}")
+    return user, group
+
+
+def preflight(agent):
+    if os.geteuid() != 0 or not Path("/run/systemd/system").is_dir():
+        raise RuntimeError("rehearsal needs root on an isolated systemd host")
+    if (UNIT_PATH.exists() or any(path.exists() or path.is_symlink()
+                                  for path in (*ROOTS, *LOCK_PATHS))):
+        raise RuntimeError("refusing to overwrite an existing scheduler fixture")
+    if not agent.is_file() or not os.access(agent, os.X_OK):
+        raise RuntimeError("CI-built agent binary is missing or not executable")
+    if not Path("/usr/bin/php").is_file():
+        raise RuntimeError("CI PHP CLI package is required")
+
+
+def mkdir(path, mode=0o755):
+    path.mkdir(parents=True, mode=mode)
+    path.chmod(mode)
+
+
+def write(path, content, mode=0o644):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    path.chmod(mode)
+
+
+def install_fixture(agent):
+    ensure_identity("t4panel-agent")
+    agent_path = Path("/opt/t4panel-agent/current/t4panel-agent")
+    mkdir(agent_path.parent)
+    shutil.copyfile(agent, agent_path)
+    agent_path.chmod(0o755)
+    mkdir(Path("/etc/t4panel-scheduler"))
+    write(Path("/etc/t4panel-scheduler/bots.json"), json.dumps({
+        "schema": 1, "botIds": [bot for bot, _ in BOTS]}))
+    mkdir(Path("/etc/t4panel/php-fpm"))
+    mkdir(Path("/var/lib/t4panel-lifecycle"))
+    mkdir(Path("/run/t4panel-runtime"))
+    mkdir(Path("/t4panel"))
+    mkdir(Path("/opt/t4panel/runtime/php"))
+    shutil.copyfile(REPO / "deploy/runtime/php/bootstrap.php",
+                    Path("/opt/t4panel/runtime/php/bootstrap.php"))
+    mkdir(Path("/usr/local/libexec/t4panel"))
+    for source in (REPO / "deploy/shared-scheduler/run-cron.py",
+                   REPO / "scripts/check-t4panel-lifecycle.py"):
+        destination = Path("/usr/local/libexec/t4panel") / Path(source).name
+        shutil.copyfile(source, destination)
+        destination.chmod(0o755)
+
+    for bot, version in BOTS:
+        user, group = ensure_identity("t4b" + bot)
+        tree = Path("/t4panel") / bot
+        cron = tree / "cronbot"
+        mkdir(tree, 0o750)
+        mkdir(cron, 0o750)
+        os.chown(tree, user.pw_uid, group.gr_gid)
+        os.chown(cron, user.pw_uid, group.gr_gid)
+        entry = cron / "run.php"
+        write(entry, "<?php\nfile_put_contents(getenv('BOTSAZ_INSTANCE_DIR') . '/cronbot/observed', "
+              "getenv('T4PANEL_BOT_ID') . '|' . PHP_VERSION . '|' . getenv('PHPRC') . "
+              "'|' . getcwd() . \"\\n\", FILE_APPEND | LOCK_EX);\n")
+        os.chown(entry, user.pw_uid, group.gr_gid)
+        pool_dir = Path("/etc/t4panel/php-fpm") / version / "pools"
+        pool_dir.mkdir(parents=True, exist_ok=True)
+        write(pool_dir / f"{bot}.conf", f"; Generated for PHP {version}\n")
+        runtime = Path("/run/t4panel-runtime") / bot
+        mkdir(runtime, 0o750)
+        os.chown(runtime, 0, group.gr_gid)
+        lock = runtime / "execution.lock"
+        write(lock, "", 0o640)
+        os.chown(lock, 0, group.gr_gid)
+        scheduler_lock = Path("/run/lock") / f"t4panel-{bot}-php.lock"
+        write(scheduler_lock, "", 0o600)
+        os.chown(scheduler_lock, 0, 0)
+        write(Path("/var/lib/t4panel-lifecycle") / f"{bot}.json", json.dumps({
+            "schema": 1, "botId": bot, "state": "running", "updatedAt": int(time.time())}))
+
+    for version in sorted({version for _, version in BOTS}):
+        php_root = Path("/opt/t4panel/php") / version
+        mkdir(php_root / "usr/bin")
+        mkdir(php_root / "config/conf.d")
+        write(php_root / "config/php.ini", "")
+        wrapper = php_root / "usr/bin" / f"php{version}"
+        write(wrapper, f"#!/bin/sh\n[ \"$PHPRC\" = {php_root}/config/php.ini ] || exit 78\n"
+              "exec /usr/bin/php \"$@\"\n", 0o755)
+
+    shutil.copyfile(REPO / "deploy/shared-scheduler/t4panel-scheduler.service", UNIT_PATH)
+    UNIT_PATH.chmod(0o644)
+    command(["systemctl", "daemon-reload"])
+
+
+def verify_unit():
+    expected = {"ProtectSystem": "strict", "ProtectHome": "yes", "NoNewPrivileges": "yes",
+                "PrivateTmp": "yes", "KillMode": "process"}
+    for key, value in expected.items():
+        result = command(["systemctl", "show", UNIT, f"--property={key}", "--value"])
+        if result.stdout.strip() != value:
+            raise RuntimeError(f"scheduler service {key} is {result.stdout.strip()!r}")
+    command(["systemctl", "start", UNIT])
+    expected_php = command(["/usr/bin/php", "-r", "echo PHP_VERSION;"]).stdout.strip()
+    deadline = time.monotonic() + 75
+    while time.monotonic() < deadline:
+        complete = True
+        for bot, _ in BOTS:
+            path = Path("/var/lib/t4panel-scheduler") / f"{bot}.json"
+            try:
+                complete &= json.loads(path.read_text()).get("succeeded", 0) > 0
+            except (OSError, json.JSONDecodeError):
+                complete = False
+        if complete and all((Path("/t4panel") / bot / "cronbot/observed").is_file()
+                            for bot, _ in BOTS):
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError("installed scheduler did not execute both tenant crons")
+    for bot, version in BOTS:
+        observed = (Path("/t4panel") / bot / "cronbot/observed").read_text().strip().split("|")
+        expected_ini = ("/etc/php/8.2/cli/php.ini" if version == "8.2"
+                        else f"/opt/t4panel/php/{version}/config/php.ini")
+        if (len(observed) != 4 or observed[0] != bot or observed[1] != expected_php
+                or observed[2:] != [expected_ini, str(Path("/t4panel") / bot / "cronbot")]):
+            raise RuntimeError(f"tenant {bot} ran with unexpected runtime: {observed!r}")
+        state = json.loads((Path("/var/lib/t4panel-scheduler") / f"{bot}.json").read_text())
+        if state["succeeded"] < 1 or state["exit_code"] != 0:
+            raise RuntimeError(f"scheduler did not record successful tenant {bot}: {state!r}")
+    active = command(["systemctl", "is-active", UNIT]).stdout.strip()
+    if active != "active":
+        raise RuntimeError(f"scheduler unit is not active: {active}")
+    command(["systemctl", "stop", UNIT])
+
+
+def cleanup():
+    command(["systemctl", "stop", UNIT], check=False)
+    UNIT_PATH.unlink(missing_ok=True)
+    command(["systemctl", "daemon-reload"], check=False)
+    for path in reversed(ROOTS):
+        shutil.rmtree(path, ignore_errors=True)
+    for path in LOCK_PATHS:
+        path.unlink(missing_ok=True)
+    for user in reversed(created_users):
+        command(["userdel", user], check=False)
+    for group in reversed(created_groups):
+        command(["groupdel", group], check=False)
+    for parent in (Path("/etc/t4panel"), Path("/opt/t4panel")):
+        try:
+            parent.rmdir()
+        except OSError:
+            pass
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise RuntimeError("pass the CI-built t4panel-agent binary")
+    agent = Path(sys.argv[1]).resolve()
+    preflight(agent)
+    try:
+        install_fixture(agent)
+        verify_unit()
+    except Exception:
+        command(["journalctl", "-u", UNIT, "--no-pager", "-n", "100"], check=False)
+        raise
+    finally:
+        cleanup()
+    print("installed shared scheduler systemd sandbox executed both test tenants")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"shared scheduler systemd rehearsal: {error}", file=sys.stderr)
+        raise SystemExit(1)

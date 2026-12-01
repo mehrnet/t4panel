@@ -59,6 +59,21 @@ candidate `2c14e7f4cc2ae65826c4ff87e5f4bf5af02de845`. Its artifact digest was
 `sha256:8c2807a981fb8782d81b6d7a675bcf84624a7c40876c53bdd42f712ad6ae186e`.
 It verified restart contention for one disposable cron child only.
 
+## Multi-tenant candidate evidence
+
+Full GitHub Actions run
+[46543087188](https://github.com/mehrnet/t4panel/actions/runs/46543087188)
+passed for candidate 29450bb43356ccb0d052e17966208af949932fd0. It rehearsed
+the root-owned roster with both approved test IDs, separate Unix identities
+and selected PHP 8.2/8.5 wrappers, one-bot drain, restart recovery, and
+cross-tenant file denial. The packaged x86_64 musl agent digest is
+sha256:94a4c1658d0567b4f3b866200901e785e29b6407872c81fbbceed90cfdf22645.
+
+The test ran in a network-disabled container with fake PHP executables; it did
+not run bot code or contact either live bot. The installed systemd service
+sandbox and real PHP CLI execution still need a separate isolated CI
+rehearsal. This candidate has not been installed or activated on Pizza.
+
 ## Remaining rollout gates
 
 - Install the candidate on isolated infrastructure and rehearse the exact

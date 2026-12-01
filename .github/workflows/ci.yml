@@ -69,6 +69,9 @@ jobs:
         run: sudo python3 scripts/test-router-apply.py
       - name: Test bot worktree ACL handoff
         run: sudo bash scripts/test-worktree-acl.sh
+      - name: Rehearse installed shared scheduler systemd unit
+        timeout-minutes: 3
+        run: sudo python3 scripts/test-shared-scheduler-systemd.py target/debug/t4panel-agent
       - name: Test database operations against disposable MariaDB
         run: python3 scripts/test-mariadb.py
       - name: Verify agent bundles
