@@ -26,12 +26,16 @@ CREATE TABLE source_db.items (id INT PRIMARY KEY, label VARCHAR(100), INDEX labe
 CREATE TABLE source_db.audit (id INT);
 CREATE TABLE source_db.children (id INT PRIMARY KEY, parent_id INT,
   CONSTRAINT child_parent FOREIGN KEY (parent_id) REFERENCES source_db.items(id));
+CREATE TABLE source_db.binary_data (id INT PRIMARY KEY, payload BLOB);
 CREATE TRIGGER source_db.item_insert AFTER INSERT ON source_db.items
   FOR EACH ROW INSERT INTO source_db.audit VALUES (NEW.id);
 INSERT INTO source_db.items VALUES (1, 'fixture'), (2, 'private');
 INSERT INTO source_db.children VALUES (10, 1);
+INSERT INTO source_db.binary_data VALUES (1, X'00FF7F');
 CREATE VIEW source_db.item_view AS SELECT id, label FROM source_db.items;
 CREATE PROCEDURE source_db.item_count(OUT n INT) SELECT COUNT(*) INTO n FROM source_db.items;
+CREATE EVENT source_db.fixture_event ON SCHEDULE EVERY 1 DAY STARTS CURRENT_TIMESTAMP + INTERVAL 1 DAY
+  DO INSERT INTO source_db.audit VALUES (-1);
 """
     command(client, input=sql.encode())
 
@@ -54,6 +58,7 @@ def run_fixture(root, socket, target_socket):
     credentials = root / "database.cnf"
     credentials.write_text(f"[client]\nuser=root\nsocket={socket}\n")
     credentials.chmod(0o600)
+    check_dump_rejections(root, credentials)
     backup_sql.dump("source_db", credentials, sql)
     assert sql.stat().st_mode & 0o777 == 0o600
     try:
@@ -87,9 +92,42 @@ def run_fixture(root, socket, target_socket):
     rejected = subprocess.run(target_client + ["source_db", "-e",
                               "INSERT INTO children VALUES (11, 999)"], capture_output=True)
     assert rejected.returncode != 0, "restored foreign key was not enforced"
+    result = command(target_client + ["--batch", "--skip-column-names", "source_db", "-e",
+                     "SELECT HEX(payload) FROM binary_data; "
+                     "SELECT COUNT(*) FROM information_schema.EVENTS "
+                     "WHERE EVENT_SCHEMA='source_db' AND EVENT_NAME='fixture_event'"]).stdout
+    assert result.splitlines() == [b"00FF7F", b"1"]
     source_count = command(client + ["--batch", "--skip-column-names", "source_db", "-e",
                                      "SELECT COUNT(*) FROM items"]).stdout
     assert source_count.strip() == b"2", "restore changed the source database"
+
+
+def check_dump_rejections(root, credentials):
+    link = root / "credentials-link"
+    link.symlink_to(credentials)
+    for candidate in (link,):
+        try:
+            backup_sql.dump("source_db", candidate, root / "unsafe.sql")
+        except (ValueError, OSError):
+            pass
+        else:
+            raise AssertionError("unsafe credentials file was accepted")
+    credentials.chmod(0o644)
+    try:
+        backup_sql.dump("source_db", credentials, root / "unsafe.sql")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("world-readable credentials file was accepted")
+    finally:
+        credentials.chmod(0o600)
+    try:
+        backup_sql.dump("missing_fixture_db", credentials, root / "missing.sql")
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("missing database dump was accepted")
+    assert not (root / "unsafe.sql").exists() and not (root / "missing.sql").exists()
 
 
 def start_server(root, name):
