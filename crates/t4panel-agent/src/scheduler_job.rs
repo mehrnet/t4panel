@@ -39,10 +39,26 @@ impl Job {
         if !crate::scheduler_capacity::valid_pending(pending, current_minute) {
             return Err(io::Error::other("invalid pending scheduler minute"));
         }
+        if pending.is_some_and(|minute| {
+            state
+                .last_start
+                .is_some_and(|started| started / 60 >= minute)
+        }) {
+            return Err(io::Error::other(
+                "pending scheduler minute conflicts with prior execution",
+            ));
+        }
         let mut job = Self {
+            last_minute: state.last_start.map_or_else(
+                || pending.map_or(current_minute, |minute| minute.saturating_sub(1)),
+                |started| {
+                    pending.map_or(current_minute.max(started / 60), |minute| {
+                        minute.saturating_sub(1).max(started / 60)
+                    })
+                },
+            ),
             state,
             bot,
-            last_minute: pending.map_or(current_minute, |minute| minute.saturating_sub(1)),
             pending_minute: pending,
             enabled: true,
             child: None,

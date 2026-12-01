@@ -20,3 +20,18 @@ fn restored_pending_tick_is_due_but_future_tick_is_rejected() {
     assert_eq!(job.last_minute, 99);
     assert!(Job::from_state("8863203143".into(), 99, state).is_err());
 }
+
+#[test]
+fn restored_last_execution_blocks_clock_rollback_duplicates() {
+    let state = State {
+        last_start: Some(100 * 60),
+        ..State::default()
+    };
+    let job = Job::from_state("8863203143".into(), 99, state.clone()).unwrap();
+    assert_eq!(job.last_minute, 100);
+    let conflicting = State {
+        pending_minute: Some(100),
+        ..state
+    };
+    assert!(Job::from_state("8863203143".into(), 100, conflicting).is_err());
+}
