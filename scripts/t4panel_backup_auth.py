@@ -9,6 +9,7 @@ import t4panel_backup_manifest as spec
 
 
 DOMAIN = b"t4panel-backup-v1\x00"
+MAX_ARCHIVE = spec.MAX_TOTAL + spec.MAX_FILE + spec.MAX_MANIFEST + 128 * 1024 * 1024
 
 
 def read_key(path):
@@ -41,3 +42,23 @@ def authenticate(source, bot, key, expected):
         raise ValueError("invalid backup authentication tag")
     if not hmac.compare_digest(signature(source, bot, key), expected):
         raise ValueError("backup authentication failed")
+
+
+def copy_authenticated(source, target, bot, key, expected):
+    """Verify the exact bytes staged for extraction, even if the source changes."""
+    if (not isinstance(bot, str) or not spec.BOT.fullmatch(bot)
+            or not isinstance(key, bytes) or len(key) < 32
+            or not isinstance(expected, str) or not spec.HASH.fullmatch(expected)):
+        raise ValueError("invalid backup authentication parameters")
+    mac = hmac.new(key, DOMAIN + bot.encode("ascii") + b"\x00", hashlib.sha256)
+    total = 0
+    while chunk := source.read(1024 * 1024):
+        total += len(chunk)
+        if total > MAX_ARCHIVE:
+            raise ValueError("backup archive exceeds size limit")
+        target.write(chunk)
+        mac.update(chunk)
+    if not hmac.compare_digest(mac.hexdigest(), expected):
+        raise ValueError("backup authentication failed")
+    target.flush()
+    target.seek(0)

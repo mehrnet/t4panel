@@ -76,6 +76,17 @@ def run():
         key = auth.read_key(key_path)
         with archive.open("rb") as source:
             tag = auth.signature(source, BOT, key)
+        mutable_archive = root / "mutable.tar.gz"
+        mutable_archive.write_bytes(archive.read_bytes())
+        copy_verified = auth.copy_authenticated
+
+        def mutate_after_copy(*args):
+            copy_verified(*args)
+            mutable_archive.write_bytes(b"replaced after verification")
+
+        with patch.object(auth, "copy_authenticated", side_effect=mutate_after_copy):
+            restore.restore(mutable_archive, root / "stable-copy", BOT, key=key, tag=tag)
+        assert (root / "stable-copy/tree/config.php").read_text() == "private test config\n"
         restored_signed = root / "restored-signed"
         restore.restore(archive, restored_signed, BOT, key=key, tag=tag)
         expect_rejected(lambda: restore.restore(archive, root / "bad-tag", BOT,

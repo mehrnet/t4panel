@@ -108,16 +108,23 @@ def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 raise ValueError("backup must be a regular file")
             if key is not None or tag is not None:
-                auth.authenticate(source, expected_bot, key, tag)
-                source.seek(0)
-            with tarfile.open(fileobj=source, mode="r:gz") as archive:
-                manifest = manifest_from(archive)
-                if manifest["botId"] != expected_bot:
-                    raise ValueError("backup belongs to another bot")
-                unpack_entries(archive, staging, manifest)
+                with tempfile.TemporaryFile(dir=staging) as verified:
+                    auth.copy_authenticated(source, verified, expected_bot, key, tag)
+                    manifest = unpack_verified(verified, staging, expected_bot)
+            else:
+                manifest = unpack_verified(source, staging, expected_bot)
         publish_new(staging, destination)
         staging = None
         return manifest
     finally:
         if staging is not None:
             shutil.rmtree(staging, ignore_errors=True)
+
+
+def unpack_verified(source, staging, expected_bot):
+    with tarfile.open(fileobj=source, mode="r:gz") as archive:
+        manifest = manifest_from(archive)
+        if manifest["botId"] != expected_bot:
+            raise ValueError("backup belongs to another bot")
+        unpack_entries(archive, staging, manifest)
+        return manifest
