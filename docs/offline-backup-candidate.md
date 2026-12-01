@@ -23,6 +23,14 @@ tables, data, a view and a trigger. It tested bot ID scoping, corrupted SQL,
 unsafe manifest paths, symlinks and existing restore destinations. This was an
 isolated disposable fixture; it did not read or restore any live bot.
 
+Run [46593974700](https://github.com/mehrnet/t4panel/actions/runs/46593974700)
+passed for `7c5522cd016d7830abbc2ba8565b5409cfdfe3c3`. It additionally checked
+atomic restore publication against an existing destination, a stored procedure,
+and enforcement of a restored foreign key. Its downloaded agent archive has
+SHA-256 `bbc2af0bfdd05b23e0c2a5a95121a5462644b6e3b298fef5eb1763fcf1b85fbe`;
+all downloaded artifact manifests verified. The agent artifact does not include
+the offline backup prototype.
+
 The next implementation must coordinate a durable bot stop and drain, capture
 SQL and files consistently, authorize and expire downloadable artifacts, and
 restore to a separately isolated instance with documented database identity,
