@@ -29,7 +29,25 @@ class Roster:
 def run():
     test_legacy_unit_states()
     test_scheduler_lock_validation()
-    test_control_decisions()
+    with tempfile.TemporaryDirectory() as temporary:
+        original = control.CONTROL_ROOT
+        control.CONTROL_ROOT = Path(temporary)
+        try:
+            test_control_lock()
+            test_control_decisions()
+        finally:
+            control.CONTROL_ROOT = original
+
+
+def test_control_lock():
+    with control.control_lock(BOTS[0]):
+        with control.control_lock(BOTS[1]):
+            pass
+        try:
+            with control.control_lock(BOTS[0]):
+                raise AssertionError("concurrent scheduler control was accepted")
+        except RuntimeError as error:
+            assert "scheduler control is busy" in str(error)
 
 
 def test_legacy_unit_states():

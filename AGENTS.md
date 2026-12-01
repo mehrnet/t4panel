@@ -25,8 +25,9 @@ manager's view independent of the public policy.
 Previous work deployed parts of a writable pilot for `8863203143`; it is not a
 complete multi-tenant implementation. Several router, PHP-control, and legacy
 service files still contain pilot-specific paths and identities. The shared
-scheduler now accepts a validated root-owned tenant roster, but its service is
-not installed and roster updates are not wired to provisioning or the API.
+scheduler now accepts a validated root-owned tenant roster with an owner-scoped
+toggle. The candidate service is not recorded as installed on Pizza and roster
+updates are not yet wired to provisioning.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and
 `docs/workspace-operations.md` for scope and limits. Do not present a single
 table export as a complete database or bot backup.

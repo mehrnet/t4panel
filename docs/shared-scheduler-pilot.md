@@ -45,8 +45,10 @@ state, selected PHP pool, cron entrypoint, and scheduler service before
 enabling. It also refuses while the legacy per-bot timer is active or enabled,
 the legacy cron service is running, or the root-owned shared PHP lock is absent,
 unsafe, or busy. These preflight rejections leave the roster unchanged, and an
-unacknowledged enable rolls its roster entry back. It serializes and atomically
-replaces the root-owned roster. The
+unacknowledged enable rolls its roster entry back. A root-owned per-bot control
+lock rejects concurrent scheduler requests for that bot so a delayed rollback
+cannot undo a newer request; another bot remains independently controllable.
+It serializes and atomically replaces the root-owned roster. The
 scheduler reloads the roster every five seconds. Removing a bot prevents new
 ticks while a current child is allowed to finish; status reports the desired
 enablement and pending drain separately. The systemd unit bounds capabilities

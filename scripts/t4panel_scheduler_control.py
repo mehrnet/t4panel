@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Root-owned, bot-scoped enable/disable control for shared cron execution."""
 import fcntl
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,29 @@ from t4panel_scheduler_roster import APPROVED_BOTS, Roster
 RUNNER = Path("/usr/local/libexec/t4panel/run-cron.py")
 LOCK_ROOT = Path("/run/lock")
 STATUS_ROOT = Path("/run/t4panel-scheduler")
+CONTROL_ROOT = Path("/var/lib/t4panel-lifecycle")
+
+
+@contextmanager
+def control_lock(bot):
+    info = CONTROL_ROOT.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022
+            or os.path.realpath(CONTROL_ROOT) != str(CONTROL_ROOT)):
+        raise ValueError("unsafe scheduler control directory")
+    path = CONTROL_ROOT / f"scheduler-control-{bot}.lock"
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600):
+            raise ValueError("unsafe scheduler control lock")
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("scheduler control is busy; retry the request") from error
+        yield
+    finally:
+        os.close(descriptor)
 
 
 def runner_active(bot, require_present=False):
@@ -144,6 +168,11 @@ def check_bot_ready(bot):
 def control(action, bot, roster=None):
     if action not in ("enable", "disable", "status") or bot not in APPROVED_BOTS:
         raise ValueError("invalid scheduler request")
+    with control_lock(bot):
+        return control_locked(action, bot, roster)
+
+
+def control_locked(action, bot, roster=None):
     store = roster or Roster()
     if action == "enable":
         if legacy_cron_active(bot):
