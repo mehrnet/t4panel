@@ -110,3 +110,39 @@ pub(crate) fn refresh_durable(
     }
     Ok(result)
 }
+
+pub(crate) struct Faults {
+    unavailable: HashSet<String>,
+    recorded: HashSet<String>,
+    journal: std::path::PathBuf,
+    pub drain: HashSet<String>,
+}
+
+impl Faults {
+    pub(crate) fn load(journal: std::path::PathBuf) -> io::Result<Self> {
+        let recorded = crate::scheduler_faults::load(&journal)?;
+        Ok(Self {
+            unavailable: recorded.clone(),
+            recorded,
+            journal,
+            drain: HashSet::new(),
+        })
+    }
+
+    pub(crate) fn refresh(
+        &mut self,
+        jobs: &mut Vec<Job>,
+        minute: u64,
+        now: u64,
+    ) -> io::Result<(usize, HashMap<String, String>)> {
+        refresh_durable(
+            jobs,
+            minute,
+            now,
+            &mut self.unavailable,
+            &mut self.drain,
+            &self.journal,
+            &mut self.recorded,
+        )
+    }
+}

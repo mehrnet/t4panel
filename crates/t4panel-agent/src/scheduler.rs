@@ -141,24 +141,15 @@ pub(crate) fn run() -> io::Result<()> {
     let mut next_roster_refresh = Instant::now();
     let mut revisions = HashMap::new();
     let mut unavailable = 0;
-    let journal = Path::new(STATE_ROOT).join("fault-reservations.json");
-    let mut unavailable_bots = crate::scheduler_faults::load(&journal)?;
-    let mut recorded_bots = unavailable_bots.clone();
+    let mut faults = crate::scheduler_reconcile::Faults::load(
+        Path::new(STATE_ROOT).join("fault-reservations.json"),
+    )?;
     let mut poll_faults = HashSet::new();
-    let mut drain_faults: HashSet<String> = HashSet::new();
     loop {
         let current = now()?;
         let current_minute = minute(current);
         if Instant::now() >= next_roster_refresh {
-            (unavailable, revisions) = crate::scheduler_reconcile::refresh_durable(
-                &mut jobs,
-                current_minute,
-                current,
-                &mut unavailable_bots,
-                &mut drain_faults,
-                &journal,
-                &mut recorded_bots,
-            )?;
+            (unavailable, revisions) = faults.refresh(&mut jobs, current_minute, current)?;
             next_roster_refresh = Instant::now() + ROSTER_REFRESH;
         }
         if current_minute > last_minute {
@@ -175,10 +166,10 @@ pub(crate) fn run() -> io::Result<()> {
             current_minute,
             cursor,
             unavailable,
-            &mut drain_faults,
+            &mut faults.drain,
         );
         if Instant::now() >= next_report {
-            report_all(&jobs, &active, &revisions, &mut drain_faults);
+            report_all(&jobs, &active, &revisions, &mut faults.drain);
             next_report = Instant::now() + STATUS_INTERVAL;
         }
         thread::sleep(Duration::from_secs(1));
