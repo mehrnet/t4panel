@@ -51,12 +51,15 @@ def fixture_tree(base):
     worktrees, runs, ready = (base / name for name in ("worktrees", "runs", "ready"))
     for path in (worktrees, runs, ready):
         path.mkdir(mode=0o755)
+        path.chmod(0o755)
     (runs / "t4panel-router" / "client_body").mkdir(parents=True, mode=0o700)
     (runs / "t4panel-router" / "fastcgi").mkdir(mode=0o700)
     for bot in (BOT_A, BOT_B):
         root = worktrees / bot
         root.mkdir(mode=0o755)
-        (runs / f"t4panel-{bot}").mkdir(mode=0o755)
+        runtime = runs / f"t4panel-{bot}"
+        runtime.mkdir(mode=0o755)
+        runtime.chmod(0o755)
         (root / "ok.txt").write_text(f"public-{bot}")
         (root / "index.php").write_text(f'<?php echo "php-{bot}";')
         (root / "secret.txt").write_text(f"secret-{bot}")
