@@ -23,6 +23,16 @@ struct Document {
     revisions: HashMap<String, String>,
 }
 
+fn exceeds_tracking_limit(document: &Document) -> bool {
+    document
+        .bot_ids
+        .iter()
+        .chain(document.revisions.keys())
+        .collect::<HashSet<_>>()
+        .len()
+        > MAX_BOTS
+}
+
 pub(crate) fn load(path: &Path) -> io::Result<Vec<String>> {
     load_owned(path, 0)
 }
@@ -73,6 +83,7 @@ fn document_owned(path: &Path, owner: u32) -> io::Result<Document> {
     if document.schema != 1
         || document.bot_ids.len() > MAX_BOTS
         || document.revisions.len() > MAX_BOTS
+        || exceeds_tracking_limit(&document)
         || document.revisions.iter().any(|(bot, revision)| {
             !crate::bot_id::valid(bot)
                 || revision.len() != 32
@@ -120,6 +131,17 @@ mod tests {
         let document = document_owned(&path, owner).unwrap();
         assert_eq!(document.bot_ids.len(), MAX_BOTS);
         assert_eq!(document.revisions.len(), MAX_BOTS);
+        let mut revisions = document.revisions;
+        revisions.remove(&document.bot_ids[0]);
+        revisions.insert("7654321098".to_owned(), "b".repeat(32));
+        fs::write(
+            &path,
+            serde_json::to_vec(&serde_json::json!({"schema":1,"botIds":document.bot_ids,
+                                                  "revisions":revisions}))
+            .unwrap(),
+        )
+        .unwrap();
+        assert!(document_owned(&path, owner).is_err());
         fs::remove_dir_all(directory).unwrap();
     }
 

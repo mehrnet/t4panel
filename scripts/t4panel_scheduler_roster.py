@@ -70,6 +70,7 @@ class Roster:
             raise ValueError("invalid or duplicate scheduler bot ID")
         revisions = document.get("revisions", {})
         if (not isinstance(revisions, dict) or len(revisions) > MAX_BOTS
+                or len(set(bots) | set(revisions)) > MAX_BOTS
                 or any(not isinstance(bot, str) or not BOT_ID.fullmatch(bot)
                        or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{32}", value)
                        for bot, value in revisions.items())):
@@ -150,6 +151,8 @@ class Roster:
             os.close(descriptor)
 
     def _write(self, bots, revisions):
+        if len(set(bots) | set(revisions)) > MAX_BOTS:
+            raise ValueError("scheduler tracked tenant limit reached")
         content = (json.dumps({"schema": 1, "botIds": bots, "revisions": revisions},
                               separators=(",", ":"))
                    + "\n").encode()

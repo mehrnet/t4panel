@@ -75,6 +75,24 @@ def run():
         roster._write(bots, revisions)
         assert 64 * 1024 < path.stat().st_size <= scheduler_roster.MAX_BYTES
         assert len(roster.read()) == scheduler_roster.MAX_BOTS
+        revisions.pop(bots[0])
+        revisions["7654321098"] = "b" * 32
+        try:
+            roster._write(bots, revisions)
+        except ValueError as error:
+            assert "tracked tenant limit" in str(error)
+        else:
+            raise AssertionError("scheduler accepted too many enabled and retiring bots")
+        assert len(roster.read()) == scheduler_roster.MAX_BOTS
+        valid_content = path.read_text()
+        path.write_text(json.dumps({"schema": 1, "botIds": bots, "revisions": revisions}))
+        try:
+            roster.read()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("scheduler parsed too many enabled and retiring bots")
+        path.write_text(valid_content)
         assert len(roster.set_enabled(BOTS[0], False)) == scheduler_roster.MAX_BOTS - 1
         assert len(roster.set_enabled(BOTS[0], True)) == scheduler_roster.MAX_BOTS
         assert roster.revision(bots[0]) == "a" * 32
