@@ -104,10 +104,14 @@ root-owned config, runtime and empty state directories already provisioned,
 `provision-scheduler-state.py --fresh-offline-zone` creates the journal and
 marker, then publishes the seal last while holding the scheduler singleton
 lock. It refuses to overwrite an existing seal or nonempty state. This is a
-first-install operation, not a recovery command: an interrupted provisioning or
-lost state requires an operator recovery procedure. The seal candidate needs
-CI and has not been installed on Pizza. Whole-host loss, operator recovery,
-reboot and all handoff interruption boundaries still need verification.
+first-install operation, not a recovery command. The source also offers
+`--seal-existing-offline-zone` for an explicitly stopped existing scheduler;
+it validates and preserves the existing journal and marker before creating the
+seal. Validation cannot prove that previously lost reservations are complete.
+An interrupted provisioning or lost state requires an operator recovery
+procedure. These candidates need CI and have not been installed on Pizza.
+Whole-host loss, operator recovery, reboot and all handoff interruption
+boundaries still need verification.
 
 The unit reports one atomic status file per bot under
 `/run/t4panel-scheduler/` every five seconds. The API accepts only a fresh

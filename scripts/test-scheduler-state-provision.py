@@ -49,7 +49,38 @@ def run():
         link.symlink_to(state, target_is_directory=True)
         rejected(config, link, runtime)
         assert not list(state.iterdir())
+        upgrade_existing(config, state, runtime)
     print('scheduler first-install provisioning and refusal checks passed')
+
+
+def upgrade_existing(config, state, runtime):
+    journal, marker = state / provision.JOURNAL, state / provision.MARKER
+    original = b'{"schema":1,"bots":["8863203143"]}\n'
+    journal.write_bytes(original)
+    marker.write_bytes(provision.EMPTY)
+    journal.chmod(0o600)
+    marker.chmod(0o600)
+    journal.write_bytes(b'{"schema":1,"schema":1,"bots":[]}')
+    try:
+        provision.provision(config, state, runtime, existing=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('upgrade accepted duplicate journal fields')
+    assert not (config / provision.SEAL).exists()
+    journal.write_bytes(original)
+    marker.chmod(0o644)
+    try:
+        provision.provision(config, state, runtime, existing=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('upgrade accepted an unsafe marker')
+    marker.chmod(0o600)
+    provision.provision(config, state, runtime, existing=True)
+    assert journal.read_bytes() == original
+    assert marker.read_bytes() == provision.EMPTY
+    assert (config / provision.SEAL).read_bytes() == provision.EMPTY
 
 
 if __name__ == '__main__':

@@ -87,8 +87,12 @@ def install_fixture(agent):
     mkdir(Path("/etc/t4panel-scheduler"))
     mkdir(Path("/var/lib/t4panel-scheduler"), 0o700)
     mkdir(Path("/run/t4panel-scheduler"), 0o750)
+    write(Path("/var/lib/t4panel-scheduler/fault-reservations.json"),
+          json.dumps({"schema": 1, "bots": [BOTS[0][0]]}), 0o600)
+    write(Path("/var/lib/t4panel-scheduler/fault-reservations.initialized"),
+          json.dumps({"schema": 1, "bots": []}), 0o600)
     command(["python3", str(REPO / "scripts/provision-scheduler-state.py"),
-             "--fresh-offline-zone"])
+             "--seal-existing-offline-zone"])
     write(Path("/etc/t4panel-scheduler/bots.json"), json.dumps({
         "schema": 1, "botIds": [bot for bot, _ in BOTS],
         "revisions": {BOTS[1][0]: "2" * 32}}))
