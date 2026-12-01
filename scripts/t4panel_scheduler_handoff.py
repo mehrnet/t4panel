@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Root-only scheduler handoff candidate for the approved Pizza pilot bot."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+
+import t4panel_scheduler_control as control
+import t4panel_scheduler_handoff_journal as journal
+from t4panel_scheduler_owner import owner_for, write_owner
+from t4panel_scheduler_roster import Roster
+
+
+BOT = "8863203143"
+ROOT = Path("/var/lib/t4panel-lifecycle")
+LOCK = Path(f"/run/lock/t4panel-{BOT}-php.lock")
+TIMER = f"t4panel-{BOT}-cron.timer"
+LEGACY_RUNNER = Path("/etc/t4panel-pizza-pilot/run-cron.sh")
+FENCED_RUNNER_SHA256 = "4d735e5751d22816a286c674ac1f934e78d5ea42aecba31b7756eb55ad9b969d"
+SHARED_RUNNER_SHA256 = "79f53608430f5874825b709de96aa74e647d19e0e7e6c43389adc463016407d6"
+OWNER_GUARD = Path("/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py")
+OWNER_LIBRARY = Path("/usr/local/libexec/t4panel/t4panel_scheduler_owner.py")
+OWNER_GUARD_SHA256 = "c2aa30bc4aaf4ae63895186193a8a01782c10198abcdc8e8c80d9ffd8e2c88d5"
+OWNER_LIBRARY_SHA256 = "cadb38f836fbc0525cc34c7336d555387add3ca3dd39f58cca04bc135e4065b5"
+
+
+def systemctl(*args):
+    result = subprocess.run(["/usr/bin/systemctl", *args], stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"},
+                            timeout=15, check=False, text=True)
+    if result.returncode:
+        raise RuntimeError(f"systemctl {args[0]} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def timer_state():
+    text = systemctl("show", TIMER, "--property=LoadState", "--property=ActiveState",
+                     "--property=UnitFileState")
+    fields = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+    if (fields.get("LoadState") != "loaded" or fields.get("ActiveState") not in ("active", "inactive")
+            or fields.get("UnitFileState") not in ("enabled", "disabled")):
+        raise RuntimeError("legacy timer state cannot be safely restored")
+    return fields["UnitFileState"] == "enabled", fields["ActiveState"] == "active"
+
+
+def runner_digest(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or info.st_mode & 0o022 or info.st_size > 65536):
+            raise ValueError(f"unsafe legacy runner: {path}")
+        with os.fdopen(descriptor, "rb", closefd=False) as source:
+            return hashlib.sha256(source.read(65537)).hexdigest()
+    finally:
+        os.close(descriptor)
+
+
+def verify_legacy_runner():
+    if runner_digest(LEGACY_RUNNER) != FENCED_RUNNER_SHA256:
+        raise RuntimeError("legacy runner does not match the verified ownership-fenced runner")
+    if runner_digest(control.RUNNER) != SHARED_RUNNER_SHA256:
+        raise RuntimeError("shared runner does not match the verified ownership-fenced runner")
+    if (runner_digest(OWNER_GUARD) != OWNER_GUARD_SHA256
+            or runner_digest(OWNER_LIBRARY) != OWNER_LIBRARY_SHA256):
+        raise RuntimeError("scheduler ownership guard does not match the verified candidate")
+
+
+def open_php_lock():
+    parent = LOCK.parent.lstat()
+    mode = stat.S_IMODE(parent.st_mode)
+    if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0
+            or (mode & 0o022 and not parent.st_mode & stat.S_ISVTX)):
+        raise ValueError("unsafe PHP lock directory")
+    descriptor = os.open(LOCK, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    info = os.fstat(descriptor)
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+            or stat.S_IMODE(info.st_mode) not in (0o600, 0o644)):
+        os.close(descriptor)
+        raise ValueError("unsafe legacy PHP lock")
+    return descriptor
+
+
+def change_lock_mode(mode):
+    descriptor = open_php_lock()
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("a cron still holds the PHP lock; retry after it drains") from error
+        os.fchmod(descriptor, mode)
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def begin(store):
+    if owner_for(BOT, ROOT) not in (None, "legacy") or store.enabled(BOT):
+        raise RuntimeError("legacy scheduler is not the sole recorded owner")
+    if not control.scheduler_running():
+        raise RuntimeError("shared scheduler is not active")
+    verify_legacy_runner()
+    control.check_bot_ready(BOT)
+    enabled, active = timer_state()
+    descriptor = open_php_lock()
+    try:
+        lock_mode = stat.S_IMODE(os.fstat(descriptor).st_mode)
+    finally:
+        os.close(descriptor)
+    data = {"schema": 1, "botId": BOT, "phase": "forward", "timerEnabled": enabled,
+            "timerActive": active, "lockMode": lock_mode}
+    journal.write(BOT, data, ROOT)
+    return data
+
+
+def forward(store, data):
+    if data["phase"] not in ("forward", "shared"):
+        raise RuntimeError("complete or roll back the existing handoff first")
+    if data["phase"] == "shared":
+        if owner_for(BOT, ROOT) != "shared" or not store.enabled(BOT):
+            raise RuntimeError("shared scheduler ownership requires inspection")
+        return data
+    verify_legacy_runner()
+    write_owner(BOT, "transition", ROOT)
+    systemctl("stop", TIMER)
+    systemctl("disable", TIMER)
+    if control.legacy_cron_active(BOT):
+        raise RuntimeError("legacy cron is still active; retry after it drains")
+    change_lock_mode(0o600)
+    result = control.control_locked("enable", BOT, store)
+    if not result["enabled"] or not result["applied"]:
+        raise RuntimeError("shared scheduler has not acknowledged the roster")
+    write_owner(BOT, "shared", ROOT)
+    data["phase"] = "shared"
+    journal.write(BOT, data, ROOT)
+    return data
+
+
+def rollback(store, data):
+    if data["phase"] == "legacy":
+        return data
+    data["phase"] = "rollback"
+    journal.write(BOT, data, ROOT)
+    write_owner(BOT, "transition", ROOT)
+    verify_legacy_runner()
+    systemctl("stop", TIMER)
+    systemctl("disable", TIMER)
+    if control.legacy_cron_active(BOT):
+        raise RuntimeError("legacy cron is still active; retry after it drains")
+    change_lock_mode(0o600)
+    result = control.control_locked("disable", BOT, store)
+    if not result["applied"]:
+        enabled = control.control_locked("enable", BOT, store)
+        if not enabled["enabled"] or not enabled["applied"]:
+            raise RuntimeError("shared scheduler did not acknowledge the recovery fence")
+        result = control.control_locked("disable", BOT, store)
+    if not result["applied"]:
+        raise RuntimeError("shared scheduler has not acknowledged withdrawal")
+    change_lock_mode(data["lockMode"])
+    write_owner(BOT, "legacy", ROOT)
+    if data["timerEnabled"]:
+        systemctl("enable", TIMER)
+    if data["timerActive"]:
+        systemctl("start", TIMER)
+    data["phase"] = "legacy"
+    journal.write(BOT, data, ROOT)
+    return data
+
+
+def main():
+    if os.geteuid() != 0 or len(sys.argv) != 3 or sys.argv[2] != BOT:
+        raise ValueError("expected root, an action and the approved pilot bot ID")
+    action = sys.argv[1]
+    if action not in ("forward", "rollback", "status"):
+        raise ValueError("invalid scheduler handoff action")
+    with control.control_lock(BOT):
+        store = Roster()
+        data = journal.read(BOT, ROOT)
+        if action == "status":
+            return {"botId": BOT, "journal": data, "owner": owner_for(BOT, ROOT)}
+        if action == "forward":
+            if data is None or data["phase"] == "legacy":
+                data = begin(store)
+            return forward(store, data)
+        if data is None:
+            raise RuntimeError("no scheduler handoff journal exists")
+        return rollback(store, data)
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(main(), separators=(",", ":")))
+    except Exception as error:
+        print(f"t4panel scheduler handoff: {error}", file=sys.stderr)
+        raise SystemExit(1)

@@ -50,7 +50,20 @@ the PHP lock. Its fields are `schema` (1), `botId`, and `owner` (`legacy`,
 An absent document retains the existing pilot behavior for compatibility and
 is not evidence that a handoff has occurred. The helper
 `check-t4panel-scheduler-owner.py` must be installed with both runner updates;
-the handoff writer and recovery protocol remain to be implemented and rehearsed.
+the candidate handoff writer and recovery protocol remain to be rehearsed
+with the installed legacy timer and scheduler together.
+
+The root-only `t4panel_scheduler_handoff.py` candidate is limited to the
+recorded Pizza pilot bot. It journals the old timer state and lock mode, fences
+both runners, stops and disables the old timer, waits for legacy cron to drain,
+changes the shared lock mode and waits for a roster acknowledgment before
+selecting shared ownership. Rollback fences both runners, drains the shared
+lock, withdraws the roster entry, restores the old lock mode and timer state,
+and only then finishes the journal. Interrupted operations leave a durable
+`transition` owner or a journal to retry. It verifies exact hashes for both
+fenced runners and the ownership guard before proceeding. The helper is an
+isolated candidate and must not be used on Pizza until the real systemd
+handoff, interruption recovery and rollback rehearsal has passed.
 
 The candidate agent has an owner-scoped scheduler toggle at
 `PUT /v1/php/{bot}/scheduler`. It forwards enable/disable through the
