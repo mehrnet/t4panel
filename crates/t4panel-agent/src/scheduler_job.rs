@@ -182,7 +182,8 @@ impl Job {
         let data = json!({"bot":self.bot,"observedAt":current,"lastStart":self.state.last_start,
             "lastFinish":self.state.last_finish,"exitCode":self.state.exit_code,"running":active,
             "trackedRunning":self.state.running,"draining":is_draining,"paused":paused,
-            "activity":activity(active, self.ownership_known, is_draining, paused, enabled),
+            "activity":activity(active, self.ownership_known, is_draining, paused, enabled, self.pending_minute.is_some()),
+            "queuedSince":self.pending_minute.map(|minute| minute.saturating_mul(60)),
             "enabled":enabled,"rosterRevision":revision,
             "attempts":self.state.attempts,"succeeded":self.state.succeeded,"failed":self.state.failed,
             "skippedOrExit75":self.state.skipped_or_exit_75,"overlapSkips":self.state.overlap_skips,
@@ -222,6 +223,7 @@ fn activity(
     draining: bool,
     paused: bool,
     enabled: bool,
+    waiting: bool,
 ) -> &'static str {
     if running && (!enabled || draining) {
         "draining"
@@ -231,9 +233,15 @@ fn activity(
         "running"
     } else if paused {
         "paused"
+    } else if waiting {
+        "waiting"
     } else if known {
         "idle"
     } else {
         "unknown"
     }
 }
+
+#[cfg(test)]
+#[path = "scheduler_job_tests.rs"]
+mod tests;
