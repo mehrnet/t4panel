@@ -87,7 +87,7 @@ def install_fixture(agent):
     mkdir(Path("/etc/t4panel-scheduler"))
     write(Path("/etc/t4panel-scheduler/bots.json"), json.dumps({
         "schema": 1, "botIds": [bot for bot, _ in BOTS],
-        "revisions": {bot: f"{index + 1:032x}" for index, (bot, _) in enumerate(BOTS)}}))
+        "revisions": {BOTS[1][0]: "2" * 32}}))
     mkdir(Path("/etc/t4panel/php-fpm"))
     mkdir(Path("/var/lib/t4panel-lifecycle"))
     mkdir(Path("/run/t4panel-runtime"))
@@ -204,6 +204,11 @@ def verify_unit():
             raise RuntimeError(f"scheduler readiness selected the wrong PHP version: {checked!r}")
     roster = ROSTER.Roster()
     peer_revision = roster.revision(BOTS[1][0])
+    already_enabled = scheduler_control.control("enable", BOTS[0][0], roster)
+    if not already_enabled["enabled"] or not already_enabled["applied"]:
+        raise RuntimeError(f"legacy enabled roster entry was not acknowledged: {already_enabled!r}")
+    if roster.revision(BOTS[0][0]) is None:
+        raise RuntimeError("legacy enabled roster entry did not gain a revision")
     peer_state_path = Path("/var/lib/t4panel-scheduler") / f"{BOTS[1][0]}.json"
     disabled_result = scheduler_control.control("disable", BOTS[0][0], roster)
     if disabled_result["enabled"] or not disabled_result["applied"]:

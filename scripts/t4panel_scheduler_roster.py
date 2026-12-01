@@ -112,7 +112,7 @@ class Roster:
             document = self._document(missing_ok=True)
             bots = document["botIds"]
             changed = bot not in bots if enabled else bot in bots
-            needs_ack = not enabled and bot not in document["revisions"]
+            needs_ack = bot not in document["revisions"]
             if not changed and not needs_ack:
                 return bots
             updated = (sorted((*bots, bot)) if enabled and changed

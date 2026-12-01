@@ -107,6 +107,10 @@ def run():
             raise AssertionError("duplicate bot IDs were accepted")
 
         path.write_text(json.dumps({"schema": 1, "botIds": ["8863203143"]}))
+        path.chmod(0o644)
+        assert roster.revision(BOTS[0]) is None
+        roster.set_enabled(BOTS[0], True)
+        assert roster.revision(BOTS[0]) is not None
         path.chmod(0o664)
         try:
             roster.read()

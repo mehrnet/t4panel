@@ -199,6 +199,9 @@ def control_locked(action, bot, roster=None, *, allow_transition=False):
                 raise RuntimeError("shared scheduler did not acknowledge the roster update")
             return {"botId": bot, "enabled": True, "pendingDrain": report["running"],
                     "applied": True, "phpVersion": version}
+        # Older enabled roster entries can predate acknowledgement revisions.
+        if store.revision(bot) is None:
+            store.set_enabled(bot, True)
     if action == "disable":
         store.set_enabled(bot, False)
     enabled = store.enabled(bot)
