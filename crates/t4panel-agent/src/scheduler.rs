@@ -134,9 +134,8 @@ pub(crate) fn run() -> io::Result<()> {
     validate_directory(Path::new(STATUS_ROOT))?;
     validate_directory(Path::new(STATE_ROOT))?;
     let _singleton = singleton_lock()?;
-    let mut current = now()?;
     let mut jobs = Vec::new();
-    let mut last_minute = minute(current);
+    let mut last_minute = minute(now()?);
     let mut cursor = 0;
     let mut next_report = Instant::now();
     let mut next_roster_refresh = Instant::now();
@@ -147,20 +146,17 @@ pub(crate) fn run() -> io::Result<()> {
     let mut poll_faults = HashSet::new();
     let mut drain_faults: HashSet<String> = HashSet::new();
     loop {
-        current = now()?;
+        let current = now()?;
         let current_minute = minute(current);
         if Instant::now() >= next_roster_refresh {
-            let previous_faults = unavailable_bots.clone();
-            (unavailable, revisions) = crate::scheduler_reconcile::refresh(
+            (unavailable, revisions) = crate::scheduler_reconcile::refresh_durable(
                 &mut jobs,
                 current_minute,
                 current,
                 &mut unavailable_bots,
                 &mut drain_faults,
+                &journal,
             )?;
-            if unavailable_bots != previous_faults {
-                crate::scheduler_faults::save(&journal, &unavailable_bots)?;
-            }
             next_roster_refresh = Instant::now() + ROSTER_REFRESH;
         }
         if current_minute > last_minute {

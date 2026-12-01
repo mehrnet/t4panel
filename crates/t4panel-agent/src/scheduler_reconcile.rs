@@ -83,3 +83,25 @@ pub(crate) fn refresh(
     drain_faults.retain(|bot| present.contains(bot.as_str()));
     Ok((unavailable, revisions))
 }
+
+pub(crate) fn refresh_durable(
+    jobs: &mut Vec<Job>,
+    current_minute: u64,
+    current: u64,
+    unavailable_bots: &mut HashSet<String>,
+    drain_faults: &mut HashSet<String>,
+    journal: &Path,
+) -> io::Result<(usize, HashMap<String, String>)> {
+    let previous = unavailable_bots.clone();
+    let result = refresh(
+        jobs,
+        current_minute,
+        current,
+        unavailable_bots,
+        drain_faults,
+    )?;
+    if *unavailable_bots != previous {
+        crate::scheduler_faults::save(journal, unavailable_bots)?;
+    }
+    Ok(result)
+}
