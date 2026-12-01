@@ -141,7 +141,7 @@ pub(crate) async fn save(
     if !enabled(&bot) {
         return Err(StatusCode::FORBIDDEN);
     }
-    let _fence =
+    let fence =
         crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     if edit.table.is_empty()
         || edit.table.len() > 256
@@ -157,19 +157,26 @@ pub(crate) async fn save(
     {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let settings = state.connections.get(&bot).ok_or(StatusCode::NOT_FOUND)?;
-    let _permit = state
-        .permits
-        .try_acquire()
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    tokio::time::timeout(Duration::from_secs(2), async {
-        let mut db = MySqlConnection::connect_with(settings)
-            .await
-            .map_err(db_error)?;
-        update(&mut db, edit).await
+    let settings = state
+        .connections
+        .get(&bot)
+        .ok_or(StatusCode::NOT_FOUND)?
+        .clone();
+    crate::mutation_fence::finish(fence, async move {
+        let _permit = state
+            .permits
+            .try_acquire()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        tokio::time::timeout(Duration::from_secs(2), async {
+            let mut db = MySqlConnection::connect_with(&settings)
+                .await
+                .map_err(db_error)?;
+            update(&mut db, edit).await
+        })
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
     })
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??;
+    .await??;
     Ok(Json(json!({"ok": true})))
 }
 

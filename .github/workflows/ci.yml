@@ -148,6 +148,7 @@ jobs:
           ./binary/t4panel-agent --build-info | jq -e --arg rev "$GITHUB_SHA" '.name == "t4panel-agent" and .revision == $rev and .target == "x86_64-unknown-linux-musl"'
           ./binary/t4panel-agent capabilities
           python3 "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo python3 "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           python3 "$GITHUB_WORKSPACE/scripts/test-router-policy-api.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo bash "$GITHUB_WORKSPACE/scripts/test-agent-worktrees-service.sh" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           if readelf -l ./binary/t4panel-agent | grep -q INTERP; then echo 'agent must be statically linked'; exit 1; fi

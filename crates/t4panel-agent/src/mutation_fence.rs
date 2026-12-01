@@ -2,10 +2,24 @@
 use rustix::fs::{FlockOperation, Mode, OFlags, ResolveFlags, flock, openat2};
 use std::{
     fs::{self, File},
+    future::Future,
     io,
     os::unix::fs::MetadataExt,
     path::Path,
 };
+
+/// A disconnected HTTP client must not drop the fence while a write is running.
+pub(crate) async fn finish<T: Send + 'static>(
+    fence: Option<File>,
+    operation: impl Future<Output = T> + Send + 'static,
+) -> Result<T, axum::http::StatusCode> {
+    tokio::spawn(async move {
+        let _fence = fence;
+        operation.await
+    })
+    .await
+    .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)
+}
 
 pub(crate) fn acquire(bot: &str) -> io::Result<Option<File>> {
     if !crate::bot_id::valid(bot) {
@@ -72,5 +86,39 @@ mod tests {
         std::os::unix::fs::symlink(&second, &first).unwrap();
         assert!(acquire_from(&root, "8863203143", owner).is_err());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cancelled_caller_does_not_release_inflight_lock() {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let path =
+                    std::env::temp_dir().join(format!("t4-fence-cancel-{}", std::process::id()));
+                fs::write(&path, "").unwrap();
+                let held = File::open(&path).unwrap();
+                flock(&held, FlockOperation::NonBlockingLockShared).unwrap();
+                let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+                let (release_tx, release_rx) = tokio::sync::oneshot::channel();
+                let caller = tokio::spawn(finish(Some(held), async move {
+                    started_tx.send(()).unwrap();
+                    let _ = release_rx.await;
+                }));
+                started_rx.await.unwrap();
+                caller.abort();
+                let probe = File::open(&path).unwrap();
+                assert!(flock(&probe, FlockOperation::NonBlockingLockExclusive).is_err());
+                release_tx.send(()).unwrap();
+                for _ in 0..100 {
+                    if flock(&probe, FlockOperation::NonBlockingLockExclusive).is_ok() {
+                        fs::remove_file(path).unwrap();
+                        return;
+                    }
+                    tokio::task::yield_now().await;
+                }
+                panic!("completed operation did not release its lock");
+            });
     }
 }
