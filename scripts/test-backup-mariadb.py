@@ -35,8 +35,9 @@ CREATE PROCEDURE source_db.item_count(OUT n INT) SELECT COUNT(*) INTO n FROM sou
     command(client, input=sql.encode())
 
 
-def run_fixture(root, socket):
+def run_fixture(root, socket, target_socket):
     client = ["mariadb", "--no-defaults", f"--socket={socket}", "-uroot"]
+    target_client = ["mariadb", "--no-defaults", f"--socket={target_socket}", "-uroot"]
     create_database(client)
     tree = root / "tree"
     tree.mkdir()
@@ -61,51 +62,73 @@ def run_fixture(root, socket):
     command(["git", "-C", str(restored_tree), "fsck", "--full"])
     assert (restored_tree / "config.php").read_text() == "uncommitted private configuration\n"
     assert (restored_tree / "secret.txt").read_text() == "untracked private file\n"
-    command(client + ["-e", "DROP DATABASE source_db; CREATE DATABASE source_db CHARACTER SET utf8mb4"])
-    command(client + ["source_db"], input=(target / "database.sql").read_bytes())
+    command(target_client + ["-e", "CREATE DATABASE source_db CHARACTER SET utf8mb4"])
+    command(target_client + ["source_db"], input=(target / "database.sql").read_bytes())
     query = "SELECT COUNT(*) FROM items; SELECT COUNT(*) FROM audit; SELECT COUNT(*) FROM item_view;"
-    result = command(client + ["--batch", "--skip-column-names", "source_db", "-e", query]).stdout
+    result = command(target_client + ["--batch", "--skip-column-names", "source_db", "-e", query]).stdout
     assert result.splitlines() == [b"2", b"2", b"2"]
-    command(client + ["source_db", "-e", "INSERT INTO items VALUES (3, 'after restore')"])
-    result = command(client + ["--batch", "--skip-column-names", "source_db", "-e",
+    command(target_client + ["source_db", "-e", "INSERT INTO items VALUES (3, 'after restore')"])
+    result = command(target_client + ["--batch", "--skip-column-names", "source_db", "-e",
                                "SELECT COUNT(*) FROM audit"]).stdout
     assert result.strip() == b"3"
-    result = command(client + ["--batch", "--skip-column-names", "source_db", "-e",
+    result = command(target_client + ["--batch", "--skip-column-names", "source_db", "-e",
                                "CALL item_count(@n); SELECT @n; SELECT COUNT(*) FROM children"]).stdout
     assert result.splitlines() == [b"3", b"1"]
-    rejected = subprocess.run(client + ["source_db", "-e",
+    rejected = subprocess.run(target_client + ["source_db", "-e",
                               "INSERT INTO children VALUES (11, 999)"], capture_output=True)
     assert rejected.returncode != 0, "restored foreign key was not enforced"
+    source_count = command(client + ["--batch", "--skip-column-names", "source_db", "-e",
+                                     "SELECT COUNT(*) FROM items"]).stdout
+    assert source_count.strip() == b"2", "restore changed the source database"
+
+
+def start_server(root, name):
+    data, socket = root / f"{name}-data", root / f"{name}.sock"
+    command(["mariadb-install-db", "--no-defaults", f"--datadir={data}",
+             "--auth-root-authentication-method=normal", "--skip-test-db"])
+    server = subprocess.Popen(["mariadbd", "--no-defaults", f"--datadir={data}",
+                               f"--socket={socket}", f"--pid-file={root / (name + '.pid')}",
+                               "--skip-networking", f"--log-error={root / (name + '.log')}"])
+    try:
+        for _ in range(150):
+            result = subprocess.run(["mariadb", "--no-defaults", f"--socket={socket}",
+                                     "-uroot", "-e", "SELECT 1"], capture_output=True)
+            if result.returncode == 0:
+                break
+            if server.poll() is not None:
+                raise RuntimeError("disposable MariaDB exited")
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("disposable MariaDB did not start")
+        return server, socket
+    except BaseException:
+        stop_server(server)
+        raise
+
+
+def stop_server(server):
+    if server.poll() is not None:
+        return
+    server.terminate()
+    try:
+        server.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        server.kill()
+        server.wait()
 
 
 def main():
     with tempfile.TemporaryDirectory(prefix="t4panel-backup-mysql-") as temporary:
         root = Path(temporary)
-        data, socket = root / "data", root / "mysql.sock"
-        command(["mariadb-install-db", "--no-defaults", f"--datadir={data}",
-                 "--auth-root-authentication-method=normal", "--skip-test-db"])
-        server = subprocess.Popen(["mariadbd", "--no-defaults", f"--datadir={data}",
-                                   f"--socket={socket}", f"--pid-file={root / 'pid'}",
-                                   "--skip-networking", f"--log-error={root / 'error.log'}"])
+        source, socket = start_server(root, "source")
         try:
-            for _ in range(150):
-                result = subprocess.run(["mariadb", "--no-defaults", f"--socket={socket}",
-                                         "-uroot", "-e", "SELECT 1"], capture_output=True)
-                if result.returncode == 0:
-                    break
-                if server.poll() is not None:
-                    raise RuntimeError("disposable MariaDB exited")
-                time.sleep(0.1)
-            else:
-                raise RuntimeError("disposable MariaDB did not start")
-            run_fixture(root, socket)
-        finally:
-            server.terminate()
+            target, target_socket = start_server(root, "target")
             try:
-                server.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                server.kill()
-                server.wait()
+                run_fixture(root, socket, target_socket)
+            finally:
+                stop_server(target)
+        finally:
+            stop_server(source)
     print("offline Git, private files and MariaDB backup recovery passed")
 
 
