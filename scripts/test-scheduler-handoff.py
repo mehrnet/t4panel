@@ -74,6 +74,8 @@ def run_fixture(state, lock):
         if action == "enable":
             store.bots.add(bot)
         else:
+            if not store.enabled(bot):
+                return {"enabled": False, "applied": False}
             store.bots.discard(bot)
         return {"enabled": store.enabled(bot), "applied": True}
 
@@ -115,6 +117,13 @@ def run_fixture(state, lock):
     assert ownership.owner_for(handoff.BOT, state) == "legacy"
     assert lock.stat().st_mode & 0o777 == 0o644 and active["timer"] and active["enabled"]
     assert store.enabled("8973044179")
+    active["cron"] = True
+    result = handoff.begin(store)
+    expect_retry(lambda: handoff.forward(store, result), "legacy cron is still active")
+    active["cron"] = False
+    result = handoff.rollback(store, journal.read(handoff.BOT, state))
+    assert result["phase"] == "legacy" and ownership.owner_for(handoff.BOT, state) == "legacy"
+    assert not store.enabled(handoff.BOT) and store.enabled("8973044179")
 
 
 if __name__ == "__main__":
