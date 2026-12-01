@@ -9,6 +9,7 @@ import tarfile
 import tempfile
 
 import t4panel_backup_manifest as spec
+import t4panel_backup_paths as paths
 
 
 class DigestReader:
@@ -28,8 +29,9 @@ def reject_walk_error(error):
     raise ValueError("cannot enumerate the complete snapshot tree") from error
 
 
-def add_checked_file(archive, path, info, size, expected_hash):
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+def add_checked_file(archive, path, info, size, expected_hash, *, root_fd=None):
+    descriptor = (paths.open_file(root_fd, path) if root_fd is not None else
+                  os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK))
     with os.fdopen(descriptor, "rb") as source:
         metadata = os.fstat(source.fileno())
         if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1 or metadata.st_size != size:
@@ -41,51 +43,71 @@ def add_checked_file(archive, path, info, size, expected_hash):
 
 
 def tree_entries(root):
-    root = Path(root)
-    if not root.is_dir() or root.is_symlink():
-        raise ValueError("snapshot worktree must be a real directory")
+    root_fd = paths.open_root(root)
     entries = []
-    for current, dirs, files in os.walk(root, followlinks=False, onerror=reject_walk_error):
-        for name in sorted(dirs + files):
-            path = Path(current) / name
-            relative = path.relative_to(root).as_posix()
-            info = path.lstat()
-            mode = stat.S_IMODE(info.st_mode) & 0o777
-            record = {"path": spec.safe_path(relative), "mode": mode, "mtimeNs": info.st_mtime_ns}
-            if stat.S_ISLNK(info.st_mode):
-                record.update(type="link", target=spec.safe_link(relative, os.readlink(path)))
-            elif stat.S_ISDIR(info.st_mode):
-                record.update(type="dir")
-            elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
-                if info.st_size > spec.MAX_FILE:
-                    raise ValueError("snapshot file exceeds size limit")
-                record.update(type="file", size=info.st_size, sha256=spec.digest(path))
-            else:
-                raise ValueError("unsupported snapshot file type or hard link")
-            entries.append(record)
-            if len(entries) > spec.MAX_FILES:
-                raise ValueError("snapshot has too many files")
+    try:
+        for current, dirs, files, parent in os.fwalk(
+                ".", dir_fd=root_fd, follow_symlinks=False, onerror=reject_walk_error):
+            for name in sorted(dirs + files):
+                relative = os.path.join(current, name).removeprefix("./")
+                info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+                mode = stat.S_IMODE(info.st_mode) & 0o777
+                record = {"path": spec.safe_path(relative), "mode": mode, "mtimeNs": info.st_mtime_ns}
+                if stat.S_ISLNK(info.st_mode):
+                    record.update(type="link", target=spec.safe_link(relative, os.readlink(name, dir_fd=parent)))
+                elif stat.S_ISDIR(info.st_mode):
+                    record.update(type="dir")
+                elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                    record.update(type="file", size=info.st_size, sha256=digest_entry(root_fd, relative, info))
+                else:
+                    raise ValueError("unsupported snapshot file type or hard link")
+                entries.append(record)
+                if len(entries) > spec.MAX_FILES:
+                    raise ValueError("snapshot has too many files")
+    finally:
+        os.close(root_fd)
     return sorted(entries, key=lambda item: item["path"])
 
 
+def digest_entry(root_fd, relative, expected):
+    if expected.st_size > spec.MAX_FILE:
+        raise ValueError("snapshot file exceeds size limit")
+    descriptor = paths.open_file(root_fd, relative)
+    with os.fdopen(descriptor, "rb") as source:
+        actual = os.fstat(source.fileno())
+        if (not stat.S_ISREG(actual.st_mode) or actual.st_nlink != 1
+                or (actual.st_dev, actual.st_ino) != (expected.st_dev, expected.st_ino)):
+            raise ValueError("snapshot file changed while scanning")
+        hasher = hashlib.sha256()
+        while chunk := source.read(1024 * 1024):
+            hasher.update(chunk)
+        return hasher.hexdigest()
+
+
 def add_worktree(archive, root, entries):
-    for item in entries:
-        path = root / item["path"]
-        info = archive.gettarinfo(str(path), arcname="tree/" + item["path"])
-        info.uid = info.gid = 0
-        info.uname = info.gname = ""
-        if stat.S_IMODE(path.lstat().st_mode) & 0o777 != item["mode"]:
-            raise ValueError("snapshot permissions changed while creating archive")
-        if item["type"] == "file":
-            if not info.isfile() or info.size != item["size"]:
+    root_fd = paths.open_root(root)
+    try:
+        for item in entries:
+            info, target = paths.metadata(root_fd, item["path"])
+            if (stat.S_IMODE(info.st_mode) & 0o777 != item["mode"]
+                    or info.st_mtime_ns != item["mtimeNs"]):
+                raise ValueError("snapshot metadata changed while creating archive")
+            member = tarfile.TarInfo("tree/" + item["path"])
+            member.mode = item["mode"]
+            if item["type"] == "file" and stat.S_ISREG(info.st_mode):
+                member.size = item["size"]
+                add_checked_file(archive, item["path"], member, item["size"], item["sha256"], root_fd=root_fd)
+            elif item["type"] == "dir" and stat.S_ISDIR(info.st_mode):
+                member.type = tarfile.DIRTYPE
+                archive.addfile(member)
+            elif item["type"] == "link" and stat.S_ISLNK(info.st_mode) and target == item["target"]:
+                member.type = tarfile.SYMTYPE
+                member.linkname = target
+                archive.addfile(member)
+            else:
                 raise ValueError("snapshot changed while creating archive")
-            add_checked_file(archive, path, info, item["size"], item["sha256"])
-        elif item["type"] == "dir" and info.isdir():
-            archive.addfile(info)
-        elif item["type"] == "link" and info.issym() and info.linkname == item["target"]:
-            archive.addfile(info)
-        else:
-            raise ValueError("snapshot changed while creating archive")
+    finally:
+        os.close(root_fd)
 
 
 def build(bot, tree, sql, destination, *, database=None):

@@ -11,6 +11,7 @@ from unittest.mock import patch
 import t4panel_backup_build as build
 import t4panel_backup_auth as auth
 import t4panel_backup_manifest as spec
+import t4panel_backup_paths as paths
 import t4panel_backup_restore as restore
 
 
@@ -73,6 +74,29 @@ def check_unreadable_tree(tree, sql, root):
         restricted.chmod(0o700)
 
 
+def check_symlink_race(tree, root):
+    private = tree / "private"
+    private.mkdir()
+    (private / "file").write_text("inside")
+    outside = root / "outside"
+    outside.mkdir()
+    (outside / "file").write_text("peer secret")
+    root_fd = paths.open_root(tree)
+    try:
+        private.rename(tree / "private-old")
+        private.symlink_to(outside, target_is_directory=True)
+        expect_rejected(lambda: paths.open_file(root_fd, "private/file"))
+        private.unlink()
+        (tree / "private-old").rename(private)
+        descriptor = paths.open_file(root_fd, "private/file")
+        try:
+            assert os.read(descriptor, 32) == b"inside"
+        finally:
+            os.close(descriptor)
+    finally:
+        os.close(root_fd)
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix="t4panel-backup-") as temporary:
         root = Path(temporary)
@@ -130,6 +154,7 @@ def run():
         for path in (restored / "tree/.git", restored / "tree/config.php", restored / "tree/link"):
             assert path.lstat().st_mtime_ns == timestamp
         assert (restored / "database.sql").read_text() == sql.read_text()
+        check_symlink_race(tree, root)
         check_unreadable_tree(tree, sql, root)
         check_snapshot_changes(tree, sql, root)
         expect_rejected(lambda: restore.restore(archive, restored, BOT))
