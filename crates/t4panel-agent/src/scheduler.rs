@@ -69,6 +69,7 @@ fn dispatch_due(
     current_minute: u64,
     cursor: usize,
     unavailable: usize,
+    drain_faults: &mut HashSet<String>,
 ) {
     // Unknown ownership may hide an active process, so reserve a slot for it.
     let mut active_count = crate::scheduler_poll::occupied_slots(active, unavailable);
@@ -86,13 +87,9 @@ fn dispatch_due(
         };
         if running {
             jobs[index].skipped(current_minute, true);
-        } else if match jobs[index].draining() {
+        } else if match crate::scheduler_poll::draining(&jobs[index], drain_faults) {
             Ok(draining) => draining,
-            Err(error) => {
-                eprintln!(
-                    "scheduler drain check failed for {}: {error}",
-                    jobs[index].bot
-                );
+            Err(_) => {
                 active[index] = None;
                 active_count += 1;
                 continue;
@@ -109,17 +106,19 @@ fn dispatch_due(
     }
 }
 
-fn report_all(jobs: &[Job], active: &[Option<bool>], revisions: &HashMap<String, String>) {
+fn report_all(
+    jobs: &[Job],
+    active: &[Option<bool>],
+    revisions: &HashMap<String, String>,
+    drain_faults: &mut HashSet<String>,
+) {
     for (index, job) in jobs.iter().enumerate() {
         let Some(running) = active[index] else {
             continue;
         };
-        let draining = match job.draining() {
+        let draining = match crate::scheduler_poll::draining(job, drain_faults) {
             Ok(draining) => draining,
-            Err(error) => {
-                eprintln!("scheduler drain report failed for {}: {error}", job.bot);
-                continue;
-            }
+            Err(_) => continue,
         };
         if let Err(error) = job.report(
             running,
@@ -152,8 +151,9 @@ fn reconcile_roster(
             None => match Job::new(bot.clone(), current_minute) {
                 Ok(job) => job,
                 Err(error) => {
-                    eprintln!("scheduler initialization failed for {bot}: {error}");
-                    unavailable_bots.insert(bot);
+                    if unavailable_bots.insert(bot.clone()) {
+                        eprintln!("scheduler initialization failed for {bot}: {error}");
+                    }
                     continue;
                 }
             },
@@ -197,6 +197,8 @@ pub(crate) fn run() -> io::Result<()> {
     let mut revisions = HashMap::new();
     let mut unavailable = 0;
     let mut unavailable_bots = HashSet::new();
+    let mut poll_faults = HashSet::new();
+    let mut drain_faults = HashSet::new();
     loop {
         current = now()?;
         let current_minute = minute(current);
@@ -211,6 +213,11 @@ pub(crate) fn run() -> io::Result<()> {
                 &mut unavailable_bots,
             );
             revisions = latest_revisions;
+            let present = jobs
+                .iter()
+                .map(|job| job.bot.as_str())
+                .collect::<HashSet<_>>();
+            drain_faults.retain(|bot| present.contains(bot.as_str()));
             next_roster_refresh = Instant::now() + ROSTER_REFRESH;
         }
         if current_minute > last_minute {
@@ -219,7 +226,7 @@ pub(crate) fn run() -> io::Result<()> {
                 cursor = (cursor + 1) % jobs.len();
             }
         }
-        let mut active = crate::scheduler_poll::poll(&mut jobs, current);
+        let mut active = crate::scheduler_poll::poll(&mut jobs, current, &mut poll_faults);
         dispatch_due(
             &mut jobs,
             &mut active,
@@ -227,9 +234,10 @@ pub(crate) fn run() -> io::Result<()> {
             current_minute,
             cursor,
             unavailable,
+            &mut drain_faults,
         );
         if Instant::now() >= next_report {
-            report_all(&jobs, &active, &revisions);
+            report_all(&jobs, &active, &revisions, &mut drain_faults);
             next_report = Instant::now() + STATUS_INTERVAL;
         }
         thread::sleep(Duration::from_secs(1));
