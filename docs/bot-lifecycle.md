@@ -79,6 +79,10 @@ start makes execution ready before attachment. A failed withdrawal leaves the
 bot fenced; a failed attachment leaves local execution running because the
 remote mutation may still complete. It is not exposed by the owner API and
 does not establish atomicity, delivery retention, or safe cross-zone handoff.
+It checks the protected configuration and an unresolved webhook journal before
+changing lifecycle state. Standalone lifecycle operations do not yet check that
+journal; the coordinator must not be activated alongside them until all paths
+enforce the same unresolved-transition fence.
 The newer source candidate takes the scheduler-control lock before the
 lifecycle operation lock, followed by the webhook journal lock. Standalone
 lifecycle changes also take the scheduler-control lock first. These lock
