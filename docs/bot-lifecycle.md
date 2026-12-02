@@ -161,10 +161,12 @@ does not authenticate a snapshot.
 An optional authenticated-restore candidate binds the bot, transfer ID,
 snapshot digest, counts and identity seal to an HMAC using a separately supplied
 key. An offline destination ledger candidate consumes transfer IDs before
-restore and leaves interrupted transfers pending for reconciliation; automatic
-reconciliation is not implemented. This does not encrypt payloads or establish
-global freshness: key provisioning, confidential transport and a central
-ownership/sequence ledger remain open.
+restore and leaves interrupted transfers pending for reconciliation. A local
+reconciliation candidate marks a transfer complete only if the stopped,
+drained, intake-fenced destination still matches the authenticated snapshot.
+Partial or changed restores require manual recovery. This does not encrypt
+payloads or establish global freshness: key provisioning, confidential
+transport and a central ownership/sequence ledger remain open.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,

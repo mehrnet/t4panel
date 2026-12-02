@@ -53,6 +53,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_config.py \
   scripts/t4panel_update_ingress.py scripts/t4panel_update_intake.py scripts/t4panel_update_snapshot.py \
   scripts/t4panel_update_restore.py scripts/t4panel_update_snapshot_auth.py scripts/t4panel_update_transfer_ledger.py \
+  scripts/t4panel_update_transfer_reconcile.py \
   scripts/t4panel_update_server.py \
   scripts/t4panel_update_fastcgi.py scripts/t4panel_update_dispatch.py \
   scripts/t4panel_update_resolution.py scripts/t4panel_update_admin.py \
