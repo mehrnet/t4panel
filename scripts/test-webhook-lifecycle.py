@@ -7,6 +7,9 @@ import os
 import tempfile
 
 import t4panel_webhook_lifecycle as coordinator
+from functools import partial
+
+coordinated = partial(coordinator.transition, receiver_ready=lambda _bot, **_kwargs: None)
 from t4panel_scheduler_control import control_lock
 
 BOT, PEER = '8863203143', '8973044179'
@@ -57,8 +60,20 @@ def run():
             return {'phase': 'confirmed'}
 
         def transition(action):
-            return coordinator.transition(BOT, action, root, lifecycle, config_root=root, webhook=webhook,
+            return coordinated(BOT, action, root, lifecycle, config_root=root, webhook=webhook,
                                           preflight=lambda *_args, **_kwargs: None)
+
+        def unavailable(_bot, **_kwargs):
+            raise RuntimeError('receiver unavailable')
+
+        try:
+            coordinator.transition(BOT, 'start', root, lifecycle, config_root=root, webhook=webhook,
+                                   preflight=lambda *_args, **_kwargs: None, receiver_ready=unavailable)
+        except RuntimeError as error:
+            assert 'receiver unavailable' in str(error)
+        else:
+            raise AssertionError('unready receiver was accepted')
+        assert lifecycle.events == []
 
         with control_lock(BOT, root=root):
             try:
@@ -101,7 +116,7 @@ def run():
             raise AssertionError('uncertain webhook attach accepted')
         assert lifecycle.states == {BOT: 'starting', PEER: 'running'}
         try:
-            coordinator.transition('7654321098', 'stop', root, lifecycle, config_root=root, webhook=webhook)
+            coordinated('7654321098', 'stop', root, lifecycle, config_root=root, webhook=webhook)
         except ValueError:
             pass
         else:
@@ -134,7 +149,7 @@ def actual_lifecycle():
         operation = manager._operation_lock(BOT)
         try:
             try:
-                coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
+                coordinated(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
                                        preflight=lambda *_args, **_kwargs: None)
             except BlockingIOError:
                 pass
@@ -142,13 +157,13 @@ def actual_lifecycle():
                 raise AssertionError('standalone lifecycle operation was not serialized')
         finally:
             os.close(operation)
-        coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
+        coordinated(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
                                preflight=lambda *_args, **_kwargs: None)
-        coordinator.transition(BOT, 'start', root / 'state', manager, config_root=root, webhook=webhook,
+        coordinated(BOT, 'start', root / 'state', manager, config_root=root, webhook=webhook,
                                preflight=lambda *_args, **_kwargs: None)
         assert events == [('withdraw', 'stopped', 'disabled', True),
                           ('attach', 'starting', 'enabled', True)]
-        coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
+        coordinated(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
                                preflight=lambda *_args, **_kwargs: None)
         for path in (root / 'locks' / f't4panel-{BOT}-php.lock', root / 'runtime' / BOT / 'execution.lock'):
             held_fd = os.open(path, os.O_RDONLY)
@@ -170,7 +185,7 @@ def actual_lifecycle():
             raise RuntimeError('uncertain webhook')
 
         try:
-            coordinator.transition(BOT, 'start', root / 'state', manager, config_root=root, webhook=uncertain,
+            coordinated(BOT, 'start', root / 'state', manager, config_root=root, webhook=uncertain,
                                    preflight=lambda *_args, **_kwargs: None)
         except RuntimeError as error:
             assert 'uncertain webhook' in str(error)

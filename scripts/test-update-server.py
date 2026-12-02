@@ -27,6 +27,17 @@ def request(server, body, secret=SECRET):
         connection.close()
 
 
+def health(server, bot=BOT, secret=SECRET):
+    connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+    try:
+        connection.request('GET', '/health/' + bot, headers={'X-Telegram-Bot-Api-Secret-Token': secret})
+        response = connection.getresponse()
+        response.read()
+        return response.status
+    finally:
+        connection.close()
+
+
 def raw(server, headers):
     with socket.create_connection(('127.0.0.1', server.server_port), timeout=5) as connection:
         connection.sendall(('POST /' + BOT + ' HTTP/1.1\r\nHost: localhost\r\n' + headers + '\r\n').encode())
@@ -64,6 +75,9 @@ def run():
             worker = Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
+                assert health(server) == 204
+                assert health(server, secret='wrong') == 403
+                assert health(server, bot='8973044179') == 404
                 assert request(server, b'{"update_id":42}', 'wrong') == 403
                 assert request(server, b'{"update_id":42}') == 200
                 assert request(server, b'{"update_id":42}') == 200
@@ -78,6 +92,7 @@ def run():
                 assert not set_paused(BOT, inbox, True, owner=os.geteuid())
                 assert paused(BOT, inbox, owner=os.geteuid())
                 assert not paused('8973044179', inbox, owner=os.geteuid())
+                assert health(server) == 503
                 assert request(server, b'{"update_id":43}') == 503
                 assert set_paused(BOT, inbox, False, owner=os.geteuid())
                 assert request(server, b'{"update_id":42}') == 200

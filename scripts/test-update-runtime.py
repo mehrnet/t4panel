@@ -11,6 +11,8 @@ from threading import Event, Thread
 import time
 
 from t4panel_update_runtime import Runtime
+from t4panel_update_health import check as check_health
+from t4panel_update_intake import set_paused
 from t4panel_update_status import observe
 from t4panel_update_store import UpdateStore
 
@@ -77,6 +79,24 @@ def run():
                 time.sleep(0.02)
             assert done and seen == [(BOT, 42)]
             assert request(port, BOT, body) == 200
+            deadline = time.monotonic() + 10
+            while True:
+                try:
+                    check_health(BOT, webhook_root=webhook, settings_root=settings,
+                                 status_root=status_root, owner=os.geteuid())
+                    break
+                except RuntimeError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.05)
+            set_paused(BOT, inbox, True, owner=os.geteuid())
+            try:
+                check_health(BOT, webhook_root=webhook, settings_root=settings,
+                             status_root=status_root, owner=os.geteuid())
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError('paused intake passed the readiness check')
         finally:
             stop.set()
             thread.join(timeout=10)

@@ -13,6 +13,9 @@ from threading import Event, Thread
 import t4panel_webhook_handoff as handoff
 import t4panel_webhook_journal as journal
 import t4panel_webhook_lifecycle as coordinator
+from functools import partial
+
+coordinated = partial(coordinator.transition, receiver_ready=lambda _bot, **_kwargs: None)
 from t4panel_local_webhook import WebhookUnknown
 
 BOTS = ('8863203143', '8973044179')
@@ -161,30 +164,30 @@ def run():
 
             lifecycle = Lifecycle()
             try:
-                coordinator.transition(BOTS[1], 'start', state, lifecycle, config_root=config)
+                coordinated(BOTS[1], 'start', state, lifecycle, config_root=config)
             except handoff.HandoffPending:
                 pass
             else:
                 raise AssertionError('lifecycle changed during uncertain webhook withdrawal')
             assert lifecycle.calls == []
-            assert coordinator.transition(BOTS[0], 'stop', state, lifecycle, config_root=config)['state'] == 'stopped'
+            assert coordinated(BOTS[0], 'stop', state, lifecycle, config_root=config)['state'] == 'stopped'
             assert server.urls[BOTS[0]] == ''
-            assert coordinator.transition(BOTS[0], 'start', state, lifecycle, config_root=config)['state'] == 'running'
+            assert coordinated(BOTS[0], 'start', state, lifecycle, config_root=config)['state'] == 'running'
             assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == ''
             real = root / 'real'
             real.mkdir(mode=0o755)
             manager, readiness, _runtime, _locks = FIXTURE.fixture(real)
             server.urls[BOTS[0]], server.urls[BOTS[1]] = TARGET, TARGET
-            assert coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)['state'] == 'stopped'
+            assert coordinated(BOTS[0], 'stop', real / 'state', manager, config_root=config)['state'] == 'stopped'
             assert server.urls[BOTS[0]] == '' and readiness.enabled(BOTS[1])
-            assert coordinator.transition(BOTS[0], 'start', real / 'state', manager, config_root=config)['state'] == 'running'
+            assert coordinated(BOTS[0], 'start', real / 'state', manager, config_root=config)['state'] == 'running'
             assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == TARGET
             path = config / (BOTS[0] + '.json')
             changed = json.loads(path.read_text())
             changed['target'] = 'http://127.0.0.1:19001/new'
             path.write_text(json.dumps(changed))
             try:
-                coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)
+                coordinated(BOTS[0], 'stop', real / 'state', manager, config_root=config)
             except handoff.HandoffPending:
                 pass
             else:
@@ -195,7 +198,7 @@ def run():
             for url in ('http://127.0.0.1:19000/foreign', ''):
                 server.urls[BOTS[0]] = url
                 try:
-                    coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)
+                    coordinated(BOTS[0], 'stop', real / 'state', manager, config_root=config)
                 except handoff.HandoffPending:
                     pass
                 else:
@@ -204,17 +207,17 @@ def run():
             server.urls[BOTS[0]] = TARGET
             server.fail_info = True
             try:
-                coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)
+                coordinated(BOTS[0], 'stop', real / 'state', manager, config_root=config)
             except WebhookUnknown:
                 pass
             else:
                 raise AssertionError('unavailable local webhook status was accepted')
             assert manager.state(BOTS[0])['state'] == 'running' and readiness.enabled(BOTS[0])
             server.fail_info = False
-            assert coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)['state'] == 'stopped'
+            assert coordinated(BOTS[0], 'stop', real / 'state', manager, config_root=config)['state'] == 'stopped'
             server.disconnect_next = True
             try:
-                coordinator.transition(BOTS[0], 'start', real / 'state', manager, config_root=config)
+                coordinated(BOTS[0], 'start', real / 'state', manager, config_root=config)
             except WebhookUnknown:
                 pass
             else:
@@ -223,7 +226,7 @@ def run():
             assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == TARGET
             previous_calls = len([call for call in server.calls if call[0] == BOTS[0] and call[1] == 'setWebhook'])
             try:
-                coordinator.transition(BOTS[0], 'start', real / 'state', manager, config_root=config)
+                coordinated(BOTS[0], 'start', real / 'state', manager, config_root=config)
             except handoff.HandoffPending:
                 pass
             else:

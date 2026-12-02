@@ -7,6 +7,7 @@ from pathlib import Path
 from t4panel_lifecycle import checked_bot
 import t4panel_webhook_handoff as handoff
 import t4panel_webhook_journal as journal
+import t4panel_update_health as update_health
 from t4panel_scheduler_control import control_lock
 
 
@@ -23,7 +24,7 @@ def coordination_lock(bot, root, lifecycle):
 
 
 def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run,
-               preflight=handoff.preflight):
+               preflight=handoff.preflight, receiver_ready=update_health.check):
     """Coordinate one test bot; the caller must not expose this to live traffic.
 
     This candidate cannot guarantee pending update retention or atomic external
@@ -42,6 +43,8 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
                     or (previous['action'] != intended and previous['phase'] != 'confirmed')):
                 raise handoff.HandoffPending('webhook transition requires reconciliation')
             preflight(bot, intended, previous, config_root=config_root)
+            if action == 'start':
+                receiver_ready(bot, webhook_root=config_root)
         if action == 'stop':
             result = lifecycle._stop_locked(bot, 30)
             if (result.get('state') != 'stopped' or not result.get('draining')

@@ -146,6 +146,10 @@ isolation and unpatched Mirzabot compatibility remain to be verified.
 The delivery configuration candidate is a private bot-scoped file and must pair
 with an authenticated webhook targeting that same bot on the local receiver.
 It is not provisioned automatically or exposed through the owner API.
+Before a start/attach transition, the coordinator candidate checks that this
+configuration matches, the worker observation is fresh and ready, and an
+authenticated loopback health request can open the unpaused sealed inbox.
+This is a point-in-time readiness check, not a guarantee of later delivery.
 The source contains an explicit shared-runtime candidate that checks each
 approved bot's configuration and sealed inbox before listening, restricts the
 receiver to that roster, and uses bounded dispatch workers. It is not installed,

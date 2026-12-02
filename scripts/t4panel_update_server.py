@@ -4,6 +4,7 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import re
 import socket
+import sqlite3
 from threading import BoundedSemaphore, Timer
 import time
 
@@ -11,9 +12,11 @@ from t4panel_local_webhook import loopback_host
 from t4panel_lifecycle import TEST_BOTS
 from t4panel_update_ingress import accept, authorize
 from t4panel_update_intake import lock as intake_lock, paused
-from t4panel_update_store import InboxError, MAX_PAYLOAD
+from t4panel_update_identity import IdentityError
+from t4panel_update_store import InboxError, MAX_PAYLOAD, UpdateStore
 
 PATH = re.compile(r'/([1-9][0-9]{0,19})\Z', re.ASCII)
+HEALTH = re.compile(r'/health/([1-9][0-9]{0,19})\Z', re.ASCII)
 
 
 def read_body(handler, length, *, clock=time.monotonic):
@@ -109,6 +112,30 @@ class Handler(BaseHTTPRequestHandler):
     def handle_expect_100(self):
         self.reply(417)
         return False
+
+    def do_GET(self):
+        match = HEALTH.fullmatch(self.path)
+        if not match or match.group(1) not in self.server.bots:
+            return self.reply(404)
+        secrets = self.headers.get_all('X-Telegram-Bot-Api-Secret-Token', [])
+        if len(secrets) != 1:
+            return self.reply(403)
+        bot = match.group(1)
+        status = authorize(bot, secrets[0], config_root=self.server.config_root, owner=self.server.owner)
+        if status != 200:
+            return self.reply(status)
+        try:
+            with intake_lock(bot, self.server.inbox_root, exclusive=False, owner=self.server.owner):
+                if paused(bot, self.server.inbox_root, owner=self.server.owner):
+                    return self.reply(503)
+                store = UpdateStore(bot, self.server.inbox_root, owner=self.server.owner)
+                try:
+                    store.stats()
+                finally:
+                    store.close()
+        except (OSError, ValueError, InboxError, IdentityError, sqlite3.Error):
+            return self.reply(503)
+        return self.reply(204)
 
     def do_POST(self):
         match = PATH.fullmatch(self.path)
