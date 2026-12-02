@@ -59,13 +59,22 @@ def run():
             'target': 'http://127.0.0.1:19000/' + BOT, 'apiHost': '127.0.0.1',
             'apiPort': 48081, 'secretToken': SECRET}))
         path.chmod(0o600)
-        with Server(('127.0.0.1', 0), config, inbox, owner=os.geteuid()) as server:
+        with Server(('127.0.0.1', 0), config, inbox, owner=os.geteuid(), bots={BOT}) as server:
             worker = Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
                 assert request(server, b'{"update_id":42}', 'wrong') == 403
                 assert request(server, b'{"update_id":42}') == 200
                 assert request(server, b'{"update_id":42}') == 200
+                connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                try:
+                    connection.request('POST', '/8973044179', b'{}',
+                                       {'X-Telegram-Bot-Api-Secret-Token': SECRET})
+                    response = connection.getresponse()
+                    assert response.status == 404
+                    response.read()
+                finally:
+                    connection.close()
                 assert raw(server, 'Content-Length: 1\r\nContent-Length: 2\r\n').startswith(b'HTTP/1.1 400 ')
                 assert raw(server, 'Content-Length: 1\r\nTransfer-Encoding: chunked\r\n').startswith(b'HTTP/1.1 400 ')
                 assert raw(server, f'Content-Length: {MAX_PAYLOAD + 1}\r\n').startswith(b'HTTP/1.1 413 ')

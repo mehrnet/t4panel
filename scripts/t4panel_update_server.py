@@ -8,6 +8,7 @@ from threading import BoundedSemaphore, Timer
 import time
 
 from t4panel_local_webhook import loopback_host
+from t4panel_lifecycle import TEST_BOTS
 from t4panel_update_ingress import accept, authorize
 from t4panel_update_store import MAX_PAYLOAD
 
@@ -36,7 +37,8 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, config_root, inbox_root, *, owner=0, concurrency=16, connection_deadline=20):
+    def __init__(self, address, config_root, inbox_root, *, owner=0, concurrency=16,
+                 connection_deadline=20, bots=TEST_BOTS):
         host, port = address
         if loopback_host(host) != '127.0.0.1' or type(port) is not int or not 0 <= port <= 65535:
             raise ValueError('receiver must use an IPv4 loopback address')
@@ -44,7 +46,10 @@ class Server(ThreadingHTTPServer):
             raise ValueError('invalid receiver concurrency')
         if type(connection_deadline) not in (int, float) or not 0 < connection_deadline <= 60:
             raise ValueError('invalid receiver deadline')
+        if not isinstance(bots, (set, frozenset)) or not bots or not bots <= TEST_BOTS:
+            raise ValueError('invalid receiver bot roster')
         self.config_root, self.inbox_root, self.owner = config_root, inbox_root, owner
+        self.bots = frozenset(bots)
         self.connection_deadline = connection_deadline
         self.slots = BoundedSemaphore(concurrency)
         super().__init__((host, port), Handler)
@@ -107,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         match = PATH.fullmatch(self.path)
         lengths = self.headers.get_all('Content-Length', [])
         secrets = self.headers.get_all('X-Telegram-Bot-Api-Secret-Token', [])
-        if not match:
+        if not match or match.group(1) not in self.server.bots:
             return self.reply(404)
         if (len(lengths) != 1 or not re.fullmatch(r'[0-9]{1,10}', lengths[0], re.ASCII)
                 or self.headers.get_all('Transfer-Encoding', [])):

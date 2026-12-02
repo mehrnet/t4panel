@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Explicitly started update runtime candidate for approved test bots."""
+import argparse
+import importlib.util
+import os
+from pathlib import Path
+import signal
+from threading import Event, Thread
+
+from t4panel_lifecycle import Manager, Readiness, checked_bot
+from t4panel_update_config import load
+from t4panel_update_server import Server
+from t4panel_update_store import UpdateStore
+from t4panel_update_supervisor import Supervisor
+from t4panel_update_worker import run_one
+
+SETTINGS = Path('/etc/t4panel-updates')
+WEBHOOKS = Path('/etc/t4panel-webhooks')
+INBOX = Path('/var/lib/t4panel-updates')
+
+
+class Runtime:
+    def __init__(self, bots, port, manager, *, settings, webhooks, inbox, trees, sockets,
+                 deliver=None, concurrency=4):
+        if not isinstance(bots, (tuple, list)) or not bots or len(set(bots)) != len(bots):
+            raise ValueError('invalid update runtime roster')
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError('invalid update runtime port')
+        for bot in bots:
+            checked_bot(bot)
+            load(bot, root=settings, webhook_root=webhooks, port=port, owner=manager.root_uid)
+            store = UpdateStore(bot, inbox, owner=manager.root_uid)
+            store.close()
+        self.bots, self.manager = tuple(bots), manager
+        self.settings, self.webhooks, self.inbox = settings, webhooks, inbox
+        self.trees, self.sockets, self.deliver, self.port = trees, sockets, deliver, port
+        self.server = Server(('127.0.0.1', port), webhooks, inbox,
+                             owner=manager.root_uid, bots=set(bots))
+        self.supervisor = Supervisor(bots, self.dispatch, concurrency=concurrency)
+
+    def dispatch(self, bot):
+        kwargs = {'deliver': self.deliver} if self.deliver is not None else {}
+        return run_one(bot, self.manager, settings_root=self.settings, webhook_root=self.webhooks,
+                       inbox_root=self.inbox, port=self.port, tree_root=self.trees,
+                       socket_root=self.sockets, **kwargs)
+
+    def run(self, stop):
+        receiver = Thread(target=self.server.serve_forever, daemon=True)
+        receiver.start()
+        try:
+            while not stop.wait(0.25):
+                self.supervisor.step()
+        finally:
+            self.server.shutdown()
+            receiver.join()
+            self.server.server_close()
+            self.supervisor.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bot', action='append', required=True)
+    parser.add_argument('--port', type=int, required=True)
+    args = parser.parse_args()
+    if os.geteuid() != 0:
+        parser.error('the update runtime requires root')
+    path = Path(__file__).with_name('public-router-readiness.py')
+    spec = importlib.util.spec_from_file_location('t4panel_update_readiness', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    config = module.load_inventory().checked_config(module.CONFIG)
+    manager = Manager(Readiness(module, config))
+    runtime = Runtime(args.bot, args.port, manager, settings=SETTINGS, webhooks=WEBHOOKS,
+                      inbox=INBOX, trees=Path('/t4panel'), sockets=Path('/run'))
+    stop = Event()
+    signal.signal(signal.SIGTERM, lambda _signum, _frame: stop.set())
+    signal.signal(signal.SIGINT, lambda _signum, _frame: stop.set())
+    runtime.run(stop)
+
+
+if __name__ == '__main__':
+    main()

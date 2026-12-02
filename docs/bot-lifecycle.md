@@ -122,6 +122,12 @@ isolation and unpatched Mirzabot compatibility remain to be verified.
 The delivery configuration candidate is a private bot-scoped file and must pair
 with an authenticated webhook targeting that same bot on the local receiver.
 It is not provisioned automatically or exposed through the owner API.
+The source contains an explicit shared-runtime candidate that checks each
+approved bot's configuration and sealed inbox before listening, restricts the
+receiver to that roster, and uses bounded dispatch workers. It is not installed,
+started or connected to Telegram on a live zone. Live migration still needs
+verified ownership transfer, restart and power-loss recovery, host supervision,
+observability and an owner-facing uncertain-outcome workflow.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,
