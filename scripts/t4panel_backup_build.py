@@ -26,6 +26,28 @@ class DigestReader:
         return data
 
 
+class BoundedWriter:
+    def __init__(self, target, limit):
+        self.target = target
+        self.limit = limit
+        self.written = 0
+
+    def write(self, data):
+        if self.written + len(data) > self.limit:
+            raise ValueError("backup archive exceeds size limit")
+        count = self.target.write(data)
+        if count != len(data):
+            raise OSError("short backup archive write")
+        self.written += count
+        return count
+
+    def tell(self):
+        return self.written
+
+    def flush(self):
+        self.target.flush()
+
+
 def reject_walk_error(error):
     raise ValueError("cannot enumerate the complete snapshot tree") from error
 
@@ -139,7 +161,8 @@ def build(bot, tree, sql, destination, *, database=None):
     try:
         os.fchmod(descriptor, 0o600)
         with os.fdopen(descriptor, "wb") as output:
-            with tarfile.open(fileobj=output, mode="w:gz", format=tarfile.PAX_FORMAT) as archive:
+            bounded = BoundedWriter(output, auth.MAX_ARCHIVE)
+            with tarfile.open(fileobj=bounded, mode="w:gz", format=tarfile.PAX_FORMAT) as archive:
                 info = tarfile.TarInfo("manifest.json")
                 info.size = len(content)
                 info.mode = 0o600

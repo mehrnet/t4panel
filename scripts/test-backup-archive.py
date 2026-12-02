@@ -150,7 +150,16 @@ def check_restore_durability(archive, root):
     assert (root / "published-uncertain/tree/config.php").is_file()
 
 
+def check_bounded_output():
+    target = io.BytesIO()
+    writer = build.BoundedWriter(target, 3)
+    assert writer.write(b"abc") == 3
+    expect_rejected(lambda: writer.write(b"d"))
+    assert target.getvalue() == b"abc" and writer.tell() == 3
+
+
 def run():
+    check_bounded_output()
     with tempfile.TemporaryDirectory(prefix="t4panel-backup-") as temporary:
         root = Path(temporary)
         tree = root / "tree"
