@@ -150,6 +150,21 @@ def actual_lifecycle():
                           ('attach', 'starting', 'enabled', True)]
         coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
                                preflight=lambda *_args, **_kwargs: None)
+        for path in (root / 'locks' / f't4panel-{BOT}-php.lock', root / 'runtime' / BOT / 'execution.lock'):
+            held_fd = os.open(path, os.O_RDONLY)
+            try:
+                fcntl.flock(held_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                try:
+                    manager._start_with_webhook_locked(BOT, 0, lambda: (_ for _ in ()).throw(
+                        AssertionError('attached before work drained')))
+                except TimeoutError:
+                    pass
+                else:
+                    raise AssertionError('start did not wait for running work')
+                assert manager.state(BOT)['state'] == 'starting' and manager.state(BOT)['draining']
+                assert readiness.enabled(PEER)
+            finally:
+                os.close(held_fd)
 
         def uncertain(_bot, _action, _root, *, config_root):
             raise RuntimeError('uncertain webhook')
