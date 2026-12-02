@@ -47,6 +47,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_scheduler_roster.py scripts/t4panel_scheduler_control.py \
   scripts/t4panel_local_webhook.py scripts/t4panel_webhook_config.py scripts/t4panel_webhook_observe.py \
   scripts/t4panel_webhook_transition.py scripts/t4panel_webhook_journal.py scripts/t4panel_webhook_handoff.py \
+  scripts/t4panel_webhook_lifecycle.py \
   scripts/public-router-readiness.py \
   scripts/router-policy-inventory.py scripts/render-public-router.py \
   deploy/t4panel-lifecycle-control.py deploy/t4panel-lifecycle.socket \

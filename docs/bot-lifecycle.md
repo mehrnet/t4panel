@@ -71,8 +71,14 @@ An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,
 and confirms the observed URL after a successful response. It is not connected
-to lifecycle control, cannot prove pending-update retention or delivery, and
+to live lifecycle control, cannot prove pending-update retention or delivery, and
 must not be used for live cutovers without coordinated fencing and recovery.
+An isolated coordinator candidate serializes each test bot's lifecycle and
+webhook changes: stop drains and fences execution before withdrawal, while
+start makes execution ready before attachment. A failed withdrawal leaves the
+bot fenced; a failed attachment leaves local execution running because the
+remote mutation may still complete. It is not exposed by the owner API and
+does not establish atomicity, delivery retention, or safe cross-zone handoff.
 
 `scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
 start, busy-lock retry, persistent-state recovery, and peer isolation using a

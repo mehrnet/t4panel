@@ -9,6 +9,7 @@ from threading import Thread
 
 import t4panel_webhook_handoff as handoff
 import t4panel_webhook_journal as journal
+import t4panel_webhook_lifecycle as coordinator
 from t4panel_local_webhook import WebhookUnknown
 
 BOTS = ('8863203143', '8973044179')
@@ -89,6 +90,18 @@ def run():
                 raise AssertionError('uncertain withdrawal was accepted')
             assert len([call for call in server.calls if call[0] == BOTS[1] and call[1] == 'deleteWebhook']) == previous_calls
             assert server.urls[BOTS[0]] == TARGET
+            class Lifecycle:
+                def stop(self, _bot):
+                    return {'state': 'stopped', 'draining': True}
+
+                def start(self, _bot):
+                    return {'state': 'running', 'draining': False}
+
+            lifecycle = Lifecycle()
+            assert coordinator.transition(BOTS[0], 'stop', state, lifecycle, config_root=config)['state'] == 'stopped'
+            assert server.urls[BOTS[0]] == ''
+            assert coordinator.transition(BOTS[0], 'start', state, lifecycle, config_root=config)['state'] == 'running'
+            assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == ''
     finally:
         server.shutdown()
         server.server_close()
