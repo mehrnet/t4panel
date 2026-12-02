@@ -649,7 +649,7 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   ownership and restart/outage recovery.
 - [ ] Validate an isolated durable update-inbox candidate that persists before
   acknowledgement, deduplicates `update_id`, leases ordered batches, and
-  requeues expired leases after restart. Its CI fixture covers concurrent
+  requeues expired unstarted leases after restart. Its CI fixture covers concurrent
   duplicate delivery, ordering, peer isolation and lease recovery. It is not
   connected to a live webhook or outbound retry path yet. Completed IDs have a
   finite deduplication window and processing remains at least once.

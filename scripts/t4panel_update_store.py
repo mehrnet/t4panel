@@ -10,6 +10,7 @@ import sqlite3
 import time
 
 from t4panel_lifecycle import checked_bot
+import t4panel_update_attempts as attempts
 
 BOT = re.compile(r'[1-9][0-9]{0,19}\Z', re.ASCII)
 MAX_PAYLOAD = 1024 * 1024
@@ -88,6 +89,7 @@ class UpdateStore:
         )''')
         self.db.execute('CREATE INDEX IF NOT EXISTS updates_ready ON updates(state, update_id)')
         self.db.execute('CREATE INDEX IF NOT EXISTS receipts_completed ON receipts(completed_at)')
+        attempts.initialize(self.db)
         self._initialize_usage()
 
     def _initialize_usage(self):
@@ -159,8 +161,7 @@ class UpdateStore:
         lease = secrets.token_hex(16)
         self.db.execute('BEGIN IMMEDIATE')
         try:
-            self.db.execute("UPDATE updates SET state='queued',lease_id=NULL,lease_until=NULL "
-                            "WHERE state='leased' AND lease_until <= ?", (now,))
+            attempts.recover_unstarted(self.db, now)
             rows = self.db.execute(
                 "SELECT update_id,payload FROM updates WHERE state='queued' ORDER BY update_id LIMIT ?",
                 (limit,)).fetchall()
@@ -180,6 +181,13 @@ class UpdateStore:
 
     def nack(self, lease, update_ids):
         return self._lease(lease, update_ids, delete=False)
+
+    def mark_started(self, lease, update_id):
+        self._validate_lease(lease, [update_id])
+        return attempts.mark_started(self.db, lease, update_id, int(self.clock()))
+
+    def uncertain(self):
+        return attempts.uncertain(self.db, int(self.clock()))
 
     def _validate_lease(self, lease, update_ids):
         if not isinstance(lease, str) or not re.fullmatch(r'[0-9a-f]{32}', lease):
@@ -216,6 +224,7 @@ class UpdateStore:
                     f"AND update_id IN ({marks})", (now, lease, *update_ids))
                 query = f"DELETE FROM updates WHERE state='leased' AND lease_id=? AND update_id IN ({marks})"
             else:
+                attempts.clear(self.db, lease, update_ids)
                 query = f"UPDATE updates SET state='queued',lease_id=NULL,lease_until=NULL " \
                         f"WHERE state='leased' AND lease_id=? AND update_id IN ({marks})"
             cursor = self.db.execute(query, (lease, *update_ids))

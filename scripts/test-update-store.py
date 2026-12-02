@@ -124,7 +124,21 @@ def run():
             assert peer.claim()[1] == []
             now[0] = 121
             assert peer.renew(peer_lease, [77]) == 0
-            assert peer.claim()[1][0][0] == 77
+            delivery_lease, delivery_rows = peer.claim()
+            assert delivery_rows[0][0] == 77
+            assert peer.mark_started(delivery_lease, 77)
+            assert not peer.mark_started(delivery_lease, 77)
+            now[0] = 182
+            assert peer.claim()[1] == []
+            assert peer.uncertain() == [{'updateId': 77, 'startedAt': 121}]
+            assert not peer.enqueue({'update_id': 77})
+            assert peer.nack(delivery_lease, [77]) == 1
+            assert peer.uncertain() == []
+            final_lease, final_rows = peer.claim()
+            assert final_rows[0][0] == 77
+            assert peer.mark_started(final_lease, 77)
+            assert peer.ack(final_lease, [77]) == 1
+            assert peer.uncertain() == []
         finally:
             peer.close()
     print('durable update inbox ordering, dedupe, lease recovery and peer isolation passed')

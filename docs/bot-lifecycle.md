@@ -69,7 +69,7 @@ tree and backups intended for tenant download. This configuration is a local
 candidate and does not provision, activate, or transfer a webhook.
 The source also contains an isolated SQLite update inbox candidate. It commits
 an update before returning to its caller, uses `update_id` as a deduplication
-key, leases ordered batches and requeues expired leases. Active leases can be
+key, leases ordered batches and requeues expired unstarted leases. Active leases can be
 renewed before expiry for longer-running work. Completed IDs are
 retained for at least 30 days to suppress late redelivery; pruning occurs on
 completion. Once pruned, a repeated ID can be accepted again. A crash after a
@@ -78,6 +78,11 @@ the inbox does not provide exactly-once processing. It is not connected to a
 bot executor, outbound retry queue or live API.
 Acknowledgement, rejection and renewal return the number of matching leased
 updates; a future executor must treat a smaller count as lost lease ownership.
+Executors can persist a started marker before making a request. An expired
+started lease remains in the inbox as an uncertain outcome instead of being
+automatically replayed. A caller may only release it for retry after proving the
+previous execution has stopped and deciding a retry is safe; no operator-facing
+resolution workflow exists yet. Unstarted expired leases are requeued.
 Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
 overhead and completed receipts are additional. Rejected new updates must be
 retried by the sender.
