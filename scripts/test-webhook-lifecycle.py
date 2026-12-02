@@ -7,6 +7,7 @@ import os
 import tempfile
 
 import t4panel_webhook_lifecycle as coordinator
+from t4panel_scheduler_control import control_lock
 
 BOT, PEER = '8863203143', '8973044179'
 SPEC = importlib.util.spec_from_file_location('lifecycle_fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
@@ -56,6 +57,16 @@ def run():
         def transition(action):
             return coordinator.transition(BOT, action, root, lifecycle, config_root=root, webhook=webhook)
 
+        with control_lock(BOT, root=root):
+            try:
+                transition('stop')
+            except RuntimeError as error:
+                assert 'busy' in str(error)
+            else:
+                raise AssertionError('concurrent scheduler control accepted')
+            with control_lock(PEER, root=root):
+                pass
+        assert lifecycle.events == []
         with coordinator.coordination_lock(BOT, root, lifecycle):
             try:
                 transition('stop')

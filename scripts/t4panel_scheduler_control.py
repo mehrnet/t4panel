@@ -21,12 +21,13 @@ CONTROL_ROOT = Path("/var/lib/t4panel-lifecycle")
 
 
 @contextmanager
-def control_lock(bot):
-    info = CONTROL_ROOT.lstat()
+def control_lock(bot, *, root=None):
+    root = CONTROL_ROOT if root is None else Path(root)
+    info = root.lstat()
     if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022
-            or os.path.realpath(CONTROL_ROOT) != str(CONTROL_ROOT)):
+            or os.path.realpath(root) != str(root)):
         raise ValueError("unsafe scheduler control directory")
-    path = CONTROL_ROOT / f"scheduler-control-{bot}.lock"
+    path = root / f"scheduler-control-{bot}.lock"
     descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     try:
         info = os.fstat(descriptor)
