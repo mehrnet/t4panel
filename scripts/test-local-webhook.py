@@ -83,11 +83,14 @@ def observe_config(server):
         path.write_text(json.dumps({'schema': 1, 'botId': BOT, 'token': TOKEN, 'target': target,
                                     'apiHost': '127.0.0.1', 'apiPort': server.server_port}))
         path.chmod(0o600)
-        for url, expected in ((target, 'configured'), ('', 'absent'), ('http://127.0.0.1:1/token', 'other')):
+        for url, expected in ((target, 'matching'), ('', 'absent'), ('http://127.0.0.1:1/token', 'other')):
             server.replies.append((200, encoded({'ok': True, 'result': {'url': url, 'pending_update_count': 3}})))
             result = observe.observe(BOT, root=root, owner=os.geteuid())
-            assert result == {'botId': BOT, 'ownership': expected, 'pendingUpdates': 3}
-            assert url not in json.dumps(result) if url else True
+            assert result == {'botId': BOT, 'urlState': expected, 'pendingUpdates': 3}
+            if url:
+                assert url not in json.dumps(result)
+        server.replies.append((200, encoded({'ok': True, 'result': {'url': '\ud800', 'pending_update_count': 0}})))
+        expect_error(lambda: observe.observe(BOT, root=root, owner=os.geteuid()), WebhookUnknown)
         before = len(server.requests)
         expect_error(lambda: observe.observe('99999', root=root, owner=os.geteuid()), OSError)
         assert len(server.requests) == before
