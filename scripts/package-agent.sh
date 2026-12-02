@@ -51,7 +51,8 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_store.py scripts/t4panel_update_identity.py scripts/provision-update-inbox.py \
   scripts/t4panel_update_attempts.py scripts/t4panel_update_receipts.py \
   scripts/t4panel_update_config.py \
-  scripts/t4panel_update_ingress.py scripts/t4panel_update_intake.py scripts/t4panel_update_server.py \
+  scripts/t4panel_update_ingress.py scripts/t4panel_update_intake.py scripts/t4panel_update_snapshot.py \
+  scripts/t4panel_update_server.py \
   scripts/t4panel_update_fastcgi.py scripts/t4panel_update_dispatch.py \
   scripts/t4panel_update_resolution.py scripts/t4panel_update_lifecycle.py scripts/t4panel_update_worker.py \
   scripts/t4panel_update_supervisor.py scripts/t4panel_update_runtime.py \

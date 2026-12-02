@@ -85,6 +85,8 @@ jobs:
         run: python3 scripts/test-update-dispatch.py
       - name: Test fenced uncertain-update resolution
         run: python3 scripts/test-update-resolution.py
+      - name: Test stopped and fenced update inbox snapshots
+        run: python3 scripts/test-update-snapshot.py
       - name: Test update dispatch lifecycle coordination
         run: python3 scripts/test-update-lifecycle.py
       - name: Test protected update worker iteration
@@ -206,6 +208,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_config.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_ingress.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_intake.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_snapshot.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_server.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_dispatch.py'

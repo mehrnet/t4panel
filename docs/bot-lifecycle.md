@@ -136,6 +136,12 @@ An isolated bot-scoped intake fence coordinates with in-flight inbox commits and
 returns a retryable failure while paused. The fence does not transfer updates or
 establish Telegram ownership; it must remain coupled to a verified transfer and
 recovery procedure before being exposed to operators.
+An offline snapshot candidate takes the bot lifecycle, PHP/cron drain, dispatch
+and intake locks; it requires stopped state and paused intake. It copies SQLite
+with the backup API into a private staging directory, checks database integrity
+and identity, and records a SHA-256 manifest before publishing the directory.
+The snapshot contains private update payloads. Transfer, authenticated restore,
+rollback and stale-snapshot detection are not yet implemented.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,
