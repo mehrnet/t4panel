@@ -2,6 +2,7 @@
 """Exercise the lifecycle transaction in an isolated temporary filesystem."""
 import fcntl
 import importlib.util
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -60,6 +61,21 @@ def verify():
     with tempfile.TemporaryDirectory(prefix="t4-lifecycle-") as directory:
         root = Path(directory)
         manager, readiness, runtime_root, lock_root = fixture(root)
+        transition = manager.state_root / f'webhook-{BOTS[0]}.json'
+        transition.write_text(json.dumps({'schema': 1, 'botId': BOTS[0], 'action': 'withdraw',
+                                          'phase': 'mutating', 'operationId': 'a' * 32,
+                                          'configTag': 'b' * 64}))
+        transition.chmod(0o600)
+        for action in (manager.stop, manager.start):
+            try:
+                action(BOTS[0], timeout=0)
+            except RuntimeError as error:
+                assert 'unresolved webhook transition' in str(error)
+            else:
+                raise AssertionError('standalone lifecycle bypassed an unresolved webhook')
+        assert manager.state(BOTS[0])['state'] == 'unknown'
+        assert manager.state(BOTS[1])['state'] == 'unknown'
+        transition.unlink()
         with control_lock(BOTS[0], root=manager.state_root, owner=os.geteuid()):
             try:
                 manager.stop(BOTS[0], timeout=0)

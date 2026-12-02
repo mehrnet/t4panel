@@ -16,6 +16,7 @@ import time
 import traceback
 
 from t4panel_scheduler_control import control_lock
+import t4panel_webhook_journal as webhook_journal
 
 
 TEST_BOTS = frozenset(("8863203143", "8973044179"))
@@ -240,6 +241,7 @@ class Manager:
         with control_lock(bot, root=self.state_root, owner=self.root_uid):
             operation = self._operation_lock(bot)
             try:
+                self._check_webhook_transition(bot)
                 return self._stop_locked(bot, timeout)
             finally:
                 os.close(operation)
@@ -275,9 +277,15 @@ class Manager:
         with control_lock(bot, root=self.state_root, owner=self.root_uid):
             operation = self._operation_lock(bot)
             try:
+                self._check_webhook_transition(bot)
                 return self._start_locked(bot, timeout)
             finally:
                 os.close(operation)
+
+    def _check_webhook_transition(self, bot):
+        transition = webhook_journal.read(bot, self.state_root, owner=self.root_uid)
+        if transition is not None and transition['phase'] != 'confirmed':
+            raise RuntimeError('unresolved webhook transition requires reconciliation')
 
     def _start_locked(self, bot, timeout):
         previous = self._read_state(bot)

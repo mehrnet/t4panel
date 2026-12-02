@@ -9,8 +9,18 @@ import re
 import stat
 import tempfile
 
-from t4panel_scheduler_owner import BOT_ID, open_root
+from t4panel_scheduler_owner import BOT_ID
 from t4panel_webhook_transition import ACTIONS, PHASES
+
+
+def open_root(root, owner=0):
+    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    info = os.fstat(descriptor)
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != owner
+            or stat.S_IMODE(info.st_mode) != 0o755 or os.path.realpath(root) != str(root)):
+        os.close(descriptor)
+        raise ValueError('unsafe webhook journal directory')
+    return descriptor
 
 
 def unique_fields(pairs):
@@ -56,10 +66,10 @@ def validate(bot, data):
     return data
 
 
-def read(bot, root):
+def read(bot, root, *, owner=0):
     if not isinstance(bot, str) or not BOT_ID.fullmatch(bot):
         raise ValueError('invalid bot ID')
-    directory = open_root(root)
+    directory = open_root(root, owner)
     try:
         try:
             fd = os.open(f'webhook-{bot}.json', os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
@@ -68,7 +78,7 @@ def read(bot, root):
             return None
         try:
             info = os.fstat(fd)
-            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1
                     or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 4096):
                 raise ValueError('unsafe webhook transition journal')
             data = json.loads(os.read(fd, 4097), object_pairs_hook=unique_fields)

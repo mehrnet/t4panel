@@ -192,6 +192,8 @@ def install_fixture(port, agent, agent_group):
                        ("t4panel_scheduler_control.py", 0o755),
                        ("t4panel_scheduler_roster.py", 0o644),
                        ("t4panel_scheduler_owner.py", 0o644),
+                       ("t4panel_webhook_journal.py", 0o644),
+                       ("t4panel_webhook_transition.py", 0o644),
                        ("test-lifecycle-socket-client.py", 0o755),
                        ("router-policy-inventory.py", 0o644),
                        ("render-public-router.py", 0o644)):
