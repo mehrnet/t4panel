@@ -31,7 +31,9 @@ def run():
         runtime.mkdir(parents=True, mode=0o755)
         (tree / 'bot.php').write_text('''<?php
 $input = json_decode(file_get_contents('php://input'), true);
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($input['update_id'] ?? null) !== 42
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_HOST'] ?? '') !== 'bot.example.test'
+    || ($_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? '') !== 'local-secret'
+    || ($input['update_id'] ?? null) !== 42
     || strlen($input['message']['text'] ?? '') !== 70000) {
     http_response_code(422);
 }
@@ -61,7 +63,8 @@ clear_env = yes
                     raise RuntimeError('disposable PHP-FPM pool failed to start')
                 time.sleep(0.05)
             assert post(BOT, trees, sockets, 'bot.php',
-                        {'update_id': 42, 'message': {'text': 'x' * 70000}}) == 200
+                        {'update_id': 42, 'message': {'text': 'x' * 70000}},
+                        host='bot.example.test', secret_token='local-secret') == 200
             assert post(BOT, trees, sockets, 'bot.php', {'update_id': 42}) == 422
         finally:
             process.terminate()

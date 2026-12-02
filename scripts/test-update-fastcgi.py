@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise bot-scoped FastCGI POST framing and ambiguous delivery."""
 import json
+from functools import partial
+import os
 from pathlib import Path
 import socket
 import struct
@@ -8,9 +10,10 @@ import tempfile
 from threading import Thread
 
 from t4panel_fastcgi import _record, _recv
-from t4panel_update_fastcgi import DeliveryUnavailable, DeliveryUnknown, post
+from t4panel_update_fastcgi import DeliveryUnavailable, DeliveryUnknown, post as deliver
 
 BOT = '8863203143'
+post = partial(deliver, owner=os.geteuid())
 
 
 def fake_fpm(listener, seen, respond):
@@ -60,19 +63,26 @@ def run():
                 thread = Thread(target=fake_fpm, args=(listener, seen, respond), daemon=True)
                 thread.start()
                 if respond:
-                    assert post(BOT, trees, sockets, 'bot.php', update) == respond
+                    assert post(BOT, trees, sockets, 'bot.php', update,
+                                host='bot.example.test', secret_token='local-secret') == respond
                 else:
                     rejected(lambda: post(BOT, trees, sockets, 'bot.php', update), DeliveryUnknown)
                 thread.join(timeout=5)
                 assert not thread.is_alive() and len(seen) == 1
                 assert b'REQUEST_METHOD' in seen[0][0] and b'POST' in seen[0][0]
                 assert b'SCRIPT_FILENAME' in seen[0][0] and str(tree / 'bot.php').encode() in seen[0][0]
+                if respond:
+                    assert b'HTTP_HOST' in seen[0][0] and b'bot.example.test' in seen[0][0]
+                    assert b'HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN' in seen[0][0]
                 assert json.loads(seen[0][1]) == update
             endpoint.unlink()
         rejected(lambda: post(BOT, trees, sockets, '../outside.php', update), ValueError)
         rejected(lambda: post(BOT, trees, sockets, 'escape.php', update), ValueError)
         rejected(lambda: post('12345', trees, sockets, 'bot.php', update), ValueError)
         rejected(lambda: post(BOT, trees, sockets, 'bot.php', update), DeliveryUnavailable)
+        endpoint.parent.chmod(0o777)
+        rejected(lambda: post(BOT, trees, sockets, 'bot.php', update), ValueError)
+        endpoint.parent.chmod(0o755)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
             listener.bind(str(endpoint))
         rejected(lambda: post(BOT, trees, sockets, 'bot.php', update), DeliveryUnavailable)

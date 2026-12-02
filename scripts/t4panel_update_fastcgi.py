@@ -3,12 +3,14 @@
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import stat
 import struct
 
 from t4panel_fastcgi import _length, _record, _recv
 from t4panel_lifecycle import checked_bot
+from t4panel_local_webhook import SECRET
 from t4panel_update_store import MAX_PAYLOAD
 
 MAX_REPLY = 1024 * 1024
@@ -22,7 +24,14 @@ class DeliveryUnknown(RuntimeError):
     """Execution may have started, but its final outcome is unknown."""
 
 
-def _paths(bot, tree_root, socket_root, relative):
+def _trusted_directory(path, owner):
+    info = path.lstat()
+    if (not path.is_absolute() or not stat.S_ISDIR(info.st_mode) or info.st_uid != owner
+            or info.st_mode & 0o022 or os.path.realpath(path) != str(path)):
+        raise ValueError('invalid bot runtime root')
+
+
+def _paths(bot, tree_root, socket_root, relative, owner):
     checked_bot(bot)
     if not isinstance(relative, str) or not relative or '\x00' in relative:
         raise ValueError('invalid bot webhook script')
@@ -31,9 +40,8 @@ def _paths(bot, tree_root, socket_root, relative):
         raise ValueError('invalid bot webhook script')
     root = Path(tree_root)
     sockets = Path(socket_root)
-    if (not root.is_absolute() or not sockets.is_absolute()
-            or os.path.realpath(root) != str(root) or os.path.realpath(sockets) != str(sockets)):
-        raise ValueError('invalid bot runtime root')
+    _trusted_directory(root, owner)
+    _trusted_directory(sockets, owner)
     tree = root / bot
     if not tree.is_dir() or os.path.realpath(tree) != str(tree):
         raise ValueError('invalid bot working tree')
@@ -41,6 +49,7 @@ def _paths(bot, tree_root, socket_root, relative):
     if not script.is_relative_to(tree) or not script.is_file() or script.suffix != '.php':
         raise ValueError('webhook script is outside the bot tree')
     endpoint = sockets / ('t4panel-' + bot) / 'web.sock'
+    _trusted_directory(endpoint.parent, owner)
     try:
         info = endpoint.lstat()
     except FileNotFoundError:
@@ -50,13 +59,16 @@ def _paths(bot, tree_root, socket_root, relative):
     return script, endpoint
 
 
-def _params(script, relative, body):
+def _params(script, relative, body, host, secret_token):
     uri = '/' + relative.lstrip('/')
     params = {'GATEWAY_INTERFACE': 'CGI/1.1', 'REQUEST_METHOD': 'POST',
               'SERVER_PROTOCOL': 'HTTP/1.1', 'REDIRECT_STATUS': '200',
               'CONTENT_TYPE': 'application/json', 'CONTENT_LENGTH': str(len(body)),
               'REQUEST_URI': uri, 'SCRIPT_NAME': uri, 'SCRIPT_FILENAME': str(script),
-              'QUERY_STRING': '', 'REMOTE_ADDR': '127.0.0.1'}
+              'QUERY_STRING': '', 'REMOTE_ADDR': '127.0.0.1', 'HTTPS': 'on',
+              'HTTP_HOST': host, 'SERVER_NAME': host.split(':', 1)[0]}
+    if secret_token is not None:
+        params['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] = secret_token
     encoded = bytearray()
     for key, value in params.items():
         name, item = key.encode(), value.encode()
@@ -92,16 +104,24 @@ def _response(connection):
     return status
 
 
-def post(bot, tree_root, socket_root, relative, update, *, timeout=30):
+def post(bot, tree_root, socket_root, relative, update, *, timeout=30,
+         host='localhost', secret_token=None, owner=0):
     """Return the HTTP status; unavailable and ambiguous deliveries raise separately."""
-    script, endpoint = _paths(bot, tree_root, socket_root, relative)
+    script, endpoint = _paths(bot, tree_root, socket_root, relative, owner)
     body = json.dumps(update, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     if (not isinstance(update, dict) or type(update.get('update_id')) is not int
             or not 0 <= update['update_id'] <= 9223372036854775807 or len(body) > MAX_PAYLOAD):
         raise ValueError('invalid update payload')
     if type(timeout) not in (int, float) or not 0 < timeout <= 300:
         raise ValueError('invalid delivery timeout')
-    params = _params(script, relative, body)
+    if (not isinstance(host, str) or len(host) > 259
+            or not re.fullmatch(r'[A-Za-z0-9.-]+(?::[0-9]{1,5})?', host, re.ASCII)):
+        raise ValueError('invalid bot host')
+    if ':' in host and not 1 <= int(host.rsplit(':', 1)[1]) <= 65535:
+        raise ValueError('invalid bot host')
+    if secret_token is not None and (not isinstance(secret_token, str) or not SECRET.fullmatch(secret_token)):
+        raise ValueError('invalid webhook secret')
+    params = _params(script, relative, body, host, secret_token)
     if len(params) > 65535:
         raise ValueError('FastCGI parameters exceed limit')
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
