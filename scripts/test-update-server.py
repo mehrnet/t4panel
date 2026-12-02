@@ -54,6 +54,8 @@ def run():
                 assert raw(server, 'Content-Length: 1\r\nTransfer-Encoding: chunked\r\n').startswith(b'HTTP/1.1 400 ')
                 assert raw(server, f'Content-Length: {MAX_PAYLOAD + 1}\r\n').startswith(b'HTTP/1.1 413 ')
                 assert raw(server, 'Content-Length: 0\r\n').startswith(b'HTTP/1.1 403 ')
+                assert raw(server, 'Content-Length: 500\r\n'
+                           'X-Telegram-Bot-Api-Secret-Token: wrong\r\n').startswith(b'HTTP/1.1 403 ')
                 assert raw(server, 'Content-Length: 0\r\nX-Telegram-Bot-Api-Secret-Token: a\r\n'
                            'X-Telegram-Bot-Api-Secret-Token: b\r\n').startswith(b'HTTP/1.1 403 ')
                 acquired = 0

@@ -14,12 +14,7 @@ def _invalid_constant(_value):
     raise ValueError('invalid JSON constant')
 
 
-def accept(bot, supplied_secret, body, *, config_root, inbox_root, owner=0):
-    """Return an HTTP status; 200 means the update or its receipt is durable.
-
-    The caller must enforce request framing, size and loopback-only transport.
-    This candidate does not start a server or expose an endpoint.
-    """
+def authorize(bot, supplied_secret, *, config_root, owner=0):
     try:
         checked_bot(bot)
     except ValueError:
@@ -32,6 +27,17 @@ def accept(bot, supplied_secret, body, *, config_root, inbox_root, owner=0):
             or not SECRET.fullmatch(supplied_secret)
             or not hmac.compare_digest(secret, supplied_secret)):
         return 403
+    return 200
+
+
+def accept(bot, supplied_secret, body, *, config_root, inbox_root, owner=0):
+    """Return an HTTP status; 200 means the update or its receipt is durable.
+
+    The caller must enforce request framing, size and loopback-only transport.
+    """
+    status = authorize(bot, supplied_secret, config_root=config_root, owner=owner)
+    if status != 200:
+        return status
     if not isinstance(body, bytes):
         return 400
     if len(body) > MAX_PAYLOAD:

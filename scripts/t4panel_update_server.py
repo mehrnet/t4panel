@@ -6,7 +6,7 @@ import re
 from threading import BoundedSemaphore
 
 from t4panel_local_webhook import loopback_host
-from t4panel_update_ingress import accept
+from t4panel_update_ingress import accept, authorize
 from t4panel_update_store import MAX_PAYLOAD
 
 PATH = re.compile(r'/([1-9][0-9]{0,19})\Z', re.ASCII)
@@ -81,6 +81,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(413)
         if len(secrets) != 1:
             return self.reply(403)
+        status = authorize(match.group(1), secrets[0], config_root=self.server.config_root,
+                           owner=self.server.owner)
+        if status != 200:
+            return self.reply(status)
         body = self.rfile.read(length)
         if len(body) != length:
             return self.reply(400)
