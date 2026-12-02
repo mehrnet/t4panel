@@ -7,8 +7,9 @@ import re
 import socket
 import stat
 import struct
+import time
 
-from t4panel_fastcgi import _length, _record, _recv
+from t4panel_fastcgi import _length, _record
 from t4panel_lifecycle import checked_bot
 from t4panel_local_webhook import SECRET
 from t4panel_update_store import MAX_PAYLOAD
@@ -76,13 +77,35 @@ def _params(script, relative, body, host, secret_token):
     return bytes(encoded)
 
 
-def _response(connection):
+def _deadline(connection, deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError('FastCGI deadline exceeded')
+    connection.settimeout(remaining)
+
+
+def _read(connection, size, deadline):
     output = bytearray()
+    while len(output) < size:
+        _deadline(connection, deadline)
+        chunk = connection.recv(size - len(output))
+        if not chunk:
+            raise OSError('incomplete FastCGI response')
+        output.extend(chunk)
+    return bytes(output)
+
+
+def _response(connection, deadline):
+    output = bytearray()
+    received = 0
     while True:
-        version, kind, request_id, length, padding, _ = struct.unpack('!BBHHBB', _recv(connection, 8))
+        version, kind, request_id, length, padding, _ = struct.unpack('!BBHHBB', _read(connection, 8, deadline))
         if version != 1 or request_id != 1:
             raise DeliveryUnknown('invalid FastCGI response')
-        data = _recv(connection, length + padding)[:length]
+        received += length
+        if received > MAX_REPLY:
+            raise DeliveryUnknown('FastCGI response exceeds limit')
+        data = _read(connection, length + padding, deadline)[:length]
         if kind == 6:
             output.extend(data)
             if len(output) > MAX_REPLY:
@@ -124,18 +147,22 @@ def post(bot, tree_root, socket_root, relative, update, *, timeout=30,
     params = _params(script, relative, body, host, secret_token)
     if len(params) > 65535:
         raise ValueError('FastCGI parameters exceed limit')
+    deadline = time.monotonic() + timeout
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-        connection.settimeout(timeout)
         try:
+            _deadline(connection, deadline)
             connection.connect(str(endpoint))
         except OSError:
             raise DeliveryUnavailable('bot FPM is unavailable') from None
         try:
             begin = struct.pack('!HB5s', 1, 0, bytes(5))
+            _deadline(connection, deadline)
             connection.sendall(_record(1, begin) + _record(4, params) + _record(4, b''))
             for offset in range(0, len(body), 65535):
+                _deadline(connection, deadline)
                 connection.sendall(_record(5, body[offset:offset + 65535]))
+            _deadline(connection, deadline)
             connection.sendall(_record(5, b''))
-            return _response(connection)
+            return _response(connection, deadline)
         except (OSError, EOFError, struct.error):
             raise DeliveryUnknown('bot FPM delivery outcome is unknown') from None

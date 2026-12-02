@@ -8,6 +8,7 @@ import socket
 import struct
 import tempfile
 from threading import Thread
+import time
 
 from t4panel_fastcgi import _record, _recv
 from t4panel_update_fastcgi import DeliveryUnavailable, DeliveryUnknown, post as deliver
@@ -29,7 +30,9 @@ def fake_fpm(listener, seen, respond):
                     break
                 body.extend(content)
         seen.append((bytes(params), bytes(body)))
-        if respond:
+        if respond == 'slow':
+            time.sleep(0.5)
+        elif respond:
             headers = f'Status: {respond} test\r\nContent-Type: text/plain\r\n\r\nOK'.encode()
             connection.sendall(_record(6, headers) + _record(6, b'') + _record(3, struct.pack('!IB3s', 0, 0, b'')))
 
@@ -55,23 +58,24 @@ def run():
         outside.write_text('<?php echo "bad";')
         (tree / 'escape.php').symlink_to(outside)
         update = {'update_id': 9, 'message': {'text': 'x' * 70000}}
-        for respond in (200, 503, None):
+        for respond in (200, 503, None, 'slow'):
             seen = []
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
                 listener.bind(str(endpoint))
                 listener.listen(1)
                 thread = Thread(target=fake_fpm, args=(listener, seen, respond), daemon=True)
                 thread.start()
-                if respond:
+                if isinstance(respond, int):
                     assert post(BOT, trees, sockets, 'bot.php', update,
                                 host='bot.example.test', secret_token='local-secret') == respond
                 else:
-                    rejected(lambda: post(BOT, trees, sockets, 'bot.php', update), DeliveryUnknown)
+                    rejected(lambda: post(BOT, trees, sockets, 'bot.php', update,
+                                          timeout=0.1 if respond == 'slow' else 30), DeliveryUnknown)
                 thread.join(timeout=5)
                 assert not thread.is_alive() and len(seen) == 1
                 assert b'REQUEST_METHOD' in seen[0][0] and b'POST' in seen[0][0]
                 assert b'SCRIPT_FILENAME' in seen[0][0] and str(tree / 'bot.php').encode() in seen[0][0]
-                if respond:
+                if isinstance(respond, int):
                     assert b'HTTP_HOST' in seen[0][0] and b'bot.example.test' in seen[0][0]
                     assert b'HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN' in seen[0][0]
                 assert json.loads(seen[0][1]) == update
