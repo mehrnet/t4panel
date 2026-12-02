@@ -15,6 +15,7 @@ BOT = re.compile(r'[1-9][0-9]{0,19}\Z', re.ASCII)
 MAX_PAYLOAD = 1024 * 1024
 MAX_ROWS = 100_000
 MAX_LEASE = 300
+RECEIPT_RETENTION = 30 * 24 * 60 * 60
 
 
 class InboxError(RuntimeError):
@@ -30,6 +31,18 @@ def _root(root, owner=0):
     return path
 
 
+def _database(path, owner):
+    flags = os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW
+    fd = os.open(path, flags, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner
+                or info.st_nlink != 1 or info.st_mode & 0o077):
+            raise InboxError('unsafe update inbox database')
+    finally:
+        os.close(fd)
+
+
 class UpdateStore:
     def __init__(self, bot, root, *, owner=0, clock=time.time):
         checked_bot(bot)
@@ -38,9 +51,9 @@ class UpdateStore:
         self.owner = owner
         self.clock = clock
         self.path = self.root / f'updates-{bot}.sqlite3'
+        _database(self.path, owner)
         self.db = sqlite3.connect(self.path, isolation_level=None, timeout=5)
         self.db.row_factory = sqlite3.Row
-        os.chmod(self.path, 0o600)
         self.db.execute('PRAGMA foreign_keys = ON')
         self.db.execute('PRAGMA journal_mode = DELETE')
         self.db.execute('PRAGMA synchronous = FULL')
@@ -52,6 +65,9 @@ class UpdateStore:
             lease_id TEXT,
             lease_until INTEGER,
             received_at INTEGER NOT NULL
+        )''')
+        self.db.execute('''CREATE TABLE IF NOT EXISTS receipts (
+            update_id INTEGER PRIMARY KEY, completed_at INTEGER NOT NULL
         )''')
         self.db.execute('CREATE INDEX IF NOT EXISTS updates_ready ON updates(state, update_id)')
 
@@ -70,8 +86,15 @@ class UpdateStore:
 
     def enqueue(self, payload):
         update_id, content = self._payload(payload)
+        self.db.execute('BEGIN IMMEDIATE')
         try:
-            self.db.execute('BEGIN IMMEDIATE')
+            known = self.db.execute(
+                'SELECT 1 FROM updates WHERE update_id=? UNION ALL '
+                'SELECT 1 FROM receipts WHERE update_id=? LIMIT 1',
+                (update_id, update_id)).fetchone()
+            if known:
+                self.db.execute('COMMIT')
+                return False
             count = self.db.execute('SELECT COUNT(*) FROM updates').fetchone()[0]
             if count >= MAX_ROWS:
                 raise InboxError('Telegram update inbox is full')
@@ -119,13 +142,21 @@ class UpdateStore:
     def _lease(self, lease, update_ids, *, delete):
         if not isinstance(lease, str) or not re.fullmatch(r'[0-9a-f]{32}', lease):
             raise ValueError('invalid update lease')
-        if (not isinstance(update_ids, list) or not update_ids
-                or any(type(value) is not int or value < 0 for value in update_ids)):
+        if (not isinstance(update_ids, list) or not 1 <= len(update_ids) <= 100
+                or any(type(value) is not int or not 0 <= value <= 9223372036854775807
+                       for value in update_ids)):
             raise ValueError('invalid leased update IDs')
         self.db.execute('BEGIN IMMEDIATE')
         try:
             marks = ','.join('?' for _ in update_ids)
             if delete:
+                now = int(self.clock())
+                self.db.execute('DELETE FROM receipts WHERE completed_at < ?',
+                                (now - RECEIPT_RETENTION,))
+                self.db.execute(
+                    f"INSERT OR IGNORE INTO receipts(update_id,completed_at) "
+                    f"SELECT update_id,? FROM updates WHERE state='leased' AND lease_id=? "
+                    f"AND update_id IN ({marks})", (now, lease, *update_ids))
                 query = f"DELETE FROM updates WHERE state='leased' AND lease_id=? AND update_id IN ({marks})"
             else:
                 query = f"UPDATE updates SET state='queued',lease_id=NULL,lease_until=NULL " \

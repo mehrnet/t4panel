@@ -48,7 +48,23 @@ def run():
             assert recovered.stats() == {'total': 2, 'queued': 1, 'leased': 1}
             recovered.ack(retry_lease, [2])
             assert recovered.stats() == {'total': 1, 'queued': 1, 'leased': 0}
+            assert not recovered.enqueue({'update_id': 2, 'message': {'text': 'late retry'}})
+            original_limit = inbox.MAX_ROWS
+            inbox.MAX_ROWS = 1
+            try:
+                assert not recovered.enqueue({'update_id': 1})
+                rejected(lambda: recovered.enqueue({'update_id': 3}))
+            finally:
+                inbox.MAX_ROWS = original_limit
             assert recovered.claim(limit=1)[1][0][0] == 1
+        finally:
+            recovered.close()
+
+        recovered = inbox.UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
+        try:
+            assert not recovered.enqueue({'update_id': 2})
+            rejected(lambda: recovered.ack('0' * 32, list(range(101))))
+            rejected(lambda: recovered.ack('0' * 32, [9223372036854775808]))
         finally:
             recovered.close()
 
@@ -58,6 +74,12 @@ def run():
         other.mkdir()
         other.chmod(0o777)
         rejected(lambda: inbox.UpdateStore(BOT, other, owner=os.geteuid()))
+        other.chmod(0o700)
+        target = other / 'target'
+        target.write_text('untouched')
+        (other / f'updates-{BOT}.sqlite3').symlink_to(target)
+        rejected(lambda: inbox.UpdateStore(BOT, other, owner=os.geteuid()))
+        assert target.read_text() == 'untouched'
 
         barrier = Barrier(3)
         results = []
