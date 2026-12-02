@@ -205,6 +205,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_receipts.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_config.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_ingress.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_intake.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_server.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_dispatch.py'

@@ -10,7 +10,8 @@ import time
 from t4panel_local_webhook import loopback_host
 from t4panel_lifecycle import TEST_BOTS
 from t4panel_update_ingress import accept, authorize
-from t4panel_update_store import MAX_PAYLOAD
+from t4panel_update_intake import lock as intake_lock, paused
+from t4panel_update_store import InboxError, MAX_PAYLOAD
 
 PATH = re.compile(r'/([1-9][0-9]{0,19})\Z', re.ASCII)
 
@@ -130,8 +131,14 @@ class Handler(BaseHTTPRequestHandler):
         body = read_body(self, length)
         if body is None:
             return self.reply(408)
-        status = accept(match.group(1), secrets[0], body, config_root=self.server.config_root,
-                        inbox_root=self.server.inbox_root, owner=self.server.owner)
+        try:
+            with intake_lock(match.group(1), self.server.inbox_root, exclusive=False, owner=self.server.owner):
+                if paused(match.group(1), self.server.inbox_root, owner=self.server.owner):
+                    return self.reply(503)
+                status = accept(match.group(1), secrets[0], body, config_root=self.server.config_root,
+                                inbox_root=self.server.inbox_root, owner=self.server.owner)
+        except (OSError, ValueError, InboxError):
+            return self.reply(503)
         if status == 200 and self.server.on_accepted is not None:
             try:
                 self.server.on_accepted(match.group(1))

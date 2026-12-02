@@ -9,6 +9,7 @@ import tempfile
 from threading import Thread
 
 from t4panel_update_server import Server, read_body
+from t4panel_update_intake import lock as intake_lock, paused, set_paused
 from t4panel_update_store import MAX_PAYLOAD, UpdateStore
 
 BOT = '8863203143'
@@ -65,6 +66,20 @@ def run():
             try:
                 assert request(server, b'{"update_id":42}', 'wrong') == 403
                 assert request(server, b'{"update_id":42}') == 200
+                assert request(server, b'{"update_id":42}') == 200
+                with intake_lock(BOT, inbox, exclusive=False, owner=os.geteuid()):
+                    try:
+                        set_paused(BOT, inbox, True, owner=os.geteuid())
+                    except BlockingIOError:
+                        pass
+                    else:
+                        raise AssertionError('intake fence ignored an in-flight request')
+                assert set_paused(BOT, inbox, True, owner=os.geteuid())
+                assert not set_paused(BOT, inbox, True, owner=os.geteuid())
+                assert paused(BOT, inbox, owner=os.geteuid())
+                assert not paused('8973044179', inbox, owner=os.geteuid())
+                assert request(server, b'{"update_id":43}') == 503
+                assert set_paused(BOT, inbox, False, owner=os.geteuid())
                 assert request(server, b'{"update_id":42}') == 200
                 connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
                 try:

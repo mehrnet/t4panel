@@ -132,6 +132,10 @@ An uninstalled shared systemd unit and example environment are included for
 future isolated rehearsal. The environment and bot settings must be root-owned;
 the unit does not provision inboxes or register webhooks. It must not be enabled
 until those rehearsals and the migration gates have passed.
+An isolated bot-scoped intake fence coordinates with in-flight inbox commits and
+returns a retryable failure while paused. The fence does not transfer updates or
+establish Telegram ownership; it must remain coupled to a verified transfer and
+recovery procedure before being exposed to operators.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,
