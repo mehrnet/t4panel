@@ -49,6 +49,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_webhook_transition.py scripts/t4panel_webhook_journal.py scripts/t4panel_webhook_handoff.py \
   scripts/t4panel_webhook_lifecycle.py \
   scripts/t4panel_update_store.py scripts/t4panel_update_ingress.py scripts/t4panel_update_server.py \
+  scripts/t4panel_update_fastcgi.py \
   scripts/public-router-readiness.py \
   scripts/router-policy-inventory.py scripts/render-public-router.py \
   deploy/t4panel-lifecycle-control.py deploy/t4panel-lifecycle.socket \

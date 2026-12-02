@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Isolated FastCGI POST transport for a single bot update."""
+import json
+import os
+from pathlib import Path
+import socket
+import stat
+import struct
+
+from t4panel_fastcgi import _length, _record, _recv
+from t4panel_lifecycle import checked_bot
+from t4panel_update_store import MAX_PAYLOAD
+
+MAX_REPLY = 1024 * 1024
+
+
+class DeliveryUnavailable(RuntimeError):
+    """The FPM connection could not be opened; no request was sent."""
+
+
+class DeliveryUnknown(RuntimeError):
+    """Execution may have started, but its final outcome is unknown."""
+
+
+def _paths(bot, tree_root, socket_root, relative):
+    checked_bot(bot)
+    if not isinstance(relative, str) or not relative or '\x00' in relative:
+        raise ValueError('invalid bot webhook script')
+    path = Path(relative)
+    if path.is_absolute() or any(part in ('..', '.') for part in path.parts):
+        raise ValueError('invalid bot webhook script')
+    root = Path(tree_root)
+    sockets = Path(socket_root)
+    if (not root.is_absolute() or not sockets.is_absolute()
+            or os.path.realpath(root) != str(root) or os.path.realpath(sockets) != str(sockets)):
+        raise ValueError('invalid bot runtime root')
+    tree = root / bot
+    if not tree.is_dir() or os.path.realpath(tree) != str(tree):
+        raise ValueError('invalid bot working tree')
+    script = (tree / path).resolve(strict=True)
+    if not script.is_relative_to(tree) or not script.is_file() or script.suffix != '.php':
+        raise ValueError('webhook script is outside the bot tree')
+    endpoint = sockets / ('t4panel-' + bot) / 'web.sock'
+    if not stat.S_ISSOCK(endpoint.lstat().st_mode) or os.path.realpath(endpoint) != str(endpoint):
+        raise ValueError('invalid bot FPM socket')
+    return script, endpoint
+
+
+def _params(script, relative, body):
+    uri = '/' + relative.lstrip('/')
+    params = {'GATEWAY_INTERFACE': 'CGI/1.1', 'REQUEST_METHOD': 'POST',
+              'SERVER_PROTOCOL': 'HTTP/1.1', 'REDIRECT_STATUS': '200',
+              'CONTENT_TYPE': 'application/json', 'CONTENT_LENGTH': str(len(body)),
+              'REQUEST_URI': uri, 'SCRIPT_NAME': uri, 'SCRIPT_FILENAME': str(script),
+              'QUERY_STRING': '', 'REMOTE_ADDR': '127.0.0.1'}
+    encoded = bytearray()
+    for key, value in params.items():
+        name, item = key.encode(), value.encode()
+        encoded.extend(_length(len(name)) + _length(len(item)) + name + item)
+    return bytes(encoded)
+
+
+def _response(connection):
+    output = bytearray()
+    while True:
+        version, kind, request_id, length, padding, _ = struct.unpack('!BBHHBB', _recv(connection, 8))
+        if version != 1 or request_id != 1:
+            raise DeliveryUnknown('invalid FastCGI response')
+        data = _recv(connection, length + padding)[:length]
+        if kind == 6:
+            output.extend(data)
+            if len(output) > MAX_REPLY:
+                raise DeliveryUnknown('FastCGI response exceeds limit')
+        elif kind == 3:
+            if len(data) != 8 or struct.unpack('!IB3s', data)[:2] != (0, 0):
+                raise DeliveryUnknown('FastCGI execution did not finish normally')
+            break
+    head, separator, _body = bytes(output).partition(b'\r\n\r\n')
+    if not separator:
+        raise DeliveryUnknown('FastCGI response headers are incomplete')
+    status = 200
+    for line in head.split(b'\r\n'):
+        if line.lower().startswith(b'status:'):
+            value = line.split(b':', 1)[1].strip().split(b' ', 1)[0]
+            if len(value) != 3 or not value.isdigit():
+                raise DeliveryUnknown('invalid FastCGI status')
+            status = int(value)
+    return status
+
+
+def post(bot, tree_root, socket_root, relative, update, *, timeout=30):
+    """Return the HTTP status; unavailable and ambiguous deliveries raise separately."""
+    script, endpoint = _paths(bot, tree_root, socket_root, relative)
+    body = json.dumps(update, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    if (not isinstance(update, dict) or type(update.get('update_id')) is not int
+            or not 0 <= update['update_id'] <= 9223372036854775807 or len(body) > MAX_PAYLOAD):
+        raise ValueError('invalid update payload')
+    if type(timeout) not in (int, float) or not 0 < timeout <= 300:
+        raise ValueError('invalid delivery timeout')
+    params = _params(script, relative, body)
+    if len(params) > 65535:
+        raise ValueError('FastCGI parameters exceed limit')
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+        connection.settimeout(timeout)
+        try:
+            connection.connect(str(endpoint))
+        except OSError:
+            raise DeliveryUnavailable('bot FPM is unavailable') from None
+        try:
+            begin = struct.pack('!HB5s', 1, 0, bytes(5))
+            connection.sendall(_record(1, begin) + _record(4, params) + _record(4, b''))
+            for offset in range(0, len(body), 65535):
+                connection.sendall(_record(5, body[offset:offset + 65535]))
+            connection.sendall(_record(5, b''))
+            return _response(connection)
+        except (OSError, EOFError, struct.error):
+            raise DeliveryUnknown('bot FPM delivery outcome is unknown') from None
