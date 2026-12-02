@@ -50,8 +50,8 @@ The source includes an isolated `t4panel_local_webhook.py` connector for the
 local Bot API. It allows numeric loopback endpoints and webhook targets only,
 does not retry mutations automatically, and defaults to preserving pending
 updates. An untrustworthy response is reported as an unknown outcome. The
-connector does not make lifecycle operations change a webhook: credential and
-webhook configuration, ownership journaling, handoff, update retention, and
+connector does not make lifecycle operations change a webhook: credential
+provisioning, ownership journaling, handoff, update retention, and
 end-to-end recovery remain open. It has not been installed or used on Pizza.
 
 The newer source candidate validates a private per-bot configuration file and

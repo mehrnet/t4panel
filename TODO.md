@@ -607,6 +607,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   artifacts passed checksum verification. The runtime-config archive SHA-256 is
   `259ec8e9b4261faf24ae08e7f96faec7ccc68571dcb50a3bd6eceb4939d5fff5`.
   It is not connected to lifecycle control or installed on Pizza.
+- [x] Validate protected bot-scoped webhook configuration and observe whether
+  the local webhook URL matches without exposing it or claiming ownership.
+  Full CI run [46835892674](https://github.com/mehrnet/t4panel/actions/runs/46835892674)
+  passed for `fc4a7372acf0f903d74c1984230ea90c50c82575`; all six downloaded
+  artifacts passed checksum verification. The runtime-config archive SHA-256 is
+  `ca8152f5e8485324098c11949df9933510a010dae423358231fd61cfe547f238`.
+  This candidate remains isolated and is not connected to the owner API.
 - [ ] Preserve pending Telegram updates by default. Persist accepted updates
   before acknowledgement, deduplicate retries, and verify local Bot API
   ownership and restart/outage recovery.
