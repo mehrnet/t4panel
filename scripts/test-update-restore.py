@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from t4panel_update_intake import set_paused
 from t4panel_update_restore import inspect, restore
+from t4panel_update_snapshot_auth import authenticate, restore_authenticated, signature
 from t4panel_update_snapshot import export
 from t4panel_update_store import UpdateStore
 
@@ -51,7 +52,11 @@ def run():
             manifest_path.write_text(json.dumps(manifest))
             rejected(lambda: inspect(BOT, snapshot, owner=os.geteuid()), ValueError)
             manifest_path.write_bytes(original)
-            result = restore(BOT, snapshot, destination, manager)
+            key, transfer = b'k' * 32, 'a' * 32
+            tag = signature(BOT, snapshot, transfer, key, owner=os.geteuid())
+            rejected(lambda: authenticate(BOT, snapshot, 'b' * 32, key, tag, owner=os.geteuid()), ValueError)
+            rejected(lambda: authenticate(BOT, snapshot, transfer, b'z' * 32, tag, owner=os.geteuid()), ValueError)
+            result = restore_authenticated(BOT, snapshot, destination, manager, transfer, key, tag)
             assert result == {'botId': BOT, 'restored': True, 'total': 1}
             recovered = UpdateStore(BOT, destination, owner=os.geteuid(), clock=lambda: 100)
             try:

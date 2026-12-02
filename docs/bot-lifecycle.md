@@ -146,6 +146,10 @@ an empty stopped, drained, intake-fenced destination. A failed restore can
 leave an unsealed database requiring manual recovery. Cross-zone authentication,
 rollback and stale-snapshot detection are not yet implemented; a digest alone
 does not authenticate a snapshot.
+An optional authenticated-restore candidate binds the bot, transfer ID,
+snapshot digest, counts and identity seal to an HMAC using a separately supplied
+key. This does not encrypt payloads or prevent replay: key provisioning,
+confidential transport and a durable transfer-ID ledger remain open.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,
