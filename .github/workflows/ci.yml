@@ -150,6 +150,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_local_webhook.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_config.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_observe.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-php-fpm@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-pilot-lock.conf'

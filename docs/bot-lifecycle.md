@@ -54,6 +54,12 @@ connector does not make lifecycle operations change a webhook: credential and
 webhook configuration, ownership journaling, handoff, update retention, and
 end-to-end recovery remain open. It has not been installed or used on Pizza.
 
+The newer source candidate validates a private per-bot configuration file and
+offers a read-only observation of whether its URL matches the local Bot API,
+is absent, or points elsewhere, along with the reported pending-update count.
+It does not expose the URL or prove delivery is healthy, and is not connected
+to the owner API or lifecycle control. Treat a network failure as unknown.
+
 `scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
 start, busy-lock retry, persistent-state recovery, and peer isolation using a
 temporary filesystem. PHP bootstrap and Rust scheduler tests cover the durable

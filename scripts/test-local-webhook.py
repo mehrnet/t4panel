@@ -2,9 +2,13 @@
 """Exercise the local webhook connector against a disposable loopback server."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
+from pathlib import Path
+import tempfile
 from threading import Thread
 
 from t4panel_local_webhook import LocalWebhook, WebhookRejected, WebhookUnknown
+import t4panel_webhook_observe as observe
 
 
 BOT = '12345'
@@ -71,6 +75,24 @@ def exercise(client, server):
     assert len(server.requests) == before_invalid
 
 
+def observe_config(server):
+    with tempfile.TemporaryDirectory(prefix='webhook-observe-') as name:
+        root = Path(name)
+        path = root / (BOT + '.json')
+        target = 'http://127.0.0.1:18080/webhook'
+        path.write_text(json.dumps({'schema': 1, 'botId': BOT, 'token': TOKEN, 'target': target,
+                                    'apiHost': '127.0.0.1', 'apiPort': server.server_port}))
+        path.chmod(0o600)
+        for url, expected in ((target, 'configured'), ('', 'absent'), ('http://127.0.0.1:1/token', 'other')):
+            server.replies.append((200, encoded({'ok': True, 'result': {'url': url, 'pending_update_count': 3}})))
+            result = observe.observe(BOT, root=root, owner=os.geteuid())
+            assert result == {'botId': BOT, 'ownership': expected, 'pendingUpdates': 3}
+            assert url not in json.dumps(result) if url else True
+        before = len(server.requests)
+        expect_error(lambda: observe.observe('99999', root=root, owner=os.geteuid()), OSError)
+        assert len(server.requests) == before
+
+
 def run():
     expect_error(lambda: LocalWebhook('99999', TOKEN), ValueError)
     expect_error(lambda: LocalWebhook(BOT, TOKEN, host='example.com'), ValueError)
@@ -82,6 +104,7 @@ def run():
     try:
         client = LocalWebhook(BOT, TOKEN, port=server.server_port)
         exercise(client, server)
+        observe_config(server)
     finally:
         server.shutdown()
         server.server_close()
