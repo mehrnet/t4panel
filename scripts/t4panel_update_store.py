@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import sqlite3
 import time
 
@@ -23,7 +24,7 @@ class InboxError(RuntimeError):
 def _root(root, owner=0):
     path = Path(root)
     info = path.lstat()
-    if (not info.is_dir() or info.st_uid != owner or info.st_mode & 0o022
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022
             or os.path.realpath(path) != str(path)):
         raise InboxError('unsafe update inbox directory')
     return path
