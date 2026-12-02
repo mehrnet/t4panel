@@ -11,6 +11,7 @@ import time
 
 from t4panel_lifecycle import checked_bot
 import t4panel_update_attempts as attempts
+import t4panel_update_receipts as receipts
 
 BOT = re.compile(r'[1-9][0-9]{0,19}\Z', re.ASCII)
 MAX_PAYLOAD = 1024 * 1024
@@ -84,11 +85,8 @@ class UpdateStore:
             lease_until INTEGER,
             received_at INTEGER NOT NULL
         )''')
-        self.db.execute('''CREATE TABLE IF NOT EXISTS receipts (
-            update_id INTEGER PRIMARY KEY, completed_at INTEGER NOT NULL
-        )''')
         self.db.execute('CREATE INDEX IF NOT EXISTS updates_ready ON updates(state, update_id)')
-        self.db.execute('CREATE INDEX IF NOT EXISTS receipts_completed ON receipts(completed_at)')
+        receipts.initialize(self.db)
         attempts.initialize(self.db)
         self._initialize_usage()
 
@@ -120,7 +118,7 @@ class UpdateStore:
             raise ValueError('Telegram update must have an integer update_id')
         if payload['update_id'] < 0 or payload['update_id'] > 9223372036854775807:
             raise ValueError('invalid Telegram update_id')
-        content = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode()
+        content = receipts.canonical(payload).encode('utf-8')
         if len(content) > MAX_PAYLOAD:
             raise ValueError('Telegram update exceeds size limit')
         return payload['update_id'], content.decode('utf-8')
@@ -129,10 +127,10 @@ class UpdateStore:
         update_id, content = self._payload(payload)
         self.db.execute('BEGIN IMMEDIATE')
         try:
-            known = self.db.execute(
-                'SELECT 1 FROM updates WHERE update_id=? UNION ALL '
-                'SELECT 1 FROM receipts WHERE update_id=? LIMIT 1',
-                (update_id, update_id)).fetchone()
+            try:
+                known = receipts.known(self.db, update_id, content)
+            except receipts.ReceiptConflict as error:
+                raise InboxError('conflicting Telegram update ID') from error
             if known:
                 self.db.execute('COMMIT')
                 return False
@@ -225,12 +223,7 @@ class UpdateStore:
             marks = ','.join('?' for _ in update_ids)
             if delete:
                 now = int(self.clock())
-                self.db.execute('DELETE FROM receipts WHERE completed_at < ?',
-                                (now - RECEIPT_RETENTION,))
-                self.db.execute(
-                    f"INSERT OR IGNORE INTO receipts(update_id,completed_at) "
-                    f"SELECT update_id,? FROM updates WHERE state='leased' AND lease_id=? "
-                    f"AND update_id IN ({marks})", (now, lease, *update_ids))
+                receipts.complete(self.db, lease, update_ids, now, RECEIPT_RETENTION)
                 query = f"DELETE FROM updates WHERE state='leased' AND lease_id=? AND update_id IN ({marks})"
             else:
                 attempts.clear(self.db, lease, update_ids)

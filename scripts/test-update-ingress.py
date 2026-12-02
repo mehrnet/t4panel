@@ -84,6 +84,7 @@ def run():
                     raise AssertionError('the simulated lost response was received')
                 assert request(server, BOTS[0], SECRETS[0], body) == 200
                 assert request(server, BOTS[0], SECRETS[0], body) == 200
+                assert request(server, BOTS[0], SECRETS[0], b'{"update_id":17}') == 503
                 assert request(server, BOTS[1], SECRETS[1], body) == 200
             finally:
                 server.shutdown()

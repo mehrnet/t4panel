@@ -72,7 +72,9 @@ an update before returning to its caller, uses `update_id` as a deduplication
 key, leases ordered batches and requeues expired unstarted leases. Active leases can be
 renewed before expiry for longer-running work. Completed IDs are
 retained for at least 30 days to suppress late redelivery; pruning occurs on
-completion. Once pruned, a repeated ID can be accepted again. A crash after a
+completion. A repeated ID with different content is rejected rather than
+silently dropped. Older receipts without a content hash are also rejected until
+they expire. Once pruned, a repeated ID can be accepted again. A crash after a
 bot performs a side effect but before acknowledgement can also repeat work, so
 the inbox does not provide exactly-once processing. It is not connected to a
 bot executor, outbound retry queue or live API.

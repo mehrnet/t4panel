@@ -2,6 +2,7 @@
 """Exercise durable update inbox ordering, deduplication and crash recovery."""
 import os
 from pathlib import Path
+import sqlite3
 import tempfile
 from threading import Barrier, Thread
 
@@ -29,12 +30,13 @@ def run():
             assert store.db.execute('PRAGMA synchronous').fetchone()[0] == 3
             assert store.enqueue({'update_id': 2, 'message': {'text': 'two'}})
             assert store.enqueue({'update_id': 1, 'message': {'text': 'one'}})
-            assert not store.enqueue({'update_id': 1, 'message': {'text': 'retry'}})
+            assert not store.enqueue({'message': {'text': 'one'}, 'update_id': 1})
+            rejected(lambda: store.enqueue({'update_id': 1, 'message': {'text': 'different'}}))
             queued_bytes = store.db.execute('SELECT payload_bytes FROM inbox_usage').fetchone()[0]
             original_bytes = inbox.MAX_BYTES
             inbox.MAX_BYTES = queued_bytes
             try:
-                assert not store.enqueue({'update_id': 1})
+                assert not store.enqueue({'update_id': 1, 'message': {'text': 'one'}})
                 rejected(lambda: store.enqueue({'update_id': 3}))
             finally:
                 inbox.MAX_BYTES = original_bytes
@@ -64,11 +66,12 @@ def run():
             assert recovered.ack(retry_lease, [2]) == 1
             assert 0 < recovered.db.execute('SELECT payload_bytes FROM inbox_usage').fetchone()[0] < queued_bytes
             assert recovered.stats() == {'total': 1, 'queued': 1, 'leased': 0}
-            assert not recovered.enqueue({'update_id': 2, 'message': {'text': 'late retry'}})
+            assert not recovered.enqueue({'update_id': 2, 'message': {'text': 'two'}})
+            rejected(lambda: recovered.enqueue({'update_id': 2, 'message': {'text': 'different'}}))
             original_limit = inbox.MAX_ROWS
             inbox.MAX_ROWS = 1
             try:
-                assert not recovered.enqueue({'update_id': 1})
+                assert not recovered.enqueue({'update_id': 1, 'message': {'text': 'one'}})
                 rejected(lambda: recovered.enqueue({'update_id': 3}))
             finally:
                 inbox.MAX_ROWS = original_limit
@@ -78,7 +81,7 @@ def run():
 
         recovered = inbox.UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
         try:
-            assert not recovered.enqueue({'update_id': 2})
+            assert not recovered.enqueue({'update_id': 2, 'message': {'text': 'two'}})
             rejected(lambda: recovered.ack('0' * 32, list(range(101))))
             rejected(lambda: recovered.ack('0' * 32, [9223372036854775808]))
         finally:
@@ -134,7 +137,7 @@ def run():
             now[0] = 182
             assert peer.claim()[1] == []
             assert peer.uncertain() == [{'updateId': 77, 'startedAt': 121}]
-            assert not peer.enqueue({'update_id': 77})
+            assert not peer.enqueue({'update_id': 77, 'message': {'text': 'same'}})
             assert peer.nack(delivery_lease, [77]) == 1
             assert peer.uncertain() == []
             final_lease, final_rows = peer.claim()
@@ -144,6 +147,22 @@ def run():
             assert peer.uncertain() == []
         finally:
             peer.close()
+        legacy = root / 'legacy'
+        legacy.mkdir(mode=0o700)
+        legacy_path = legacy / f'updates-{BOT}.sqlite3'
+        connection = sqlite3.connect(legacy_path)
+        try:
+            connection.execute('CREATE TABLE receipts (update_id INTEGER PRIMARY KEY, completed_at INTEGER NOT NULL)')
+            connection.execute('INSERT INTO receipts VALUES (7, 100)')
+            connection.commit()
+        finally:
+            connection.close()
+        legacy_path.chmod(0o600)
+        legacy_store = inbox.UpdateStore(BOT, legacy, owner=os.geteuid(), clock=lambda: now[0])
+        try:
+            rejected(lambda: legacy_store.enqueue({'update_id': 7}))
+        finally:
+            legacy_store.close()
     print('durable update inbox ordering, dedupe, lease recovery and peer isolation passed')
 
 
