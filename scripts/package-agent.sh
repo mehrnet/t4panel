@@ -53,7 +53,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_config.py \
   scripts/t4panel_update_ingress.py scripts/t4panel_update_server.py \
   scripts/t4panel_update_fastcgi.py scripts/t4panel_update_dispatch.py \
-  scripts/t4panel_update_resolution.py scripts/t4panel_update_lifecycle.py \
+  scripts/t4panel_update_resolution.py scripts/t4panel_update_lifecycle.py scripts/t4panel_update_worker.py \
   scripts/public-router-readiness.py \
   scripts/router-policy-inventory.py scripts/render-public-router.py \
   deploy/t4panel-lifecycle-control.py deploy/t4panel-lifecycle.socket \
