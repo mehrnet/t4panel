@@ -100,6 +100,14 @@ The candidate status endpoint reports exact inbox counts and a short-lived
 worker observation. Missing, unsafe or older-than-one-minute observations are
 reported as unknown; the observation is not proof of webhook ownership or
 successful Telegram delivery.
+
+An opt-in agent access-fence candidate can deny a single bot's existing zone
+sessions, refresh requests and short-lived read grants by placing a root-owned
+marker in a protected directory configured with `T4PANEL_AGENT_ACCESS_GATE_ROOT`.
+The root-only helper is limited to the two test bots. Existing requests are not
+cancelled, and removing the marker makes still-valid old tokens usable again;
+this is not permanent credential revocation or a central placement epoch. It is
+not configured or deployed on any live zone.
 Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
 overhead and completed receipts are additional. Rejected new updates must be
 retried by the sender.

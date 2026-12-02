@@ -41,6 +41,7 @@ pub fn session_bot<'a>(
         && version == kind
         && target == zone
         && crate::bot_id::valid(bot)
+        && crate::access_gate::allowed(bot)
         && expiry > now
         && expiry <= now.saturating_add(limit)
         && deadline >= expiry

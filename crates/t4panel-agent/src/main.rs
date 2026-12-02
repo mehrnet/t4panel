@@ -1,3 +1,4 @@
+mod access_gate;
 mod audit;
 mod bot_id;
 mod browser_grant;

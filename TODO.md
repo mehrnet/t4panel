@@ -647,12 +647,22 @@ cron/webhook work, using its selected PHP version and one runtime owner.
 - [ ] Preserve pending Telegram updates by default. Persist accepted updates
   before acknowledgement, deduplicate retries, and verify local Bot API
   ownership and restart/outage recovery.
-- [ ] Validate an isolated durable update-inbox candidate that persists before
-  acknowledgement, deduplicates `update_id`, leases ordered batches, and
-  requeues expired unstarted leases after restart. Its CI fixture covers concurrent
-  duplicate delivery, ordering, peer isolation and lease recovery. It is not
-  connected to a live webhook or outbound retry path yet. Completed IDs have a
-  finite deduplication window and processing remains at least once.
+- [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
+  receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
+  The candidate retains completed IDs for a finite window, fences uncertain
+  executions, coordinates with lifecycle drain, and has an offline authenticated
+  snapshot, restore and local replay ledger. Full CI run
+  [46981503582](https://github.com/mehrnet/t4panel/actions/runs/46981503582)
+  passed for `19a416f60ee652571da558afdb8553826d306d9c`; all six downloaded
+  artifacts passed checksum verification. The runtime-config archive SHA-256 is
+  `035d2ee7adc95e7d1205e7f0ff95a621b86bcf8cea8e3a825050370c5913b0c0`.
+  CI includes a real PHP-FPM early response and shutdown callback, a synthetic
+  systemd process kill/restart, and snapshot restore failure tests. The
+  candidate is not installed or connected to Telegram on a live zone.
+- [ ] Rehearse the exact newer runtime, control bridge and web artifacts on a
+  disposable zone. Establish Telegram ownership and pending-update retention,
+  owner-visible uncertain-outcome handling, process restart, power-loss and
+  cross-zone recovery before activating the service for either test bot.
 - [ ] Implement durable zone-change with target readiness, transfer lock,
   source write fencing, request and cron drain, initial copy, final sync and
   database verification before target activation.
