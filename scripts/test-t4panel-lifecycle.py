@@ -67,7 +67,8 @@ def verify():
                 assert 'busy' in str(error)
             else:
                 raise AssertionError('lifecycle raced scheduler control')
-            assert manager.start(BOTS[1])['state'] == 'running'
+            with control_lock(BOTS[1], root=manager.state_root, owner=os.geteuid()):
+                assert manager.state(BOTS[1])['state'] == 'unknown'
         stopped = manager.stop(BOTS[0], timeout=0)
         assert stopped["state"] == "stopped" and stopped["publicRoute"] == "disabled"
         assert manager._marker_exists(BOTS[0])
