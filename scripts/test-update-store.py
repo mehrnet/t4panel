@@ -2,11 +2,11 @@
 """Exercise durable update inbox ordering, deduplication and crash recovery."""
 import os
 from pathlib import Path
-import sqlite3
 import tempfile
 from threading import Barrier, Thread
 
 import t4panel_update_store as inbox
+from t4panel_update_identity import IdentityError
 
 BOT, PEER = '8863203143', '8973044179'
 
@@ -14,7 +14,7 @@ BOT, PEER = '8863203143', '8973044179'
 def rejected(callback):
     try:
         callback()
-    except (ValueError, inbox.InboxError, OSError):
+    except (ValueError, inbox.InboxError, IdentityError, OSError):
         return
     raise AssertionError('unsafe update inbox operation was accepted')
 
@@ -24,6 +24,9 @@ def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-updates-') as name:
         root = Path(name)
         root.chmod(0o755)
+        rejected(lambda: inbox.UpdateStore(BOT, root, owner=os.geteuid()))
+        inbox.UpdateStore.provision(BOT, root, owner=os.geteuid())
+        rejected(lambda: inbox.UpdateStore.provision(BOT, root, owner=os.geteuid()))
         store = inbox.UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
         try:
             assert store.db.execute('PRAGMA journal_mode').fetchone()[0] == 'delete'
@@ -94,6 +97,8 @@ def run():
         other.chmod(0o777)
         rejected(lambda: inbox.UpdateStore(BOT, other, owner=os.geteuid()))
         other.chmod(0o700)
+        (other / f'updates-{BOT}.seal').write_bytes((root / f'updates-{BOT}.seal').read_bytes())
+        (other / f'updates-{BOT}.seal').chmod(0o600)
         target = other / 'target'
         target.write_text('untouched')
         (other / f'updates-{BOT}.sqlite3').symlink_to(target)
@@ -102,6 +107,7 @@ def run():
 
         barrier = Barrier(3)
         results = []
+        inbox.UpdateStore.provision(PEER, root, owner=os.geteuid())
 
         def duplicate_delivery():
             local = inbox.UpdateStore(PEER, root, owner=os.geteuid())
@@ -147,22 +153,26 @@ def run():
             assert peer.uncertain() == []
         finally:
             peer.close()
-        legacy = root / 'legacy'
-        legacy.mkdir(mode=0o700)
-        legacy_path = legacy / f'updates-{BOT}.sqlite3'
-        connection = sqlite3.connect(legacy_path)
-        try:
-            connection.execute('CREATE TABLE receipts (update_id INTEGER PRIMARY KEY, completed_at INTEGER NOT NULL)')
-            connection.execute('INSERT INTO receipts VALUES (7, 100)')
-            connection.commit()
-        finally:
-            connection.close()
-        legacy_path.chmod(0o600)
-        legacy_store = inbox.UpdateStore(BOT, legacy, owner=os.geteuid(), clock=lambda: now[0])
-        try:
-            rejected(lambda: legacy_store.enqueue({'update_id': 7}))
-        finally:
-            legacy_store.close()
+        database = root / f'updates-{BOT}.sqlite3'
+        saved = root / 'saved.sqlite3'
+        database.rename(saved)
+        rejected(lambda: inbox.UpdateStore(BOT, root, owner=os.geteuid()))
+        assert not database.exists()
+        database.write_bytes(b'')
+        database.chmod(0o600)
+        rejected(lambda: inbox.UpdateStore(BOT, root, owner=os.geteuid()))
+        database.unlink()
+        saved.rename(database)
+        restored = inbox.UpdateStore(BOT, root, owner=os.geteuid())
+        restored.close()
+        seal = root / f'updates-{BOT}.seal'
+        original_seal = seal.read_bytes()
+        seal.write_bytes(b'0' * 64 + b'\n')
+        rejected(lambda: inbox.UpdateStore(BOT, root, owner=os.geteuid()))
+        seal.write_bytes(original_seal)
+        seal.unlink()
+        rejected(lambda: inbox.UpdateStore(BOT, root, owner=os.geteuid()))
+        rejected(lambda: inbox.UpdateStore.provision(BOT, root, owner=os.geteuid()))
     print('durable update inbox ordering, dedupe, lease recovery and peer isolation passed')
 
 

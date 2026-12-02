@@ -26,6 +26,7 @@ def run():
         manager, readiness, _runtime, _locks = FIXTURE.fixture(root)
         inbox = root / 'inbox'
         inbox.mkdir(mode=0o700)
+        UpdateStore.provision(BOT, inbox, owner=os.geteuid())
         store = UpdateStore(BOT, inbox, owner=os.geteuid())
         entered, release = Event(), Event()
         outcomes, errors = [], []

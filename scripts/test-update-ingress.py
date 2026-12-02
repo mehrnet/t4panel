@@ -54,6 +54,8 @@ def run():
         config, inbox = root / 'config', root / 'inbox'
         config.mkdir(mode=0o700)
         inbox.mkdir(mode=0o700)
+        for bot in BOTS:
+            UpdateStore.provision(bot, inbox, owner=os.geteuid())
         for bot, secret in zip(BOTS, SECRETS):
             path = config / (bot + '.json')
             path.write_text(json.dumps({'schema': 1, 'botId': bot, 'token': bot + ':' + 'A' * 24,

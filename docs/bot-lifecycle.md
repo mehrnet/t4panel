@@ -99,6 +99,10 @@ The inbox requires SQLite DELETE journaling with `synchronous=EXTRA`; SQLite
 syncs the journal directory at commit in this mode. This relies on the host's
 filesystem and storage honoring sync operations; a real power-loss recovery
 rehearsal is still required. See the [SQLite synchronous documentation](https://www.sqlite.org/pragma.html#pragma_synchronous).
+The inbox now requires an explicit first-time provision and a separate matching
+identity seal; normal opens fail closed if either file or required schema is
+missing. Interrupted provisioning and existing unsealed inboxes require an
+operator recovery procedure and must not be silently initialized.
 An isolated dispatch candidate takes one queued update, records its start and
 posts it to that bot's FastCGI socket. It serializes dispatch per bot and
 preserves uncertain outcomes rather than replaying them. A lifecycle wrapper

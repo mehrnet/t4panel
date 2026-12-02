@@ -7,6 +7,7 @@ import sqlite3
 from t4panel_lifecycle import checked_bot
 from t4panel_local_webhook import SECRET
 from t4panel_update_store import InboxError, MAX_PAYLOAD, UpdateStore
+from t4panel_update_identity import IdentityError
 from t4panel_webhook_config import load, unique_fields
 
 
@@ -52,6 +53,6 @@ def accept(bot, supplied_secret, body, *, config_root, inbox_root, owner=0):
             store.close()
     except (ValueError, TypeError, UnicodeError, RecursionError):
         return 400
-    except (InboxError, sqlite3.Error, OSError):
+    except (InboxError, IdentityError, sqlite3.Error, OSError):
         return 503
     return 200

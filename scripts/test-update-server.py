@@ -53,6 +53,7 @@ def run():
         config, inbox = root / 'config', root / 'inbox'
         config.mkdir(mode=0o700)
         inbox.mkdir(mode=0o700)
+        UpdateStore.provision(BOT, inbox, owner=os.geteuid())
         path = config / (BOT + '.json')
         path.write_text(json.dumps({'schema': 1, 'botId': BOT, 'token': BOT + ':' + 'A' * 24,
             'target': 'http://127.0.0.1:19000/' + BOT, 'apiHost': '127.0.0.1',

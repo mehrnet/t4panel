@@ -30,6 +30,7 @@ def run():
     now = [100]
     with tempfile.TemporaryDirectory(prefix='t4panel-dispatch-') as name:
         root = Path(name)
+        UpdateStore.provision(BOT, root, owner=os.geteuid())
         store = UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
         try:
             assert send(store, result(200)) == {'state': 'idle'}

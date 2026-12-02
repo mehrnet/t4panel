@@ -49,6 +49,7 @@ def webhook(server, update):
 def exercise_dispatch(root, trees, sockets, manager):
     inbox, config, settings = root / 'inbox', root / 'config', root / 'settings'
     inbox.mkdir(mode=0o700)
+    UpdateStore.provision(BOT, inbox)
     config.mkdir(mode=0o700)
     settings.mkdir(mode=0o700)
     with Server(('127.0.0.1', 0), config, inbox) as server:

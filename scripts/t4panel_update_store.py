@@ -11,6 +11,7 @@ import time
 
 from t4panel_lifecycle import checked_bot
 import t4panel_update_attempts as attempts
+import t4panel_update_identity as identity
 import t4panel_update_receipts as receipts
 
 BOT = re.compile(r'[1-9][0-9]{0,19}\Z', re.ASCII)
@@ -35,8 +36,8 @@ def _root(root, owner=0):
 
 
 def _database(path, owner):
-    flags = os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW
-    fd = os.open(path, flags, 0o600)
+    flags = os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW
+    fd = os.open(path, flags)
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner
@@ -53,30 +54,28 @@ def _database(path, owner):
 
 
 class UpdateStore:
-    def __init__(self, bot, root, *, owner=0, clock=time.time):
+    def __init__(self, bot, root, *, owner=0, clock=time.time, _provisioning=False):
         checked_bot(bot)
         self.bot = bot
         self.root = _root(root, owner)
         self.owner = owner
         self.clock = clock
         self.path = self.root / f'updates-{bot}.sqlite3'
+        token = None if _provisioning else identity.read(self.root, bot, owner)
         _database(self.path, owner)
-        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=5)
+        self.db = sqlite3.connect(self.path.as_uri() + '?mode=rw', uri=True, isolation_level=None, timeout=5)
         try:
-            self._initialize()
+            if _provisioning:
+                self._initialize()
+            else:
+                self._settings()
+                identity.verify(self.db, token)
         except BaseException:
             self.db.close()
             raise
 
     def _initialize(self):
-        self.db.row_factory = sqlite3.Row
-        self.db.execute('PRAGMA foreign_keys = ON')
-        if self.db.execute('PRAGMA journal_mode = DELETE').fetchone()[0] != 'delete':
-            raise InboxError('unsupported update inbox journal mode')
-        self.db.execute('PRAGMA synchronous = EXTRA')
-        if self.db.execute('PRAGMA synchronous').fetchone()[0] != 3:
-            raise InboxError('unsupported update inbox durability mode')
-        self.db.execute('PRAGMA busy_timeout = 5000')
+        self._settings()
         self.db.execute('''CREATE TABLE IF NOT EXISTS updates (
             update_id INTEGER PRIMARY KEY,
             payload TEXT NOT NULL,
@@ -88,27 +87,31 @@ class UpdateStore:
         self.db.execute('CREATE INDEX IF NOT EXISTS updates_ready ON updates(state, update_id)')
         receipts.initialize(self.db)
         attempts.initialize(self.db)
-        self._initialize_usage()
+        identity.initialize_usage(self.db)
 
-    def _initialize_usage(self):
-        self.db.execute('BEGIN IMMEDIATE')
-        try:
-            self.db.execute('CREATE TABLE IF NOT EXISTS inbox_usage '
-                            '(id INTEGER PRIMARY KEY CHECK(id=1), payload_bytes INTEGER NOT NULL '
-                            'CHECK(payload_bytes>=0))')
-            if self.db.execute('SELECT 1 FROM inbox_usage WHERE id=1').fetchone() is None:
-                self.db.execute('INSERT INTO inbox_usage(id,payload_bytes) '
-                                'SELECT 1,COALESCE(SUM(length(CAST(payload AS BLOB))),0) FROM updates')
-            self.db.execute('CREATE TRIGGER IF NOT EXISTS inbox_added AFTER INSERT ON updates '
-                            'BEGIN UPDATE inbox_usage SET payload_bytes=payload_bytes+'
-                            'length(CAST(NEW.payload AS BLOB)) WHERE id=1; END')
-            self.db.execute('CREATE TRIGGER IF NOT EXISTS inbox_removed AFTER DELETE ON updates '
-                            'BEGIN UPDATE inbox_usage SET payload_bytes=payload_bytes-'
-                            'length(CAST(OLD.payload AS BLOB)) WHERE id=1; END')
-            self.db.execute('COMMIT')
-        except BaseException:
-            self.db.execute('ROLLBACK')
-            raise
+    def _settings(self):
+        self.db.row_factory = sqlite3.Row
+        self.db.execute('PRAGMA foreign_keys = ON')
+        if self.db.execute('PRAGMA journal_mode = DELETE').fetchone()[0] != 'delete':
+            raise InboxError('unsupported update inbox journal mode')
+        self.db.execute('PRAGMA synchronous = EXTRA')
+        if self.db.execute('PRAGMA synchronous').fetchone()[0] != 3:
+            raise InboxError('unsupported update inbox durability mode')
+        self.db.execute('PRAGMA busy_timeout = 5000')
+
+    @classmethod
+    def provision(cls, bot, root, *, owner=0):
+        checked_bot(bot)
+        root = _root(root, owner)
+        with identity.provision_lock(root, bot, owner):
+            identity.create_database(root, bot)
+            store = cls(bot, root, owner=owner, _provisioning=True)
+            try:
+                token = secrets.token_hex(32)
+                identity.bind(store.db, token)
+                identity.publish(root, bot, token)
+            finally:
+                store.close()
 
     def close(self):
         self.db.close()

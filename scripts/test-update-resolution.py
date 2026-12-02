@@ -37,6 +37,8 @@ def run():
         manager, readiness, runtime, _locks = FIXTURE.fixture(root)
         inbox = root / 'inbox'
         inbox.mkdir(mode=0o700)
+        UpdateStore.provision(BOT, inbox, owner=os.geteuid())
+        UpdateStore.provision(PEER, inbox, owner=os.geteuid())
         store = UpdateStore(BOT, inbox, owner=os.geteuid(), clock=lambda: 100)
         peer = UpdateStore(PEER, inbox, owner=os.geteuid(), clock=lambda: 100)
         try:
