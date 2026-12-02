@@ -36,13 +36,6 @@ def run():
             assert send(store, manager, lambda *_args, **_kwargs: 200) == {'state': 'stopped'}
             manager.start(BOT, timeout=0)
             assert send(store, manager, lambda *_args, **_kwargs: 200)['state'] == 'succeeded'
-            store.enqueue({'update_id': 4})
-            with open(_runtime / BOT / 'execution.lock', 'rb') as busy:
-                fcntl.flock(busy, fcntl.LOCK_SH | fcntl.LOCK_NB)
-                result = dispatch_guarded(store, manager, tree_root='/unused', socket_root='/unused',
-                    script='bot.php', host='bot.example', secret_token='secret', timeout=0.1,
-                    deliver=lambda *_args, **_kwargs: 200)
-                assert result == {'state': 'uncertain', 'updateId': 4}
             store.enqueue({'update_id': 2})
 
             def slow_delivery(*_args, **_kwargs):
@@ -82,6 +75,13 @@ def run():
             assert store.stats()['total'] == 1
             manager.start(BOT, timeout=0)
             assert send(store, manager, lambda *_args, **_kwargs: 200)['state'] == 'succeeded'
+            store.enqueue({'update_id': 4})
+            with open(_runtime / BOT / 'execution.lock', 'rb') as busy:
+                fcntl.flock(busy, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                result = dispatch_guarded(store, manager, tree_root='/unused', socket_root='/unused',
+                    script='bot.php', host='bot.example', secret_token='secret', timeout=0.1,
+                    deliver=lambda *_args, **_kwargs: 200)
+                assert result == {'state': 'uncertain', 'updateId': 4}
         finally:
             release.set()
             store.close()
