@@ -43,6 +43,7 @@ def run():
     with tempfile.TemporaryDirectory() as temporary:
         original = control.CONTROL_ROOT
         control.CONTROL_ROOT = Path(temporary)
+        control.CONTROL_ROOT.chmod(0o755)
         try:
             test_control_lock()
             test_control_decisions()
@@ -159,6 +160,14 @@ def test_control_decisions():
         control.owner_for = lambda _bot, _root: "transition"
         expect_enable_rejected(store, BOTS[0], "not assigned")
         control.owner_for = lambda _bot, _root: "shared"
+        transition_path = control.CONTROL_ROOT / f"webhook-{BOTS[0]}.json"
+        transition_path.write_text(json.dumps({'schema': 1, 'botId': BOTS[0], 'action': 'attach',
+                                               'phase': 'mutating', 'operationId': 'a' * 32,
+                                               'configTag': 'b' * 64}))
+        transition_path.chmod(0o600)
+        expect_enable_rejected(store, BOTS[0], 'unresolved webhook transition')
+        assert store.enabled(BOTS[1]) is True
+        transition_path.unlink()
         control.legacy_cron_active = lambda bot: bot == BOTS[0]
         control.runner_active = lambda _bot, require_present=False: False
         expect_enable_rejected(store, BOTS[0], "legacy cron")

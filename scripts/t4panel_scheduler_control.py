@@ -12,6 +12,7 @@ import time
 
 from t4panel_scheduler_roster import APPROVED_BOTS, Roster
 from t4panel_scheduler_owner import owner_for
+import t4panel_webhook_journal as webhook_journal
 
 
 RUNNER = Path("/usr/local/libexec/t4panel/run-cron.py")
@@ -178,6 +179,9 @@ def control(action, bot, roster=None):
 def control_locked(action, bot, roster=None, *, allow_transition=False):
     store = roster or Roster()
     if action == "enable":
+        transition = webhook_journal.read(bot, CONTROL_ROOT)
+        if transition is not None and transition['phase'] != 'confirmed':
+            raise RuntimeError('unresolved webhook transition requires reconciliation')
         owner = owner_for(bot, CONTROL_ROOT)
         if owner != "shared" and not (allow_transition and owner == "transition"):
             raise RuntimeError("bot is not assigned to the shared scheduler")

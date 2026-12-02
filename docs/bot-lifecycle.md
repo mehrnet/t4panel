@@ -85,7 +85,9 @@ again before mutation, but the local Bot API offers no compare-and-swap; another
 controller could still change it between observation and mutation. The newer
 candidate also makes standalone lifecycle
 operations reject any unresolved webhook journal while holding the same bot
-operation locks. These changes require isolated verification before activation.
+operation locks. The source also prevents scheduler enable while a webhook
+transition is unresolved; disabling remains available. These changes require
+isolated verification before activation.
 The newer source candidate takes the scheduler-control lock before the
 lifecycle operation lock, followed by the webhook journal lock. Standalone
 lifecycle changes also take the scheduler-control lock first. These lock
