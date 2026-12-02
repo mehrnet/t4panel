@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Exercise isolated lifecycle ordering and failure behavior."""
 from pathlib import Path
+import importlib.util
 import tempfile
 
 import t4panel_webhook_lifecycle as coordinator
 
 BOT, PEER = '8863203143', '8973044179'
+SPEC = importlib.util.spec_from_file_location('lifecycle_fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
+FIXTURE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(FIXTURE)
 
 
 class Lifecycle:
@@ -85,7 +89,26 @@ def run():
         else:
             raise AssertionError('webhook withdrawal accepted while route remains enabled')
         assert lifecycle.events == before
+    actual_lifecycle()
     print('isolated webhook lifecycle order and peer isolation passed')
+
+
+def actual_lifecycle():
+    with tempfile.TemporaryDirectory(prefix='webhook-lifecycle-real-') as name:
+        root = Path(name)
+        manager, readiness, _runtime, _locks = FIXTURE.fixture(root)
+        events = []
+
+        def webhook(bot, action, _root, *, config_root):
+            state = manager.state(bot)
+            events.append((action, state['state'], state['publicRoute'], state['draining']))
+            assert readiness.enabled(PEER)
+            return {'phase': 'confirmed'}
+
+        coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook)
+        coordinator.transition(BOT, 'start', root / 'state', manager, config_root=root, webhook=webhook)
+        assert events == [('withdraw', 'stopped', 'disabled', True),
+                          ('attach', 'running', 'enabled', False)]
 
 
 if __name__ == '__main__':
