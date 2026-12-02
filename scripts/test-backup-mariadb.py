@@ -5,7 +5,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
+from unittest.mock import patch
 
+import t4panel_backup_auth as auth
 import t4panel_backup_build as build
 import t4panel_backup_bundle as bundle
 import t4panel_backup_restore as restore
@@ -108,6 +110,14 @@ def verify_bundle(root, tree, credentials, target_client):
     key_path = root / "backup.key"
     key_path.write_bytes(b"fixture-key-" * 4)
     key_path.chmod(0o600)
+    with patch.object(auth, "MAX_ARCHIVE", 1):
+        try:
+            bundle.create(BOT, tree, "source_db", credentials, key_path, root / "oversized-bundle")
+        except ValueError as error:
+            assert "exceeds size limit" in str(error)
+        else:
+            raise AssertionError("oversized authenticated bundle was published")
+    assert not (root / "oversized-bundle").exists()
     archive = root / "authenticated-backup"
     bundle.create(BOT, tree, "source_db", credentials, key_path, archive)
     assert archive.stat().st_mode & 0o777 == 0o700

@@ -138,8 +138,8 @@ def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
         descriptor = os.open(archive_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
         with os.fdopen(descriptor, "rb") as source:
             info = os.fstat(source.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError("backup must be a regular file")
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > auth.MAX_ARCHIVE:
+                raise ValueError("backup must be a bounded regular file")
             if key is not None or tag is not None:
                 with tempfile.TemporaryFile(dir=staging) as verified:
                     auth.copy_authenticated(source, verified, expected_bot, key, tag)

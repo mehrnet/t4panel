@@ -176,6 +176,16 @@ def run():
         key = auth.read_key(key_path)
         with archive.open("rb") as source:
             tag = auth.signature(source, BOT, key)
+        size = archive.stat().st_size
+        with patch.object(auth, "MAX_ARCHIVE", size):
+            with archive.open("rb") as source:
+                assert auth.signature(source, BOT, key) == tag
+            restore.restore(archive, root / "at-limit", BOT, key=key, tag=tag)
+        with patch.object(auth, "MAX_ARCHIVE", size - 1):
+            with archive.open("rb") as source:
+                expect_rejected(lambda: auth.signature(source, BOT, key))
+            expect_rejected(lambda: restore.restore(archive, root / "oversized", BOT, key=key, tag=tag))
+            assert not (root / "oversized").exists()
         mutable_archive = root / "mutable.tar.gz"
         mutable_archive.write_bytes(archive.read_bytes())
         copy_verified = auth.copy_authenticated

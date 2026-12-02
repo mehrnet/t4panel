@@ -32,7 +32,11 @@ def signature(source, bot, key):
     if not isinstance(bot, str) or not spec.BOT.fullmatch(bot) or not isinstance(key, bytes) or len(key) < 32:
         raise ValueError("invalid backup authentication parameters")
     mac = hmac.new(key, DOMAIN + bot.encode("ascii") + b"\x00", hashlib.sha256)
+    total = 0
     while chunk := source.read(1024 * 1024):
+        total += len(chunk)
+        if total > MAX_ARCHIVE:
+            raise ValueError("backup archive exceeds size limit")
         mac.update(chunk)
     return mac.hexdigest()
 
