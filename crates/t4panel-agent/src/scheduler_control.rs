@@ -16,7 +16,9 @@ use std::{
 const SOCKET: &str = "/run/t4panel-lifecycle/control.sock";
 
 pub(crate) fn routes() -> axum::Router<Arc<FileAccess>> {
-    axum::Router::new().route("/v1/php/{bot}/scheduler", axum::routing::put(change))
+    axum::Router::new()
+        .route("/v1/php/{bot}/scheduler", axum::routing::put(change))
+        .merge(crate::update_control::routes())
 }
 
 #[derive(Deserialize)]
