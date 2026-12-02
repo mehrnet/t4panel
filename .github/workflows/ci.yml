@@ -93,6 +93,8 @@ jobs:
         run: python3 scripts/test-update-lifecycle.py
       - name: Test protected update worker iteration
         run: python3 scripts/test-update-worker.py
+      - name: Test scoped uncertain update control bridge
+        run: python3 scripts/test-update-control.py
       - name: Test bounded update worker supervision
         run: python3 scripts/test-update-supervisor.py
       - name: Test isolated shared update runtime
@@ -219,6 +221,9 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_dispatch.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_resolution.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_admin.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-updates-control.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-updates-control.socket'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-updates-control@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_lifecycle.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_worker.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_supervisor.py'

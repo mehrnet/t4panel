@@ -19,7 +19,9 @@ def execute(bot, action, manager, *, root=INBOX, update_id=None):
     store = UpdateStore(bot, root, owner=manager.root_uid)
     try:
         if action == 'list':
-            return {'botId': bot, 'uncertain': store.uncertain(), 'limitedTo': 100}
+            items = [{'updateId': str(item['updateId']), 'startedAt': item['startedAt']}
+                     for item in store.uncertain()]
+            return {'botId': bot, 'uncertain': items, 'limitedTo': 100}
         if action not in ('retry', 'acknowledge') or type(update_id) is not int:
             raise ValueError('invalid update resolution')
         return resolve(store, manager, update_id, action, timeout=0)

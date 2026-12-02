@@ -90,6 +90,12 @@ inbox transaction. An uninstalled root-only command can list up to 100 uncertain
 IDs and invoke those decisions. It is not exposed to users or connected to
 browser authentication; an owner-facing workflow remains open. Unstarted
 expired leases are requeued.
+The source also includes an uninstalled bot-scoped agent endpoint and
+socket-activated control bridge for listing and resolving uncertain updates.
+The bridge checks the agent's Unix peer identity and the agent checks the
+matching owner session. Update IDs are transported as decimal strings to avoid
+browser number precision loss. Neither the bridge nor the endpoint has been
+deployed or verified on a live zone.
 Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
 overhead and completed receipts are additional. Rejected new updates must be
 retried by the sender.

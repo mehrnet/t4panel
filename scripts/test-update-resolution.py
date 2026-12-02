@@ -45,7 +45,7 @@ def run():
         try:
             peer.enqueue({'update_id': 9})
             make_uncertain(store, 1)
-            assert execute(BOT, 'list', manager, root=inbox)['uncertain'][0]['updateId'] == 1
+            assert execute(BOT, 'list', manager, root=inbox)['uncertain'][0]['updateId'] == '1'
             assert execute(PEER, 'list', manager, root=inbox)['uncertain'] == []
             rejected(lambda: resolve(store, manager, 1, 'retry'), RuntimeError)
             assert manager.stop(BOT, timeout=0)['state'] == 'stopped'

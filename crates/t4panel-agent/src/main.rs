@@ -32,6 +32,7 @@ mod scheduler_poll;
 mod scheduler_reconcile;
 mod scheduler_state;
 mod service;
+mod update_control;
 mod worktree;
 mod worktree_actions;
 mod worktree_copy;

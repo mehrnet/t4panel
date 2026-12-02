@@ -1,0 +1,19 @@
+[Unit]
+Description=t4panel update control request
+After=systemd-tmpfiles-setup.service t4panel-agent.service
+Requires=t4panel-agent.service
+
+[Service]
+Type=exec
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /usr/local/libexec/t4panel/t4panel-updates-control.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=40
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/t4panel-updates /var/lib/t4panel-lifecycle /run/t4panel-runtime /run/lock
