@@ -5,6 +5,7 @@ import importlib.util
 import os
 from pathlib import Path
 import tempfile
+from t4panel_scheduler_control import control_lock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +60,14 @@ def verify():
     with tempfile.TemporaryDirectory(prefix="t4-lifecycle-") as directory:
         root = Path(directory)
         manager, readiness, runtime_root, lock_root = fixture(root)
+        with control_lock(BOTS[0], root=manager.state_root, owner=os.geteuid()):
+            try:
+                manager.stop(BOTS[0], timeout=0)
+            except RuntimeError as error:
+                assert 'busy' in str(error)
+            else:
+                raise AssertionError('lifecycle raced scheduler control')
+            assert manager.start(BOTS[1])['state'] == 'running'
         stopped = manager.stop(BOTS[0], timeout=0)
         assert stopped["state"] == "stopped" and stopped["publicRoute"] == "disabled"
         assert manager._marker_exists(BOTS[0])

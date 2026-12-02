@@ -15,6 +15,8 @@ import tempfile
 import time
 import traceback
 
+from t4panel_scheduler_control import control_lock
+
 
 TEST_BOTS = frozenset(("8863203143", "8973044179"))
 BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
@@ -234,11 +236,13 @@ class Manager:
         checked_bot(bot)
         if not isinstance(timeout, (int, float)) or timeout < 0 or timeout > 300:
             raise ValueError("drain timeout must be between zero and 300 seconds")
-        operation = self._operation_lock(bot)
-        try:
-            return self._stop_locked(bot, timeout)
-        finally:
-            os.close(operation)
+        self._state_path(bot)
+        with control_lock(bot, root=self.state_root, owner=self.root_uid):
+            operation = self._operation_lock(bot)
+            try:
+                return self._stop_locked(bot, timeout)
+            finally:
+                os.close(operation)
 
     def _stop_locked(self, bot, timeout):
         previous = self._read_state(bot)
@@ -267,11 +271,13 @@ class Manager:
         checked_bot(bot)
         if not isinstance(timeout, (int, float)) or timeout < 0 or timeout > 300:
             raise ValueError("drain timeout must be between zero and 300 seconds")
-        operation = self._operation_lock(bot)
-        try:
-            return self._start_locked(bot, timeout)
-        finally:
-            os.close(operation)
+        self._state_path(bot)
+        with control_lock(bot, root=self.state_root, owner=self.root_uid):
+            operation = self._operation_lock(bot)
+            try:
+                return self._start_locked(bot, timeout)
+            finally:
+                os.close(operation)
 
     def _start_locked(self, bot, timeout):
         previous = self._read_state(bot)

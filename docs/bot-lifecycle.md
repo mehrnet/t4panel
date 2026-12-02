@@ -80,10 +80,9 @@ bot fenced; a failed attachment leaves local execution running because the
 remote mutation may still complete. It is not exposed by the owner API and
 does not establish atomicity, delivery retention, or safe cross-zone handoff.
 The newer source candidate takes the scheduler-control lock before the
-lifecycle operation lock, followed by the webhook journal lock. This prevents
-the coordinator from racing with standalone lifecycle and scheduler controls;
-standalone lifecycle and scheduler operations still require a shared operation
-boundary with each other before integration. The lock changes require CI.
+lifecycle operation lock, followed by the webhook journal lock. Standalone
+lifecycle changes also take the scheduler-control lock first. These lock
+changes require CI and have not been activated on a live zone.
 
 `scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
 start, busy-lock retry, persistent-state recovery, and peer isolation using a
