@@ -83,6 +83,10 @@ The newer source candidate takes the scheduler-control lock before the
 lifecycle operation lock, followed by the webhook journal lock. Standalone
 lifecycle changes also take the scheduler-control lock first. These lock
 changes require CI and have not been activated on a live zone.
+Installing the lifecycle manager candidate also requires the matching
+`t4panel_scheduler_control.py`, `t4panel_scheduler_roster.py` and
+`t4panel_scheduler_owner.py` modules in its libexec directory; install and
+validate the matching runtime bundle as one unit.
 
 `scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
 start, busy-lock retry, persistent-state recovery, and peer isolation using a
