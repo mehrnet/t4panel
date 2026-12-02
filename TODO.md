@@ -614,6 +614,29 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   artifacts passed checksum verification. The runtime-config archive SHA-256 is
   `ca8152f5e8485324098c11949df9933510a010dae423358231fd61cfe547f238`.
   This candidate remains isolated and is not connected to the owner API.
+- [x] Add an isolated, journaled webhook transition candidate and exercise a
+  lost response after a mutation over loopback without repeating the request.
+  Full CI run [46864064859](https://github.com/mehrnet/t4panel/actions/runs/46864064859)
+  passed for `fc2c87303583436864eb3bf5fcfb19107533a04e`; all six downloaded
+  artifacts passed checksum verification. The runtime-config archive SHA-256 is
+  `92ff2c9f1d6ea5120eed09e21ca171fee6e0d204f37d99c313bf920f53d9eda9`.
+  This does not establish a safe live handoff or pending-update retention.
+- [x] Rehearse a bot-scoped lifecycle/webhook coordinator with shared lifecycle
+  and scheduler locks, pinned configuration, unresolved-transition fencing,
+  and a loopback Bot API that drops a response after applying a mutation. Full
+  CI run [46874101283](https://github.com/mehrnet/t4panel/actions/runs/46874101283)
+  passed for `d8b373741c0b6e39ecda45757cc0c6ecd9afc582`; all six downloaded
+  artifacts passed checksum verification. The runtime-config archive SHA-256 is
+  `495671b1bb515abe896a9b556e2aabbbf381b6bed88a64757860a7644273a17f`.
+  This coordinator remains disconnected from live controls.
+- [x] Fence standalone lifecycle actions on an unresolved webhook journal and
+  serialize lifecycle, scheduler and webhook coordination. Full CI run
+  [46875550025](https://github.com/mehrnet/t4panel/actions/runs/46875550025)
+  passed for `722a37fb132a006f114f74ca0ba6bdd69b4609db`; all six downloaded
+  artifacts passed checksum verification. The runtime-config archive SHA-256 is
+  `7a3bb8964518604916eb1059c1d408e2afb2a76b47f312a447ec45b24a320b3e`.
+  The coordinator remains disconnected from live controls and does not prove
+  retained-update delivery, cross-zone transfer or uncertain-operation recovery.
 - [ ] Preserve pending Telegram updates by default. Persist accepted updates
   before acknowledgement, deduplicate retries, and verify local Bot API
   ownership and restart/outage recovery.
