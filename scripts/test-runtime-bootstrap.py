@@ -75,6 +75,35 @@ def verify_lock(binary, runtime, env, root):
             process.wait()
 
 
+def verify_shutdown_lock(binary, runtime, env, root):
+    marker = root / 'shutdown-started'
+    running_env = dict(env, T4_TEST_STARTED=str(marker))
+    code = ("register_shutdown_function(static function () { "
+            "file_put_contents(getenv('T4_TEST_STARTED'), 'running'); usleep(2000000); });")
+    script = php_script(root, 'shutdown.php', code)
+    process = subprocess.Popen([binary, '-d', 'auto_prepend_file=' + str(BOOTSTRAP), str(script)],
+                               env=running_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        deadline = time.monotonic() + 5
+        while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        if not marker.exists():
+            raise AssertionError('PHP did not enter its shutdown callback')
+        with (runtime / 'execution.lock').open('rb') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                raise AssertionError('PHP shutdown callback outlived its execution lock')
+        if process.wait(timeout=5) != 0:
+            raise AssertionError(process.stderr.read())
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+
 def main():
     binary = shutil.which("php")
     if not binary:
@@ -87,6 +116,7 @@ def main():
         lifecycle_root.mkdir(mode=0o755)
         runtime, env = tenant_environment("8863203143", worktrees, runtime_root, lifecycle_root)
         verify_lock(binary, runtime, env, root)
+        verify_shutdown_lock(binary, runtime, env, root)
         (runtime / "draining").touch()
         stopped = php_run(binary, env, root, "draining.php", "echo 'must not run';")
         assert stopped.returncode == 75 and not stopped.stdout

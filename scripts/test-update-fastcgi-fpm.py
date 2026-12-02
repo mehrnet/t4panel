@@ -75,7 +75,9 @@ def exercise_dispatch(root, trees, sockets, manager):
             dispatch = lambda: dispatch_guarded(store, manager, tree_root=trees, socket_root=sockets,
                 script=delivery['script'], host=delivery['host'], secret_token=delivery['secretToken'],
                 remote_addr=delivery['remoteAddress'], query_params=delivery['queryParams'])
+            started = time.monotonic()
             assert dispatch() == {'state': 'succeeded', 'updateId': 42}
+            assert time.monotonic() - started >= 0.3, 'dispatch acknowledged before PHP shutdown finished'
             assert webhook(server, update) == 200 and store.stats()['total'] == 0
             assert webhook(server, {'update_id': 42}) == 503
             assert webhook(server, {'update_id': 43}) == 200
@@ -124,6 +126,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_HOST'] ?? '') !== '
 }
 header('Content-Type: text/plain');
 echo 'done';
+if (($input['update_id'] ?? null) === 42) {
+    fastcgi_finish_request();
+    register_shutdown_function(static function () { usleep(400000); });
+}
 ''')
         bootstrap = root / 'bootstrap.php'
         shutil.copy2(Path(__file__).resolve().parents[1] / 'deploy/runtime/php/bootstrap.php', bootstrap)

@@ -114,6 +114,10 @@ serializes dispatch against start, stop and webhook transition locks; no service
 or owner API invokes this candidate. Runtime environment compatibility, full
 handoff and drain testing, retry scheduling, and the operator workflow for
 uncertain outcomes remain required before use.
+The guarded dispatcher also waits for the bot's PHP execution lock to drain
+after a successful FastCGI response. This includes shutdown callbacks retained
+by the t4panel bootstrap; if the lock does not drain by the deadline, the update
+remains uncertain. This can delay a result while other PHP requests are active.
 The transport defaults to a loopback client address and an empty query. It can
 accept an explicit virtual client address and query parameters for packages that
 validate them; those values must come from trusted bot-specific configuration,

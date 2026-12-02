@@ -68,12 +68,9 @@ $gateStatus = (static function (string $directory, string $bot, string $stateRoo
             return 75;
         }
     }
-    register_shutdown_function(static function () use ($lock): void {
-        if (is_resource($lock)) {
-            flock($lock, LOCK_UN);
-            fclose($lock);
-        }
-    });
+    // Keep the resource alive through the application's shutdown callbacks.
+    // PHP releases it during request cleanup after those callbacks finish.
+    $GLOBALS['__t4panel_execution_lock'] = $lock;
     return 0;
 })($runtimeDir, $botId, $lifecycleStateRoot);
 if ($gateStatus !== 0) {
