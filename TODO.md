@@ -283,6 +283,20 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   triggers and engine limitations without misrepresenting unknown outcomes.
   In particular, a timed-out write may still finish after its HTTP response;
   persist and expose its eventual outcome before offering automatic retries.
+- [x] Warn that network, timeout and server failures can leave database writes
+  with an unknown outcome across query, inline cell, row and import controls.
+  Full CI run [46816292871](https://github.com/mehrnet/t4panel/actions/runs/46816292871)
+  passed for `4e6aff2`; all six downloaded artifacts passed their SHA-256
+  checks. The web artifact was deployed as Worker version
+  `8267fd5f-a193-4901-bd7a-a4521767ea5c`; the live index, test-bot database
+  route and referenced assets matched the artifact. Durable result tracking
+  remains open.
+- [x] Bound SQL-query and row-write browser requests and warn on a disconnected
+  write. Full CI run [46817305180](https://github.com/mehrnet/t4panel/actions/runs/46817305180)
+  passed for `0dbd74c`; all six downloaded artifacts passed their SHA-256 checks.
+  The web artifact was deployed as Worker version
+  `d5971ded-d49f-4a08-9c4e-a3053f9d42d6`; its index, test-bot database route
+  and referenced assets matched the artifact.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
@@ -310,6 +324,21 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   checksums verified. The offline archive SHA-256 is
   `a9f19a71c937833bf6f636123a01ee95a12df672da95467eb055af86e5d6dbe4`.
   No live backup or owner endpoint is enabled by this artifact.
+- [x] Sync restored SQL, files, metadata and directories before reporting
+  success, and report uncertain durability when the final parent sync fails.
+  Full CI run [46816835907](https://github.com/mehrnet/t4panel/actions/runs/46816835907)
+  passed for `cd6756c503a4a5f06880c7188062808bcbb6ea3f`, including injected
+  sync failures and read-only files; all six downloaded artifacts passed their
+  checksums. The offline backup archive SHA-256 is
+  `b328144768a68be943dff32243df694df4195d504d00eb94c72e481fc67e5aee`.
+  This candidate remains offline and does not provide writer fencing.
+- [x] Apply the same compressed-archive limit while writing, signing and
+  restoring offline backups, rejecting oversized output before publication.
+  Full CI run [46818668265](https://github.com/mehrnet/t4panel/actions/runs/46818668265)
+  passed for `e20c67a017758d6a775eafb0ae9e50c8ab945d49`; all six downloaded
+  artifacts passed checksum verification. The offline backup archive SHA-256 is
+  `9ca223ab97ab31663a324b29a184328e1dbc77f3c6ba82c072f6a8c78243ddc0`.
+  This candidate remains offline and does not provide writer fencing.
 - [x] Add an opt-in per-bot fence for owner file and database mutations and
   exercise it through the packaged agent against disposable MariaDB. Full run
   [46617491165](https://github.com/mehrnet/t4panel/actions/runs/46617491165)
@@ -571,6 +600,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
 
 ## 5. Telegram delivery and zone change
 
+- [x] Add an isolated loopback-only local Bot API webhook connector with
+  pending updates preserved by default and unknown mutation outcomes surfaced.
+  Full CI run [46820547475](https://github.com/mehrnet/t4panel/actions/runs/46820547475)
+  passed for `9e45e6d8f326520828aef87d89b461abd563ec2f`; all six downloaded
+  artifacts passed checksum verification. The runtime-config archive SHA-256 is
+  `259ec8e9b4261faf24ae08e7f96faec7ccc68571dcb50a3bd6eceb4939d5fff5`.
+  It is not connected to lifecycle control or installed on Pizza.
 - [ ] Preserve pending Telegram updates by default. Persist accepted updates
   before acknowledgement, deduplicate retries, and verify local Bot API
   ownership and restart/outage recovery.

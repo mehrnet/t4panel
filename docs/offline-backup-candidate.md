@@ -10,7 +10,10 @@ The newer restore candidate syncs file contents and final metadata, then syncs
 directories before atomically publishing the destination and syncing its
 parent. If the final parent sync fails, the destination may already exist and
 its durability is uncertain; inspect it before attempting another restore.
-This candidate requires full CI verification and is not installed on a zone.
+Full run [46816835907](https://github.com/mehrnet/t4panel/actions/runs/46816835907)
+verified this candidate, including injected synchronization errors and
+read-only files. All six downloaded artifacts passed checksum verification. The
+candidate is not installed on a zone.
 
 The prototype includes `t4panel_backup_sql.py` for a bounded MariaDB dump using
 a private credentials file, a timeout and an output size limit. Its caller must

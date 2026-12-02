@@ -59,6 +59,14 @@ offers a read-only observation of whether its URL matches the local Bot API,
 is absent, or points elsewhere, along with the reported pending-update count.
 It does not expose the URL or prove delivery is healthy, and is not connected
 to the owner API or lifecycle control. Treat a network failure as unknown.
+Configuration is read from `/etc/t4panel-webhooks/<botId>.json`: the directory
+must be root-owned and private, and each file must be root-owned mode `0600`
+with a single link. The JSON fields are `schema` (1), `botId`, `token`,
+`target`, `apiHost`, and `apiPort`; `secretToken` and `allowedUpdates` are
+optional. Both addresses are numeric loopback addresses, and `target` is an
+HTTP URL with an explicit port. Keep these files outside the bot's working
+tree and backups intended for tenant download. This configuration is a local
+candidate and does not provision, activate, or transfer a webhook.
 
 `scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
 start, busy-lock retry, persistent-state recovery, and peer isolation using a
