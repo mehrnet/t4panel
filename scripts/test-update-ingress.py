@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exercise authenticated update ingestion over a disposable loopback server."""
-from http.client import HTTPConnection
+from http.client import HTTPConnection, RemoteDisconnected
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
@@ -27,6 +27,10 @@ class Handler(BaseHTTPRequestHandler):
         status = ingress.accept(self.path.lstrip('/'), self.headers.get('X-Telegram-Bot-Api-Secret-Token'),
                                 body, config_root=self.server.config, inbox_root=self.server.inbox,
                                 owner=os.geteuid())
+        if status == 200 and self.server.disconnect_after_commit:
+            self.server.disconnect_after_commit = False
+            self.close_connection = True
+            return
         self.send_response(status)
         self.send_header('Content-Length', '0')
         self.end_headers()
@@ -58,6 +62,7 @@ def run():
             path.chmod(0o600)
         with HTTPServer(('127.0.0.1', 0), Handler) as server:
             server.config, server.inbox = config, inbox
+            server.disconnect_after_commit = False
             worker = Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
@@ -66,8 +71,17 @@ def run():
                 assert request(server, '99999', SECRETS[0], body) == 404
                 assert request(server, BOTS[0], SECRETS[0], b'{"update_id":1,"update_id":2}') == 400
                 assert request(server, BOTS[0], SECRETS[0], b'x' * (MAX_PAYLOAD + 1)) == 413
+                with patch('t4panel_update_store.os.fsync', side_effect=OSError('sync failed')):
+                    assert request(server, BOTS[0], SECRETS[0], body) == 503
                 with patch.object(ingress.UpdateStore, 'enqueue', side_effect=sqlite3.OperationalError('disk full')):
                     assert request(server, BOTS[0], SECRETS[0], body) == 503
+                server.disconnect_after_commit = True
+                try:
+                    request(server, BOTS[0], SECRETS[0], body)
+                except RemoteDisconnected:
+                    pass
+                else:
+                    raise AssertionError('the simulated lost response was received')
                 assert request(server, BOTS[0], SECRETS[0], body) == 200
                 assert request(server, BOTS[0], SECRETS[0], body) == 200
                 assert request(server, BOTS[1], SECRETS[1], body) == 200

@@ -39,6 +39,12 @@ def _database(path, owner):
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner
                 or info.st_nlink != 1 or info.st_mode & 0o077):
             raise InboxError('unsafe update inbox database')
+        os.fsync(fd)
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
     finally:
         os.close(fd)
 
