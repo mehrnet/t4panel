@@ -55,7 +55,8 @@ def run():
         rejected(lambda: inbox.UpdateStore(PEER, root / 'missing', owner=os.geteuid()))
         rejected(lambda: inbox.UpdateStore('7654321098', root, owner=os.geteuid()))
         other = root / 'other'
-        other.mkdir(mode=0o755)
+        other.mkdir()
+        other.chmod(0o777)
         rejected(lambda: inbox.UpdateStore(BOT, other, owner=os.geteuid()))
 
         barrier = Barrier(3)
