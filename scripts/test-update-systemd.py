@@ -14,6 +14,7 @@ from threading import Event
 import time
 
 from t4panel_update_runtime import Runtime
+from t4panel_update_status import observe
 from t4panel_update_store import UpdateStore
 
 BOT = '8863203143'
@@ -46,7 +47,8 @@ def child(root, port):
         time.sleep(120)
         return 200
     runtime = Runtime([BOT], port, manager, settings=root / 'settings', webhooks=root / 'webhooks',
-                      inbox=root / 'inbox', trees='/unused', sockets='/unused', deliver=deliver)
+                      inbox=root / 'inbox', trees='/unused', sockets='/unused', deliver=deliver,
+                      status_root=root / 'status')
     runtime.run(Event())
 
 
@@ -78,7 +80,7 @@ def run():
         root = Path(name)
         shutil.copytree(SCRIPTS, root / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
         manager, _readiness, _runtime, _locks = FIXTURE.fixture(root)
-        for directory in ('inbox', 'settings', 'webhooks'):
+        for directory in ('inbox', 'settings', 'webhooks', 'status'):
             (root / directory).mkdir(mode=0o700)
         UpdateStore.provision(BOT, root / 'inbox')
         manager.start(BOT, timeout=0)
@@ -110,7 +112,7 @@ def run():
             (root / 'executing').unlink()
             start(root, port, units[1])
             wait_for(lambda: post(port))
-            time.sleep(1)
+            wait_for(lambda: observe(root / 'status', BOT)['state'] == 'blocked_uncertain')
             assert not (root / 'executing').exists()
             store = UpdateStore(BOT, root / 'inbox')
             try:
