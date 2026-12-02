@@ -167,7 +167,7 @@ class Manager:
             finally:
                 os.close(directory)
 
-    def _operation_lock(self, bot):
+    def _operation_lock(self, bot, *, blocking=True):
         path = self._state_path(bot).with_suffix(".lock")
         fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         info = os.fstat(fd)
@@ -175,7 +175,11 @@ class Manager:
                 or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
             os.close(fd)
             raise ValueError("unsafe lifecycle operation lock")
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+        except BaseException:
+            os.close(fd)
+            raise
         return fd
 
     @contextmanager
@@ -232,29 +236,32 @@ class Manager:
             raise ValueError("drain timeout must be between zero and 300 seconds")
         operation = self._operation_lock(bot)
         try:
-            previous = self._read_state(bot)
-            marker_existed = self._marker_exists(bot)
-            self._write_state(bot, "stopping")
-            self._ensure_marker(bot)
-            try:
-                self.readiness.set("disable", bot)
-            except Exception:
-                if previous in (None, "running") and not marker_existed:
-                    try:
-                        if self.readiness.enabled(bot):
-                            self._remove_marker(bot)
-                            self._write_state(bot, "running")
-                    except Exception:
-                        pass
-                raise
-            try:
-                with self._wait_for_drain(bot, timeout):
-                    self._write_state(bot, "stopped")
-            except TimeoutError as error:
-                raise TimeoutError("route is withdrawn; bot remains fenced while work drains") from error
-            return self.state(bot)
+            return self._stop_locked(bot, timeout)
         finally:
             os.close(operation)
+
+    def _stop_locked(self, bot, timeout):
+        previous = self._read_state(bot)
+        marker_existed = self._marker_exists(bot)
+        self._write_state(bot, "stopping")
+        self._ensure_marker(bot)
+        try:
+            self.readiness.set("disable", bot)
+        except Exception:
+            if previous in (None, "running") and not marker_existed:
+                try:
+                    if self.readiness.enabled(bot):
+                        self._remove_marker(bot)
+                        self._write_state(bot, "running")
+                except Exception:
+                    pass
+            raise
+        try:
+            with self._wait_for_drain(bot, timeout):
+                self._write_state(bot, "stopped")
+        except TimeoutError as error:
+            raise TimeoutError("route is withdrawn; bot remains fenced while work drains") from error
+        return self.state(bot)
 
     def start(self, bot, timeout=30):
         checked_bot(bot)
@@ -262,37 +269,40 @@ class Manager:
             raise ValueError("drain timeout must be between zero and 300 seconds")
         operation = self._operation_lock(bot)
         try:
-            previous = self._read_state(bot)
-            marker_existed = self._marker_exists(bot)
-            route_enabled = self.readiness.enabled(bot)
-            if previous == "running" and not marker_existed and route_enabled:
-                return self.state(bot)
-            if previous is None and not marker_existed and route_enabled:
-                self.readiness.set("enable", bot)
-                self._write_state(bot, "running")
-                return self.state(bot)
-            self._ensure_marker(bot)
-            try:
-                with self._wait_for_drain(bot, timeout):
-                    self._write_state(bot, "starting")
-                    self.readiness.set("enable", bot)
-                    self._write_state(bot, "running")
-                    self._remove_marker(bot)
-            except TimeoutError as error:
-                raise TimeoutError("bot remains fenced while work drains") from error
-            except Exception as failure:
-                self._ensure_marker(bot)
-                try:
-                    self.readiness.set("disable", bot)
-                    self._write_state(bot, "stopped")
-                except Exception as rollback:
-                    raise RuntimeError(
-                        f"start failed ({failure}); route rollback failed ({rollback}); bot remains fenced"
-                    ) from failure
-                raise
-            return self.state(bot)
+            return self._start_locked(bot, timeout)
         finally:
             os.close(operation)
+
+    def _start_locked(self, bot, timeout):
+        previous = self._read_state(bot)
+        marker_existed = self._marker_exists(bot)
+        route_enabled = self.readiness.enabled(bot)
+        if previous == "running" and not marker_existed and route_enabled:
+            return self.state(bot)
+        if previous is None and not marker_existed and route_enabled:
+            self.readiness.set("enable", bot)
+            self._write_state(bot, "running")
+            return self.state(bot)
+        self._ensure_marker(bot)
+        try:
+            with self._wait_for_drain(bot, timeout):
+                self._write_state(bot, "starting")
+                self.readiness.set("enable", bot)
+                self._write_state(bot, "running")
+                self._remove_marker(bot)
+        except TimeoutError as error:
+            raise TimeoutError("bot remains fenced while work drains") from error
+        except Exception as failure:
+            self._ensure_marker(bot)
+            try:
+                self.readiness.set("disable", bot)
+                self._write_state(bot, "stopped")
+            except Exception as rollback:
+                raise RuntimeError(
+                    f"start failed ({failure}); route rollback failed ({rollback}); bot remains fenced"
+                ) from failure
+            raise
+        return self.state(bot)
 
 
 class Readiness:

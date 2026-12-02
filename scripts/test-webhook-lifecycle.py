@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Exercise isolated lifecycle ordering and failure behavior."""
 from pathlib import Path
+import fcntl
 import importlib.util
+import os
 import tempfile
 
 import t4panel_webhook_lifecycle as coordinator
@@ -13,16 +15,26 @@ SPEC.loader.exec_module(FIXTURE)
 
 
 class Lifecycle:
-    def __init__(self):
+    def __init__(self, root):
+        self.state_root = root
         self.events = []
         self.states = {BOT: 'running', PEER: 'running'}
 
-    def stop(self, bot):
+    def _operation_lock(self, bot, *, blocking=True):
+        fd = os.open(self.state_root / (bot + '.lock'), os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+            return fd
+        except BaseException:
+            os.close(fd)
+            raise
+
+    def _stop_locked(self, bot, _timeout):
         self.events.append(('stop', bot))
         self.states[bot] = 'stopped'
         return {'state': 'stopped', 'draining': True, 'publicRoute': 'disabled'}
 
-    def start(self, bot):
+    def _start_locked(self, bot, _timeout):
         self.events.append(('start', bot))
         self.states[bot] = 'running'
         return {'state': 'running', 'draining': False, 'publicRoute': 'enabled'}
@@ -32,7 +44,7 @@ def run():
     with tempfile.TemporaryDirectory(prefix='webhook-lifecycle-') as name:
         root = Path(name)
         root.chmod(0o755)
-        lifecycle = Lifecycle()
+        lifecycle = Lifecycle(root)
         fail = [False]
 
         def webhook(bot, action, _root, *, config_root):
@@ -44,14 +56,14 @@ def run():
         def transition(action):
             return coordinator.transition(BOT, action, root, lifecycle, config_root=root, webhook=webhook)
 
-        with coordinator.coordination_lock(BOT, root):
+        with coordinator.coordination_lock(BOT, root, lifecycle):
             try:
                 transition('stop')
             except BlockingIOError:
                 pass
             else:
                 raise AssertionError('concurrent transition accepted')
-            with coordinator.coordination_lock(PEER, root):
+            with coordinator.coordination_lock(PEER, root, lifecycle):
                 pass
         fail[0] = True
         try:
@@ -80,7 +92,7 @@ def run():
             pass
         else:
             raise AssertionError('unapproved bot accepted')
-        lifecycle.stop = lambda _bot: {'state': 'stopped', 'draining': True, 'publicRoute': 'enabled'}
+        lifecycle._stop_locked = lambda _bot, _timeout: {'state': 'stopped', 'draining': True, 'publicRoute': 'enabled'}
         before = list(lifecycle.events)
         try:
             transition('stop')
@@ -105,6 +117,16 @@ def actual_lifecycle():
             assert readiness.enabled(PEER)
             return {'phase': 'confirmed'}
 
+        operation = manager._operation_lock(BOT)
+        try:
+            try:
+                coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook)
+            except BlockingIOError:
+                pass
+            else:
+                raise AssertionError('standalone lifecycle operation was not serialized')
+        finally:
+            os.close(operation)
         coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook)
         coordinator.transition(BOT, 'start', root / 'state', manager, config_root=root, webhook=webhook)
         assert events == [('withdraw', 'stopped', 'disabled', True),

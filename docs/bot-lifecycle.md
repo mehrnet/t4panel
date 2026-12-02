@@ -79,9 +79,9 @@ start makes execution ready before attachment. A failed withdrawal leaves the
 bot fenced; a failed attachment leaves local execution running because the
 remote mutation may still complete. It is not exposed by the owner API and
 does not establish atomicity, delivery retention, or safe cross-zone handoff.
-Its coordination lock is distinct from the lifecycle manager's operation
-lock, so standalone lifecycle or scheduler operations can race with the
-candidate. A single shared operation boundary is required before integration.
+The newer source candidate shares the lifecycle manager's bot operation lock,
+but scheduler control uses a separate lock and can still race with it. A
+shared operation boundary is required before integration.
 
 `scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
 start, busy-lock retry, persistent-state recovery, and peer isolation using a

@@ -2,6 +2,7 @@
 """Test webhook handoff over a synthetic local Bot API, with no external traffic."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import socket
 import tempfile
@@ -91,10 +92,15 @@ def run():
             assert len([call for call in server.calls if call[0] == BOTS[1] and call[1] == 'deleteWebhook']) == previous_calls
             assert server.urls[BOTS[0]] == TARGET
             class Lifecycle:
-                def stop(self, _bot):
+                state_root = state
+
+                def _operation_lock(self, bot, *, blocking=True):
+                    return os.open(state / (bot + '.lock'), os.O_CREAT | os.O_RDWR, 0o600)
+
+                def _stop_locked(self, _bot, _timeout):
                     return {'state': 'stopped', 'draining': True, 'publicRoute': 'disabled'}
 
-                def start(self, _bot):
+                def _start_locked(self, _bot, _timeout):
                     return {'state': 'running', 'draining': False, 'publicRoute': 'enabled'}
 
             lifecycle = Lifecycle()
