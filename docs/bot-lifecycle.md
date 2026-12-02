@@ -111,6 +111,9 @@ accept an explicit virtual client address and query parameters for packages that
 validate them; those values must come from trusted bot-specific configuration,
 never from a webhook request. Package-specific secrets, direct FPM socket
 isolation and unpatched Mirzabot compatibility remain to be verified.
+The delivery configuration candidate is a private bot-scoped file and must pair
+with an authenticated webhook targeting that same bot on the local receiver.
+It is not provisioned automatically or exposed through the owner API.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,

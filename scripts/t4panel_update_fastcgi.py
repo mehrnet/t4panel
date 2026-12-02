@@ -34,14 +34,19 @@ def _trusted_directory(path, owner):
         raise ValueError('invalid bot runtime root')
 
 
-def _paths(bot, tree_root, socket_root, relative, owner):
-    checked_bot(bot)
+def validate_script(relative):
     if (not isinstance(relative, str) or not relative
             or any(ord(char) < 32 or ord(char) == 127 for char in relative)):
         raise ValueError('invalid bot webhook script')
     path = Path(relative)
-    if path.is_absolute() or any(part in ('..', '.') for part in path.parts):
+    if path.is_absolute() or path.suffix != '.php' or any(part in ('..', '.') for part in path.parts):
         raise ValueError('invalid bot webhook script')
+    return path
+
+
+def _paths(bot, tree_root, socket_root, relative, owner):
+    checked_bot(bot)
+    path = validate_script(relative)
     root = Path(tree_root)
     sockets = Path(socket_root)
     _trusted_directory(root, owner)
@@ -131,16 +136,7 @@ def _response(connection, deadline):
     return status
 
 
-def post(bot, tree_root, socket_root, relative, update, *, timeout=30,
-         host='localhost', secret_token=None, remote_addr='127.0.0.1', query_params=None, owner=0):
-    """Return the HTTP status; unavailable and ambiguous deliveries raise separately."""
-    script, endpoint = _paths(bot, tree_root, socket_root, relative, owner)
-    body = json.dumps(update, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-    if (not isinstance(update, dict) or type(update.get('update_id')) is not int
-            or not 0 <= update['update_id'] <= 9223372036854775807 or len(body) > MAX_PAYLOAD):
-        raise ValueError('invalid update payload')
-    if type(timeout) not in (int, float) or not 0 < timeout <= 300:
-        raise ValueError('invalid delivery timeout')
+def validate_context(host, secret_token, remote_addr, query_params):
     if (not isinstance(host, str) or len(host) > 259
             or not re.fullmatch(r'[A-Za-z0-9.-]+(?::[0-9]{1,5})?', host, re.ASCII)):
         raise ValueError('invalid bot host')
@@ -165,6 +161,20 @@ def post(bot, tree_root, socket_root, relative, update, *, timeout=30,
     query = urlencode(query_params or {})
     if len(query) > 4096:
         raise ValueError('webhook delivery query exceeds limit')
+    return remote_addr, query
+
+
+def post(bot, tree_root, socket_root, relative, update, *, timeout=30,
+         host='localhost', secret_token=None, remote_addr='127.0.0.1', query_params=None, owner=0):
+    """Return the HTTP status; unavailable and ambiguous deliveries raise separately."""
+    script, endpoint = _paths(bot, tree_root, socket_root, relative, owner)
+    body = json.dumps(update, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    if (not isinstance(update, dict) or type(update.get('update_id')) is not int
+            or not 0 <= update['update_id'] <= 9223372036854775807 or len(body) > MAX_PAYLOAD):
+        raise ValueError('invalid update payload')
+    if type(timeout) not in (int, float) or not 0 < timeout <= 300:
+        raise ValueError('invalid delivery timeout')
+    remote_addr, query = validate_context(host, secret_token, remote_addr, query_params)
     params = _params(script, relative, body, host, secret_token, remote_addr, query)
     if len(params) > 65535:
         raise ValueError('FastCGI parameters exceed limit')

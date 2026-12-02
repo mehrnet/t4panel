@@ -69,6 +69,8 @@ jobs:
         run: python3 scripts/test-local-webhook.py
       - name: Test protected bot webhook configuration
         run: python3 scripts/test-webhook-config.py
+      - name: Test protected update delivery configuration
+        run: python3 scripts/test-update-config.py
       - name: Test durable Telegram update inbox
         run: python3 scripts/test-update-store.py
       - name: Test authenticated update ingress over loopback
@@ -186,6 +188,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_store.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_attempts.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_receipts.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_config.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_ingress.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_server.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_fastcgi.py'

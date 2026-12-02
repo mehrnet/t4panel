@@ -13,6 +13,7 @@ from threading import Thread
 import time
 
 from t4panel_update_fastcgi import post
+from t4panel_update_config import load as load_delivery
 from t4panel_update_lifecycle import dispatch_guarded
 from t4panel_update_server import Server
 from t4panel_update_store import UpdateStore
@@ -46,9 +47,10 @@ def webhook(server, update):
 
 
 def exercise_dispatch(root, trees, sockets, manager):
-    inbox, config = root / 'inbox', root / 'config'
+    inbox, config, settings = root / 'inbox', root / 'config', root / 'settings'
     inbox.mkdir(mode=0o700)
     config.mkdir(mode=0o700)
+    settings.mkdir(mode=0o700)
     with Server(('127.0.0.1', 0), config, inbox) as server:
         document = {'schema': 1, 'botId': BOT, 'token': BOT + ':' + 'A' * 24,
                     'target': f'http://127.0.0.1:{server.server_port}/{BOT}',
@@ -56,6 +58,12 @@ def exercise_dispatch(root, trees, sockets, manager):
         path = config / (BOT + '.json')
         path.write_text(json.dumps(document))
         path.chmod(0o600)
+        delivery_path = settings / (BOT + '.json')
+        delivery_path.write_text(json.dumps({'schema': 1, 'botId': BOT, 'script': 'bot.php',
+            'host': 'bot.example.test', 'remoteAddress': '149.154.167.99',
+            'queryParams': {'secret': 'fixture-query-secret'}}))
+        delivery_path.chmod(0o600)
+        delivery = load_delivery(BOT, root=settings, webhook_root=config, port=server.server_port)
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         store = UpdateStore(BOT, inbox)
@@ -64,8 +72,8 @@ def exercise_dispatch(root, trees, sockets, manager):
             assert webhook(server, update) == 200
             assert webhook(server, update) == 200
             dispatch = lambda: dispatch_guarded(store, manager, tree_root=trees, socket_root=sockets,
-                script='bot.php', host='bot.example.test', secret_token='local-secret',
-                remote_addr='149.154.167.99', query_params={'secret': 'fixture-query-secret'})
+                script=delivery['script'], host=delivery['host'], secret_token=delivery['secretToken'],
+                remote_addr=delivery['remoteAddress'], query_params=delivery['queryParams'])
             assert dispatch() == {'state': 'succeeded', 'updateId': 42}
             assert webhook(server, update) == 200 and store.stats()['total'] == 0
             assert webhook(server, {'update_id': 42}) == 503
