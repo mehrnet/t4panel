@@ -112,6 +112,9 @@ jobs:
       - name: Test isolated shared-FPM runtime provisioning
         timeout-minutes: 2
         run: sudo python3 scripts/test-fpm-runtime-provision.py
+      - name: Test update delivery through disposable PHP-FPM
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-update-fastcgi-fpm.py
       - name: Validate shared PHP-FPM tenant pools
         timeout-minutes: 2
         run: sudo python3 scripts/test-fpm-pools.py
