@@ -637,6 +637,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   `7a3bb8964518604916eb1059c1d408e2afb2a76b47f312a447ec45b24a320b3e`.
   The coordinator remains disconnected from live controls and does not prove
   retained-update delivery, cross-zone transfer or uncertain-operation recovery.
+- [x] Check webhook state before changing lifecycle state, block scheduler
+  enable during unresolved handoff, and keep execution fenced through webhook
+  attachment. Full CI run [46887380656](https://github.com/mehrnet/t4panel/actions/runs/46887380656)
+  passed for `a90a8c2b55db1f14a3a532423ad5fc9de7fd0cef`; all six downloaded
+  artifacts passed checksum verification. The runtime-config archive SHA-256 is
+  `37fe66854707c8ec64d8d908e5bb78804df4190f08de870e93b0d75a8869626f`.
+  This candidate remains isolated and does not prove delivery retention.
 - [ ] Preserve pending Telegram updates by default. Persist accepted updates
   before acknowledgement, deduplicate retries, and verify local Bot API
   ownership and restart/outage recovery.

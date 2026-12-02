@@ -82,6 +82,13 @@ def run():
         root.chmod(0o755)
         client = FakeClient()
         with patch.object(handoff.config, 'load', return_value=(client, TARGET, None, ['message'])):
+            try:
+                handoff.run('7654321098', 'attach', root)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('unapproved bot webhook mutation was accepted')
+            assert not client.calls
             client.fail_after_apply = True
             pending(lambda: handoff.run(BOT, 'attach', root))
             assert journal.read(BOT, root)['phase'] == 'mutating'

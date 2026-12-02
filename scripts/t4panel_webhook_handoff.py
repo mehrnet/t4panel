@@ -8,6 +8,7 @@ import secrets
 import t4panel_webhook_config as config
 import t4panel_webhook_journal as journal
 from t4panel_webhook_transition import decide
+from t4panel_lifecycle import checked_bot
 
 
 class HandoffPending(RuntimeError):
@@ -31,6 +32,7 @@ def url_state(client, target):
 
 
 def preflight(bot, action, state, *, config_root=config.ROOT):
+    checked_bot(bot)
     if action not in ('attach', 'withdraw'):
         raise ValueError('invalid webhook transition action')
     client, target, secret, updates = config.load(bot, root=config_root)
@@ -55,6 +57,7 @@ def run(bot, action, root, *, config_root=config.ROOT):
     This candidate cannot prove webhook delivery, recover a timed-out request,
     or coordinate external writers. It must not be used for live cutover.
     """
+    checked_bot(bot)
     if action not in ('attach', 'withdraw'):
         raise ValueError('invalid webhook transition action')
     with journal.lock(bot, root):
