@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 from t4panel_update_intake import set_paused
 from t4panel_update_restore import inspect, restore
-from t4panel_update_snapshot_auth import authenticate, restore_authenticated, signature
+from t4panel_update_snapshot_auth import authenticate, signature
+from t4panel_update_transfer_ledger import restore_once
 from t4panel_update_snapshot import export
 from t4panel_update_store import UpdateStore
 
@@ -31,8 +32,9 @@ def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-inbox-restore-') as name:
         root = Path(name)
         manager, _readiness, _runtime, _locks = FIXTURE.fixture(root)
-        source, snapshots, destination, interrupted = (root / part for part in ('source', 'snapshots', 'destination', 'interrupted'))
-        for directory in (source, snapshots, destination, interrupted):
+        source, snapshots, destination, interrupted, ledger = (root / part for part in
+            ('source', 'snapshots', 'destination', 'interrupted', 'ledger'))
+        for directory in (source, snapshots, destination, interrupted, ledger):
             directory.mkdir(mode=0o700)
         UpdateStore.provision(BOT, source, owner=os.geteuid())
         store = UpdateStore(BOT, source, owner=os.geteuid(), clock=lambda: 100)
@@ -56,7 +58,7 @@ def run():
             tag = signature(BOT, snapshot, transfer, key, owner=os.geteuid())
             rejected(lambda: authenticate(BOT, snapshot, 'b' * 32, key, tag, owner=os.geteuid()), ValueError)
             rejected(lambda: authenticate(BOT, snapshot, transfer, b'z' * 32, tag, owner=os.geteuid()), ValueError)
-            result = restore_authenticated(BOT, snapshot, destination, manager, transfer, key, tag)
+            result = restore_once(BOT, snapshot, destination, manager, transfer, key, tag, ledger)
             assert result == {'botId': BOT, 'restored': True, 'total': 1}
             recovered = UpdateStore(BOT, destination, owner=os.geteuid(), clock=lambda: 100)
             try:
@@ -65,10 +67,17 @@ def run():
                 recovered.close()
             rejected(lambda: restore(BOT, snapshot, destination, manager), FileExistsError)
             set_paused(BOT, interrupted, True, owner=os.geteuid())
+            rejected(lambda: restore_once(BOT, snapshot, interrupted, manager, transfer, key, tag, ledger), FileExistsError)
+            failed_transfer = 'c' * 32
+            failed_tag = signature(BOT, snapshot, failed_transfer, key, owner=os.geteuid())
             with patch('t4panel_update_restore.publish', side_effect=OSError('interrupted')):
-                rejected(lambda: restore(BOT, snapshot, interrupted, manager), OSError)
+                rejected(lambda: restore_once(BOT, snapshot, interrupted, manager, failed_transfer,
+                                              key, failed_tag, ledger), OSError)
             rejected(lambda: UpdateStore(BOT, interrupted, owner=os.geteuid()), OSError)
             rejected(lambda: restore(BOT, snapshot, interrupted, manager), FileExistsError)
+            rejected(lambda: restore_once(BOT, snapshot, interrupted, manager, failed_transfer,
+                                          key, failed_tag, ledger), FileExistsError)
+            assert (ledger / f'{BOT}-{failed_transfer}.pending').exists()
         finally:
             store.close()
     print('offline inbox restore, corruption rejection and interrupted restore fencing passed')
