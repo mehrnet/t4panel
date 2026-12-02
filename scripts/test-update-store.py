@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Exercise durable update inbox ordering, deduplication and crash recovery."""
+import os
+from pathlib import Path
+import tempfile
+from threading import Barrier, Thread
+
+import t4panel_update_store as inbox
+
+BOT, PEER = '8863203143', '8973044179'
+
+
+def rejected(callback):
+    try:
+        callback()
+    except (ValueError, inbox.InboxError, OSError):
+        return
+    raise AssertionError('unsafe update inbox operation was accepted')
+
+
+def run():
+    now = [100]
+    with tempfile.TemporaryDirectory(prefix='t4panel-updates-') as name:
+        root = Path(name)
+        root.chmod(0o755)
+        store = inbox.UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
+        try:
+            assert store.enqueue({'update_id': 2, 'message': {'text': 'two'}})
+            assert store.enqueue({'update_id': 1, 'message': {'text': 'one'}})
+            assert not store.enqueue({'update_id': 1, 'message': {'text': 'retry'}})
+            assert store.stats() == {'total': 2, 'queued': 2, 'leased': 0}
+            lease, rows = store.claim(limit=2, lease_seconds=5)
+            assert [row[0] for row in rows] == [1, 2]
+            assert [row[1]['message']['text'] for row in rows] == ['one', 'two']
+            assert store.stats() == {'total': 2, 'queued': 0, 'leased': 2}
+            store.ack('0' * 32, [1])
+            assert store.stats()['total'] == 2
+        finally:
+            store.close()
+        assert (root / f'updates-{BOT}.sqlite3').stat().st_mode & 0o777 == 0o600
+
+        now[0] = 106
+        recovered = inbox.UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
+        try:
+            retry_lease, retry_rows = recovered.claim(limit=10, lease_seconds=5)
+            assert retry_lease != lease and [row[0] for row in retry_rows] == [1, 2]
+            recovered.nack(retry_lease, [1])
+            assert recovered.stats() == {'total': 2, 'queued': 1, 'leased': 1}
+            recovered.ack(retry_lease, [2])
+            assert recovered.stats() == {'total': 1, 'queued': 1, 'leased': 0}
+            assert recovered.claim(limit=1)[1][0][0] == 1
+        finally:
+            recovered.close()
+
+        rejected(lambda: inbox.UpdateStore(PEER, root / 'missing', owner=os.geteuid()))
+        rejected(lambda: inbox.UpdateStore('7654321098', root, owner=os.geteuid()))
+        other = root / 'other'
+        other.mkdir(mode=0o755)
+        rejected(lambda: inbox.UpdateStore(BOT, other, owner=os.geteuid()))
+
+        barrier = Barrier(3)
+        results = []
+
+        def duplicate_delivery():
+            local = inbox.UpdateStore(PEER, root, owner=os.geteuid())
+            try:
+                barrier.wait()
+                results.append(local.enqueue({'update_id': 77, 'message': {'text': 'same'}}))
+            finally:
+                local.close()
+
+        threads = [Thread(target=duplicate_delivery) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        barrier.wait()
+        for thread in threads:
+            thread.join()
+        assert sorted(results) == [False, True]
+        peer = inbox.UpdateStore(PEER, root, owner=os.geteuid())
+        try:
+            assert peer.stats()['total'] == 1
+        finally:
+            peer.close()
+    print('durable update inbox ordering, dedupe, lease recovery and peer isolation passed')
+
+
+if __name__ == '__main__':
+    run()

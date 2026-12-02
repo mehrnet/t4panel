@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Durable, bot-scoped Telegram update inbox candidate."""
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import time
+
+from t4panel_lifecycle import checked_bot
+
+BOT = re.compile(r'[1-9][0-9]{0,19}\Z', re.ASCII)
+MAX_PAYLOAD = 1024 * 1024
+MAX_ROWS = 100_000
+MAX_LEASE = 300
+
+
+class InboxError(RuntimeError):
+    """The inbox cannot safely accept or process updates."""
+
+
+def _root(root, owner=0):
+    path = Path(root)
+    info = path.lstat()
+    if (not info.is_dir() or info.st_uid != owner or info.st_mode & 0o022
+            or os.path.realpath(path) != str(path)):
+        raise InboxError('unsafe update inbox directory')
+    return path
+
+
+class UpdateStore:
+    def __init__(self, bot, root, *, owner=0, clock=time.time):
+        checked_bot(bot)
+        self.bot = bot
+        self.root = _root(root, owner)
+        self.owner = owner
+        self.clock = clock
+        self.path = self.root / f'updates-{bot}.sqlite3'
+        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=5)
+        self.db.row_factory = sqlite3.Row
+        os.chmod(self.path, 0o600)
+        self.db.execute('PRAGMA foreign_keys = ON')
+        self.db.execute('PRAGMA journal_mode = DELETE')
+        self.db.execute('PRAGMA synchronous = FULL')
+        self.db.execute('PRAGMA busy_timeout = 5000')
+        self.db.execute('''CREATE TABLE IF NOT EXISTS updates (
+            update_id INTEGER PRIMARY KEY,
+            payload TEXT NOT NULL,
+            state TEXT NOT NULL CHECK(state IN ('queued','leased')),
+            lease_id TEXT,
+            lease_until INTEGER,
+            received_at INTEGER NOT NULL
+        )''')
+        self.db.execute('CREATE INDEX IF NOT EXISTS updates_ready ON updates(state, update_id)')
+
+    def close(self):
+        self.db.close()
+
+    def _payload(self, payload):
+        if not isinstance(payload, dict) or type(payload.get('update_id')) is not int:
+            raise ValueError('Telegram update must have an integer update_id')
+        if payload['update_id'] < 0 or payload['update_id'] > 9223372036854775807:
+            raise ValueError('invalid Telegram update_id')
+        content = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode()
+        if len(content) > MAX_PAYLOAD:
+            raise ValueError('Telegram update exceeds size limit')
+        return payload['update_id'], content.decode('utf-8')
+
+    def enqueue(self, payload):
+        update_id, content = self._payload(payload)
+        try:
+            self.db.execute('BEGIN IMMEDIATE')
+            count = self.db.execute('SELECT COUNT(*) FROM updates').fetchone()[0]
+            if count >= MAX_ROWS:
+                raise InboxError('Telegram update inbox is full')
+            cursor = self.db.execute(
+                "INSERT OR IGNORE INTO updates(update_id,payload,state,lease_id,lease_until,received_at) "
+                "VALUES(?,?,'queued',NULL,NULL,?)", (update_id, content, int(self.clock())))
+            inserted = cursor.rowcount == 1
+            self.db.execute('COMMIT')
+            return inserted
+        except BaseException:
+            self.db.execute('ROLLBACK')
+            raise
+
+    def claim(self, limit=50, lease_seconds=60):
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError('invalid update batch size')
+        if type(lease_seconds) is not int or not 1 <= lease_seconds <= MAX_LEASE:
+            raise ValueError('invalid update lease')
+        now = int(self.clock())
+        lease = secrets.token_hex(16)
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            self.db.execute("UPDATE updates SET state='queued',lease_id=NULL,lease_until=NULL "
+                            "WHERE state='leased' AND lease_until <= ?", (now,))
+            rows = self.db.execute(
+                "SELECT update_id,payload FROM updates WHERE state='queued' ORDER BY update_id LIMIT ?",
+                (limit,)).fetchall()
+            if rows:
+                ids = [row['update_id'] for row in rows]
+                marks = ','.join('?' for _ in ids)
+                self.db.execute(f"UPDATE updates SET state='leased',lease_id=?,lease_until=? "
+                                f"WHERE update_id IN ({marks})", (lease, now + lease_seconds, *ids))
+            self.db.execute('COMMIT')
+            return lease, [(row['update_id'], json.loads(row['payload'])) for row in rows]
+        except BaseException:
+            self.db.execute('ROLLBACK')
+            raise
+
+    def ack(self, lease, update_ids):
+        self._lease(lease, update_ids, delete=True)
+
+    def nack(self, lease, update_ids):
+        self._lease(lease, update_ids, delete=False)
+
+    def _lease(self, lease, update_ids, *, delete):
+        if not isinstance(lease, str) or not re.fullmatch(r'[0-9a-f]{32}', lease):
+            raise ValueError('invalid update lease')
+        if (not isinstance(update_ids, list) or not update_ids
+                or any(type(value) is not int or value < 0 for value in update_ids)):
+            raise ValueError('invalid leased update IDs')
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            marks = ','.join('?' for _ in update_ids)
+            if delete:
+                query = f"DELETE FROM updates WHERE state='leased' AND lease_id=? AND update_id IN ({marks})"
+            else:
+                query = f"UPDATE updates SET state='queued',lease_id=NULL,lease_until=NULL " \
+                        f"WHERE state='leased' AND lease_id=? AND update_id IN ({marks})"
+            self.db.execute(query, (lease, *update_ids))
+            self.db.execute('COMMIT')
+        except BaseException:
+            self.db.execute('ROLLBACK')
+            raise
+
+    def stats(self):
+        row = self.db.execute("SELECT COUNT(*) total, SUM(state='queued') queued, SUM(state='leased') leased FROM updates").fetchone()
+        return {'total': row['total'], 'queued': row['queued'] or 0, 'leased': row['leased'] or 0}

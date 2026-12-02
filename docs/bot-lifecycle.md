@@ -67,6 +67,11 @@ optional. Both addresses are numeric loopback addresses, and `target` is an
 HTTP URL with an explicit port. Keep these files outside the bot's working
 tree and backups intended for tenant download. This configuration is a local
 candidate and does not provision, activate, or transfer a webhook.
+The source also contains an isolated SQLite update inbox. It stores a Telegram
+update before the caller acknowledges the HTTP request, uses `update_id` as a
+deduplication key, preserves numeric order, leases batches for processing and
+requeues expired leases. It is bot-scoped and bounded, but it is not connected
+to the local webhook receiver, bot executor, outbound retry queue or live API.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,

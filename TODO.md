@@ -647,6 +647,11 @@ cron/webhook work, using its selected PHP version and one runtime owner.
 - [ ] Preserve pending Telegram updates by default. Persist accepted updates
   before acknowledgement, deduplicate retries, and verify local Bot API
   ownership and restart/outage recovery.
+- [x] Add an isolated durable update-inbox candidate that persists before
+  acknowledgement, deduplicates `update_id`, leases ordered batches, and
+  requeues expired leases after restart. Its CI fixture covers concurrent
+  duplicate delivery, ordering, peer isolation and lease recovery. It is not
+  connected to a live webhook or outbound retry path yet.
 - [ ] Implement durable zone-change with target readiness, transfer lock,
   source write fencing, request and cron drain, initial copy, final sync and
   database verification before target activation.
