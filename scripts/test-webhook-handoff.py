@@ -60,6 +60,9 @@ def run():
             assert len(client.calls) == 1, 'uncertain mutation was repeated'
             pending(lambda: handoff.run(BOT, 'withdraw', root))
             assert journal.read(PEER, root) is None
+        with patch.object(handoff.config, 'load', return_value=(client, TARGET, 'new-secret', ['message'])):
+            pending(lambda: handoff.run(BOT, 'attach', root))
+            assert len(client.calls) == 1, 'configuration change must not repeat a mutation'
         peer = FakeClient()
         peer.url = TARGET
         with patch.object(handoff.config, 'load', return_value=(peer, TARGET, None, None)):
