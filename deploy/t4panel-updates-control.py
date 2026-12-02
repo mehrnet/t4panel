@@ -8,6 +8,8 @@ import struct
 import subprocess
 import sys
 
+from t4panel_update_status import STATES
+
 ALLOWED = frozenset(('8863203143', '8973044179'))
 ADMIN = '/usr/local/libexec/t4panel/t4panel_update_admin.py'
 UPDATE_ID = re.compile(r'(?:0|[1-9][0-9]{0,18})\Z', re.ASCII)
@@ -65,8 +67,9 @@ def serve(sock):
                 or any(type(value) is not int or value < 0 for value in inbox.values())
                 or inbox['total'] != inbox['queued'] + inbox['leased'] or inbox['uncertain'] > inbox['leased']
                 or not isinstance(worker, dict) or set(worker) != {'state', 'updatedAt'}
-                or not isinstance(worker['state'], str) or len(worker['state']) > 32
-                or (worker['updatedAt'] is not None and (type(worker['updatedAt']) is not int or worker['updatedAt'] < 0))):
+                or not isinstance(worker['state'], str) or worker['state'] not in STATES | {'unknown'}
+                or (worker['state'] == 'unknown' and worker['updatedAt'] is not None)
+                or (worker['state'] != 'unknown' and (type(worker['updatedAt']) is not int or worker['updatedAt'] < 0))):
             raise ValueError('invalid update status response')
     elif action == 'list':
         items = data.get('uncertain')

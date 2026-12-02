@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { listUncertainUpdates, resolveUncertainUpdate, type UncertainUpdate, type UpdateDecision } from "./update-control-api";
+import { getUpdateStatus, listUncertainUpdates, resolveUncertainUpdate, type UncertainUpdate, type UpdateDecision, type UpdateStatus } from "./update-control-api";
 
 function listError(status: number) {
   return status === 404 || status === 405 || status === 501
@@ -14,7 +14,31 @@ function confirmDecision(updateId: string, decision: UpdateDecision) {
   return window.confirm(`Update ${updateId}\n\n${action}`);
 }
 
+function createUpdateStatus(props: { botId: string }) {
+  const [status, setStatus] = createSignal<UpdateStatus>();
+  const [error, setError] = createSignal("");
+  let generation = 0;
+  createEffect(() => { props.botId; generation += 1; setStatus(undefined); setError(""); });
+  onCleanup(() => { generation += 1; });
+  function invalidate() {
+    setStatus(undefined);
+    setError("Check again for the current update status.");
+  }
+  async function load() {
+    const botId = props.botId, current = generation;
+    setStatus(undefined); setError("");
+    const result = await getUpdateStatus(botId);
+    if (generation !== current || props.botId !== botId) return;
+    if (result.ok) { setStatus(result.data); return; }
+    setError(result.status === 404 || result.status === 405 || result.status === 501
+      ? "Update status is unavailable on this agent; older agents may not support it."
+      : "Could not check update status. The service may be unavailable; try again.");
+  }
+  return { status, error, load, invalidate };
+}
+
 function createUpdateState(props: { botId: string; state: string }) {
+  const updateStatus = createUpdateStatus(props);
   const [updates, setUpdates] = createSignal<UncertainUpdate[]>();
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
@@ -37,7 +61,7 @@ function createUpdateState(props: { botId: string; state: string }) {
   async function check() {
     const botId = props.botId, current = generation;
     setBusy(true); setError(""); setMessage("");
-    await load(botId, current);
+    await Promise.all([load(botId, current), updateStatus.load()]);
     if (generation === current && props.botId === botId) setBusy(false);
   }
 
@@ -45,7 +69,7 @@ function createUpdateState(props: { botId: string; state: string }) {
     if (busy() || props.state !== "stopped" || !confirmDecision(updateId, decision)) return;
     if (props.state !== "stopped") return;
     const botId = props.botId, current = generation;
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError(""); setMessage(""); updateStatus.invalidate();
     const result = await resolveUncertainUpdate(botId, updateId, decision);
     if (generation !== current || props.botId !== botId) return;
     if (!result.ok) {
@@ -54,10 +78,29 @@ function createUpdateState(props: { botId: string; state: string }) {
       setBusy(false); return;
     }
     setMessage(decision === "retry" ? "Update queued for retry." : "Update acknowledged without retry.");
-    await load(botId, current);
+    await Promise.all([load(botId, current), updateStatus.load()]);
     if (generation === current && props.botId === botId) setBusy(false);
   }
-  return { updates, busy, message, error, check, resolve };
+  return { updates, busy, message, error, check, resolve, updateStatus };
+}
+
+function StatusDisplay(props: { status: UpdateStatus }) {
+  return <section aria-label="Update status">
+    <h4 style={{ margin: ".25rem 0" }}>Update status</h4>
+    <dl class="placement">
+      <div><dt>Inbox total</dt><dd>{props.status.inbox.total}</dd></div>
+      <div><dt>Queued</dt><dd>{props.status.inbox.queued}</dd></div>
+      <div><dt>Leased</dt><dd>{props.status.inbox.leased}</dd></div>
+      <div><dt>Uncertain</dt><dd>{props.status.inbox.uncertain}</dd></div>
+      <div><dt>Observed worker state</dt><dd>{props.status.worker.state.replaceAll("_", " ")}</dd></div>
+      <div><dt>Worker observation time</dt><dd>
+        <Show when={props.status.worker.updatedAt != null} fallback="Not available">
+          {new Date(props.status.worker.updatedAt! * 1000).toLocaleString()}
+        </Show>
+      </dd></div>
+    </dl>
+    <p>Counts and the update list are separate snapshots and may differ. Worker state is an observation and may become stale; unknown means no current observation is available.</p>
+  </section>;
 }
 
 export function UpdateControls(props: { botId: string; state: string }) {
@@ -66,8 +109,10 @@ export function UpdateControls(props: { botId: string; state: string }) {
     <h3 id="uncertain-updates-title" style={{ margin: "0" }}>Uncertain Telegram updates</h3>
     <p>These updates may have already had effects, but their outcomes are unknown. Retrying can repeat those effects.</p>
     <div><button type="button" disabled={controls.busy()} onClick={() => void controls.check()}>
-      {controls.busy() ? "Working…" : "Check uncertain updates"}
+      {controls.busy() ? "Working…" : "Check updates and status"}
     </button></div>
+    <Show when={controls.updateStatus.error()}><p role="status">{controls.updateStatus.error()}</p></Show>
+    <Show when={controls.updateStatus.status()}>{(status) => <StatusDisplay status={status()} />}</Show>
     <Show when={props.state !== "stopped"}><p>Stop the bot before resolving an update. Current displayed state: {props.state}.</p></Show>
     <Show when={controls.message()}><p role="status">{controls.message()}</p></Show>
     <Show when={controls.error()}><p class="error" role="alert">{controls.error()}</p></Show>
@@ -79,7 +124,7 @@ export function UpdateControls(props: { botId: string; state: string }) {
             <div>Update ID: <span class="mono">{item.updateId}</span></div>
             <p>Started: <time dateTime={new Date(item.startedAt * 1000).toISOString()}>
               {new Date(item.startedAt * 1000).toLocaleString()}
-            </time> <span class="mono">(Unix seconds: {item.startedAt})</span></p>
+            </time></p>
             <div style={{ display: "flex", "flex-wrap": "wrap", gap: ".5rem" }}>
               <button type="button" aria-label={`Retry update ${item.updateId}`} disabled={controls.busy() || props.state !== "stopped"} onClick={() => void controls.resolve(item.updateId, "retry")}>Retry</button>
               <button type="button" aria-label={`Acknowledge update ${item.updateId}`} disabled={controls.busy() || props.state !== "stopped"} onClick={() => void controls.resolve(item.updateId, "acknowledge")}>Acknowledge</button>

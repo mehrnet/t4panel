@@ -121,5 +121,13 @@ test('uncertain update controls preserve exact IDs and reject mismatched bot res
   assert.equal((await updates.listUncertainUpdates(bot)).status, 502);
   global.fetch = async () => Response.json({ botId: bot, uncertain: [{ updateId: 42, startedAt: 1 }], limitedTo: 100 });
   assert.equal((await updates.listUncertainUpdates(bot)).status, 502);
+  global.fetch = async () => Response.json({ botId: bot,
+    inbox: { total: 1, queued: 0, leased: 1, uncertain: 1 }, worker: { state: 'unknown', updatedAt: null } });
+  const status = await updates.getUpdateStatus(bot);
+  assert.ok(status.ok);
+  assert.equal(status.data.inbox.uncertain, 1);
+  global.fetch = async () => Response.json({ botId: bot,
+    inbox: { total: 1, queued: 1, leased: 0, uncertain: 1 }, worker: { state: 'unknown', updatedAt: null } });
+  assert.equal((await updates.getUpdateStatus(bot)).status, 502);
 });
 test.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
