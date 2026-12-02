@@ -30,6 +30,13 @@ def url_state(client, target):
     return 'matching' if matches else 'other' if current else 'absent'
 
 
+def preflight(bot, state, *, config_root=config.ROOT):
+    client, target, secret, updates = config.load(bot, root=config_root)
+    tag = config_tag(client, target, secret, updates)
+    if state is not None and not hmac.compare_digest(state['configTag'], tag):
+        raise HandoffPending('webhook configuration changed; reconciliation required')
+
+
 def run(bot, action, root, *, config_root=config.ROOT):
     """Run once under the bot lock; callers must separately fence bot execution.
 

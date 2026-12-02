@@ -130,6 +130,17 @@ def run():
             assert server.urls[BOTS[0]] == '' and readiness.enabled(BOTS[1])
             assert coordinator.transition(BOTS[0], 'start', real / 'state', manager, config_root=config)['state'] == 'running'
             assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == TARGET
+            path = config / (BOTS[0] + '.json')
+            changed = json.loads(path.read_text())
+            changed['target'] = 'http://127.0.0.1:19001/new'
+            path.write_text(json.dumps(changed))
+            try:
+                coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)
+            except handoff.HandoffPending:
+                pass
+            else:
+                raise AssertionError('changed webhook configuration was accepted')
+            assert manager.state(BOTS[0])['state'] == 'running' and readiness.enabled(BOTS[0])
     finally:
         server.shutdown()
         server.server_close()

@@ -55,7 +55,8 @@ def run():
             return {'phase': 'confirmed'}
 
         def transition(action):
-            return coordinator.transition(BOT, action, root, lifecycle, config_root=root, webhook=webhook)
+            return coordinator.transition(BOT, action, root, lifecycle, config_root=root, webhook=webhook,
+                                          preflight=lambda *_args, **_kwargs: None)
 
         with control_lock(BOT, root=root):
             try:
@@ -131,15 +132,18 @@ def actual_lifecycle():
         operation = manager._operation_lock(BOT)
         try:
             try:
-                coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook)
+                coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
+                                       preflight=lambda *_args, **_kwargs: None)
             except BlockingIOError:
                 pass
             else:
                 raise AssertionError('standalone lifecycle operation was not serialized')
         finally:
             os.close(operation)
-        coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook)
-        coordinator.transition(BOT, 'start', root / 'state', manager, config_root=root, webhook=webhook)
+        coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
+                               preflight=lambda *_args, **_kwargs: None)
+        coordinator.transition(BOT, 'start', root / 'state', manager, config_root=root, webhook=webhook,
+                               preflight=lambda *_args, **_kwargs: None)
         assert events == [('withdraw', 'stopped', 'disabled', True),
                           ('attach', 'running', 'enabled', False)]
 

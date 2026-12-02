@@ -22,7 +22,8 @@ def coordination_lock(bot, root, lifecycle):
         os.close(fd)
 
 
-def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run):
+def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run,
+               preflight=handoff.preflight):
     """Coordinate one test bot; the caller must not expose this to live traffic.
 
     This candidate cannot guarantee pending update retention or atomic external
@@ -40,6 +41,7 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
             if previous is not None and (previous['phase'] in ('mutating', 'conflict')
                     or (previous['action'] != intended and previous['phase'] != 'confirmed')):
                 raise handoff.HandoffPending('webhook transition requires reconciliation')
+            preflight(bot, previous, config_root=config_root)
         if action == 'stop':
             result = lifecycle._stop_locked(bot, 30)
             if (result.get('state') != 'stopped' or not result.get('draining')
