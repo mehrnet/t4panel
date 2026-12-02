@@ -8,7 +8,7 @@ import socket
 import tempfile
 from threading import Thread
 
-from t4panel_update_server import Server
+from t4panel_update_server import Server, read_body
 from t4panel_update_store import MAX_PAYLOAD, UpdateStore
 
 BOT = '8863203143'
@@ -33,6 +33,21 @@ def raw(server, headers):
 
 
 def run():
+    class Slow:
+        connection = None
+        rfile = None
+
+        def __init__(self):
+            self.connection = self.rfile = self
+
+        def settimeout(self, _timeout):
+            pass
+
+        def read1(self, _limit):
+            return b'x'
+
+    ticks = iter((0, 1, 11))
+    assert read_body(Slow(), 2, clock=lambda: next(ticks)) is None
     with tempfile.TemporaryDirectory(prefix='t4panel-update-server-') as name:
         root = Path(name)
         config, inbox = root / 'config', root / 'inbox'

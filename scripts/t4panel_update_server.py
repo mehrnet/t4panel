@@ -4,12 +4,31 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import re
 from threading import BoundedSemaphore
+import time
 
 from t4panel_local_webhook import loopback_host
 from t4panel_update_ingress import accept, authorize
 from t4panel_update_store import MAX_PAYLOAD
 
 PATH = re.compile(r'/([1-9][0-9]{0,19})\Z', re.ASCII)
+
+
+def read_body(handler, length, *, clock=time.monotonic):
+    deadline = clock() + 10
+    body = bytearray()
+    while len(body) < length:
+        remaining = deadline - clock()
+        if remaining <= 0:
+            return None
+        handler.connection.settimeout(remaining)
+        try:
+            part = handler.rfile.read1(min(65536, length - len(body)))
+        except OSError:
+            return None
+        if not part:
+            return None
+        body.extend(part)
+    return bytes(body)
 
 
 class Server(ThreadingHTTPServer):
@@ -85,9 +104,9 @@ class Handler(BaseHTTPRequestHandler):
                            owner=self.server.owner)
         if status != 200:
             return self.reply(status)
-        body = self.rfile.read(length)
-        if len(body) != length:
-            return self.reply(400)
+        body = read_body(self, length)
+        if body is None:
+            return self.reply(408)
         return self.reply(accept(match.group(1), secrets[0], body,
                                  config_root=self.server.config_root,
                                  inbox_root=self.server.inbox_root, owner=self.server.owner))

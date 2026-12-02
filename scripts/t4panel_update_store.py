@@ -93,8 +93,9 @@ class UpdateStore:
             self.db.execute('CREATE TABLE IF NOT EXISTS inbox_usage '
                             '(id INTEGER PRIMARY KEY CHECK(id=1), payload_bytes INTEGER NOT NULL '
                             'CHECK(payload_bytes>=0))')
-            self.db.execute('INSERT OR IGNORE INTO inbox_usage(id,payload_bytes) '
-                            'SELECT 1,COALESCE(SUM(length(CAST(payload AS BLOB))),0) FROM updates')
+            if self.db.execute('SELECT 1 FROM inbox_usage WHERE id=1').fetchone() is None:
+                self.db.execute('INSERT INTO inbox_usage(id,payload_bytes) '
+                                'SELECT 1,COALESCE(SUM(length(CAST(payload AS BLOB))),0) FROM updates')
             self.db.execute('CREATE TRIGGER IF NOT EXISTS inbox_added AFTER INSERT ON updates '
                             'BEGIN UPDATE inbox_usage SET payload_bytes=payload_bytes+'
                             'length(CAST(NEW.payload AS BLOB)) WHERE id=1; END')
