@@ -86,8 +86,10 @@ automatically replayed. A caller may only release it for retry after proving the
 previous execution has stopped and deciding a retry is safe. A local resolution
 candidate requires the bot to be stopped, takes its lifecycle and execution
 drain locks, and records the explicit retry or acknowledgement decision in the
-inbox transaction. It is not exposed to users or connected to authentication;
-an operator-facing workflow remains open. Unstarted expired leases are requeued.
+inbox transaction. An uninstalled root-only command can list up to 100 uncertain
+IDs and invoke those decisions. It is not exposed to users or connected to
+browser authentication; an owner-facing workflow remains open. Unstarted
+expired leases are requeued.
 Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
 overhead and completed receipts are additional. Rejected new updates must be
 retried by the sender.

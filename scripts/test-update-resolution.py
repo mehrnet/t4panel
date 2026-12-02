@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 
 from t4panel_update_resolution import resolve
+from t4panel_update_admin import execute
 from t4panel_update_store import UpdateStore
 
 BOT, PEER = '8863203143', '8973044179'
@@ -44,13 +45,16 @@ def run():
         try:
             peer.enqueue({'update_id': 9})
             make_uncertain(store, 1)
+            assert execute(BOT, 'list', manager, root=inbox)['uncertain'][0]['updateId'] == 1
+            assert execute(PEER, 'list', manager, root=inbox)['uncertain'] == []
             rejected(lambda: resolve(store, manager, 1, 'retry'), RuntimeError)
             assert manager.stop(BOT, timeout=0)['state'] == 'stopped'
             with open(runtime / BOT / 'execution.lock', 'rb') as busy:
                 fcntl.flock(busy, fcntl.LOCK_SH | fcntl.LOCK_NB)
                 rejected(lambda: resolve(store, manager, 1, 'retry'), TimeoutError)
             assert store.uncertain()[0]['updateId'] == 1
-            assert resolve(store, manager, 1, 'retry') == {'botId': BOT, 'updateId': 1, 'decision': 'retry'}
+            assert execute(BOT, 'retry', manager, root=inbox, update_id=1) == {
+                'botId': BOT, 'updateId': 1, 'decision': 'retry'}
             assert store.uncertain() == []
             lease, rows = store.claim(limit=1)
             assert rows[0][0] == 1 and store.mark_started(lease, 1)

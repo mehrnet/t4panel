@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Root-only inspection and fenced resolution of test-bot update outcomes."""
+import argparse
+import importlib.util
+import json
+import os
+from pathlib import Path
+import sys
+
+from t4panel_lifecycle import Manager, Readiness, checked_bot
+from t4panel_update_resolution import resolve
+from t4panel_update_store import UpdateStore
+
+INBOX = Path('/var/lib/t4panel-updates')
+
+
+def execute(bot, action, manager, *, root=INBOX, update_id=None):
+    checked_bot(bot)
+    store = UpdateStore(bot, root, owner=manager.root_uid)
+    try:
+        if action == 'list':
+            return {'botId': bot, 'uncertain': store.uncertain(), 'limitedTo': 100}
+        if action not in ('retry', 'acknowledge') or type(update_id) is not int:
+            raise ValueError('invalid update resolution')
+        return resolve(store, manager, update_id, action, timeout=0)
+    finally:
+        store.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=('list', 'retry', 'acknowledge'))
+    parser.add_argument('bot_id')
+    parser.add_argument('--update-id', type=int)
+    args = parser.parse_args()
+    if os.geteuid() != 0:
+        parser.error('update administration requires root')
+    try:
+        path = Path(__file__).with_name('public-router-readiness.py')
+        spec = importlib.util.spec_from_file_location('t4panel_update_readiness', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        config = module.load_inventory().checked_config(module.CONFIG)
+        manager = Manager(Readiness(module, config))
+        result = execute(args.bot_id, args.action, manager, update_id=args.update_id)
+        print(json.dumps(result, separators=(',', ':')))
+        return 0
+    except Exception:
+        print('update administration failed; verify state and inspect the protected inbox', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
