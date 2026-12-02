@@ -20,7 +20,7 @@ def send(store, deliver, *, allowed=True):
 
 def result(value):
     def deliver(*_args, **_kwargs):
-        if isinstance(value, Exception):
+        if isinstance(value, BaseException):
             raise value
         return value
     return deliver
@@ -61,6 +61,23 @@ def run():
             assert send(store, result(200)) == {'state': 'succeeded', 'updateId': 2}
             assert send(store, result(503)) == {'state': 'uncertain', 'updateId': 3}
             assert send(store, result(200)) == {'state': 'blocked_uncertain'}
+            lease = store.db.execute('SELECT lease_id FROM updates WHERE update_id=3').fetchone()[0]
+            assert store.ack(lease, [3]) == 1  # Synthetic operator resolved the result.
+            store.enqueue({'update_id': 4})
+            try:
+                send(store, result(SystemExit('simulated worker crash')))
+            except SystemExit:
+                pass
+            else:
+                raise AssertionError('simulated crash was not propagated')
+        finally:
+            store.close()
+        store = UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
+        try:
+            assert send(store, result(200)) == {'state': 'blocked_inflight'}
+            now[0] = 161
+            assert send(store, result(200)) == {'state': 'blocked_uncertain'}
+            assert store.uncertain() == [{'updateId': 4, 'startedAt': 100}]
         finally:
             store.close()
     print('serialized dispatch, durable uncertain outcome and restart fencing passed')
