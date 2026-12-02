@@ -75,7 +75,10 @@ retained for at least 30 days to suppress late redelivery; pruning occurs on
 completion. Once pruned, a repeated ID can be accepted again. A crash after a
 bot performs a side effect but before acknowledgement can also repeat work, so
 the inbox does not provide exactly-once processing. It is not connected to a
-webhook receiver, bot executor, outbound retry queue or live API.
+bot executor, outbound retry queue or live API.
+Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
+overhead and completed receipts are additional. Rejected new updates must be
+retried by the sender.
 An isolated receiver candidate authenticates the configured per-bot secret and
 returns success only after the inbox commit. It binds to IPv4 loopback, bounds
 connection concurrency and request size, and rejects ambiguous framing. It is

@@ -28,6 +28,14 @@ def run():
             assert store.enqueue({'update_id': 2, 'message': {'text': 'two'}})
             assert store.enqueue({'update_id': 1, 'message': {'text': 'one'}})
             assert not store.enqueue({'update_id': 1, 'message': {'text': 'retry'}})
+            queued_bytes = store.db.execute('SELECT payload_bytes FROM inbox_usage').fetchone()[0]
+            original_bytes = inbox.MAX_BYTES
+            inbox.MAX_BYTES = queued_bytes
+            try:
+                assert not store.enqueue({'update_id': 1})
+                rejected(lambda: store.enqueue({'update_id': 3}))
+            finally:
+                inbox.MAX_BYTES = original_bytes
             assert store.stats() == {'total': 2, 'queued': 2, 'leased': 0}
             lease, rows = store.claim(limit=2, lease_seconds=5)
             assert [row[0] for row in rows] == [1, 2]
@@ -48,6 +56,7 @@ def run():
             recovered.nack(retry_lease, [1])
             assert recovered.stats() == {'total': 2, 'queued': 1, 'leased': 1}
             recovered.ack(retry_lease, [2])
+            assert 0 < recovered.db.execute('SELECT payload_bytes FROM inbox_usage').fetchone()[0] < queued_bytes
             assert recovered.stats() == {'total': 1, 'queued': 1, 'leased': 0}
             assert not recovered.enqueue({'update_id': 2, 'message': {'text': 'late retry'}})
             original_limit = inbox.MAX_ROWS

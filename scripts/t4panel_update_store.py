@@ -14,6 +14,7 @@ from t4panel_lifecycle import checked_bot
 BOT = re.compile(r'[1-9][0-9]{0,19}\Z', re.ASCII)
 MAX_PAYLOAD = 1024 * 1024
 MAX_ROWS = 100_000
+MAX_BYTES = 1024 * 1024 * 1024
 MAX_LEASE = 300
 RECEIPT_RETENTION = 30 * 24 * 60 * 60
 
@@ -59,6 +60,13 @@ class UpdateStore:
         self.path = self.root / f'updates-{bot}.sqlite3'
         _database(self.path, owner)
         self.db = sqlite3.connect(self.path, isolation_level=None, timeout=5)
+        try:
+            self._initialize()
+        except BaseException:
+            self.db.close()
+            raise
+
+    def _initialize(self):
         self.db.row_factory = sqlite3.Row
         self.db.execute('PRAGMA foreign_keys = ON')
         self.db.execute('PRAGMA journal_mode = DELETE')
@@ -77,6 +85,26 @@ class UpdateStore:
         )''')
         self.db.execute('CREATE INDEX IF NOT EXISTS updates_ready ON updates(state, update_id)')
         self.db.execute('CREATE INDEX IF NOT EXISTS receipts_completed ON receipts(completed_at)')
+        self._initialize_usage()
+
+    def _initialize_usage(self):
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            self.db.execute('CREATE TABLE IF NOT EXISTS inbox_usage '
+                            '(id INTEGER PRIMARY KEY CHECK(id=1), payload_bytes INTEGER NOT NULL '
+                            'CHECK(payload_bytes>=0))')
+            self.db.execute('INSERT OR IGNORE INTO inbox_usage(id,payload_bytes) '
+                            'SELECT 1,COALESCE(SUM(length(CAST(payload AS BLOB))),0) FROM updates')
+            self.db.execute('CREATE TRIGGER IF NOT EXISTS inbox_added AFTER INSERT ON updates '
+                            'BEGIN UPDATE inbox_usage SET payload_bytes=payload_bytes+'
+                            'length(CAST(NEW.payload AS BLOB)) WHERE id=1; END')
+            self.db.execute('CREATE TRIGGER IF NOT EXISTS inbox_removed AFTER DELETE ON updates '
+                            'BEGIN UPDATE inbox_usage SET payload_bytes=payload_bytes-'
+                            'length(CAST(OLD.payload AS BLOB)) WHERE id=1; END')
+            self.db.execute('COMMIT')
+        except BaseException:
+            self.db.execute('ROLLBACK')
+            raise
 
     def close(self):
         self.db.close()
@@ -103,7 +131,10 @@ class UpdateStore:
                 self.db.execute('COMMIT')
                 return False
             count = self.db.execute('SELECT COUNT(*) FROM updates').fetchone()[0]
-            if count >= MAX_ROWS:
+            used = self.db.execute('SELECT payload_bytes FROM inbox_usage WHERE id=1').fetchone()
+            if used is None:
+                raise InboxError('Telegram update inbox usage is unavailable')
+            if count >= MAX_ROWS or used[0] + len(content.encode('utf-8')) > MAX_BYTES:
                 raise InboxError('Telegram update inbox is full')
             cursor = self.db.execute(
                 "INSERT OR IGNORE INTO updates(update_id,payload,state,lease_id,lease_until,received_at) "
