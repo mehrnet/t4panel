@@ -2,9 +2,11 @@
 """Safely publish or withdraw a bot route after checking its local PHP socket."""
 import argparse
 import fcntl
+import grp
 import importlib.util
 import json
 import os
+import pwd
 import re
 import socket
 import stat
@@ -70,6 +72,10 @@ def remove_marker(directory_fd, name):
 
 def verify_runtime(config, bot):
     inventory = load_inventory()
+    router = pwd.getpwnam('t4panel-router')
+    router_group = grp.getgrnam('t4panel-router')
+    if router.pw_uid == 0 or router.pw_gid != router_group.gr_gid:
+        raise ValueError('invalid router identity')
     tree_fd = inventory.secure_directory(Path(config["worktreeRoot"]))
     runtime_fd = -1
     try:
@@ -78,11 +84,13 @@ def verify_runtime(config, bot):
         runtime_directory = Path(config["runRoot"]) / f"t4panel-{bot}"
         runtime_fd = os.open(runtime_directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         directory_info = os.fstat(runtime_fd)
-        if directory_info.st_mode & 0o022:
-            raise ValueError("bot runtime directory is writable by group or other")
+        if (directory_info.st_uid != 0 or directory_info.st_gid != router_group.gr_gid
+                or stat.S_IMODE(directory_info.st_mode) != 0o750):
+            raise ValueError("bot runtime directory has unexpected ownership or mode")
         socket_info = os.stat("web.sock", dir_fd=runtime_fd, follow_symlinks=False)
-        if not stat.S_ISSOCK(socket_info.st_mode) or socket_info.st_uid != directory_info.st_uid:
-            raise ValueError("bot PHP-FPM socket is missing or has unexpected ownership")
+        if (not stat.S_ISSOCK(socket_info.st_mode) or socket_info.st_uid != router.pw_uid
+                or socket_info.st_gid != router_group.gr_gid or stat.S_IMODE(socket_info.st_mode) != 0o660):
+            raise ValueError("bot PHP-FPM socket is missing or has unexpected ownership or mode")
         endpoint = runtime_directory / "web.sock"
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
             probe.settimeout(2)

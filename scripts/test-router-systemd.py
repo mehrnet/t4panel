@@ -354,10 +354,18 @@ def verify_apply(port, caddy_port):
 
     runtime_directory = Path(f"/run/t4panel-{BOT}")
     runtime_directory.mkdir(mode=0o750)
+    router = pwd.getpwnam('t4panel-router')
+    router_group = grp.getgrnam('t4panel-router')
+    os.chown(runtime_directory, 0, router_group.gr_gid)
     fpm_listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     fpm_listener.bind(str(runtime_directory / "web.sock"))
     fpm_listener.listen(1)
     threading.Thread(target=accept_fpm_probes, args=(fpm_listener,), daemon=True).start()
+    rejected = subprocess.run([str(readiness), "enable", BOT], capture_output=True, text=True)
+    if rejected.returncode == 0 or marker.exists():
+        raise AssertionError('readiness helper accepted the wrong PHP-FPM socket owner')
+    os.chown(runtime_directory / 'web.sock', router.pw_uid, router_group.gr_gid)
+    os.chmod(runtime_directory / 'web.sock', 0o660)
     run([str(readiness), "enable", BOT])
     response = wait_response(direct, "/hello.txt", 200)
     if response[1] != b"router systemd fixture":
