@@ -34,6 +34,7 @@ def run():
             assert [row[1]['message']['text'] for row in rows] == ['one', 'two']
             assert store.stats() == {'total': 2, 'queued': 0, 'leased': 2}
             store.ack('0' * 32, [1])
+            assert store.renew('0' * 32, [1]) == 0
             assert store.stats()['total'] == 2
         finally:
             store.close()
@@ -102,6 +103,16 @@ def run():
         peer = inbox.UpdateStore(PEER, root, owner=os.geteuid())
         try:
             assert peer.stats()['total'] == 1
+            peer.clock = lambda: now[0]
+            peer_lease, rows = peer.claim(lease_seconds=5)
+            assert rows[0][0] == 77
+            now[0] = 110
+            assert peer.renew(peer_lease, [77], lease_seconds=10) == 1
+            now[0] = 112
+            assert peer.claim()[1] == []
+            now[0] = 121
+            assert peer.renew(peer_lease, [77]) == 0
+            assert peer.claim()[1][0][0] == 77
         finally:
             peer.close()
     print('durable update inbox ordering, dedupe, lease recovery and peer isolation passed')

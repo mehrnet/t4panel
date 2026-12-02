@@ -69,7 +69,8 @@ tree and backups intended for tenant download. This configuration is a local
 candidate and does not provision, activate, or transfer a webhook.
 The source also contains an isolated SQLite update inbox candidate. It commits
 an update before returning to its caller, uses `update_id` as a deduplication
-key, leases ordered batches and requeues expired leases. Completed IDs are
+key, leases ordered batches and requeues expired leases. Active leases can be
+renewed before expiry for longer-running work. Completed IDs are
 retained for at least 30 days to suppress late redelivery; pruning occurs on
 completion. Once pruned, a repeated ID can be accepted again. A crash after a
 bot performs a side effect but before acknowledgement can also repeat work, so

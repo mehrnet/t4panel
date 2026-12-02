@@ -76,6 +76,7 @@ class UpdateStore:
             update_id INTEGER PRIMARY KEY, completed_at INTEGER NOT NULL
         )''')
         self.db.execute('CREATE INDEX IF NOT EXISTS updates_ready ON updates(state, update_id)')
+        self.db.execute('CREATE INDEX IF NOT EXISTS receipts_completed ON receipts(completed_at)')
 
     def close(self):
         self.db.close()
@@ -145,13 +146,28 @@ class UpdateStore:
     def nack(self, lease, update_ids):
         self._lease(lease, update_ids, delete=False)
 
-    def _lease(self, lease, update_ids, *, delete):
+    def _validate_lease(self, lease, update_ids):
         if not isinstance(lease, str) or not re.fullmatch(r'[0-9a-f]{32}', lease):
             raise ValueError('invalid update lease')
         if (not isinstance(update_ids, list) or not 1 <= len(update_ids) <= 100
                 or any(type(value) is not int or not 0 <= value <= 9223372036854775807
                        for value in update_ids)):
             raise ValueError('invalid leased update IDs')
+
+    def renew(self, lease, update_ids, lease_seconds=60):
+        self._validate_lease(lease, update_ids)
+        if type(lease_seconds) is not int or not 1 <= lease_seconds <= MAX_LEASE:
+            raise ValueError('invalid update lease')
+        now = int(self.clock())
+        marks = ','.join('?' for _ in update_ids)
+        cursor = self.db.execute(
+            f"UPDATE updates SET lease_until=MAX(lease_until,?) WHERE state='leased' AND lease_id=? "
+            f"AND lease_until>? AND update_id IN ({marks})",
+            (now + lease_seconds, lease, now, *update_ids))
+        return cursor.rowcount
+
+    def _lease(self, lease, update_ids, *, delete):
+        self._validate_lease(lease, update_ids)
         self.db.execute('BEGIN IMMEDIATE')
         try:
             marks = ','.join('?' for _ in update_ids)
