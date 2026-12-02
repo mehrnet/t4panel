@@ -176,10 +176,10 @@ class UpdateStore:
             raise
 
     def ack(self, lease, update_ids):
-        self._lease(lease, update_ids, delete=True)
+        return self._lease(lease, update_ids, delete=True)
 
     def nack(self, lease, update_ids):
-        self._lease(lease, update_ids, delete=False)
+        return self._lease(lease, update_ids, delete=False)
 
     def _validate_lease(self, lease, update_ids):
         if not isinstance(lease, str) or not re.fullmatch(r'[0-9a-f]{32}', lease):
@@ -218,8 +218,9 @@ class UpdateStore:
             else:
                 query = f"UPDATE updates SET state='queued',lease_id=NULL,lease_until=NULL " \
                         f"WHERE state='leased' AND lease_id=? AND update_id IN ({marks})"
-            self.db.execute(query, (lease, *update_ids))
+            cursor = self.db.execute(query, (lease, *update_ids))
             self.db.execute('COMMIT')
+            return cursor.rowcount
         except BaseException:
             self.db.execute('ROLLBACK')
             raise

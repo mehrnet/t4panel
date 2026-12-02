@@ -76,6 +76,8 @@ completion. Once pruned, a repeated ID can be accepted again. A crash after a
 bot performs a side effect but before acknowledgement can also repeat work, so
 the inbox does not provide exactly-once processing. It is not connected to a
 bot executor, outbound retry queue or live API.
+Acknowledgement, rejection and renewal return the number of matching leased
+updates; a future executor must treat a smaller count as lost lease ownership.
 Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
 overhead and completed receipts are additional. Rejected new updates must be
 retried by the sender.

@@ -43,7 +43,7 @@ def run():
             assert [row[0] for row in rows] == [1, 2]
             assert [row[1]['message']['text'] for row in rows] == ['one', 'two']
             assert store.stats() == {'total': 2, 'queued': 0, 'leased': 2}
-            store.ack('0' * 32, [1])
+            assert store.ack('0' * 32, [1]) == 0
             assert store.renew('0' * 32, [1]) == 0
             assert store.stats()['total'] == 2
         finally:
@@ -55,9 +55,10 @@ def run():
         try:
             retry_lease, retry_rows = recovered.claim(limit=10, lease_seconds=5)
             assert retry_lease != lease and [row[0] for row in retry_rows] == [1, 2]
-            recovered.nack(retry_lease, [1])
+            assert recovered.ack(lease, [1]) == 0
+            assert recovered.nack(retry_lease, [1]) == 1
             assert recovered.stats() == {'total': 2, 'queued': 1, 'leased': 1}
-            recovered.ack(retry_lease, [2])
+            assert recovered.ack(retry_lease, [2]) == 1
             assert 0 < recovered.db.execute('SELECT payload_bytes FROM inbox_usage').fetchone()[0] < queued_bytes
             assert recovered.stats() == {'total': 1, 'queued': 1, 'leased': 0}
             assert not recovered.enqueue({'update_id': 2, 'message': {'text': 'late retry'}})
