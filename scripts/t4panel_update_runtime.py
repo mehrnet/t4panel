@@ -49,6 +49,8 @@ class Runtime:
         receiver.start()
         try:
             while not stop.wait(0.25):
+                if not receiver.is_alive():
+                    raise RuntimeError('local update receiver stopped unexpectedly')
                 self.supervisor.step()
         finally:
             self.server.shutdown()

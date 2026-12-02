@@ -1,0 +1,24 @@
+[Unit]
+Description=t4panel local Telegram update receiver and dispatcher
+After=network.target
+
+[Service]
+Type=exec
+User=root
+Group=root
+EnvironmentFile=/etc/t4panel-updates/runtime.env
+ExecStart=/usr/bin/python3 /usr/local/libexec/t4panel/t4panel_update_runtime.py --port ${T4PANEL_UPDATE_PORT} $T4PANEL_UPDATE_BOTS
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=360
+StateDirectory=t4panel-updates
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/t4panel-updates /var/lib/t4panel-lifecycle /run/t4panel-runtime /run/lock
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
