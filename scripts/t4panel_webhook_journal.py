@@ -35,12 +35,14 @@ def lock(bot, root):
 
 
 def validate(bot, data):
-    if (not isinstance(data, dict) or set(data) != {'schema', 'botId', 'action', 'phase', 'operationId'}
+    if (not isinstance(data, dict) or set(data) != {'schema', 'botId', 'action', 'phase', 'operationId', 'configTag'}
             or type(data['schema']) is not int or data['schema'] != 1 or data['botId'] != bot
             or not isinstance(data['action'], str) or data['action'] not in ACTIONS
             or not isinstance(data['phase'], str) or data['phase'] not in PHASES
             or not isinstance(data['operationId'], str)
-            or not re.fullmatch(r'[0-9a-f]{32}', data['operationId'])):
+            or not re.fullmatch(r'[0-9a-f]{32}', data['operationId'])
+            or not isinstance(data['configTag'], str)
+            or not re.fullmatch(r'[0-9a-f]{64}', data['configTag'])):
         raise ValueError('invalid webhook transition journal')
     return data
 

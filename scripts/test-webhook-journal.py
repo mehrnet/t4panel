@@ -23,7 +23,7 @@ def run():
         root = Path(name)
         root.chmod(0o755)
         state = {'schema': 1, 'botId': BOT, 'action': 'withdraw', 'phase': 'prepared',
-                 'operationId': 'a' * 32}
+                 'operationId': 'a' * 32, 'configTag': 'b' * 64}
         with journal.lock(BOT, root):
             rejected(lambda: nested_lock(BOT, root))
             journal.write(BOT, state, root)

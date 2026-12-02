@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Isolated durable webhook handoff candidate; not wired to live lifecycle."""
+import hashlib
+import hmac
+import json
+import secrets
+
+import t4panel_webhook_config as config
+import t4panel_webhook_journal as journal
+from t4panel_webhook_transition import decide
+
+
+class HandoffPending(RuntimeError):
+    """The transition needs reconciliation; no automatic mutation is safe."""
+
+
+def config_tag(client, target, secret, updates):
+    payload = json.dumps([client._host, client._port, target, secret, updates],
+                         ensure_ascii=True, separators=(',', ':')).encode()
+    return hmac.new(client._token.encode(), b't4panel-webhook-config-v1\0' + payload,
+                    hashlib.sha256).hexdigest()
+
+
+def url_state(client, target):
+    current = client.info()['url']
+    try:
+        matches = hmac.compare_digest(current.encode(), target.encode())
+    except UnicodeError:
+        raise HandoffPending('webhook observation is invalid') from None
+    return 'matching' if matches else 'other' if current else 'absent'
+
+
+def run(bot, action, root, *, config_root=config.ROOT):
+    """Run once under the bot lock; callers must separately fence bot execution.
+
+    This candidate cannot prove webhook delivery, recover a timed-out request,
+    or coordinate external writers. It must not be used for live cutover.
+    """
+    if action not in ('attach', 'withdraw'):
+        raise ValueError('invalid webhook transition action')
+    with journal.lock(bot, root):
+        client, target, secret, updates = config.load(bot, root=config_root)
+        tag = config_tag(client, target, secret, updates)
+        state = journal.read(bot, root)
+        if state is None:
+            state = {'schema': 1, 'botId': bot, 'action': action, 'phase': 'prepared',
+                     'operationId': secrets.token_hex(16), 'configTag': tag}
+            journal.write(bot, state, root)
+        if state['action'] != action or not hmac.compare_digest(state['configTag'], tag):
+            raise HandoffPending('existing webhook transition requires reconciliation')
+        observed = url_state(client, target)
+        decision = decide(action, state['phase'], observed)
+        if decision == 'complete':
+            return {'botId': bot, 'phase': 'confirmed'}
+        if decision != 'persist_intent':
+            raise HandoffPending('webhook transition requires reconciliation')
+        state['phase'] = 'mutating'
+        journal.write(bot, state, root)
+        if action == 'attach':
+            client.set(target, secret_token=secret, allowed_updates=updates)
+        else:
+            client.delete()
+        expected = 'matching' if action == 'attach' else 'absent'
+        if url_state(client, target) != expected:
+            raise HandoffPending('webhook mutation was not confirmed')
+        state['phase'] = 'confirmed'
+        journal.write(bot, state, root)
+        return {'botId': bot, 'phase': 'confirmed'}

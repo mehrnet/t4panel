@@ -67,6 +67,12 @@ optional. Both addresses are numeric loopback addresses, and `target` is an
 HTTP URL with an explicit port. Keep these files outside the bot's working
 tree and backups intended for tenant download. This configuration is a local
 candidate and does not provision, activate, or transfer a webhook.
+An isolated handoff candidate records a per-bot intent before a webhook
+mutation and refuses to repeat an uncertain mutation after interruption. It
+pins the relevant configuration with a keyed tag, refuses an unexpected URL,
+and confirms the observed URL after a successful response. It is not connected
+to lifecycle control, cannot prove pending-update retention or delivery, and
+must not be used for live cutovers without coordinated fencing and recovery.
 
 `scripts/test-t4panel-lifecycle.py` exercises route failure rollback, stop and
 start, busy-lock retry, persistent-state recovery, and peer isolation using a
