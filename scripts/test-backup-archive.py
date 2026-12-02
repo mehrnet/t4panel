@@ -157,6 +157,8 @@ def run():
         (tree / ".git").mkdir(parents=True)
         (tree / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
         (tree / "config.php").write_text("private test config\n")
+        (tree / "read-only.php").write_text("read-only fixture\n")
+        (tree / "read-only.php").chmod(0o400)
         (tree / "link").symlink_to("config.php")
         timestamp = 1700000000123456789
         for path in (tree / ".git", tree / "config.php", tree / "link"):
@@ -206,6 +208,8 @@ def run():
         restore.restore(archive, restored, BOT)
         assert (restored / "tree/.git/HEAD").read_text() == (tree / ".git/HEAD").read_text()
         assert (restored / "tree/config.php").read_text() == (tree / "config.php").read_text()
+        assert (restored / "tree/read-only.php").stat().st_mode & 0o777 == 0o400
+        assert (restored / "tree/read-only.php").read_text() == "read-only fixture\n"
         assert (restored / "tree/link").readlink().as_posix() == "config.php"
         for path in (restored / "tree/.git", restored / "tree/config.php", restored / "tree/link"):
             assert path.lstat().st_mtime_ns == timestamp
