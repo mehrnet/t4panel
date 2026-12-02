@@ -100,6 +100,9 @@ jobs:
         run: python3 scripts/test-update-worker.py
       - name: Test scoped uncertain update control bridge
         run: python3 scripts/test-update-control.py
+      - name: Test update control routes through disposable agent
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-update-control-http.py target/debug/t4panel-agent
       - name: Test bot-scoped update worker status
         run: python3 scripts/test-update-status.py
       - name: Test bounded update worker supervision
