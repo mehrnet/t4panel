@@ -97,17 +97,27 @@ def run():
             assert server.urls[BOTS[0]] == TARGET
             class Lifecycle:
                 state_root = state
+                calls = []
 
                 def _operation_lock(self, bot, *, blocking=True):
                     return os.open(state / (bot + '.lock'), os.O_CREAT | os.O_RDWR, 0o600)
 
                 def _stop_locked(self, _bot, _timeout):
+                    self.calls.append(('stop', _bot))
                     return {'state': 'stopped', 'draining': True, 'publicRoute': 'disabled'}
 
                 def _start_locked(self, _bot, _timeout):
+                    self.calls.append(('start', _bot))
                     return {'state': 'running', 'draining': False, 'publicRoute': 'enabled'}
 
             lifecycle = Lifecycle()
+            try:
+                coordinator.transition(BOTS[1], 'start', state, lifecycle, config_root=config)
+            except handoff.HandoffPending:
+                pass
+            else:
+                raise AssertionError('lifecycle changed during uncertain webhook withdrawal')
+            assert lifecycle.calls == []
             assert coordinator.transition(BOTS[0], 'stop', state, lifecycle, config_root=config)['state'] == 'stopped'
             assert server.urls[BOTS[0]] == ''
             assert coordinator.transition(BOTS[0], 'start', state, lifecycle, config_root=config)['state'] == 'running'

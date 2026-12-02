@@ -6,6 +6,7 @@ from pathlib import Path
 
 from t4panel_lifecycle import checked_bot
 import t4panel_webhook_handoff as handoff
+import t4panel_webhook_journal as journal
 from t4panel_scheduler_control import control_lock
 
 
@@ -33,6 +34,12 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
         raise ValueError('invalid lifecycle action')
     # Lock order: scheduler control, lifecycle operation, webhook journal.
     with control_lock(bot, root=root), coordination_lock(bot, root, lifecycle):
+        intended = 'withdraw' if action == 'stop' else 'attach'
+        with journal.lock(bot, root):
+            previous = journal.read(bot, root)
+            if previous is not None and (previous['phase'] in ('mutating', 'conflict')
+                    or (previous['action'] != intended and previous['phase'] != 'confirmed')):
+                raise handoff.HandoffPending('webhook transition requires reconciliation')
         if action == 'stop':
             result = lifecycle._stop_locked(bot, 30)
             if (result.get('state') != 'stopped' or not result.get('draining')
