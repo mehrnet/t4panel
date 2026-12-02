@@ -83,8 +83,11 @@ updates; a future executor must treat a smaller count as lost lease ownership.
 Executors can persist a started marker before making a request. An expired
 started lease remains in the inbox as an uncertain outcome instead of being
 automatically replayed. A caller may only release it for retry after proving the
-previous execution has stopped and deciding a retry is safe; no operator-facing
-resolution workflow exists yet. Unstarted expired leases are requeued.
+previous execution has stopped and deciding a retry is safe. A local resolution
+candidate requires the bot to be stopped, takes its lifecycle and execution
+drain locks, and records the explicit retry or acknowledgement decision in the
+inbox transaction. It is not exposed to users or connected to authentication;
+an operator-facing workflow remains open. Unstarted expired leases are requeued.
 Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
 overhead and completed receipts are additional. Rejected new updates must be
 retried by the sender.

@@ -76,6 +76,8 @@ jobs:
         run: python3 scripts/test-update-fastcgi.py
       - name: Test serialized update dispatch and uncertain outcomes
         run: python3 scripts/test-update-dispatch.py
+      - name: Test fenced uncertain-update resolution
+        run: python3 scripts/test-update-resolution.py
       - name: Test conservative webhook transition decisions
         run: python3 scripts/test-webhook-transition.py
       - name: Test durable webhook journal isolation
@@ -184,6 +186,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_server.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_dispatch.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_resolution.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_lifecycle.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-php-fpm@.service'
