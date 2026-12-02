@@ -7,6 +7,8 @@ import tempfile
 import time
 
 from t4panel_update_fastcgi import post
+from t4panel_update_dispatch import dispatch_one
+from t4panel_update_store import UpdateStore
 
 BOT = '8863203143'
 
@@ -66,6 +68,20 @@ clear_env = yes
                         {'update_id': 42, 'message': {'text': 'x' * 70000}},
                         host='bot.example.test', secret_token='local-secret') == 200
             assert post(BOT, trees, sockets, 'bot.php', {'update_id': 42}) == 422
+            inbox = root / 'inbox'
+            inbox.mkdir(mode=0o700)
+            store = UpdateStore(BOT, inbox)
+            try:
+                store.enqueue({'update_id': 42, 'message': {'text': 'x' * 70000}})
+                dispatch = lambda: dispatch_one(store, tree_root=trees, socket_root=sockets,
+                    script='bot.php', host='bot.example.test', secret_token='local-secret',
+                    can_run=lambda _bot: True)
+                assert dispatch() == {'state': 'succeeded', 'updateId': 42}
+                store.enqueue({'update_id': 43})
+                assert dispatch() == {'state': 'uncertain', 'updateId': 43}
+                assert store.uncertain()[0]['updateId'] == 43
+            finally:
+                store.close()
         finally:
             process.terminate()
             try:

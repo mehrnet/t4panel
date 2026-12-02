@@ -94,11 +94,12 @@ The inbox requires SQLite DELETE journaling with `synchronous=EXTRA`; SQLite
 syncs the journal directory at commit in this mode. This relies on the host's
 filesystem and storage honoring sync operations; a real power-loss recovery
 rehearsal is still required. See the [SQLite synchronous documentation](https://www.sqlite.org/pragma.html#pragma_synchronous).
-An isolated FastCGI transport candidate frames update bodies for a bot's FPM
-socket and distinguishes a failed connection from an ambiguous post-send
-failure. It is not connected to the inbox or lifecycle manager. Runtime
-environment compatibility, actual FPM execution, ownership fencing and retry
-policy must be verified before enabling an executor.
+An isolated dispatch candidate takes one queued update, records its start and
+posts it to that bot's FastCGI socket. It serializes dispatch per bot and
+preserves uncertain outcomes rather than replaying them. A lifecycle guard must
+be supplied by the caller; no service or owner API invokes this candidate.
+Runtime environment compatibility, full lifecycle fencing, retry scheduling,
+and the operator workflow for uncertain outcomes remain required before use.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,

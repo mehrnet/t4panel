@@ -163,7 +163,9 @@ class UpdateStore:
         try:
             attempts.recover_unstarted(self.db, now)
             rows = self.db.execute(
-                "SELECT update_id,payload FROM updates WHERE state='queued' ORDER BY update_id LIMIT ?",
+                "SELECT update_id,payload FROM updates WHERE state='queued' AND NOT EXISTS "
+                "(SELECT 1 FROM updates AS prior WHERE prior.state='leased' "
+                "AND prior.update_id<updates.update_id) ORDER BY update_id LIMIT ?",
                 (limit,)).fetchall()
             if rows:
                 ids = [row['update_id'] for row in rows]
@@ -188,6 +190,13 @@ class UpdateStore:
 
     def uncertain(self):
         return attempts.uncertain(self.db, int(self.clock()))
+
+    def has_started(self):
+        return self.db.execute('SELECT 1 FROM update_attempts LIMIT 1').fetchone() is not None
+
+    def mark_uncertain(self, lease, update_id):
+        self._validate_lease(lease, [update_id])
+        return attempts.make_uncertain(self.db, lease, update_id)
 
     def _validate_lease(self, lease, update_ids):
         if not isinstance(lease, str) or not re.fullmatch(r'[0-9a-f]{32}', lease):

@@ -39,6 +39,9 @@ def run():
             finally:
                 inbox.MAX_BYTES = original_bytes
             assert store.stats() == {'total': 2, 'queued': 2, 'leased': 0}
+            earlier_lease, earlier = store.claim(limit=1)
+            assert earlier[0][0] == 1 and store.claim(limit=1)[1] == []
+            assert store.nack(earlier_lease, [1]) == 1
             lease, rows = store.claim(limit=2, lease_seconds=5)
             assert [row[0] for row in rows] == [1, 2]
             assert [row[1]['message']['text'] for row in rows] == ['one', 'two']

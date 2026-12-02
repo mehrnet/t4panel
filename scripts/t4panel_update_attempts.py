@@ -26,6 +26,14 @@ def recover_unstarted(db, now):
                (now,))
 
 
+def make_uncertain(db, lease, update_id):
+    cursor = db.execute("UPDATE updates SET lease_until=0 WHERE update_id=? AND state='leased' "
+                        "AND lease_id=? AND EXISTS (SELECT 1 FROM update_attempts "
+                        "WHERE update_attempts.update_id=updates.update_id "
+                        "AND update_attempts.lease_id=updates.lease_id)", (update_id, lease))
+    return cursor.rowcount == 1
+
+
 def clear(db, lease, update_ids):
     marks = ','.join('?' for _ in update_ids)
     db.execute(f"DELETE FROM update_attempts WHERE lease_id=? AND update_id IN ({marks}) "
