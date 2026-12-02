@@ -109,8 +109,12 @@ first-install operation, not a recovery command. The source also offers
 it validates and preserves the existing journal and marker before creating the
 seal. Validation cannot prove that previously lost reservations are complete.
 An interrupted provisioning or lost state requires an operator recovery
-procedure. These candidates need CI and have not been installed on Pizza.
-Whole-host loss, operator recovery, reboot and all handoff interruption
+procedure. Full run [46711201028](https://github.com/mehrnet/t4panel/actions/runs/46711201028)
+verified first installation, surviving cron and refusal after state-directory
+loss. Full run [46714501046](https://github.com/mehrnet/t4panel/actions/runs/46714501046)
+also rehearsed an existing journal and its preserved reservations under systemd,
+and rejected malformed or symlinked state. Neither candidate has been installed
+on Pizza. Whole-host loss, operator recovery, reboot and all handoff interruption
 boundaries still need verification.
 
 The unit reports one atomic status file per bot under

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Initialize an empty shared-scheduler state on a new, offline zone."""
+"""Initialize or seal a shared-scheduler journal on an offline zone."""
 import fcntl
 import json
 import os

@@ -6,6 +6,11 @@ existing SQL dump. They produce a mode-0600 gzip archive containing a manifest,
 SQL, the Git directory, private files and other worktree entries. The restore
 prototype validates the manifest, bot ID, sizes, member order, paths, SHA-256
 file contents and symlink destinations before publishing a new directory.
+The newer restore candidate syncs file contents and final metadata, then syncs
+directories before atomically publishing the destination and syncing its
+parent. If the final parent sync fails, the destination may already exist and
+its durability is uncertain; inspect it before attempting another restore.
+This candidate requires full CI verification and is not installed on a zone.
 
 The prototype includes `t4panel_backup_sql.py` for a bounded MariaDB dump using
 a private credentials file, a timeout and an output size limit. Its caller must

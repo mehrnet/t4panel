@@ -111,6 +111,22 @@ check. Verify actual services, versions, grants and ownership before acting.
   artifact checksums verified. The agent archive SHA-256 is
   `d28ae5766d6e1154fbe24eb3ca8ef53a1f07f249b64816cb952d73ff88686ae4`.
   The candidate agent and scheduler have not been activated on Pizza.
+- [x] Refuse scheduler startup and automatic reinitialization after the whole
+  state directory is lost, using a separately provisioned seal. Full CI run
+  [46711201028](https://github.com/mehrnet/t4panel/actions/runs/46711201028)
+  passed for `86403f93482ae03411595931aa129a25e2d35cee`; all six downloaded
+  artifact checksums verified. The agent archive SHA-256 is
+  `1e830b70f90e1a8c1ffec870288e21044a5b7f53c582877e644427a4800a6bef`.
+  The seal is not installed on Pizza; interrupted provisioning and loss of
+  both the seal and state still require operator recovery.
+- [x] Seal an existing offline scheduler journal without overwriting its
+  reservations. Full CI run
+  [46714501046](https://github.com/mehrnet/t4panel/actions/runs/46714501046)
+  passed for `1e08cfbab4cb63e33196d8868a77702105dd35c4`; all six downloaded
+  artifact checksums verified. The agent archive SHA-256 is
+  `a5e57857e9539c2dae5347ffb79ef82b622ccad2be62623696dbffae9a9306e1`.
+  Validation cannot establish completeness of state that was lost earlier;
+  this candidate remains uninstalled on Pizza.
 - [x] Warn when a database query write has an uncertain outcome after a
   connection or service failure. The CI-built web artifact from run
   [46706573387](https://github.com/mehrnet/t4panel/actions/runs/46706573387)
