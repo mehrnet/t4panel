@@ -46,9 +46,16 @@ def run(bot, action, root, *, config_root=config.ROOT):
             state = {'schema': 1, 'botId': bot, 'action': action, 'phase': 'prepared',
                      'operationId': secrets.token_hex(16), 'configTag': tag}
             journal.write(bot, state, root)
-        if state['action'] != action or not hmac.compare_digest(state['configTag'], tag):
+        if not hmac.compare_digest(state['configTag'], tag):
             raise HandoffPending('existing webhook transition requires reconciliation')
         observed = url_state(client, target)
+        if state['action'] != action:
+            prior = 'matching' if state['action'] == 'attach' else 'absent'
+            if state['phase'] != 'confirmed' or observed != prior:
+                raise HandoffPending('existing webhook transition requires reconciliation')
+            state = {'schema': 1, 'botId': bot, 'action': action, 'phase': 'prepared',
+                     'operationId': secrets.token_hex(16), 'configTag': tag}
+            journal.write(bot, state, root)
         decision = decide(action, state['phase'], observed)
         if decision == 'complete':
             return {'botId': bot, 'phase': 'confirmed'}

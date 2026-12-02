@@ -70,9 +70,11 @@ def run():
             assert result['phase'] == 'confirmed' and peer.calls == [('delete', {})]
             assert handoff.run(PEER, 'withdraw', root)['phase'] == 'confirmed'
             assert len(peer.calls) == 1
+            assert handoff.run(PEER, 'attach', root)['phase'] == 'confirmed'
+            assert len(peer.calls) == 2 and peer.calls[-1][0] == 'set'
             peer.url = 'http://127.0.0.1:9000/other'
-            pending(lambda: handoff.run(PEER, 'withdraw', root))
-            assert len(peer.calls) == 1
+            pending(lambda: handoff.run(PEER, 'attach', root))
+            assert len(peer.calls) == 2
     print('isolated webhook handoff does not repeat uncertain mutations')
 
 
