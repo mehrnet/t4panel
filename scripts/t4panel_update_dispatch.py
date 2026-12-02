@@ -36,7 +36,7 @@ def _uncertain(store, lease, update_id):
 
 
 def dispatch_one(store, *, tree_root, socket_root, script, host, secret_token,
-                 can_run, timeout=30, deliver=fastcgi.post):
+                 can_run, timeout=30, deliver=fastcgi.post, remote_addr='127.0.0.1', query_params=None):
     """Dispatch one update. The caller must supply a trusted lifecycle guard."""
     if type(timeout) not in (int, float) or not 0 < timeout <= 270:
         raise ValueError('invalid update dispatch timeout')
@@ -56,7 +56,8 @@ def dispatch_one(store, *, tree_root, socket_root, script, host, secret_token,
             return {'state': 'lease_lost', 'updateId': update_id}
         try:
             status = deliver(store.bot, tree_root, socket_root, script, update,
-                             timeout=timeout, host=host, secret_token=secret_token, owner=store.owner)
+                             timeout=timeout, host=host, secret_token=secret_token, owner=store.owner,
+                             remote_addr=remote_addr, query_params=query_params)
         except fastcgi.DeliveryUnavailable:
             return _release(store, lease, update_id, 'retryable')
         except (ValueError, OSError):

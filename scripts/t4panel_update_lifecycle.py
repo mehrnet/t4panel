@@ -8,7 +8,7 @@ import t4panel_update_fastcgi as fastcgi
 
 
 def dispatch_guarded(store, manager, *, tree_root, socket_root, script, host, secret_token,
-                     timeout=30, deliver=fastcgi.post):
+                     timeout=30, deliver=fastcgi.post, remote_addr='127.0.0.1', query_params=None):
     """Keep the bot's lifecycle stable while an update is dispatched."""
     if store.owner != manager.root_uid:
         raise ValueError('inbox and lifecycle owners differ')
@@ -23,6 +23,7 @@ def dispatch_guarded(store, manager, *, tree_root, socket_root, script, host, se
                 return {'state': 'stopped'}
             return dispatch_one(store, tree_root=tree_root, socket_root=socket_root,
                                 script=script, host=host, secret_token=secret_token,
-                                can_run=lambda current: current == bot, timeout=timeout, deliver=deliver)
+                                can_run=lambda current: current == bot, timeout=timeout, deliver=deliver,
+                                remote_addr=remote_addr, query_params=query_params)
         finally:
             os.close(operation)

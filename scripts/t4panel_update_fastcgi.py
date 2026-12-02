@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Isolated FastCGI POST transport for a single bot update."""
 import json
+import ipaddress
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import socket
 import stat
 import struct
 import time
+from urllib.parse import urlencode
 
 from t4panel_fastcgi import _length, _record
 from t4panel_lifecycle import checked_bot
@@ -34,7 +36,8 @@ def _trusted_directory(path, owner):
 
 def _paths(bot, tree_root, socket_root, relative, owner):
     checked_bot(bot)
-    if not isinstance(relative, str) or not relative or '\x00' in relative:
+    if (not isinstance(relative, str) or not relative
+            or any(ord(char) < 32 or ord(char) == 127 for char in relative)):
         raise ValueError('invalid bot webhook script')
     path = Path(relative)
     if path.is_absolute() or any(part in ('..', '.') for part in path.parts):
@@ -60,13 +63,14 @@ def _paths(bot, tree_root, socket_root, relative, owner):
     return script, endpoint
 
 
-def _params(script, relative, body, host, secret_token):
-    uri = '/' + relative.lstrip('/')
+def _params(script, relative, body, host, secret_token, remote_addr, query):
+    script_name = '/' + relative.lstrip('/')
+    uri = script_name + ('?' + query if query else '')
     params = {'GATEWAY_INTERFACE': 'CGI/1.1', 'REQUEST_METHOD': 'POST',
               'SERVER_PROTOCOL': 'HTTP/1.1', 'REDIRECT_STATUS': '200',
               'CONTENT_TYPE': 'application/json', 'CONTENT_LENGTH': str(len(body)),
-              'REQUEST_URI': uri, 'SCRIPT_NAME': uri, 'SCRIPT_FILENAME': str(script),
-              'QUERY_STRING': '', 'REMOTE_ADDR': '127.0.0.1', 'HTTPS': 'on',
+              'REQUEST_URI': uri, 'SCRIPT_NAME': script_name, 'SCRIPT_FILENAME': str(script),
+              'QUERY_STRING': query, 'REMOTE_ADDR': remote_addr, 'HTTPS': 'on',
               'HTTP_HOST': host, 'SERVER_NAME': host.split(':', 1)[0]}
     if secret_token is not None:
         params['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] = secret_token
@@ -128,7 +132,7 @@ def _response(connection, deadline):
 
 
 def post(bot, tree_root, socket_root, relative, update, *, timeout=30,
-         host='localhost', secret_token=None, owner=0):
+         host='localhost', secret_token=None, remote_addr='127.0.0.1', query_params=None, owner=0):
     """Return the HTTP status; unavailable and ambiguous deliveries raise separately."""
     script, endpoint = _paths(bot, tree_root, socket_root, relative, owner)
     body = json.dumps(update, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
@@ -142,9 +146,26 @@ def post(bot, tree_root, socket_root, relative, update, *, timeout=30,
         raise ValueError('invalid bot host')
     if ':' in host and not 1 <= int(host.rsplit(':', 1)[1]) <= 65535:
         raise ValueError('invalid bot host')
+    hostname = host.split(':', 1)[0]
+    if (len(hostname) > 253 or any(not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?',
+                                                     label, re.ASCII) for label in hostname.split('.'))):
+        raise ValueError('invalid bot host')
     if secret_token is not None and (not isinstance(secret_token, str) or not SECRET.fullmatch(secret_token)):
         raise ValueError('invalid webhook secret')
-    params = _params(script, relative, body, host, secret_token)
+    if not isinstance(remote_addr, str):
+        raise ValueError('invalid webhook delivery address')
+    try:
+        remote_addr = str(ipaddress.ip_address(remote_addr))
+    except ValueError:
+        raise ValueError('invalid webhook delivery address') from None
+    if (query_params is not None and (not isinstance(query_params, dict) or len(query_params) > 16
+            or any(not isinstance(key, str) or not isinstance(value, str) or len(key) > 256 or len(value) > 4096
+                   for key, value in query_params.items()))):
+        raise ValueError('invalid webhook delivery query')
+    query = urlencode(query_params or {})
+    if len(query) > 4096:
+        raise ValueError('webhook delivery query exceeds limit')
+    params = _params(script, relative, body, host, secret_token, remote_addr, query)
     if len(params) > 65535:
         raise ValueError('FastCGI parameters exceed limit')
     deadline = time.monotonic() + timeout

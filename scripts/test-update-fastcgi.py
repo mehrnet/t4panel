@@ -66,6 +66,10 @@ def run():
                 thread = Thread(target=fake_fpm, args=(listener, seen, respond), daemon=True)
                 thread.start()
                 if isinstance(respond, int):
+                    rejected(lambda: post(BOT, trees, sockets, 'bot.php', update,
+                                          remote_addr='example.test'), ValueError)
+                    rejected(lambda: post(BOT, trees, sockets, 'bot.php', update,
+                                          query_params={'secret': 'x' * 5000}), ValueError)
                     assert post(BOT, trees, sockets, 'bot.php', update,
                                 host='bot.example.test', secret_token='local-secret') == respond
                 else:

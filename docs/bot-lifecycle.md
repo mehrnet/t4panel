@@ -106,6 +106,11 @@ serializes dispatch against start, stop and webhook transition locks; no service
 or owner API invokes this candidate. Runtime environment compatibility, full
 handoff and drain testing, retry scheduling, and the operator workflow for
 uncertain outcomes remain required before use.
+The transport defaults to a loopback client address and an empty query. It can
+accept an explicit virtual client address and query parameters for packages that
+validate them; those values must come from trusted bot-specific configuration,
+never from a webhook request. Package-specific secrets, direct FPM socket
+isolation and unpatched Mirzabot compatibility remain to be verified.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,

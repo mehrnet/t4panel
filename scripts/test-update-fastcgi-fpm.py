@@ -64,7 +64,8 @@ def exercise_dispatch(root, trees, sockets, manager):
             assert webhook(server, update) == 200
             assert webhook(server, update) == 200
             dispatch = lambda: dispatch_guarded(store, manager, tree_root=trees, socket_root=sockets,
-                script='bot.php', host='bot.example.test', secret_token='local-secret')
+                script='bot.php', host='bot.example.test', secret_token='local-secret',
+                remote_addr='149.154.167.99', query_params={'secret': 'fixture-query-secret'})
             assert dispatch() == {'state': 'succeeded', 'updateId': 42}
             assert webhook(server, update) == 200 and store.stats()['total'] == 0
             assert webhook(server, {'update_id': 42}) == 503
@@ -106,6 +107,8 @@ def run():
 $input = json_decode(file_get_contents('php://input'), true);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_HOST'] ?? '') !== 'bot.example.test'
     || ($_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? '') !== 'local-secret'
+    || ($_SERVER['REMOTE_ADDR'] ?? '') !== '149.154.167.99'
+    || ($_GET['secret'] ?? '') !== 'fixture-query-secret'
     || ($input['update_id'] ?? null) !== 42
     || strlen($input['message']['text'] ?? '') !== 70000) {
     http_response_code(422);
@@ -146,7 +149,8 @@ php_admin_value[auto_prepend_file] = {bootstrap}
                 time.sleep(0.05)
             assert post(BOT, trees, sockets, 'bot.php',
                         {'update_id': 42, 'message': {'text': 'x' * 70000}},
-                        host='bot.example.test', secret_token='local-secret') == 200
+                        host='bot.example.test', secret_token='local-secret',
+                        remote_addr='149.154.167.99', query_params={'secret': 'fixture-query-secret'}) == 200
             assert post(BOT, trees, sockets, 'bot.php', {'update_id': 42}) == 422
             exercise_dispatch(root, trees, sockets, manager)
         finally:
