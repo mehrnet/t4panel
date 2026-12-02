@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Send an isolated update through a real disposable PHP-FPM pool."""
 from http.client import HTTPConnection
+import grp
+import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,11 +13,14 @@ from threading import Thread
 import time
 
 from t4panel_update_fastcgi import post
-from t4panel_update_dispatch import dispatch_one
+from t4panel_update_lifecycle import dispatch_guarded
 from t4panel_update_server import Server
 from t4panel_update_store import UpdateStore
 
 BOT = '8863203143'
+SPEC = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
+FIXTURE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(FIXTURE)
 
 
 def php_fpm():
@@ -39,7 +45,7 @@ def webhook(server, update):
         connection.close()
 
 
-def exercise_dispatch(root, trees, sockets):
+def exercise_dispatch(root, trees, sockets, manager):
     inbox, config = root / 'inbox', root / 'config'
     inbox.mkdir(mode=0o700)
     config.mkdir(mode=0o700)
@@ -57,15 +63,19 @@ def exercise_dispatch(root, trees, sockets):
             update = {'update_id': 42, 'message': {'text': 'x' * 70000}}
             assert webhook(server, update) == 200
             assert webhook(server, update) == 200
-            dispatch = lambda: dispatch_one(store, tree_root=trees, socket_root=sockets,
-                script='bot.php', host='bot.example.test', secret_token='local-secret',
-                can_run=lambda _bot: True)
+            dispatch = lambda: dispatch_guarded(store, manager, tree_root=trees, socket_root=sockets,
+                script='bot.php', host='bot.example.test', secret_token='local-secret')
             assert dispatch() == {'state': 'succeeded', 'updateId': 42}
             assert webhook(server, update) == 200 and store.stats()['total'] == 0
             assert webhook(server, {'update_id': 42}) == 503
             assert webhook(server, {'update_id': 43}) == 200
             assert dispatch() == {'state': 'uncertain', 'updateId': 43}
             assert store.uncertain()[0]['updateId'] == 43
+            assert manager.stop(BOT, timeout=0)['state'] == 'stopped'
+            assert webhook(server, {'update_id': 44}) == 200
+            assert dispatch() == {'state': 'stopped'}
+            manager.start(BOT, timeout=0)
+            assert dispatch() == {'state': 'blocked_uncertain'}
         finally:
             store.close()
             server.shutdown()
@@ -81,6 +91,13 @@ def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-fpm-update-') as name:
         root = Path(name)
         root.chmod(0o755)
+        manager, _readiness, runtime_root, _locks = FIXTURE.fixture(root)
+        gid = grp.getgrnam('www-data').gr_gid
+        for bot in FIXTURE.BOTS:
+            os.chown(runtime_root / bot, 0, gid)
+            os.chown(runtime_root / bot / 'execution.lock', 0, gid)
+        manager.group_for_bot = lambda _bot: gid
+        manager.start(BOT, timeout=0)
         trees, sockets = root / 'trees', root / 'sockets'
         tree, runtime = trees / BOT, sockets / ('t4panel-' + BOT)
         tree.mkdir(parents=True, mode=0o755)
@@ -96,6 +113,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_HOST'] ?? '') !== '
 header('Content-Type: text/plain');
 echo 'done';
 ''')
+        bootstrap = root / 'bootstrap.php'
+        shutil.copy2(Path(__file__).resolve().parents[1] / 'deploy/runtime/php/bootstrap.php', bootstrap)
         config = root / 'fpm.conf'
         config.write_text(f'''[global]
 daemonize = no
@@ -109,6 +128,13 @@ listen.mode = 0660
 pm = static
 pm.max_children = 1
 clear_env = yes
+env[T4PANEL_BOT_ID] = {BOT}
+env[T4PANEL_TENANT_ROOT] = {trees}
+env[T4PANEL_BOT_ROOT] = {tree}
+env[T4PANEL_RUNTIME_ROOT] = {runtime_root}
+env[T4PANEL_RUNTIME_DIR] = {runtime_root / BOT}
+env[T4PANEL_LIFECYCLE_STATE_ROOT] = {manager.state_root}
+php_admin_value[auto_prepend_file] = {bootstrap}
 ''')
         process = subprocess.Popen([php_fpm(), '-F', '-y', str(config)],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -122,7 +148,7 @@ clear_env = yes
                         {'update_id': 42, 'message': {'text': 'x' * 70000}},
                         host='bot.example.test', secret_token='local-secret') == 200
             assert post(BOT, trees, sockets, 'bot.php', {'update_id': 42}) == 422
-            exercise_dispatch(root, trees, sockets)
+            exercise_dispatch(root, trees, sockets, manager)
         finally:
             process.terminate()
             try:
