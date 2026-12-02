@@ -3,11 +3,12 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import json
+from multiprocessing import Process
 import os
 from pathlib import Path
 import socket
 import tempfile
-from threading import Thread
+from threading import Event, Thread
 
 import t4panel_webhook_handoff as handoff
 import t4panel_webhook_journal as journal
@@ -50,11 +51,51 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             self.connection.shutdown(socket.SHUT_RDWR)
             return
+        if self.server.hold_next and method in ('setWebhook', 'deleteWebhook'):
+            self.server.hold_next = False
+            self.server.applied.set()
+            if not self.server.release.wait(10):
+                return
         body = json.dumps({'ok': True, 'result': result}).encode()
         self.send_response(200)
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+def crash_during_withdrawal(server, root, config):
+    state = root / 'crash-state'
+    state.mkdir(mode=0o755)
+    server.urls[BOTS[0]] = TARGET
+    server.hold_next = True
+    server.applied.clear()
+    server.release.clear()
+    process = Process(target=handoff.run, args=(BOTS[0], 'withdraw', state),
+                      kwargs={'config_root': config})
+    process.start()
+    try:
+        assert server.applied.wait(10), 'local API did not apply withdrawal'
+        process.kill()
+        process.join(10)
+        assert not process.is_alive() and process.exitcode != 0
+        assert journal.read(BOTS[0], state)['phase'] == 'mutating'
+        count = len([call for call in server.calls if call[0] == BOTS[0] and call[1] == 'deleteWebhook'])
+        try:
+            handoff.run(BOTS[0], 'withdraw', state, config_root=config)
+        except handoff.HandoffPending:
+            pass
+        else:
+            raise AssertionError('crashed webhook mutation was retried')
+        assert len([call for call in server.calls if call[0] == BOTS[0] and call[1] == 'deleteWebhook']) == count
+        assert server.urls[BOTS[1]] == TARGET
+    finally:
+        server.release.set()
+        if process.is_alive():
+            process.kill()
+            process.join(10)
 
 
 def run():
@@ -63,6 +104,8 @@ def run():
     server.calls = []
     server.disconnect_next = False
     server.fail_info = False
+    server.hold_next = False
+    server.applied, server.release = Event(), Event()
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -187,6 +230,7 @@ def run():
                 raise AssertionError('uncertain attachment was retried')
             assert len([call for call in server.calls if call[0] == BOTS[0] and call[1] == 'setWebhook']) == previous_calls
             assert manager.state(BOTS[0])['state'] == 'starting' and readiness.enabled(BOTS[1])
+            crash_during_withdrawal(server, root, config)
     finally:
         server.shutdown()
         server.server_close()
