@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import { RuntimeControls } from "./runtime-controls";
 import { SchedulerToggle } from "./scheduler-controls";
+import { UpdateControls } from "./update-controls";
 
 export type Report = {
   lifecycle: { state: string; canChange: boolean };
@@ -62,5 +63,6 @@ export function RuntimeStatusView(props: {
         <SchedulerToggle botId={props.botId} enabled={props.report.scheduler.enabled!} refresh={props.refresh} />
       </Show>
     </Show>
+    <UpdateControls botId={props.botId} state={props.report.lifecycle.state} />
   </>;
 }
