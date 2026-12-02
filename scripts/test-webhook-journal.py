@@ -44,6 +44,10 @@ def run():
         path.chmod(0o644)
         rejected(lambda: journal.read(BOT, root))
         rejected(lambda: journal.write(BOT, state, root))
+        path.chmod(0o600)
+        path.write_text('{"schema":1,"phase":"mutating","phase":"prepared"}')
+        rejected(lambda: journal.read(BOT, root))
+        rejected(lambda: journal.write(BOT, state, root))
         path.unlink()
         target = root / 'target'
         target.write_text(json.dumps(state))

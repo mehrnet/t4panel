@@ -13,6 +13,15 @@ from t4panel_scheduler_owner import BOT_ID, open_root
 from t4panel_webhook_transition import ACTIONS, PHASES
 
 
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate webhook transition field')
+        result[key] = value
+    return result
+
+
 @contextmanager
 def lock(bot, root):
     if not isinstance(bot, str) or not BOT_ID.fullmatch(bot):
@@ -62,7 +71,7 @@ def read(bot, root):
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
                     or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 4096):
                 raise ValueError('unsafe webhook transition journal')
-            data = json.loads(os.read(fd, 4097))
+            data = json.loads(os.read(fd, 4097), object_pairs_hook=unique_fields)
         finally:
             os.close(fd)
     finally:
