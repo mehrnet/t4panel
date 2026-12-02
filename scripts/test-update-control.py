@@ -46,6 +46,10 @@ def run():
     data = {'botId': BOT, 'uncertain': [{'updateId': '9223372036854775807', 'startedAt': 1}], 'limitedTo': 100}
     response, calls = exchange(body, data)
     assert response == {'ok': True, 'data': data} and calls[0][-2:] == ['list', BOT]
+    status = {'botId': BOT, 'inbox': {'total': 1, 'queued': 0, 'leased': 1, 'uncertain': 1},
+              'worker': {'state': 'blocked_uncertain', 'updatedAt': 1}}
+    response, calls = exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status)
+    assert response == {'ok': True, 'data': status} and calls[0][-2:] == ['status', BOT]
     data = {'botId': BOT, 'decision': 'retry', 'updateId': 9223372036854775807}
     body = json.dumps({'action': 'retry', 'botId': BOT, 'updateId': '9223372036854775807'}).encode()
     response, calls = exchange(body, data)

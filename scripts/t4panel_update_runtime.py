@@ -7,11 +7,13 @@ from pathlib import Path
 from queue import Empty, Full, Queue
 import signal
 from threading import Event, Thread
+import time
 
 from t4panel_lifecycle import Manager, Readiness, checked_bot
 from t4panel_update_config import load
 from t4panel_update_server import Server
-from t4panel_update_store import UpdateStore
+from t4panel_update_store import InboxError, UpdateStore
+from t4panel_update_status import publish
 from t4panel_update_supervisor import Supervisor
 from t4panel_update_worker import run_one
 
@@ -22,7 +24,7 @@ INBOX = Path('/var/lib/t4panel-updates')
 
 class Runtime:
     def __init__(self, bots, port, manager, *, settings, webhooks, inbox, trees, sockets,
-                 deliver=None, concurrency=4):
+                 deliver=None, concurrency=4, status_root=None):
         if not isinstance(bots, (tuple, list)) or not bots or len(set(bots)) != len(bots):
             raise ValueError('invalid update runtime roster')
         if type(port) is not int or not 1 <= port <= 65535:
@@ -35,6 +37,7 @@ class Runtime:
         self.bots, self.manager = tuple(bots), manager
         self.settings, self.webhooks, self.inbox = settings, webhooks, inbox
         self.trees, self.sockets, self.deliver, self.port = trees, sockets, deliver, port
+        self.status_root = status_root
         self.notifications = Queue(maxsize=256)
         self.server = Server(('127.0.0.1', port), webhooks, inbox,
                              owner=manager.root_uid, bots=set(bots), on_accepted=self.notify)
@@ -55,6 +58,7 @@ class Runtime:
     def run(self, stop):
         receiver = Thread(target=self.server.serve_forever, daemon=True)
         receiver.start()
+        last_report = 0.0
         try:
             while not stop.wait(0.25):
                 if not receiver.is_alive():
@@ -65,11 +69,27 @@ class Runtime:
                     except Empty:
                         break
                 self.supervisor.step()
+                if self.status_root is not None and time.monotonic() - last_report >= 5:
+                    for bot in self.bots:
+                        future = self.supervisor.running.get(bot)
+                        state = ('running' if future is not None and not future.done()
+                                 else self.supervisor.status.get(bot, 'starting'))
+                        try:
+                            publish(self.status_root, bot, state, owner=self.manager.root_uid)
+                        except (OSError, ValueError, InboxError):
+                            pass
+                    last_report = time.monotonic()
         finally:
             self.server.shutdown()
             receiver.join()
             self.server.server_close()
             self.supervisor.close()
+            if self.status_root is not None:
+                for bot in self.bots:
+                    try:
+                        publish(self.status_root, bot, 'offline', owner=self.manager.root_uid)
+                    except (OSError, ValueError, InboxError):
+                        pass
 
 
 def main():
@@ -86,7 +106,8 @@ def main():
     config = module.load_inventory().checked_config(module.CONFIG)
     manager = Manager(Readiness(module, config))
     runtime = Runtime(args.bot, args.port, manager, settings=SETTINGS, webhooks=WEBHOOKS,
-                      inbox=INBOX, trees=Path('/t4panel'), sockets=Path('/run'))
+                      inbox=INBOX, trees=Path('/t4panel'), sockets=Path('/run'),
+                      status_root=Path('/run/t4panel-updates'))
     stop = Event()
     signal.signal(signal.SIGTERM, lambda _signum, _frame: stop.set())
     signal.signal(signal.SIGINT, lambda _signum, _frame: stop.set())

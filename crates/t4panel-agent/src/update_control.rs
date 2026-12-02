@@ -18,7 +18,9 @@ use std::{
 const SOCKET: &str = "/run/t4panel-lifecycle/updates-control.sock";
 
 pub(crate) fn routes() -> axum::Router<Arc<FileAccess>> {
-    axum::Router::new().route("/v1/php/{bot}/updates/uncertain", get(list).post(resolve))
+    axum::Router::new()
+        .route("/v1/php/{bot}/updates/uncertain", get(list).post(resolve))
+        .route("/v1/php/{bot}/updates/status", get(status))
 }
 
 #[derive(Deserialize)]
@@ -56,6 +58,15 @@ async fn list(
 ) -> Result<Json<Value>, StatusCode> {
     check(&state, &bot, &headers)?;
     invoke(json!({"action":"list","botId":bot}), bot).await
+}
+
+async fn status(
+    State(state): State<Arc<FileAccess>>,
+    Path(bot): Path<String>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, StatusCode> {
+    check(&state, &bot, &headers)?;
+    invoke(json!({"action":"status","botId":bot}), bot).await
 }
 
 fn valid_id(id: &str) -> bool {

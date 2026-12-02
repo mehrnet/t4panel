@@ -9,15 +9,22 @@ import sys
 
 from t4panel_lifecycle import Manager, Readiness, checked_bot
 from t4panel_update_resolution import resolve
+from t4panel_update_status import observe
 from t4panel_update_store import UpdateStore
 
 INBOX = Path('/var/lib/t4panel-updates')
+STATUS = Path('/run/t4panel-updates')
 
 
-def execute(bot, action, manager, *, root=INBOX, update_id=None):
+def execute(bot, action, manager, *, root=INBOX, status_root=STATUS, update_id=None):
     checked_bot(bot)
     store = UpdateStore(bot, root, owner=manager.root_uid)
     try:
+        if action == 'status':
+            count = store.db.execute("SELECT COUNT(*) FROM updates JOIN update_attempts USING(update_id) "
+                                     "WHERE state='leased' AND lease_until<=?", (int(store.clock()),)).fetchone()[0]
+            return {'botId': bot, 'inbox': {**store.stats(), 'uncertain': count},
+                    'worker': observe(status_root, bot, owner=manager.root_uid, clock=store.clock)}
         if action == 'list':
             items = [{'updateId': str(item['updateId']), 'startedAt': item['startedAt']}
                      for item in store.uncertain()]
@@ -31,7 +38,7 @@ def execute(bot, action, manager, *, root=INBOX, update_id=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('list', 'retry', 'acknowledge'))
+    parser.add_argument('action', choices=('status', 'list', 'retry', 'acknowledge'))
     parser.add_argument('bot_id')
     parser.add_argument('--update-id', type=int)
     args = parser.parse_args()

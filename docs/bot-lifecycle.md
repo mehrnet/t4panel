@@ -96,6 +96,10 @@ The bridge checks the agent's Unix peer identity and the agent checks the
 matching owner session. Update IDs are transported as decimal strings to avoid
 browser number precision loss. Neither the bridge nor the endpoint has been
 deployed or verified on a live zone.
+The candidate status endpoint reports exact inbox counts and a short-lived
+worker observation. Missing, unsafe or older-than-one-minute observations are
+reported as unknown; the observation is not proof of webhook ownership or
+successful Telegram delivery.
 Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
 overhead and completed receipts are additional. Rejected new updates must be
 retried by the sender.

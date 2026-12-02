@@ -11,6 +11,7 @@ from threading import Event, Thread
 import time
 
 from t4panel_update_runtime import Runtime
+from t4panel_update_status import observe
 from t4panel_update_store import UpdateStore
 
 BOT, PEER = '8863203143', '8973044179'
@@ -34,8 +35,8 @@ def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-update-runtime-') as name:
         root = Path(name)
         manager, _readiness, _runtime, _locks = FIXTURE.fixture(root)
-        inbox, settings, webhook = (root / part for part in ('inbox', 'settings', 'webhook'))
-        for directory in (inbox, settings, webhook):
+        inbox, settings, webhook, status_root = (root / part for part in ('inbox', 'settings', 'webhook', 'status'))
+        for directory in (inbox, settings, webhook, status_root):
             directory.mkdir(mode=0o700)
         UpdateStore.provision(BOT, inbox, owner=os.geteuid())
         with socket.socket() as reservation:
@@ -56,7 +57,7 @@ def run():
             return 200
         manager.start(BOT, timeout=0)
         runtime = Runtime([BOT], port, manager, settings=settings, webhooks=webhook, inbox=inbox,
-                          trees='/unused', sockets='/unused', deliver=deliver)
+                          trees='/unused', sockets='/unused', deliver=deliver, status_root=status_root)
         thread = Thread(target=runtime.run, args=(stop,), daemon=True)
         thread.start()
         try:
@@ -80,6 +81,7 @@ def run():
             stop.set()
             thread.join(timeout=10)
         assert not thread.is_alive()
+        assert observe(status_root, BOT, owner=os.geteuid())['state'] == 'offline'
     print('isolated update runtime reception, dispatch, bot scope and shutdown passed')
 
 

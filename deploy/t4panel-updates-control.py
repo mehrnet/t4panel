@@ -40,7 +40,7 @@ def serve(sock):
     if not isinstance(request, dict) or request.get('botId') not in ALLOWED:
         raise ValueError('invalid bot')
     action, bot = request.get('action'), request['botId']
-    if action == 'list' and set(request) == {'action', 'botId'}:
+    if action in ('status', 'list') and set(request) == {'action', 'botId'}:
         args = []
     elif action in ('retry', 'acknowledge') and set(request) == {'action', 'botId', 'updateId'}:
         update_id = request['updateId']
@@ -58,7 +58,17 @@ def serve(sock):
     data = json.loads(result.stdout, object_pairs_hook=unique)
     if not isinstance(data, dict) or data.get('botId') != bot:
         raise ValueError('invalid update control response')
-    if action == 'list':
+    if action == 'status':
+        inbox, worker = data.get('inbox'), data.get('worker')
+        if (set(data) != {'botId', 'inbox', 'worker'} or not isinstance(inbox, dict)
+                or set(inbox) != {'total', 'queued', 'leased', 'uncertain'}
+                or any(type(value) is not int or value < 0 for value in inbox.values())
+                or inbox['total'] != inbox['queued'] + inbox['leased'] or inbox['uncertain'] > inbox['leased']
+                or not isinstance(worker, dict) or set(worker) != {'state', 'updatedAt'}
+                or not isinstance(worker['state'], str) or len(worker['state']) > 32
+                or (worker['updatedAt'] is not None and (type(worker['updatedAt']) is not int or worker['updatedAt'] < 0))):
+            raise ValueError('invalid update status response')
+    elif action == 'list':
         items = data.get('uncertain')
         if (set(data) != {'botId', 'uncertain', 'limitedTo'} or data.get('limitedTo') != 100
                 or not isinstance(items, list) or len(items) > 100

@@ -58,7 +58,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_fastcgi.py scripts/t4panel_update_dispatch.py \
   scripts/t4panel_update_resolution.py scripts/t4panel_update_admin.py \
   scripts/t4panel_update_lifecycle.py scripts/t4panel_update_worker.py \
-  scripts/t4panel_update_supervisor.py scripts/t4panel_update_runtime.py \
+  scripts/t4panel_update_supervisor.py scripts/t4panel_update_runtime.py scripts/t4panel_update_status.py \
   deploy/t4panel-updates.service deploy/t4panel-updates.env.example \
   deploy/t4panel-updates-control.py deploy/t4panel-updates-control.socket deploy/t4panel-updates-control@.service \
   scripts/public-router-readiness.py \
