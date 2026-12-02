@@ -6,7 +6,7 @@ const ts = require('typescript');
 
 // Compile the real browser session module to a disposable CommonJS fixture.
 const fixture = fs.mkdtempSync(path.join(__dirname, '../../node_modules/.session-test-'));
-for (const name of ['api', 'http', 'table-search', 'database-write']) {
+for (const name of ['api', 'http', 'table-search', 'database-write', 'update-control-api']) {
   let source = fs.readFileSync(path.join(__dirname, '../src', name + '.ts'), 'utf8');
   source = source.replace('from "./http"', 'from "./http.cjs"');
   source = source.replace('from "./api"', 'from "./api.cjs"');
@@ -99,5 +99,27 @@ test('database writes use bounded requests and surface connection loss', async (
   assert.deepEqual(row, { ok: false, status: 0 });
   assert.equal(requests.length, 2);
   assert.ok(requests.every(entry => entry.signal instanceof AbortSignal));
+});
+test('uncertain update controls preserve exact IDs and reject mismatched bot responses', async () => {
+  const updates = require(path.join(fixture, 'update-control-api.cjs'));
+  const bot = api.currentSession().botId;
+  api.currentSession().expiresAt = Date.now() + 3600000;
+  const calls = [];
+  global.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (init.method === 'POST') return Response.json({ botId: bot, updateId: '9223372036854775807', decision: 'retry' });
+    return Response.json({ botId: bot, uncertain: [{ updateId: '9223372036854775807', startedAt: 1 }], limitedTo: 100 });
+  };
+  const list = await updates.listUncertainUpdates(bot);
+  assert.ok(list.ok);
+  assert.equal(list.data.uncertain[0].updateId, '9223372036854775807');
+  const resolved = await updates.resolveUncertainUpdate(bot, '9223372036854775807', 'retry');
+  assert.ok(resolved.ok);
+  assert.equal(JSON.parse(calls[1].init.body).updateId, '9223372036854775807');
+  assert.equal((await updates.resolveUncertainUpdate(bot, '9223372036854775808', 'retry')).status, 400);
+  global.fetch = async () => Response.json({ botId: 'wrong', uncertain: [], limitedTo: 100 });
+  assert.equal((await updates.listUncertainUpdates(bot)).status, 502);
+  global.fetch = async () => Response.json({ botId: bot, uncertain: [{ updateId: 42, startedAt: 1 }], limitedTo: 100 });
+  assert.equal((await updates.listUncertainUpdates(bot)).status, 502);
 });
 test.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
