@@ -62,6 +62,8 @@ jobs:
         run: sudo python3 scripts/test-scheduler-state-provision.py
       - name: Test scheduler enable and disable decisions
         run: sudo python3 scripts/test-scheduler-control.py
+      - name: Test local webhook connector with a synthetic server
+        run: python3 scripts/test-local-webhook.py
       - name: Test durable scheduler ownership records
         run: sudo python3 scripts/test-scheduler-owner.py
       - name: Test pilot mutation fence provisioning
@@ -144,6 +146,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/reconcile-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_roster.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_control.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_local_webhook.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-php-fpm@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-pilot-lock.conf'
