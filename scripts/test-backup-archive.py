@@ -167,6 +167,9 @@ def run():
         sql.write_text("CREATE TABLE fixture (id INT);\nINSERT INTO fixture VALUES (1);\n")
         archive = root / "backup.tar.gz"
         manifest = build.build(BOT, tree, sql, archive)
+        with patch.object(auth, "MAX_ARCHIVE", 1):
+            expect_rejected(lambda: build.build(BOT, tree, sql, root / "oversized-build.tar.gz"))
+        assert not (root / "oversized-build.tar.gz").exists()
         with patch.object(spec, "MAX_TOTAL", 1):
             expect_rejected(lambda: build.build(BOT, tree, sql, root / "over-quota.tar.gz"))
         assert not (root / "over-quota.tar.gz").exists()

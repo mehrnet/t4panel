@@ -8,6 +8,7 @@ import stat
 import tarfile
 import tempfile
 
+import t4panel_backup_auth as auth
 import t4panel_backup_manifest as spec
 import t4panel_backup_paths as paths
 
@@ -152,6 +153,8 @@ def build(bot, tree, sql, destination, *, database=None):
             os.fsync(output.fileno())
         if tree_entries(tree) != entries:
             raise ValueError("snapshot changed while creating archive")
+        if os.stat(temporary).st_size > auth.MAX_ARCHIVE:
+            raise ValueError("backup archive exceeds size limit")
         os.link(temporary, destination, follow_symlinks=False)
         directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
