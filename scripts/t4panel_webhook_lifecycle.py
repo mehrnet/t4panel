@@ -41,7 +41,7 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
             if previous is not None and (previous['phase'] in ('mutating', 'conflict')
                     or (previous['action'] != intended and previous['phase'] != 'confirmed')):
                 raise handoff.HandoffPending('webhook transition requires reconciliation')
-            preflight(bot, previous, config_root=config_root)
+            preflight(bot, intended, previous, config_root=config_root)
         if action == 'stop':
             result = lifecycle._stop_locked(bot, 30)
             if (result.get('state') != 'stopped' or not result.get('draining')

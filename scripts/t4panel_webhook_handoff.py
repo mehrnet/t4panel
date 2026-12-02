@@ -30,11 +30,23 @@ def url_state(client, target):
     return 'matching' if matches else 'other' if current else 'absent'
 
 
-def preflight(bot, state, *, config_root=config.ROOT):
+def preflight(bot, action, state, *, config_root=config.ROOT):
+    if action not in ('attach', 'withdraw'):
+        raise ValueError('invalid webhook transition action')
     client, target, secret, updates = config.load(bot, root=config_root)
     tag = config_tag(client, target, secret, updates)
     if state is not None and not hmac.compare_digest(state['configTag'], tag):
         raise HandoffPending('webhook configuration changed; reconciliation required')
+    observed = url_state(client, target)
+    if state is not None and state['action'] != action:
+        prior = 'matching' if state['action'] == 'attach' else 'absent'
+        if state['phase'] != 'confirmed' or observed != prior:
+            raise HandoffPending('existing webhook transition requires reconciliation')
+        phase = 'prepared'
+    else:
+        phase = state['phase'] if state is not None else 'prepared'
+    if decide(action, phase, observed) not in ('persist_intent', 'complete'):
+        raise HandoffPending('webhook transition requires reconciliation')
 
 
 def run(bot, action, root, *, config_root=config.ROOT):

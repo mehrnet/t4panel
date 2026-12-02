@@ -38,6 +38,10 @@ class Handler(BaseHTTPRequestHandler):
             self.server.urls[bot] = ''
             result = True
         elif method == 'getWebhookInfo':
+            if self.server.fail_info:
+                self.send_response(503)
+                self.end_headers()
+                return
             result = {'url': self.server.urls[bot], 'pending_update_count': 3}
         else:
             raise AssertionError('unexpected API method')
@@ -58,6 +62,7 @@ def run():
     server.urls = {BOTS[0]: TARGET, BOTS[1]: TARGET}
     server.calls = []
     server.disconnect_next = False
+    server.fail_info = False
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -140,6 +145,26 @@ def run():
                 pass
             else:
                 raise AssertionError('changed webhook configuration was accepted')
+            assert manager.state(BOTS[0])['state'] == 'running' and readiness.enabled(BOTS[0])
+            changed['target'] = TARGET
+            path.write_text(json.dumps(changed))
+            for url in ('http://127.0.0.1:19000/foreign', ''):
+                server.urls[BOTS[0]] = url
+                try:
+                    coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)
+                except handoff.HandoffPending:
+                    pass
+                else:
+                    raise AssertionError('unexpected webhook state was accepted')
+                assert manager.state(BOTS[0])['state'] == 'running' and readiness.enabled(BOTS[0])
+            server.urls[BOTS[0]] = TARGET
+            server.fail_info = True
+            try:
+                coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)
+            except WebhookUnknown:
+                pass
+            else:
+                raise AssertionError('unavailable local webhook status was accepted')
             assert manager.state(BOTS[0])['state'] == 'running' and readiness.enabled(BOTS[0])
     finally:
         server.shutdown()
