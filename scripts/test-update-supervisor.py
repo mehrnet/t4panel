@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Check worker capacity, bot isolation, backoff and shutdown without live services."""
+from threading import Event
+import time
+
+from t4panel_update_supervisor import Supervisor
+
+BOT, PEER = '8863203143', '8973044179'
+
+
+def wait_for(predicate):
+    deadline = time.monotonic() + 5
+    while not predicate():
+        if time.monotonic() > deadline:
+            raise AssertionError('supervisor fixture timed out')
+        time.sleep(0.01)
+
+
+def run():
+    entered, peer_entered, release = Event(), Event(), Event()
+    clock = [100.0]
+    calls = []
+    def work(bot):
+        calls.append(bot)
+        if bot == BOT:
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError('fixture timed out')
+            return {'state': 'succeeded'}
+        peer_entered.set()
+        raise RuntimeError('secret failure must not appear in status')
+    supervisor = Supervisor([BOT, PEER], work, concurrency=2, clock=lambda: clock[0])
+    try:
+        supervisor.step()
+        assert entered.wait(5) and peer_entered.wait(5)
+        wait_for(lambda: supervisor.running[PEER].done())
+        assert supervisor.step()[PEER] == 'unavailable'
+        assert calls.count(PEER) == 1 and calls.count(BOT) == 1
+        clock[0] += 1
+        supervisor.step()
+        assert calls.count(PEER) == 1
+        release.set()
+        wait_for(lambda: supervisor.running[BOT].done())
+        assert supervisor.step()[BOT] == 'succeeded'
+    finally:
+        release.set()
+        supervisor.close()
+    try:
+        Supervisor(['7654321098'], work)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('unapproved bot admitted')
+    print('bounded supervisor isolation, retry backoff and shutdown passed')
+
+
+if __name__ == '__main__':
+    run()
