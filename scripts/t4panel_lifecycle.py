@@ -287,6 +287,22 @@ class Manager:
         if transition is not None and transition['phase'] != 'confirmed':
             raise RuntimeError('unresolved webhook transition requires reconciliation')
 
+    def _start_with_webhook_locked(self, bot, timeout, attach):
+        """Keep PHP and cron fenced until webhook attachment is confirmed."""
+        self._write_state(bot, "starting")
+        self._ensure_marker(bot)
+        try:
+            with self._wait_for_drain(bot, timeout):
+                self.readiness.set("enable", bot)
+                observed = attach()
+                if not isinstance(observed, dict) or observed.get("phase") != "confirmed":
+                    raise RuntimeError("webhook transition is not confirmed")
+                self._write_state(bot, "running")
+                self._remove_marker(bot)
+        except TimeoutError as error:
+            raise TimeoutError("bot remains fenced while work drains") from error
+        return self.state(bot)
+
     def _start_locked(self, bot, timeout):
         previous = self._read_state(bot)
         marker_existed = self._marker_exists(bot)

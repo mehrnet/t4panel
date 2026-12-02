@@ -111,8 +111,9 @@ def run():
                     self.calls.append(('stop', _bot))
                     return {'state': 'stopped', 'draining': True, 'publicRoute': 'disabled'}
 
-                def _start_locked(self, _bot, _timeout):
+                def _start_with_webhook_locked(self, _bot, _timeout, attach):
                     self.calls.append(('start', _bot))
+                    attach()
                     return {'state': 'running', 'draining': False, 'publicRoute': 'enabled'}
 
             lifecycle = Lifecycle()

@@ -27,8 +27,8 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
     """Coordinate one test bot; the caller must not expose this to live traffic.
 
     This candidate cannot guarantee pending update retention or atomic external
-    effects. A failed attach leaves local execution running because the remote
-    mutation may still complete; a failed withdrawal leaves execution fenced.
+    effects. A failed attach leaves local execution fenced because the remote
+    mutation may still complete; a failed withdrawal also leaves it fenced.
     """
     checked_bot(bot)
     if action not in ('start', 'stop'):
@@ -49,11 +49,12 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
                 raise RuntimeError('bot did not reach a fenced stopped state')
             observed = webhook(bot, 'withdraw', root, config_root=config_root)
         else:
-            result = lifecycle._start_locked(bot, 30)
+            result = lifecycle._start_with_webhook_locked(
+                bot, 30, lambda: webhook(bot, 'attach', root, config_root=config_root))
             if (result.get('state') != 'running' or result.get('draining')
                     or result.get('publicRoute') != 'enabled'):
                 raise RuntimeError('bot did not reach a running state')
-            observed = webhook(bot, 'attach', root, config_root=config_root)
+            observed = {'phase': 'confirmed'}
         if not isinstance(observed, dict) or observed.get('phase') != 'confirmed':
             raise RuntimeError('webhook transition is not confirmed')
         return result

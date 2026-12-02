@@ -35,8 +35,10 @@ class Lifecycle:
         self.states[bot] = 'stopped'
         return {'state': 'stopped', 'draining': True, 'publicRoute': 'disabled'}
 
-    def _start_locked(self, bot, _timeout):
+    def _start_with_webhook_locked(self, bot, _timeout, attach):
         self.events.append(('start', bot))
+        self.states[bot] = 'starting'
+        attach()
         self.states[bot] = 'running'
         return {'state': 'running', 'draining': False, 'publicRoute': 'enabled'}
 
@@ -97,7 +99,7 @@ def run():
             pass
         else:
             raise AssertionError('uncertain webhook attach accepted')
-        assert lifecycle.states == {BOT: 'running', PEER: 'running'}
+        assert lifecycle.states == {BOT: 'starting', PEER: 'running'}
         try:
             coordinator.transition('7654321098', 'stop', root, lifecycle, config_root=root, webhook=webhook)
         except ValueError:
@@ -145,7 +147,23 @@ def actual_lifecycle():
         coordinator.transition(BOT, 'start', root / 'state', manager, config_root=root, webhook=webhook,
                                preflight=lambda *_args, **_kwargs: None)
         assert events == [('withdraw', 'stopped', 'disabled', True),
-                          ('attach', 'running', 'enabled', False)]
+                          ('attach', 'starting', 'enabled', True)]
+        coordinator.transition(BOT, 'stop', root / 'state', manager, config_root=root, webhook=webhook,
+                               preflight=lambda *_args, **_kwargs: None)
+
+        def uncertain(_bot, _action, _root, *, config_root):
+            raise RuntimeError('uncertain webhook')
+
+        try:
+            coordinator.transition(BOT, 'start', root / 'state', manager, config_root=root, webhook=uncertain,
+                                   preflight=lambda *_args, **_kwargs: None)
+        except RuntimeError as error:
+            assert 'uncertain webhook' in str(error)
+        else:
+            raise AssertionError('uncertain attachment was accepted')
+        assert manager.state(BOT)['state'] == 'starting'
+        assert manager.state(BOT)['draining'] is True
+        assert readiness.enabled(PEER)
 
 
 if __name__ == '__main__':

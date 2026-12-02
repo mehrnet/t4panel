@@ -75,9 +75,9 @@ to live lifecycle control, cannot prove pending-update retention or delivery, an
 must not be used for live cutovers without coordinated fencing and recovery.
 An isolated coordinator candidate serializes each test bot's lifecycle and
 webhook changes: stop drains and fences execution before withdrawal, while
-start makes execution ready before attachment. A failed withdrawal leaves the
-bot fenced; a failed attachment leaves local execution running because the
-remote mutation may still complete. It is not exposed by the owner API and
+start enables the route but keeps execution fenced and drained through webhook
+attachment. A failed withdrawal or uncertain attachment leaves the bot fenced
+because the remote mutation may still complete. It is not exposed by the owner API and
 does not establish atomicity, delivery retention, or safe cross-zone handoff.
 It checks the protected configuration, an unresolved webhook journal, and the
 observed local webhook URL before changing lifecycle state. It checks the URL
@@ -88,6 +88,11 @@ operations reject any unresolved webhook journal while holding the same bot
 operation locks. The source also prevents scheduler enable while a webhook
 transition is unresolved; disabling remains available. These changes require
 isolated verification before activation.
+The newer start candidate retains the durable `starting` fence and execution
+locks until attachment is confirmed, so an uncertain attachment leaves cron
+and PHP fenced. Direct external database and filesystem writers remain outside
+this fence. The candidate must not be activated until update delivery and
+recovery are verified.
 The newer source candidate takes the scheduler-control lock before the
 lifecycle operation lock, followed by the webhook journal lock. Standalone
 lifecycle changes also take the scheduler-control lock first. These lock
