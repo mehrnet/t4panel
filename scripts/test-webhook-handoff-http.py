@@ -3,11 +3,13 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import socket
 import tempfile
 from threading import Thread
 
 import t4panel_webhook_handoff as handoff
 import t4panel_webhook_journal as journal
+from t4panel_local_webhook import WebhookUnknown
 
 BOTS = ('8863203143', '8973044179')
 TARGET = 'http://127.0.0.1:19000/webhook'
@@ -33,6 +35,11 @@ class Handler(BaseHTTPRequestHandler):
             result = {'url': self.server.urls[bot], 'pending_update_count': 3}
         else:
             raise AssertionError('unexpected API method')
+        if self.server.disconnect_next and method in ('setWebhook', 'deleteWebhook'):
+            self.server.disconnect_next = False
+            self.close_connection = True
+            self.connection.shutdown(socket.SHUT_RDWR)
+            return
         body = json.dumps({'ok': True, 'result': result}).encode()
         self.send_response(200)
         self.send_header('Content-Length', str(len(body)))
@@ -44,6 +51,7 @@ def run():
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     server.urls = {BOTS[0]: TARGET, BOTS[1]: TARGET}
     server.calls = []
+    server.disconnect_next = False
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -64,6 +72,23 @@ def run():
             assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == TARGET
             assert all(payload.get('drop_pending_updates') is False
                        for _bot, method, payload in server.calls if method in ('setWebhook', 'deleteWebhook'))
+            server.disconnect_next = True
+            try:
+                handoff.run(BOTS[1], 'withdraw', state, config_root=config)
+            except WebhookUnknown:
+                pass
+            else:
+                raise AssertionError('lost webhook response was accepted')
+            assert server.urls[BOTS[1]] == '' and journal.read(BOTS[1], state)['phase'] == 'mutating'
+            previous_calls = len([call for call in server.calls if call[0] == BOTS[1] and call[1] == 'deleteWebhook'])
+            try:
+                handoff.run(BOTS[1], 'withdraw', state, config_root=config)
+            except handoff.HandoffPending:
+                pass
+            else:
+                raise AssertionError('uncertain withdrawal was accepted')
+            assert len([call for call in server.calls if call[0] == BOTS[1] and call[1] == 'deleteWebhook']) == previous_calls
+            assert server.urls[BOTS[0]] == TARGET
     finally:
         server.shutdown()
         server.server_close()
