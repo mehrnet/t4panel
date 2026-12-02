@@ -3,7 +3,8 @@
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import re
-from threading import BoundedSemaphore
+import socket
+from threading import BoundedSemaphore, Timer
 import time
 
 from t4panel_local_webhook import loopback_host
@@ -35,13 +36,16 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, config_root, inbox_root, *, owner=0, concurrency=16):
+    def __init__(self, address, config_root, inbox_root, *, owner=0, concurrency=16, connection_deadline=20):
         host, port = address
         if loopback_host(host) != '127.0.0.1' or type(port) is not int or not 0 <= port <= 65535:
             raise ValueError('receiver must use an IPv4 loopback address')
         if type(concurrency) is not int or not 1 <= concurrency <= 64:
             raise ValueError('invalid receiver concurrency')
+        if type(connection_deadline) not in (int, float) or not 0 < connection_deadline <= 60:
+            raise ValueError('invalid receiver deadline')
         self.config_root, self.inbox_root, self.owner = config_root, inbox_root, owner
+        self.connection_deadline = connection_deadline
         self.slots = BoundedSemaphore(concurrency)
         super().__init__((host, port), Handler)
 
@@ -71,6 +75,19 @@ class Handler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
         self.connection.settimeout(5)
+        self.deadline = Timer(self.server.connection_deadline, self.abort)
+        self.deadline.daemon = True
+        self.deadline.start()
+
+    def abort(self):
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def finish(self):
+        self.deadline.cancel()
+        super().finish()
 
     def log_message(self, _format, *args):
         pass

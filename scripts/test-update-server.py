@@ -95,6 +95,19 @@ def run():
             assert store.stats()['total'] == 1
         finally:
             store.close()
+        with Server(('127.0.0.1', 0), config, inbox, owner=os.geteuid(), connection_deadline=0.2) as server:
+            worker = Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                with socket.create_connection(('127.0.0.1', server.server_port), timeout=3) as conn:
+                    conn.sendall(b'POST /8863203143 HTTP/1.1\r\nHost: local')
+                    try:
+                        assert conn.recv(1024) == b''
+                    except ConnectionResetError:
+                        pass
+            finally:
+                server.shutdown()
+                worker.join(timeout=5)
         try:
             Server(('0.0.0.0', 0), config, inbox, owner=os.geteuid())
         except ValueError:
