@@ -41,7 +41,11 @@ def _paths(bot, tree_root, socket_root, relative):
     if not script.is_relative_to(tree) or not script.is_file() or script.suffix != '.php':
         raise ValueError('webhook script is outside the bot tree')
     endpoint = sockets / ('t4panel-' + bot) / 'web.sock'
-    if not stat.S_ISSOCK(endpoint.lstat().st_mode) or os.path.realpath(endpoint) != str(endpoint):
+    try:
+        info = endpoint.lstat()
+    except FileNotFoundError:
+        raise DeliveryUnavailable('bot FPM is unavailable') from None
+    if not stat.S_ISSOCK(info.st_mode) or os.path.realpath(endpoint) != str(endpoint):
         raise ValueError('invalid bot FPM socket')
     return script, endpoint
 

@@ -72,6 +72,7 @@ def run():
         rejected(lambda: post(BOT, trees, sockets, '../outside.php', update), ValueError)
         rejected(lambda: post(BOT, trees, sockets, 'escape.php', update), ValueError)
         rejected(lambda: post('12345', trees, sockets, 'bot.php', update), ValueError)
+        rejected(lambda: post(BOT, trees, sockets, 'bot.php', update), DeliveryUnavailable)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
             listener.bind(str(endpoint))
         rejected(lambda: post(BOT, trees, sockets, 'bot.php', update), DeliveryUnavailable)
