@@ -140,8 +140,12 @@ An offline snapshot candidate takes the bot lifecycle, PHP/cron drain, dispatch
 and intake locks; it requires stopped state and paused intake. It copies SQLite
 with the backup API into a private staging directory, checks database integrity
 and identity, and records a SHA-256 manifest before publishing the directory.
-The snapshot contains private update payloads. Transfer, authenticated restore,
-rollback and stale-snapshot detection are not yet implemented.
+The snapshot contains private update payloads. An offline restore candidate
+checks the manifest, digest, SQLite integrity and identity, and only writes to
+an empty stopped, drained, intake-fenced destination. A failed restore can
+leave an unsealed database requiring manual recovery. Cross-zone authentication,
+rollback and stale-snapshot detection are not yet implemented; a digest alone
+does not authenticate a snapshot.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,
