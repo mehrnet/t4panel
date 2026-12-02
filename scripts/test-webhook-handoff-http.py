@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Test webhook handoff over a synthetic local Bot API, with no external traffic."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,9 @@ from t4panel_local_webhook import WebhookUnknown
 
 BOTS = ('8863203143', '8973044179')
 TARGET = 'http://127.0.0.1:19000/webhook'
+SPEC = importlib.util.spec_from_file_location('lifecycle_fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
+FIXTURE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(FIXTURE)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -108,6 +112,14 @@ def run():
             assert server.urls[BOTS[0]] == ''
             assert coordinator.transition(BOTS[0], 'start', state, lifecycle, config_root=config)['state'] == 'running'
             assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == ''
+            real = root / 'real'
+            real.mkdir(mode=0o755)
+            manager, readiness, _runtime, _locks = FIXTURE.fixture(real)
+            server.urls[BOTS[0]], server.urls[BOTS[1]] = TARGET, TARGET
+            assert coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)['state'] == 'stopped'
+            assert server.urls[BOTS[0]] == '' and readiness.enabled(BOTS[1])
+            assert coordinator.transition(BOTS[0], 'start', real / 'state', manager, config_root=config)['state'] == 'running'
+            assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == TARGET
     finally:
         server.shutdown()
         server.server_close()
