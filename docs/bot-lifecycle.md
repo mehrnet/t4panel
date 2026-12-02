@@ -75,6 +75,9 @@ completion. Once pruned, a repeated ID can be accepted again. A crash after a
 bot performs a side effect but before acknowledgement can also repeat work, so
 the inbox does not provide exactly-once processing. It is not connected to a
 webhook receiver, bot executor, outbound retry queue or live API.
+An isolated ingress adapter authenticates the configured per-bot secret and
+returns success only after the inbox commit. It is not a network service; a
+future receiver must enforce request framing, size and loopback-only transport.
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,
