@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Send an isolated update through a real disposable PHP-FPM pool."""
+from http.client import HTTPConnection
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from threading import Thread
 import time
 
 from t4panel_update_fastcgi import post
 from t4panel_update_dispatch import dispatch_one
+from t4panel_update_server import Server
 from t4panel_update_store import UpdateStore
 
 BOT = '8863203143'
@@ -21,6 +25,56 @@ def php_fpm():
     if candidates:
         return str(candidates[-1])
     raise RuntimeError('PHP-FPM is not installed')
+
+
+def webhook(server, update):
+    connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+    try:
+        connection.request('POST', '/' + BOT, json.dumps(update).encode(),
+                           {'X-Telegram-Bot-Api-Secret-Token': 'local-secret'})
+        response = connection.getresponse()
+        response.read()
+        return response.status
+    finally:
+        connection.close()
+
+
+def exercise_dispatch(root, trees, sockets):
+    inbox, config = root / 'inbox', root / 'config'
+    inbox.mkdir(mode=0o700)
+    config.mkdir(mode=0o700)
+    with Server(('127.0.0.1', 0), config, inbox) as server:
+        document = {'schema': 1, 'botId': BOT, 'token': BOT + ':' + 'A' * 24,
+                    'target': f'http://127.0.0.1:{server.server_port}/{BOT}',
+                    'apiHost': '127.0.0.1', 'apiPort': 48081, 'secretToken': 'local-secret'}
+        path = config / (BOT + '.json')
+        path.write_text(json.dumps(document))
+        path.chmod(0o600)
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        store = UpdateStore(BOT, inbox)
+        try:
+            update = {'update_id': 42, 'message': {'text': 'x' * 70000}}
+            assert webhook(server, update) == 200
+            assert webhook(server, update) == 200
+            dispatch = lambda: dispatch_one(store, tree_root=trees, socket_root=sockets,
+                script='bot.php', host='bot.example.test', secret_token='local-secret',
+                can_run=lambda _bot: True)
+            assert dispatch() == {'state': 'succeeded', 'updateId': 42}
+            assert webhook(server, update) == 200 and store.stats()['total'] == 0
+            assert webhook(server, {'update_id': 42}) == 503
+            assert webhook(server, {'update_id': 43}) == 200
+            assert dispatch() == {'state': 'uncertain', 'updateId': 43}
+            assert store.uncertain()[0]['updateId'] == 43
+        finally:
+            store.close()
+            server.shutdown()
+            worker.join(timeout=5)
+    store = UpdateStore(BOT, inbox)
+    try:
+        assert store.uncertain()[0]['updateId'] == 43
+    finally:
+        store.close()
 
 
 def run():
@@ -68,20 +122,7 @@ clear_env = yes
                         {'update_id': 42, 'message': {'text': 'x' * 70000}},
                         host='bot.example.test', secret_token='local-secret') == 200
             assert post(BOT, trees, sockets, 'bot.php', {'update_id': 42}) == 422
-            inbox = root / 'inbox'
-            inbox.mkdir(mode=0o700)
-            store = UpdateStore(BOT, inbox)
-            try:
-                store.enqueue({'update_id': 42, 'message': {'text': 'x' * 70000}})
-                dispatch = lambda: dispatch_one(store, tree_root=trees, socket_root=sockets,
-                    script='bot.php', host='bot.example.test', secret_token='local-secret',
-                    can_run=lambda _bot: True)
-                assert dispatch() == {'state': 'succeeded', 'updateId': 42}
-                store.enqueue({'update_id': 43})
-                assert dispatch() == {'state': 'uncertain', 'updateId': 43}
-                assert store.uncertain()[0]['updateId'] == 43
-            finally:
-                store.close()
+            exercise_dispatch(root, trees, sockets)
         finally:
             process.terminate()
             try:
