@@ -85,4 +85,19 @@ test('table search falls back safely when an older agent rejects search', async 
   assert.ok(supported.ok);
   assert.equal(supported.data.searchScope, 'database');
 });
+test('database writes use bounded requests and surface connection loss', async () => {
+  const session = api.currentSession();
+  session.expiresAt = Date.now() + 3600000;
+  const requests = [];
+  global.fetch = async (url, init) => {
+    requests.push({ url: String(url), signal: init.signal });
+    throw new Error('simulated network loss');
+  };
+  const query = await api.queryDatabase(session.botId, 'UPDATE test SET value = 1', true);
+  const row = await api.changeDatabaseRow(session.botId, { action: 'insert', table: 'test', values: { id: '1' } });
+  assert.deepEqual(query, { ok: false, status: 0 });
+  assert.deepEqual(row, { ok: false, status: 0 });
+  assert.equal(requests.length, 2);
+  assert.ok(requests.every(entry => entry.signal instanceof AbortSignal));
+});
 test.after(() => fs.rmSync(fixture, { recursive: true, force: true }));

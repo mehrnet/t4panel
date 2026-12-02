@@ -189,7 +189,7 @@ export async function queryDatabase(botId: string, sql: string, confirmWrite = f
   return request<{ columns: string[]; rows: (string | null)[][]; truncated: boolean; readOnly: boolean; affectedRows?: number }>(
     `${active.zoneEndpoint}/v1/database/${botId}/query`, {
       method: "POST", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
-      body: JSON.stringify({ sql, confirm_write: confirmWrite }),
+      body: JSON.stringify({ sql, confirm_write: confirmWrite }), signal: AbortSignal.timeout(15000),
     });
 }
 
@@ -229,7 +229,7 @@ export async function changeDatabaseRow(botId: string, change: {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
   return request<{ ok: true }>(`${active.zoneEndpoint}/v1/database/${botId}/rows`, {
     method: "POST", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
-    body: JSON.stringify(change),
+    body: JSON.stringify(change), signal: AbortSignal.timeout(15000),
   });
 }
 
