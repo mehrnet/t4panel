@@ -43,12 +43,14 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
     with coordination_lock(bot, root):
         if action == 'stop':
             result = lifecycle.stop(bot)
-            if result.get('state') != 'stopped' or not result.get('draining'):
+            if (result.get('state') != 'stopped' or not result.get('draining')
+                    or result.get('publicRoute') != 'disabled'):
                 raise RuntimeError('bot did not reach a fenced stopped state')
             observed = webhook(bot, 'withdraw', root, config_root=config_root)
         else:
             result = lifecycle.start(bot)
-            if result.get('state') != 'running' or result.get('draining'):
+            if (result.get('state') != 'running' or result.get('draining')
+                    or result.get('publicRoute') != 'enabled'):
                 raise RuntimeError('bot did not reach a running state')
             observed = webhook(bot, 'attach', root, config_root=config_root)
         if not isinstance(observed, dict) or observed.get('phase') != 'confirmed':

@@ -92,10 +92,10 @@ def run():
             assert server.urls[BOTS[0]] == TARGET
             class Lifecycle:
                 def stop(self, _bot):
-                    return {'state': 'stopped', 'draining': True}
+                    return {'state': 'stopped', 'draining': True, 'publicRoute': 'disabled'}
 
                 def start(self, _bot):
-                    return {'state': 'running', 'draining': False}
+                    return {'state': 'running', 'draining': False, 'publicRoute': 'enabled'}
 
             lifecycle = Lifecycle()
             assert coordinator.transition(BOTS[0], 'stop', state, lifecycle, config_root=config)['state'] == 'stopped'

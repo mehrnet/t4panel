@@ -16,12 +16,12 @@ class Lifecycle:
     def stop(self, bot):
         self.events.append(('stop', bot))
         self.states[bot] = 'stopped'
-        return {'state': 'stopped', 'draining': True}
+        return {'state': 'stopped', 'draining': True, 'publicRoute': 'disabled'}
 
     def start(self, bot):
         self.events.append(('start', bot))
         self.states[bot] = 'running'
-        return {'state': 'running', 'draining': False}
+        return {'state': 'running', 'draining': False, 'publicRoute': 'enabled'}
 
 
 def run():
@@ -76,6 +76,15 @@ def run():
             pass
         else:
             raise AssertionError('unapproved bot accepted')
+        lifecycle.stop = lambda _bot: {'state': 'stopped', 'draining': True, 'publicRoute': 'enabled'}
+        before = list(lifecycle.events)
+        try:
+            transition('stop')
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError('webhook withdrawal accepted while route remains enabled')
+        assert lifecycle.events == before
     print('isolated webhook lifecycle order and peer isolation passed')
 
 
