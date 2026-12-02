@@ -124,6 +124,18 @@ def sync_directory(path):
         os.close(descriptor)
 
 
+def remove_staging(staging):
+    # Restored directories may already have read-only modes when a later
+    # verification or sync fails. Make only real directories in the private
+    # staging tree removable; never follow links while cleaning up.
+    for current, dirs, _files in os.walk(staging, topdown=True, followlinks=False):
+        for name in dirs:
+            path = Path(current) / name
+            if stat.S_ISDIR(path.lstat().st_mode):
+                path.chmod(0o700)
+    shutil.rmtree(staging)
+
+
 def restore_time(target, item, *, follow_symlinks=True):
     if "mtimeNs" in item:
         os.utime(target, ns=(item["mtimeNs"], item["mtimeNs"]), follow_symlinks=follow_symlinks)
@@ -156,7 +168,7 @@ def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
         return manifest
     finally:
         if staging is not None:
-            shutil.rmtree(staging, ignore_errors=True)
+            remove_staging(staging)
 
 
 def unpack_verified(source, staging, expected_bot):

@@ -158,6 +158,30 @@ def check_bounded_output():
     assert target.getvalue() == b"abc" and writer.tell() == 3
 
 
+def check_restricted_staging_cleanup(root, sql):
+    tree = root / "cleanup-tree"
+    restricted = tree / "restricted"
+    restricted.mkdir(parents=True)
+    (restricted / "secret").write_text("private")
+    restricted.chmod(0o500)
+    try:
+        archive = root / "cleanup.tar.gz"
+        build.build(BOT, tree, sql, archive)
+        original_directory_sync = restore.sync_directory
+
+        def fail_before_publish(path):
+            if path.name.startswith(".t4panel-restore-"):
+                raise OSError("injected staging sync failure")
+            original_directory_sync(path)
+
+        with patch.object(restore, "sync_directory", side_effect=fail_before_publish):
+            expect_rejected(lambda: restore.restore(archive, root / "cleanup-output", BOT))
+        assert not (root / "cleanup-output").exists()
+        assert not list(root.glob(".t4panel-restore-*"))
+    finally:
+        restricted.chmod(0o700)
+
+
 def run():
     check_bounded_output()
     with tempfile.TemporaryDirectory(prefix="t4panel-backup-") as temporary:
@@ -174,6 +198,7 @@ def run():
             os.utime(path, ns=(timestamp, timestamp), follow_symlinks=False)
         sql = root / "snapshot.sql"
         sql.write_text("CREATE TABLE fixture (id INT);\nINSERT INTO fixture VALUES (1);\n")
+        check_restricted_staging_cleanup(root, sql)
         archive = root / "backup.tar.gz"
         manifest = build.build(BOT, tree, sql, archive)
         with patch.object(auth, "MAX_ARCHIVE", 1):
