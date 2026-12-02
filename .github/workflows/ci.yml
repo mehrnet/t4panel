@@ -95,6 +95,9 @@ jobs:
         run: python3 scripts/test-update-runtime.py
       - name: Validate shared update service unit
         run: systemd-analyze verify deploy/t4panel-updates.service
+      - name: Rehearse update runtime crash and restart under systemd
+        timeout-minutes: 3
+        run: sudo python3 scripts/test-update-systemd.py
       - name: Test conservative webhook transition decisions
         run: python3 scripts/test-webhook-transition.py
       - name: Test durable webhook journal isolation
