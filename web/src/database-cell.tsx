@@ -1,5 +1,6 @@
 import { createEffect, createSignal, Show } from "solid-js";
 import { saveDatabaseCell } from "./api";
+import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
 
 const timestamp = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?: ?(?:Z|[+-]\d{2}:?\d{2}))?)?$/;
 
@@ -56,12 +57,13 @@ function createCellEdit(props: CellProps) {
       if (!result.ok) {
         if (result.status === 401) props.onExpired();
         setError(result.status === 409 ? "This cell changed. Refresh the table before editing it again."
+          : writeOutcomeUnknown(result.status) ? writeOutcomeWarning
           : "The cell could not be saved. Your edit is still here.");
         return;
       }
       setValue(resultValue); setConfirmedCellSave({ ...edit, value: resultValue });
       cancel(); next();
-    } catch { setError("The cell could not be saved. Your edit is still here."); }
+    } catch { setError(writeOutcomeWarning); }
     finally { setBusy(false); setPendingCellSaves((count) => count - 1); }
   }
   return { value, draft, setDraft: (text: string) => { setDraft(text); setTouched(true); }, busy, error, editable, cancel, open, save };

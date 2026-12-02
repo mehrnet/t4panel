@@ -5,6 +5,7 @@ import { TableLinks } from "./database-table-list";
 import { readTablePage, type TablePage } from "./table-search";
 import { DatabaseQuery } from "./database-query";
 import { deleteDatabaseRows } from "./api";
+import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
 import { DatabaseRecovery } from "./database-recovery";
 import { confirmedCellSave, DatabaseCell, pendingCellSaves, type CellEdit } from "./database-cell";
 import "./database.css";
@@ -71,7 +72,7 @@ function createRowsState(props: RowsProps) {
     try {
       const rows = selected.map(([, row]) => Object.fromEntries(props.columns.map((column, index) => [column, row[index] ?? null])));
       const result = await deleteDatabaseRows(props.botId, props.table, rows);
-      if (!result.ok) { if (result.status === 401) props.onExpired(); else window.alert(result.status === 409 ? "A selected row changed; no rows were deleted. Refresh and select again." : "Delete failed or timed out. Refresh and check the rows before retrying."); return; }
+      if (!result.ok) { if (result.status === 401) props.onExpired(); else window.alert(result.status === 409 ? "A selected row changed; no rows were deleted. Refresh and select again." : writeOutcomeUnknown(result.status) ? writeOutcomeWarning : "Delete was rejected. Refresh and check the rows before retrying."); return; }
       props.selection.clear(); props.refresh();
     } finally { setDeleting(false); }
   }

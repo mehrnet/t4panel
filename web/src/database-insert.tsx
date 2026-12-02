@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { changeDatabaseRow } from "./api";
 import { createRead, ReadResult } from "./explorer";
+import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
 
 type Column = { name: string; type: string; nullable: boolean; default: string | null; extra: string };
 type Field = { include: boolean; nullValue: boolean; value: string };
@@ -18,7 +19,7 @@ export function DatabaseInsert(props: { botId: string; table: string; close: () 
     if (!Object.keys(values).length) { setBusy(false); setError("Select at least one column."); return; }
     const result = await changeDatabaseRow(props.botId, { action: "insert", table: props.table, values });
     setBusy(false);
-    if (!result.ok) { if (result.status === 401) props.onExpired(); setError("Could not insert this row. Check values and database permissions."); return; }
+    if (!result.ok) { if (result.status === 401) props.onExpired(); setError(writeOutcomeUnknown(result.status) ? writeOutcomeWarning : "Could not insert this row. Check values and database permissions."); return; }
     props.saved(); props.close();
   }
   return <form class="database-insert" onSubmit={save}>

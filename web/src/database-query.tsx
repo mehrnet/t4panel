@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { queryDatabase } from "./api";
+import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
 
 export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [sql, setSql] = createSignal("");
@@ -15,8 +16,8 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
     setBusy(false);
     if (!response.ok) {
       if (response.status === 401) props.onExpired();
-      setError(write && (response.status === 0 || response.status === 408 || response.status >= 500)
-        ? "The connection or service failed. The write may have completed; inspect the data before retrying."
+      setError(write && writeOutcomeUnknown(response.status)
+        ? writeOutcomeWarning
         : response.status === 400 ? "Enter one SELECT, INSERT, UPDATE or DELETE statement without comments."
         : response.status === 403 ? "Database writes are not enabled for this bot."
         : response.status === 413 ? "The result is too large. Select fewer or shorter columns and try again."

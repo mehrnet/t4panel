@@ -1,5 +1,6 @@
 import { createEffect, createSignal, on, Show } from "solid-js";
 import { importTable } from "./api";
+import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
 
 function importError(status: number) {
   return status === 409 ? "Import failed. Existing rows or constraints may conflict. Transactional changes were rolled back; triggers may have other effects."
@@ -37,7 +38,7 @@ export function DatabaseImport(props: { botId: string; table: string; onExpired:
     if (!result.ok) {
       setRows(undefined);
       if (result.status === 401) props.onExpired();
-      setMessage(importError(result.status));
+      setMessage(apply && writeOutcomeUnknown(result.status) ? writeOutcomeWarning : importError(result.status));
       return;
     }
     const conflicts = result.data.existingKeyConflicts; setRows(conflicts && conflicts > 0 ? undefined : result.data.rows); setMessage(apply ? `Inserted ${result.data.rows} row(s).` : `Preview: ${result.data.rows} row(s). ${conflicts == null ? "Primary key conflicts cannot be checked." : `${conflicts} row(s) match existing primary keys.`} ${result.data.schemaVerified ? "Column schema matches." : "This older export has no column schema fingerprint; types have not been compared."} Other constraints and duplicate rows within the file are checked during import.`);

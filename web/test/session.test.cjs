@@ -6,13 +6,19 @@ const ts = require('typescript');
 
 // Compile the real browser session module to a disposable CommonJS fixture.
 const fixture = fs.mkdtempSync(path.join(__dirname, '../../node_modules/.session-test-'));
-for (const name of ['api', 'http', 'table-search']) {
+for (const name of ['api', 'http', 'table-search', 'database-write']) {
   let source = fs.readFileSync(path.join(__dirname, '../src', name + '.ts'), 'utf8');
   source = source.replace('from "./http"', 'from "./http.cjs"');
   source = source.replace('from "./api"', 'from "./api.cjs"');
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   fs.writeFileSync(path.join(fixture, name + '.cjs'), output);
 }
+test('database write errors distinguish unknown outcomes from rejection', () => {
+  const { writeOutcomeUnknown, writeOutcomeWarning } = require(path.join(fixture, 'database-write.cjs'));
+  for (const status of [0, 408, 500, 502, 503, 504]) assert.equal(writeOutcomeUnknown(status), true);
+  for (const status of [400, 401, 403, 409, 412, 413, 422]) assert.equal(writeOutcomeUnknown(status), false);
+  assert.match(writeOutcomeWarning, /may have completed.*before retrying/i);
+});
 const stored = JSON.stringify({ accounts: [
   { botId: '12345', zoneId: 'test', zoneEndpoint: 'https://synthetic.invalid', accessToken: 'old', expiresAt: Date.now() + 60000 },
   { botId: '67890', zoneId: 'test', zoneEndpoint: 'https://synthetic.invalid', accessToken: 'other', expiresAt: Date.now() + 3600000 },
