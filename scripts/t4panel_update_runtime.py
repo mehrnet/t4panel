@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 import os
 from pathlib import Path
+from queue import Empty, Full, Queue
 import signal
 from threading import Event, Thread
 
@@ -34,9 +35,16 @@ class Runtime:
         self.bots, self.manager = tuple(bots), manager
         self.settings, self.webhooks, self.inbox = settings, webhooks, inbox
         self.trees, self.sockets, self.deliver, self.port = trees, sockets, deliver, port
+        self.notifications = Queue(maxsize=256)
         self.server = Server(('127.0.0.1', port), webhooks, inbox,
-                             owner=manager.root_uid, bots=set(bots))
+                             owner=manager.root_uid, bots=set(bots), on_accepted=self.notify)
         self.supervisor = Supervisor(bots, self.dispatch, concurrency=concurrency)
+
+    def notify(self, bot):
+        try:
+            self.notifications.put_nowait(bot)
+        except Full:
+            pass
 
     def dispatch(self, bot):
         kwargs = {'deliver': self.deliver} if self.deliver is not None else {}
@@ -51,6 +59,11 @@ class Runtime:
             while not stop.wait(0.25):
                 if not receiver.is_alive():
                     raise RuntimeError('local update receiver stopped unexpectedly')
+                while True:
+                    try:
+                        self.supervisor.wake(self.notifications.get_nowait())
+                    except Empty:
+                        break
                 self.supervisor.step()
         finally:
             self.server.shutdown()

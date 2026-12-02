@@ -21,6 +21,12 @@ class Supervisor:
         self.offset = 0
         self.closed = False
 
+    def wake(self, bot):
+        if bot not in self.bots or self.closed:
+            raise ValueError('unknown update supervisor bot')
+        if self.status.get(bot) in (None, 'idle', 'waiting'):
+            self.next_run.pop(bot, None)
+
     def step(self):
         if self.closed:
             raise RuntimeError('update supervisor is closed')

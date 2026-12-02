@@ -38,7 +38,7 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = True
 
     def __init__(self, address, config_root, inbox_root, *, owner=0, concurrency=16,
-                 connection_deadline=20, bots=TEST_BOTS):
+                 connection_deadline=20, bots=TEST_BOTS, on_accepted=None):
         host, port = address
         if loopback_host(host) != '127.0.0.1' or type(port) is not int or not 0 <= port <= 65535:
             raise ValueError('receiver must use an IPv4 loopback address')
@@ -50,6 +50,7 @@ class Server(ThreadingHTTPServer):
             raise ValueError('invalid receiver bot roster')
         self.config_root, self.inbox_root, self.owner = config_root, inbox_root, owner
         self.bots = frozenset(bots)
+        self.on_accepted = on_accepted
         self.connection_deadline = connection_deadline
         self.slots = BoundedSemaphore(concurrency)
         super().__init__((host, port), Handler)
@@ -129,9 +130,14 @@ class Handler(BaseHTTPRequestHandler):
         body = read_body(self, length)
         if body is None:
             return self.reply(408)
-        return self.reply(accept(match.group(1), secrets[0], body,
-                                 config_root=self.server.config_root,
-                                 inbox_root=self.server.inbox_root, owner=self.server.owner))
+        status = accept(match.group(1), secrets[0], body, config_root=self.server.config_root,
+                        inbox_root=self.server.inbox_root, owner=self.server.owner)
+        if status == 200 and self.server.on_accepted is not None:
+            try:
+                self.server.on_accepted(match.group(1))
+            except Exception:
+                pass  # The committed update remains available for the periodic scan.
+        return self.reply(status)
 
 
 def main():

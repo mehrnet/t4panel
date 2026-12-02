@@ -37,6 +37,7 @@ def run():
         assert supervisor.step()[PEER] == 'unavailable'
         assert calls.count(PEER) == 1 and calls.count(BOT) == 1
         clock[0] += 1
+        supervisor.wake(PEER)
         supervisor.step()
         assert calls.count(PEER) == 1
         release.set()
