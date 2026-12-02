@@ -66,6 +66,8 @@ jobs:
         run: python3 scripts/test-local-webhook.py
       - name: Test protected bot webhook configuration
         run: python3 scripts/test-webhook-config.py
+      - name: Test conservative webhook transition decisions
+        run: python3 scripts/test-webhook-transition.py
       - name: Test durable scheduler ownership records
         run: sudo python3 scripts/test-scheduler-owner.py
       - name: Test pilot mutation fence provisioning
@@ -151,6 +153,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_local_webhook.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_config.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_observe.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_transition.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_fastcgi.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-php-fpm@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-pilot-lock.conf'
