@@ -70,6 +70,24 @@ def read(bot, root):
     return validate(bot, data)
 
 
+def check_successor(previous, data):
+    if previous is None:
+        if data['phase'] != 'prepared':
+            raise ValueError('webhook transition must start prepared')
+        return
+    if previous['operationId'] != data['operationId']:
+        if (previous['phase'] != 'confirmed' or data['phase'] != 'prepared'
+                or previous['action'] == data['action'] or previous['configTag'] != data['configTag']):
+            raise ValueError('invalid next webhook transition')
+        return
+    allowed = {'prepared': {'prepared', 'mutating', 'conflict'},
+               'mutating': {'mutating', 'confirmed', 'conflict'},
+               'confirmed': {'confirmed'}, 'conflict': {'conflict'}}
+    if (previous['action'] != data['action'] or previous['configTag'] != data['configTag']
+            or data['phase'] not in allowed[previous['phase']]):
+        raise ValueError('invalid webhook transition phase change')
+
+
 def write(bot, data, root):
     if os.geteuid() != 0 or not isinstance(bot, str) or not BOT_ID.fullmatch(bot):
         raise PermissionError('webhook transition journal requires root')
@@ -78,7 +96,7 @@ def write(bot, data, root):
     temporary = None
     try:
         # Do not silently overwrite an unsafe journal.
-        read(bot, root)
+        check_successor(read(bot, root), data)
         fd, temporary = tempfile.mkstemp(prefix='.webhook-transition.', dir=root)
         with os.fdopen(fd, 'w') as output:
             os.fchmod(output.fileno(), 0o600)

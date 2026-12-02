@@ -33,6 +33,11 @@ def run():
             state['phase'] = 'mutating'
             journal.write(BOT, state, root)
         assert journal.read(BOT, root)['phase'] == 'mutating'
+        invalid = dict(state, phase='prepared')
+        rejected(lambda: journal.write(BOT, invalid, root))
+        invalid = dict(state, operationId='c' * 32, phase='prepared', action='attach')
+        rejected(lambda: journal.write(BOT, invalid, root))
+        assert journal.read(BOT, root)['phase'] == 'mutating'
         path = root / f'webhook-{BOT}.json'
         assert path.stat().st_mode & 0o777 == 0o600
         rejected(lambda: journal.write(PEER, state, root))
