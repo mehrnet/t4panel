@@ -69,8 +69,11 @@ class UpdateStore:
     def _initialize(self):
         self.db.row_factory = sqlite3.Row
         self.db.execute('PRAGMA foreign_keys = ON')
-        self.db.execute('PRAGMA journal_mode = DELETE')
-        self.db.execute('PRAGMA synchronous = FULL')
+        if self.db.execute('PRAGMA journal_mode = DELETE').fetchone()[0] != 'delete':
+            raise InboxError('unsupported update inbox journal mode')
+        self.db.execute('PRAGMA synchronous = EXTRA')
+        if self.db.execute('PRAGMA synchronous').fetchone()[0] != 3:
+            raise InboxError('unsupported update inbox durability mode')
         self.db.execute('PRAGMA busy_timeout = 5000')
         self.db.execute('''CREATE TABLE IF NOT EXISTS updates (
             update_id INTEGER PRIMARY KEY,

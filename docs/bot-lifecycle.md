@@ -83,6 +83,10 @@ An isolated receiver candidate authenticates the configured per-bot secret and
 returns success only after the inbox commit. It binds to IPv4 loopback, bounds
 connection concurrency and request size, and rejects ambiguous framing. It is
 not installed or activated and has no bot executor.
+The inbox requires SQLite DELETE journaling with `synchronous=EXTRA`; SQLite
+syncs the journal directory at commit in this mode. This relies on the host's
+filesystem and storage honoring sync operations; a real power-loss recovery
+rehearsal is still required. See the [SQLite synchronous documentation](https://www.sqlite.org/pragma.html#pragma_synchronous).
 An isolated handoff candidate records a per-bot intent before a webhook
 mutation and refuses to repeat an uncertain mutation after interruption. It
 pins the relevant configuration with a keyed tag, refuses an unexpected URL,

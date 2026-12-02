@@ -25,6 +25,8 @@ def run():
         root.chmod(0o755)
         store = inbox.UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
         try:
+            assert store.db.execute('PRAGMA journal_mode').fetchone()[0] == 'delete'
+            assert store.db.execute('PRAGMA synchronous').fetchone()[0] == 3
             assert store.enqueue({'update_id': 2, 'message': {'text': 'two'}})
             assert store.enqueue({'update_id': 1, 'message': {'text': 'one'}})
             assert not store.enqueue({'update_id': 1, 'message': {'text': 'retry'}})
