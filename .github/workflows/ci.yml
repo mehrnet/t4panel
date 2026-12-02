@@ -72,6 +72,8 @@ jobs:
         run: sudo python3 scripts/test-webhook-journal.py
       - name: Test isolated webhook handoff recovery
         run: sudo python3 scripts/test-webhook-handoff.py
+      - name: Test webhook handoff over isolated loopback
+        run: sudo python3 scripts/test-webhook-handoff-http.py
       - name: Test durable scheduler ownership records
         run: sudo python3 scripts/test-scheduler-owner.py
       - name: Test pilot mutation fence provisioning

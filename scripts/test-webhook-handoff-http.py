@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Test webhook handoff over a synthetic local Bot API, with no external traffic."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import tempfile
+from threading import Thread
+
+import t4panel_webhook_handoff as handoff
+import t4panel_webhook_journal as journal
+
+BOTS = ('8863203143', '8973044179')
+TARGET = 'http://127.0.0.1:19000/webhook'
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, _format, *args):
+        pass
+
+    def do_POST(self):
+        bot, method = self.path.removeprefix('/bot').split('/')
+        bot = bot.split(':')[0]
+        payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        self.server.calls.append((bot, method, payload))
+        if method == 'setWebhook':
+            self.server.urls[bot] = payload['url']
+            result = True
+        elif method == 'deleteWebhook':
+            assert payload['drop_pending_updates'] is False
+            self.server.urls[bot] = ''
+            result = True
+        elif method == 'getWebhookInfo':
+            result = {'url': self.server.urls[bot], 'pending_update_count': 3}
+        else:
+            raise AssertionError('unexpected API method')
+        body = json.dumps({'ok': True, 'result': result}).encode()
+        self.send_response(200)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def run():
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    server.urls = {BOTS[0]: TARGET, BOTS[1]: TARGET}
+    server.calls = []
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with tempfile.TemporaryDirectory(prefix='t4panel-webhook-http-') as name:
+            root = Path(name)
+            state, config = root / 'state', root / 'config'
+            state.mkdir(mode=0o755)
+            config.mkdir(mode=0o700)
+            for bot in BOTS:
+                path = config / (bot + '.json')
+                path.write_text(json.dumps({'schema': 1, 'botId': bot, 'token': bot + ':' + 'A' * 24,
+                    'target': TARGET, 'apiHost': '127.0.0.1', 'apiPort': server.server_port}))
+                path.chmod(0o600)
+            assert handoff.run(BOTS[0], 'withdraw', state, config_root=config)['phase'] == 'confirmed'
+            assert server.urls[BOTS[0]] == '' and server.urls[BOTS[1]] == TARGET
+            assert journal.read(BOTS[1], state) is None
+            assert handoff.run(BOTS[0], 'attach', state, config_root=config)['phase'] == 'confirmed'
+            assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == TARGET
+            assert all(payload.get('drop_pending_updates') is False
+                       for _bot, method, payload in server.calls if method in ('setWebhook', 'deleteWebhook'))
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+    print('loopback webhook handoff and peer isolation passed')
+
+
+if __name__ == '__main__':
+    run()
