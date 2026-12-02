@@ -19,6 +19,9 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y acl nginx php-fpm
+      - name: Test update delivery through disposable PHP-FPM
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-update-fastcgi-fpm.py
       - name: Test generated multi-bot router, PHP, and Git isolation
         run: sudo python3 scripts/test-multi-bot-router.py
 
@@ -120,9 +123,6 @@ jobs:
       - name: Test isolated shared-FPM runtime provisioning
         timeout-minutes: 2
         run: sudo python3 scripts/test-fpm-runtime-provision.py
-      - name: Test update delivery through disposable PHP-FPM
-        timeout-minutes: 2
-        run: sudo python3 scripts/test-update-fastcgi-fpm.py
       - name: Validate shared PHP-FPM tenant pools
         timeout-minutes: 2
         run: sudo python3 scripts/test-fpm-pools.py
