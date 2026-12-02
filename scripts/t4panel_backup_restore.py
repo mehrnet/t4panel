@@ -42,14 +42,17 @@ def copy_checked(source, target, expected_hash, size):
     hasher = hashlib.sha256()
     count = 0
     with target.open("xb") as output:
+        os.fchmod(output.fileno(), 0o600)
         while chunk := source.read(1024 * 1024):
             count += len(chunk)
             if count > size:
                 raise ValueError("backup file exceeds declared size")
             hasher.update(chunk)
             output.write(chunk)
-    if count != size or hasher.hexdigest() != expected_hash:
-        raise ValueError("backup file integrity mismatch")
+        if count != size or hasher.hexdigest() != expected_hash:
+            raise ValueError("backup file integrity mismatch")
+        output.flush()
+        os.fsync(output.fileno())
 
 
 def unpack_entries(archive, staging, manifest):
@@ -78,8 +81,7 @@ def unpack_entries(archive, staging, manifest):
             if source is None:
                 raise ValueError("cannot read backup file")
             copy_checked(source, target, item["sha256"], item["size"])
-            target.chmod(item["mode"])
-            restore_time(target, item)
+            sync_metadata(target, item)
         elif item["type"] == "link" and member.issym() and member.linkname == item["target"]:
             links.append((target, item))
         else:
@@ -96,8 +98,30 @@ def unpack_entries(archive, staging, manifest):
     for target, item in links:
         restore_time(target, item, follow_symlinks=False)
     for target, item in reversed(directories):
-        target.chmod(item["mode"])
-        restore_time(target, item)
+        sync_metadata(target, item, directory=True)
+    sync_directory(tree)
+
+
+def sync_metadata(target, item, *, directory=False):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+    if directory:
+        flags |= os.O_DIRECTORY
+    descriptor = os.open(target, flags)
+    try:
+        os.fchmod(descriptor, item["mode"])
+        if "mtimeNs" in item:
+            os.utime(descriptor, ns=(item["mtimeNs"], item["mtimeNs"]))
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def sync_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def restore_time(target, item, *, follow_symlinks=True):
@@ -122,8 +146,10 @@ def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
                     manifest = unpack_verified(verified, staging, expected_bot)
             else:
                 manifest = unpack_verified(source, staging, expected_bot)
+        sync_directory(staging)
         publish_new(staging, destination)
         staging = None
+        sync_directory(destination.parent)
         return manifest
     finally:
         if staging is not None:

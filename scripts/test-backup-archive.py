@@ -115,6 +115,36 @@ def check_growing_file(tree):
         os.close(root_fd)
 
 
+def check_restore_durability(archive, root):
+    original_sync = os.fsync
+    observed = []
+
+    def track_sync(fd):
+        observed.append(os.fstat(fd).st_mode)
+        original_sync(fd)
+
+    with patch.object(restore.os, "fsync", side_effect=track_sync):
+        restore.restore(archive, root / "durable", BOT)
+    import stat
+    assert any(stat.S_ISREG(mode) for mode in observed)
+    assert sum(stat.S_ISDIR(mode) for mode in observed) >= 3
+
+    with patch.object(restore.os, "fsync", side_effect=OSError("injected sync failure")):
+        expect_rejected(lambda: restore.restore(archive, root / "sync-failed", BOT))
+    assert not (root / "sync-failed").exists()
+
+    original_directory_sync = restore.sync_directory
+
+    def fail_parent(path):
+        if path == root:
+            raise OSError("injected parent sync failure")
+        original_directory_sync(path)
+
+    with patch.object(restore, "sync_directory", side_effect=fail_parent):
+        expect_rejected(lambda: restore.restore(archive, root / "published-uncertain", BOT))
+    assert (root / "published-uncertain/tree/config.php").is_file()
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix="t4panel-backup-") as temporary:
         root = Path(temporary)
@@ -175,6 +205,7 @@ def run():
         for path in (restored / "tree/.git", restored / "tree/config.php", restored / "tree/link"):
             assert path.lstat().st_mtime_ns == timestamp
         assert (restored / "database.sql").read_text() == sql.read_text()
+        check_restore_durability(archive, root)
         check_symlink_race(tree, root)
         check_unreadable_tree(tree, sql, root)
         check_growing_file(tree)
