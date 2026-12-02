@@ -167,6 +167,26 @@ def run():
             else:
                 raise AssertionError('unavailable local webhook status was accepted')
             assert manager.state(BOTS[0])['state'] == 'running' and readiness.enabled(BOTS[0])
+            server.fail_info = False
+            assert coordinator.transition(BOTS[0], 'stop', real / 'state', manager, config_root=config)['state'] == 'stopped'
+            server.disconnect_next = True
+            try:
+                coordinator.transition(BOTS[0], 'start', real / 'state', manager, config_root=config)
+            except WebhookUnknown:
+                pass
+            else:
+                raise AssertionError('lost attachment response was accepted')
+            assert manager.state(BOTS[0])['state'] == 'starting' and manager.state(BOTS[0])['draining']
+            assert server.urls[BOTS[0]] == TARGET and server.urls[BOTS[1]] == TARGET
+            previous_calls = len([call for call in server.calls if call[0] == BOTS[0] and call[1] == 'setWebhook'])
+            try:
+                coordinator.transition(BOTS[0], 'start', real / 'state', manager, config_root=config)
+            except handoff.HandoffPending:
+                pass
+            else:
+                raise AssertionError('uncertain attachment was retried')
+            assert len([call for call in server.calls if call[0] == BOTS[0] and call[1] == 'setWebhook']) == previous_calls
+            assert manager.state(BOTS[0])['state'] == 'starting' and readiness.enabled(BOTS[1])
     finally:
         server.shutdown()
         server.server_close()
