@@ -149,7 +149,10 @@ def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
         sync_directory(staging)
         publish_new(staging, destination)
         staging = None
-        sync_directory(destination.parent)
+        try:
+            sync_directory(destination.parent)
+        except OSError as error:
+            raise OSError("restore was published but its durability is unknown; inspect the destination") from error
         return manifest
     finally:
         if staging is not None:

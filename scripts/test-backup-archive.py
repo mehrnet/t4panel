@@ -141,7 +141,12 @@ def check_restore_durability(archive, root):
         original_directory_sync(path)
 
     with patch.object(restore, "sync_directory", side_effect=fail_parent):
-        expect_rejected(lambda: restore.restore(archive, root / "published-uncertain", BOT))
+        try:
+            restore.restore(archive, root / "published-uncertain", BOT)
+        except OSError as error:
+            assert "was published" in str(error) and "durability is unknown" in str(error)
+        else:
+            raise AssertionError("restore hid a destination sync failure")
     assert (root / "published-uncertain/tree/config.php").is_file()
 
 
