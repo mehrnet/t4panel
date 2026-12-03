@@ -171,6 +171,14 @@ def run(*, fail_after_replace=False):
                         pass
                     else:
                         raise AssertionError('unresolved rollback did not fence new transfer')
+                    try:
+                        reconcile_rollback(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
+                            snapshot, rollback, transfer, tag, interrupted_id, '0' * 64, key, ledger)
+                    except ValueError:
+                        pass
+                    else:
+                        raise AssertionError('unauthenticated rollback reconciliation was accepted')
+                    assert not (ledger / f'{BOT}-{interrupted_id}.rollback-complete').exists()
                     assert reconcile_rollback(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
                         snapshot, rollback, transfer, tag, interrupted_id, interrupted_tag, key, ledger)['outcome'] == 'aborted'
                     if fail_after_replace:
@@ -185,6 +193,19 @@ def run(*, fail_after_replace=False):
                                 pass
                             else:
                                 raise AssertionError('lost completion was not detected')
+                        backup = src_inbox / f'rollback-{BOT}-{safe_id}.before.sqlite3'
+                        held = backup.with_suffix('.held')
+                        backup.rename(held)
+                        try:
+                            try:
+                                reconcile_rollback(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
+                                    snapshot, rollback, transfer, tag, safe_id, safe_tag, key, ledger)
+                            except FileNotFoundError:
+                                pass
+                            else:
+                                raise AssertionError('rollback was accepted without its original recovery copy')
+                        finally:
+                            held.rename(backup)
                         result = reconcile_rollback(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
                             snapshot, rollback, transfer, tag, safe_id, safe_tag, key, ledger)
                         assert result['outcome'] == 'completed'
