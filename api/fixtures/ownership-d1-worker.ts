@@ -26,7 +26,7 @@ async function exercise(db: any) {
   const tag = await signFenceProof(proof, key);
   await db.prepare("UPDATE bot_placements SET zone='sushi' WHERE bot=?").bind(bot).run();
   let rejected = false;
-  try { await activatePlacement(db, proof, tag, async () => key); } catch { rejected = true; }
+  try { await activatePlacement(db, proof, tag, async () => key, async () => true); } catch { rejected = true; }
   check(rejected, "stale placement was accepted");
   check((await db.prepare("SELECT phase FROM runtime_ownership_candidate WHERE bot=?").bind(bot).first()).phase === "fenced",
     "failed activation changed ownership");
@@ -34,7 +34,7 @@ async function exercise(db: any) {
   await db.prepare("DROP TABLE runtime_ownership_batch_guard").run();
   await db.prepare("CREATE TABLE runtime_ownership_batch_guard(valid INTEGER NOT NULL CHECK(valid=0))").run();
   rejected = false;
-  try { await activatePlacement(db, proof, tag, async () => key); } catch { rejected = true; }
+  try { await activatePlacement(db, proof, tag, async () => key, async () => true); } catch { rejected = true; }
   check(rejected, "injected final guard failure was accepted");
   check((await db.prepare("SELECT zone FROM bot_placements WHERE bot=?").bind(bot).first()).zone === "pizza",
     "failed batch did not roll back placement");
@@ -42,8 +42,8 @@ async function exercise(db: any) {
     "failed batch did not roll back ownership");
   await db.prepare("DROP TABLE runtime_ownership_batch_guard").run();
   await db.prepare("CREATE TABLE runtime_ownership_batch_guard(valid INTEGER NOT NULL CHECK(valid=1))").run();
-  const attempts = await Promise.allSettled([activatePlacement(db, proof, tag, async () => key),
-    activatePlacement(db, proof, tag, async () => key)]);
+  const attempts = await Promise.allSettled([activatePlacement(db, proof, tag, async () => key, async () => true),
+    activatePlacement(db, proof, tag, async () => key, async () => true)]);
   const successes = attempts.filter((item) => item.status === "fulfilled");
   check(successes.length === 1 && successes[0].status === "fulfilled", "concurrent activation was not exclusive");
   const result = successes[0].value as { owner_zone?: string; epoch?: number };
@@ -53,7 +53,7 @@ async function exercise(db: any) {
   check((await db.prepare("SELECT zone FROM bot_placements WHERE bot=?").bind(peer).first()).zone === "pizza",
     "peer placement changed");
   rejected = false;
-  try { await activatePlacement(db, proof, tag, async () => key); } catch { rejected = true; }
+  try { await activatePlacement(db, proof, tag, async () => key, async () => true); } catch { rejected = true; }
   check(rejected, "stale activation was replayed");
 }
 

@@ -9,12 +9,16 @@ interface BatchDatabase {
 
 /** A thrown batch result may be ambiguous; inspect the operation before retrying. */
 export async function activatePlacement(db: BatchDatabase, candidate: FenceProof, signature: string,
-  trustedZoneKey: (zone: string) => Promise<Uint8Array | null>) {
+  trustedZoneKey: (zone: string) => Promise<Uint8Array | null>,
+  verifyEvidence: (proof: Readonly<FenceProof>) => Promise<boolean>) {
   const proof = Object.freeze({ ...candidate });
   validateFenceProof(proof);
   if (proof.kind !== "target_ready") throw new Error("Target readiness proof required");
   const key = await trustedZoneKey(proof.target);
   if (!key || !await verifyFenceProof(proof, signature, key)) throw new Error("Unverified ownership proof");
+  if (typeof verifyEvidence !== "function" || await verifyEvidence(proof) !== true) {
+    throw new Error("Unverified target evidence");
+  }
   const { bot, source, target, epoch, operation } = proof;
   if (epoch >= Number.MAX_SAFE_INTEGER) throw new Error("Ownership epoch exhausted");
   const match = [bot, source, target, epoch, operation] as const;

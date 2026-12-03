@@ -18,8 +18,9 @@ The table does not stop a bot or prove that either zone has acted. An isolated
 batch candidate changes placement together with ownership after a signed target
 claim; the separate ownership-only target activation path has been removed.
 The proof-bound helper selects the source key for a source-fence claim and the
-target key for target claims, but its caller must supply a trusted key registry
-and independently verify the evidence. No live endpoint invokes it. A
+target key for target claims. Both proof paths require a separate evidence
+verifier and reject absent, negative or failed verification before mutation;
+no trusted verifier or key registry has been integrated. No live endpoint invokes it. A
 `source_runtime_stopped` attestation proves only the narrow stopped and drained
 state recorded by the local candidate; it is deliberately rejected by the
 complete source-fence transition.

@@ -63,19 +63,22 @@ test("verified proof transitions bind zone, bot, operation and epoch", async () 
     await beginFence(db, bot, "pizza", "pasta", 1, id);
     const signature = await signFenceProof(proof, sourceKey);
     await assert.rejects(applyOwnershipProof(db, { ...proof, source: "../../bad" }, signature,
-      async () => { throw new Error("must not look up an invalid zone"); }), /Invalid ownership proof/);
-    await assert.rejects(applyOwnershipProof(db, proof, signature, async () => targetKey));
+      async () => { throw new Error("must not look up an invalid zone"); }, async () => true), /Invalid ownership proof/);
+    await assert.rejects(applyOwnershipProof(db, proof, signature, async () => targetKey, async () => true));
     assert.equal((await readOwnership(db, bot)).phase, "fencing");
-    assert.equal((await applyOwnershipProof(db, proof, signature, keyForZone)).phase, "fenced");
+    await assert.rejects(applyOwnershipProof(db, proof, signature, keyForZone), /Unverified ownership evidence/);
+    await assert.rejects(applyOwnershipProof(db, proof, signature, keyForZone, async () => false), /Unverified ownership evidence/);
+    assert.equal((await readOwnership(db, bot)).phase, "fencing");
+    assert.equal((await applyOwnershipProof(db, proof, signature, keyForZone, async () => true)).phase, "fenced");
     const ready = { ...proof, kind: "target_ready" };
     const readySignature = await signFenceProof(ready, targetKey);
-    await assert.rejects(applyOwnershipProof(db, ready, readySignature, keyForZone), /Invalid ownership proof type/);
+    await assert.rejects(applyOwnershipProof(db, ready, readySignature, keyForZone, async () => true), /Invalid ownership proof type/);
     const fenced = { ...proof, kind: "target_fenced" };
-    await assert.rejects(applyOwnershipProof(db, fenced, await signFenceProof(fenced, sourceKey), keyForZone));
+    await assert.rejects(applyOwnershipProof(db, fenced, await signFenceProof(fenced, sourceKey), keyForZone, async () => true));
     const fencedSignature = await signFenceProof(fenced, targetKey);
-    await assert.rejects(applyOwnershipProof(db, { ...fenced, bot: peer }, fencedSignature, keyForZone));
-    assert.equal((await applyOwnershipProof(db, fenced, fencedSignature, keyForZone)).owner_zone, "pizza");
-    assert.equal(await applyOwnershipProof(db, fenced, fencedSignature, keyForZone), null);
+    await assert.rejects(applyOwnershipProof(db, { ...fenced, bot: peer }, fencedSignature, keyForZone, async () => true));
+    assert.equal((await applyOwnershipProof(db, fenced, fencedSignature, keyForZone, async () => true)).owner_zone, "pizza");
+    assert.equal(await applyOwnershipProof(db, fenced, fencedSignature, keyForZone, async () => true), null);
     assert.equal((await readOwnership(db, peer)).owner_zone, "pizza");
   } finally { sqlite.close(); }
 });

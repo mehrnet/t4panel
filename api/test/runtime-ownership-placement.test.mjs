@@ -35,13 +35,13 @@ test("atomically changes ownership and session placement after target proof", as
   const { sqlite, db } = fixture();
   try {
     const tag = await signFenceProof(proof, key);
-    const result = await activatePlacement(db, proof, tag, async () => key);
+    const result = await activatePlacement(db, proof, tag, async () => key, async () => true);
     assert.equal(result.owner_zone, "pasta");
     assert.equal(result.epoch, 3);
     assert.equal(result.last_operation_id, id);
     assert.equal(sqlite.prepare("SELECT zone FROM bot_placements WHERE bot=?").get(bot).zone, "pasta");
     assert.equal(sqlite.prepare("SELECT zone FROM bot_placements WHERE bot=?").get(peer).zone, "pizza");
-    await assert.rejects(activatePlacement(db, proof, tag, async () => key));
+    await assert.rejects(activatePlacement(db, proof, tag, async () => key, async () => true));
     assert.equal(sqlite.prepare("SELECT epoch FROM runtime_ownership_candidate WHERE bot=?").get(bot).epoch, 3);
     assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM runtime_ownership_batch_guard").get().n, 0);
   } finally { sqlite.close(); }
@@ -52,15 +52,32 @@ test("stale placement or failed ownership update rolls the entire batch back", a
   try {
     const tag = await signFenceProof(proof, key);
     sqlite.prepare("UPDATE bot_placements SET zone='sushi' WHERE bot=?").run(bot);
-    await assert.rejects(activatePlacement(db, proof, tag, async () => key));
+    await assert.rejects(activatePlacement(db, proof, tag, async () => key, async () => true));
     assert.equal(sqlite.prepare("SELECT zone FROM bot_placements WHERE bot=?").get(bot).zone, "sushi");
     assert.equal(sqlite.prepare("SELECT phase FROM runtime_ownership_candidate WHERE bot=?").get(bot).phase, "fenced");
     sqlite.prepare("UPDATE bot_placements SET zone='pizza' WHERE bot=?").run(bot);
     sqlite.exec("CREATE TRIGGER fail_activation BEFORE UPDATE ON runtime_ownership_candidate BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
-    await assert.rejects(activatePlacement(db, proof, tag, async () => key));
+    await assert.rejects(activatePlacement(db, proof, tag, async () => key, async () => true));
     assert.equal(sqlite.prepare("SELECT zone FROM bot_placements WHERE bot=?").get(bot).zone, "pizza");
     assert.equal(sqlite.prepare("SELECT phase FROM runtime_ownership_candidate WHERE bot=?").get(bot).phase, "fenced");
-    await assert.rejects(activatePlacement(db, { ...proof, bot: peer }, tag, async () => key));
+    await assert.rejects(activatePlacement(db, { ...proof, bot: peer }, tag, async () => key, async () => true));
     assert.equal(sqlite.prepare("SELECT zone FROM bot_placements WHERE bot=?").get(peer).zone, "pizza");
+  } finally { sqlite.close(); }
+});
+
+test("target evidence is independently required before any activation", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    const tag = await signFenceProof(proof, key);
+    const keyForZone = async () => key;
+    await assert.rejects(activatePlacement(db, proof, tag, keyForZone), /Unverified target evidence/);
+    await assert.rejects(activatePlacement(db, proof, tag, keyForZone, async (claim) => {
+      assert.equal(Object.isFrozen(claim), true);
+      assert.equal(claim.evidence, proof.evidence);
+      return false;
+    }), /Unverified target evidence/);
+    await assert.rejects(activatePlacement(db, proof, tag, keyForZone, async () => { throw new Error("offline"); }), /offline/);
+    assert.equal(sqlite.prepare("SELECT phase FROM runtime_ownership_candidate WHERE bot=?").get(bot).phase, "fenced");
+    assert.equal(sqlite.prepare("SELECT zone FROM bot_placements WHERE bot=?").get(bot).zone, "pizza");
   } finally { sqlite.close(); }
 });

@@ -28,7 +28,7 @@ test("verifies a fenced source attestation produced by the Python agent", async 
   const result = JSON.parse(execFileSync("python3", [script, "--json"], { encoding: "utf8", timeout: 10000 }));
   assert.equal(await verifyFenceProof(result.proof, result.signature, new Uint8Array(32).fill(107)), true);
   await assert.rejects(applyOwnershipProof({ prepare: () => { throw new Error("must not touch database"); } },
-    result.proof, result.signature, async () => new Uint8Array(32).fill(107)));
+    result.proof, result.signature, async () => new Uint8Array(32).fill(107), async () => true));
   assert.equal(await verifyFenceProof({ ...result.proof, target: "sushi" }, result.signature,
     new Uint8Array(32).fill(107)), false);
 });

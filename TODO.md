@@ -752,7 +752,7 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   A separate HMAC proof primitive binds both zones, bot, epoch, operation,
   evidence digest and proof type, with a proof-bound compare-and-swap helper.
   It is not integrated with an agent; a caller must supply a trusted zone-key
-  lookup and independently verify the evidence.
+  lookup and an independent evidence verifier, which are not yet implemented.
   An unconnected D1 batch candidate atomically updates the ownership record and
   bot placement after a signed target-ready claim; a failed guard rolls both
   back. The isolated Workers/D1 job in CI run
