@@ -12,7 +12,7 @@ function check(value: unknown, message: string): asserts value {
 }
 
 async function exercise(db: any, schema: string) {
-  await db.batch((JSON.parse(schema) as string[]).map((sql) => db.prepare(sql)));
+  for (const sql of JSON.parse(schema) as string[]) await db.prepare(sql).run();
   await db.batch([
     db.prepare("INSERT INTO bot_placements(bot,zone) VALUES(?, 'pizza'), (?, 'pizza')").bind(bot, peer),
     db.prepare(`INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase,target_zone,operation_id)
