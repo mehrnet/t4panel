@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 
 from t4panel_update_resolution import resolve
+from t4panel_migration_fence import protect
 from t4panel_update_admin import execute
 from t4panel_update_store import UpdateStore
 
@@ -53,6 +54,10 @@ def run():
                 fcntl.flock(busy, fcntl.LOCK_SH | fcntl.LOCK_NB)
                 rejected(lambda: resolve(store, manager, 1, 'retry'), TimeoutError)
             assert store.uncertain()[0]['updateId'] == 1
+            protect(manager, BOT, 2, 'a' * 32)
+            rejected(lambda: resolve(store, manager, 1, 'retry'), RuntimeError)
+            assert store.uncertain()[0]['updateId'] == 1
+            (manager.state_root / (BOT + '.migration-fence')).unlink()
             assert execute(BOT, 'retry', manager, root=inbox, update_id=1) == {
                 'botId': BOT, 'updateId': 1, 'decision': 'retry'}
             assert store.uncertain() == []

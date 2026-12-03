@@ -3,6 +3,7 @@
 import os
 
 from t4panel_scheduler_control import control_lock
+from t4panel_migration_fence import assert_unfenced
 from t4panel_update_dispatch import _lock
 import t4panel_update_receipts as receipts
 from t4panel_update_store import RECEIPT_RETENTION
@@ -49,6 +50,7 @@ def resolve(store, manager, update_id, decision, *, timeout=0):
     with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
         operation = manager._operation_lock(bot, blocking=False)
         try:
+            assert_unfenced(manager, bot)
             state = manager.state(bot)
             if (state['state'] != 'stopped' or not state['draining']
                     or state['publicRoute'] != 'disabled'):
