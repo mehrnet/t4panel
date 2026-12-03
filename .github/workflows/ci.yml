@@ -160,6 +160,8 @@ jobs:
         run: python3 scripts/test-backup-archive.py
       - name: Test isolated Telegram Bot API state snapshots
         run: python3 scripts/test-telegram-state-snapshot.py
+      - name: Test Telegram state service identity isolation
+        run: sudo python3 scripts/test-telegram-state-permissions.py
       - name: Test encrypted Telegram Bot API state transfer
         timeout-minutes: 3
         run: python3 scripts/test-telegram-state-tls.py
