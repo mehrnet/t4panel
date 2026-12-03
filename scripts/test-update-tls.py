@@ -101,6 +101,18 @@ def run():
         for _ in range(2):
             sent, received = exchange(server, client, pins, destination, BOT, send)
             assert sent['stored'] and received['stored'] and Path(received['path']).is_dir()
+        store = UpdateStore(BOT, inbox, owner=os.geteuid())
+        try:
+            store.enqueue({'update_id': 43})
+            changed = Path(export(store, manager, snapshots)['path'])
+        finally:
+            store.close()
+        changed_tag = signature(BOT, changed, transfer, key, owner=os.geteuid())
+        def replay_conflict(secure, pin):
+            return send_snapshot(secure, changed, BOT, transfer, key, changed_tag, pin,
+                                 owner=os.geteuid(), timeout=10)
+        sent, received = exchange(server, client, pins, destination, BOT, replay_conflict)
+        assert isinstance(sent, Exception) and isinstance(received, ValueError)
         sent, received = exchange(server, client, pins, destination, BOT, send, client_pin='0' * 64)
         assert isinstance(sent, ValueError) and isinstance(received, Exception)
         sent, received = exchange(server, client, pins, destination, BOT, send, server_pin='0' * 64)
