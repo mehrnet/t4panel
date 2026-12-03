@@ -692,6 +692,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   checksum verification; its runtime archive SHA-256 is
   `06b77374d0338ff6a8ffae70c0952b7999ddab0f6c939ae00ede1d9cdc9d5e18`.
   This run predates operation-bound source intents and encrypted transport.
+  Full CI run [47058813899](https://github.com/mehrnet/t4panel/actions/runs/47058813899)
+  passed for `90a4f0252fa78ef425a66a3a7f20a9a9aeb65f45`, including denial of
+  a fenced start through the lifecycle systemd socket and a fenced router-policy
+  write through the packaged agent. All six artifacts passed checksum checks;
+  the agent archive SHA-256 is
+  `e68bdd49c2c3d026f1fc75130cc2c60d3d4f90b27504759af68f35d407acd615`.
+  The candidate has not been installed on a live zone.
   An unconnected D1 ownership candidate provides epoch-checked transitions and
   records the last completed operation for response-loss inspection. Its
   fence confirmation is a caller assertion, not proof that a zone is fenced;
