@@ -6,10 +6,12 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import tempfile
 from threading import Thread
 
 from t4panel_update_intake import set_paused
+from t4panel_update_compare import fingerprint, preserves
 from t4panel_update_lifecycle import dispatch_guarded
 from t4panel_update_server import Server
 from t4panel_update_snapshot import export
@@ -78,8 +80,11 @@ def run():
             dst_manager.stop(BOT, timeout=0)
             set_paused(BOT, dst_inbox, True, owner=os.geteuid())
             source_store = UpdateStore(BOT, src_inbox, owner=os.geteuid())
+            origin_db = None
             try:
                 snapshot = Path(export(source_store, src_manager, snapshots)['path'])
+                origin_db = sqlite3.connect((snapshot / f'updates-{BOT}.sqlite3').as_uri() + '?mode=ro&immutable=1', uri=True)
+                assert fingerprint(source_store.db) == fingerprint(origin_db)
                 target_snapshot = received / 'snapshot'
                 shutil.copytree(snapshot, target_snapshot)
                 key, transfer = b't' * 32, 'f' * 32
@@ -109,6 +114,13 @@ def run():
                         script='bot.php', host='bot.example', secret_token=SECRET, deliver=deliver)['state'] == 'succeeded'
                     assert post(dst_server, update) == 200 and target_store.stats()['total'] == 0
                     assert seen == [(BOT, 42)]
+                    assert preserves(origin_db, target_store.db)
+                    target_store.db.execute('BEGIN IMMEDIATE')
+                    try:
+                        target_store.db.execute('DELETE FROM receipts WHERE update_id=42')
+                        assert not preserves(origin_db, target_store.db)
+                    finally:
+                        target_store.db.execute('ROLLBACK')
                     assert source_store.stats()['total'] == 1 and peer.stats()['total'] == 1
                     assert src_routes.enabled(PEER) and dst_routes.enabled(PEER)
                     assert post(src_server, update) == 503
@@ -127,6 +139,8 @@ def run():
                 finally:
                     target_store.close()
             finally:
+                if origin_db is not None:
+                    origin_db.close()
                 source_store.close()
                 peer.close()
         finally:
