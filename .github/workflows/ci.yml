@@ -59,6 +59,8 @@ jobs:
         run: python3 scripts/test-migration-fence.py
       - name: Test stopped source migration attestation
         run: python3 scripts/test-migration-attestation.py
+      - name: Test staged source handoff fences
+        run: python3 scripts/test-source-fence.py
       - name: Test bot-scoped access fence management
         run: python3 scripts/test-access-gate.py
       - name: Test atomic bot access epochs
@@ -272,6 +274,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_lifecycle.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_migration_fence.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_migration_attestation.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_source_fence.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_access_gate.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_access_epoch.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/check-t4panel-lifecycle.py'

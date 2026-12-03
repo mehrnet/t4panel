@@ -673,6 +673,10 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   transition. It does not fence direct writers or provide an automated
   safe release, a trusted zone-key registry or proof that fencing remains in
   force across hosts.
+  An offline coordinator candidate stages owner access denial, agent-write
+  drain, inbox pause and the restart fence, retaining any applied fences on
+  failure. It assumes the agent uses those configured roots and does not drain
+  Telegram's own queue or fence external database/filesystem writers.
   An unconnected D1 ownership candidate provides epoch-checked transitions and
   records the last completed operation for response-loss inspection. Its
   fence confirmation is a caller assertion, not proof that a zone is fenced;
