@@ -3,117 +3,23 @@
 
 Callers must bound the TLS handshake before passing the authenticated socket.
 """
-import hashlib
-import hmac
 import json
 import os
-from pathlib import Path
-import re
 import secrets
 import shutil
-import ssl
-import stat
 import struct
-import time
 
 from t4panel_lifecycle import checked_bot
-from t4panel_update_restore import _file
+from t4panel_tls_transport import (deadline as _deadline, peer as _peer, receive as _receive,
+                                   receive_file as _receive_file, send as _send, send_file as _send_file)
 from t4panel_update_snapshot import _directory, _sync
 from t4panel_update_snapshot_auth import TAG, TRANSFER, authenticate
 from t4panel_update_transfer_ledger import _lock
 from t4panel_webhook_config import unique_fields
 
 MAX_DATABASE = 2 * 1024 * 1024 * 1024
-HASH = re.compile(r'[0-9a-f]{64}\Z', re.ASCII)
-
-
-def _peer(sock, expected):
-    if (not isinstance(sock, ssl.SSLSocket) or sock.context.verify_mode != ssl.CERT_REQUIRED
-            or not isinstance(expected, str) or not HASH.fullmatch(expected)):
-        raise ValueError('authenticated TLS and pinned peer are required')
-    certificate = sock.getpeercert(binary_form=True)
-    if not certificate or not hmac.compare_digest(hashlib.sha256(certificate).hexdigest(), expected):
-        raise ValueError('TLS peer identity mismatch')
-
-
-def _deadline(timeout):
-    if type(timeout) not in (int, float) or not 1 <= timeout <= 900:
-        raise ValueError('invalid transfer timeout')
-    return time.monotonic() + timeout
-
-
-def _timeout(sock, deadline):
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        raise TimeoutError('snapshot transfer timed out')
-    sock.settimeout(min(remaining, 15))
-
-
-def _receive(sock, count, deadline):
-    data = bytearray()
-    while len(data) < count:
-        _timeout(sock, deadline)
-        chunk = sock.recv(min(count - len(data), 1024 * 1024))
-        if not chunk:
-            raise EOFError('snapshot transfer interrupted')
-        data.extend(chunk)
-    return bytes(data)
-
-
-def _send(sock, data, deadline):
-    view = memoryview(data)
-    while view:
-        _timeout(sock, deadline)
-        count = sock.send(view)
-        if count <= 0:
-            raise EOFError('snapshot transfer interrupted')
-        view = view[count:]
-
-
 def _names(bot):
     return ('manifest.json', f'updates-{bot}.sqlite3', f'updates-{bot}.seal')
-
-
-def _send_file(sock, path, owner, limit, deadline):
-    _file(path, owner, limit)
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
-    try:
-        info = os.fstat(descriptor)
-        size = info.st_size
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1
-                or stat.S_IMODE(info.st_mode) != 0o600 or size > limit):
-            raise ValueError('snapshot file exceeds transfer limit')
-        _send(sock, struct.pack('!Q', size), deadline)
-        remaining = size
-        while remaining:
-            chunk = os.read(descriptor, min(remaining, 1024 * 1024))
-            if not chunk:
-                raise EOFError('snapshot changed during transfer')
-            _send(sock, chunk, deadline)
-            remaining -= len(chunk)
-    finally:
-        os.close(descriptor)
-
-
-def _receive_file(sock, path, limit, deadline):
-    size = struct.unpack('!Q', _receive(sock, 8, deadline))[0]
-    if size > limit:
-        raise ValueError('snapshot file exceeds transfer limit')
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-    try:
-        remaining = size
-        while remaining:
-            content = _receive(sock, min(remaining, 1024 * 1024), deadline)
-            view = memoryview(content)
-            while view:
-                written = os.write(descriptor, view)
-                if written <= 0:
-                    raise OSError('incomplete snapshot write')
-                view = view[written:]
-            remaining -= len(content)
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
 
 
 def send_snapshot(sock, snapshot, bot, transfer_id, key, tag, peer, *, owner=0, timeout=300):

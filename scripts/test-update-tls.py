@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 """Exercise the snapshot transport over mutually authenticated disposable TLS."""
-import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
-import socket
-import ssl
 import struct
-import subprocess
 import tempfile
-from threading import Thread
 from unittest.mock import patch
 
 from t4panel_update_intake import set_paused
@@ -24,65 +19,16 @@ BOT, PEER = '8863203143', '8973044179'
 SPEC = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
 FIXTURE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FIXTURE)
-
-
-def openssl(*arguments):
-    subprocess.run(['openssl', *map(str, arguments)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def certificates(root):
-    ca_key, ca = root / 'ca.key', root / 'ca.pem'
-    openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-            '-subj', '/CN=fixture-ca', '-addext', 'basicConstraints=critical,CA:TRUE',
-            '-addext', 'keyUsage=critical,keyCertSign,cRLSign', '-addext', 'subjectKeyIdentifier=hash',
-            '-keyout', ca_key, '-out', ca)
-    common = ('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n'
-              'subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n')
-    for role, extensions in (('server', common + 'subjectAltName=DNS:zone.test\nextendedKeyUsage=serverAuth\n'),
-                             ('client', common + 'extendedKeyUsage=clientAuth\n')):
-        key, csr, cert, ext = (root / (role + suffix) for suffix in ('.key', '.csr', '.pem', '.ext'))
-        ext.write_text(extensions)
-        openssl('req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=' + role, '-keyout', key, '-out', csr)
-        openssl('x509', '-req', '-in', csr, '-CA', ca, '-CAkey', ca_key, '-CAcreateserial',
-                '-days', '1', '-extfile', ext, '-out', cert)
-    server = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=str(ca))
-    server.verify_mode = ssl.CERT_REQUIRED
-    server.load_cert_chain(root / 'server.pem', root / 'server.key')
-    client = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=str(ca))
-    client.load_cert_chain(root / 'client.pem', root / 'client.key')
-    pins = [hashlib.sha256(ssl.PEM_cert_to_DER_cert((root / (role + '.pem')).read_text())).hexdigest()
-            for role in ('server', 'client')]
-    return server, client, pins
+TLS_SPEC = importlib.util.spec_from_file_location('tls_fixture', Path(__file__).with_name('test-tls-fixture.py'))
+TLS = importlib.util.module_from_spec(TLS_SPEC)
+TLS_SPEC.loader.exec_module(TLS)
+certificates = TLS.certificates
 
 
 def exchange(server, client, pins, destination, expected_bot, sender, *, client_pin=None, server_pin=None):
-    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    listener.bind(('127.0.0.1', 0))
-    listener.listen(1)
-    listener.settimeout(10)
-    outcomes = []
-    def receive():
-        try:
-            left, _address = listener.accept()
-            left.settimeout(10)
-            with server.wrap_socket(left, server_side=True) as secure:
-                outcomes.append(receive_snapshot(secure, destination, expected_bot, b'k' * 32,
-                                                 server_pin or pins[1], owner=os.geteuid(), timeout=10))
-        except Exception as error:
-            outcomes.append(error)
-    thread = Thread(target=receive, daemon=True)
-    thread.start()
-    try:
-        right = socket.create_connection(listener.getsockname(), timeout=10)
-        with client.wrap_socket(right, server_hostname='zone.test') as secure:
-            result = sender(secure, client_pin or pins[0])
-    except Exception as error:
-        result = error
-    finally:
-        thread.join(timeout=15)
-        listener.close()
-    assert not thread.is_alive()
-    return result, outcomes[0]
+    return TLS.exchange(server, client, lambda secure: sender(secure, client_pin or pins[0]),
+                        lambda secure: receive_snapshot(secure, destination, expected_bot, b'k' * 32,
+                            server_pin or pins[1], owner=os.geteuid(), timeout=10))
 
 
 def run():

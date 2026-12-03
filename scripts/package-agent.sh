@@ -53,7 +53,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_config.py \
   scripts/t4panel_update_ingress.py scripts/t4panel_update_intake.py scripts/t4panel_update_health.py \
   scripts/t4panel_update_snapshot.py scripts/t4panel_update_compare.py scripts/t4panel_update_rollback.py \
-  scripts/t4panel_update_tls.py \
+  scripts/t4panel_update_tls.py scripts/t4panel_tls_transport.py \
   scripts/t4panel_local_updates.py scripts/t4panel_update_poll_drain.py \
   scripts/t4panel_update_rollback_reconcile.py \
   scripts/t4panel_update_restore.py scripts/t4panel_update_snapshot_auth.py scripts/t4panel_update_transfer_ledger.py \
@@ -93,6 +93,6 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_auth.py scripts/t4panel_backup_build.py \
   scripts/t4panel_backup_bundle.py scripts/t4panel_backup_manifest.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
-  scripts/t4panel_backup_sql.py scripts/t4panel_local_webhook.py \
-  scripts/t4panel_telegram_state_snapshot.py docs/offline-backup-candidate.md
+  scripts/t4panel_backup_sql.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
+  scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py docs/offline-backup-candidate.md
 (cd "$output" && sha256sum "$backup_archive" > "$backup_archive.sha256")

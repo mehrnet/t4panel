@@ -77,7 +77,10 @@ Bot API instance is closed and the source is immutable. Authentication also
 requires the matching bot token at the target without including it in archive
 paths or receipts. The archive can contain
 credentials inside file contents: its HMAC provides integrity, not encryption.
-It is staged privately and does not install state or set target service ownership.
+An offline candidate can transfer it over pinned mutual TLS and verify the
+matching token at the destination. It remains staged privately and does not
+install state, set target service ownership or prove that the source stayed
+closed. Certificate provisioning and real-server compatibility remain open.
 
 The offline transport encrypts inbox snapshots over mutually authenticated TLS,
 pins both peer certificates and verifies an HMAC and snapshot integrity before
