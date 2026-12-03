@@ -308,6 +308,17 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle-control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/runtime/php/bootstrap.php'
+          mkdir runtime-extracted
+          tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime-extracted
+          cp "$GITHUB_WORKSPACE/scripts/test-t4panel-lifecycle.py" \
+             "$GITHUB_WORKSPACE/scripts/test-update-two-zones.py" \
+             "$GITHUB_WORKSPACE/scripts/test-update-tls.py" \
+             "$GITHUB_WORKSPACE/scripts/test-update-poll-drain.py" \
+             "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
+             "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/
+          python3 runtime-extracted/scripts/test-source-fence.py
+          python3 runtime-extracted/scripts/test-update-poll-drain.py
+          python3 runtime-extracted/scripts/test-update-migration-e2e.py
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted
           mkdir binary
