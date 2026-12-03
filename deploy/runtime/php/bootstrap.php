@@ -45,6 +45,12 @@ $gateStatus = (static function (string $directory, string $bot, string $stateRoo
             return 74;
         }
         $statePath = rtrim($stateRoot, '/') . '/' . $bot . '.json';
+        foreach (['.migration-intent', '.migration-fence'] as $suffix) {
+            if (@lstat(rtrim($stateRoot, '/') . '/' . $bot . $suffix) !== false) {
+                flock($lock, LOCK_UN);
+                return 75;
+            }
+        }
     }
     if ($statePath !== null && (file_exists($statePath) || is_link($statePath))) {
         $metadata = @lstat($statePath);

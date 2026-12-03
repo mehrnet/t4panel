@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -130,7 +131,27 @@ def main():
         starting = php_run(binary, env, root, "starting.php", "echo 'must not run';")
         assert starting.returncode == 75 and not starting.stdout
         state.unlink()
+        guard = ROOT / 'scripts/check-t4panel-lifecycle.py'
+        guard_env = dict(os.environ, T4PANEL_LIFECYCLE_STATE_ROOT=str(lifecycle_root))
+        intent = lifecycle_root / '8863203143.migration-intent'
+        intent.touch(mode=0o600)
+        fenced = php_run(binary, env, root, 'migration-fenced.php', "echo 'must not run';")
+        assert fenced.returncode == 75 and not fenced.stdout
+        assert subprocess.run([sys.executable, guard, '8863203143'], env=guard_env, check=False).returncode == 75
         _, other_env = tenant_environment("8973044179", worktrees, runtime_root, lifecycle_root)
+        peer = php_run(binary, other_env, root, 'migration-peer.php', "echo 'peer';")
+        assert peer.returncode == 0 and peer.stdout == 'peer'
+        state.write_text('{"schema":1,"botId":"8863203143","state":"running","updatedAt":3}\n')
+        os.chmod(state, 0o644)
+        assert php_run(binary, env, root, 'migration-running.php', "echo 'must not run';").returncode == 75
+        assert subprocess.run([sys.executable, guard, '8863203143'], env=guard_env, check=False).returncode == 75
+        state.unlink()
+        intent.unlink()
+        fence = lifecycle_root / '8863203143.migration-fence'
+        fence.symlink_to('missing')
+        assert php_run(binary, env, root, 'migration-symlink.php', "echo 'must not run';").returncode == 75
+        assert subprocess.run([sys.executable, guard, '8863203143'], env=guard_env, check=False).returncode == 75
+        fence.unlink()
         other = php_run(binary, other_env, root, "other-bot.php",
                         "echo isset($lock) ? 'leaked' : T4PANEL_BOT_ID;")
         assert other.returncode == 0 and other.stdout == "8973044179"

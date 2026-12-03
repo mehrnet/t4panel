@@ -691,6 +691,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   transition. It does not fence direct writers or provide an automated
   safe release, a trusted zone-key registry or proof that fencing remains in
   force across hosts.
+  The candidate PHP bootstrap and cron lifecycle guard also treat a persistent
+  migration intent or fence as stopped, even if the ordinary state file is
+  missing. This change requires verification and is not installed live.
   An offline coordinator candidate stages owner access denial, agent-write
   drain, an operation-bound intent and session epoch change, inbox pause and
   the restart fence, retaining any applied fences on failure. It assumes the

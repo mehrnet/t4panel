@@ -26,6 +26,12 @@ def state_for(bot, root=ROOT):
         if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0
                 or stat.S_IMODE(parent.st_mode) != 0o755):
             raise ValueError("unsafe lifecycle state directory")
+        for suffix in ('.migration-intent', '.migration-fence'):
+            try:
+                os.stat(bot + suffix, dir_fd=directory, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            return 'stopped'
         try:
             descriptor = os.open(f"{bot}.json", os.O_RDONLY | os.O_NOFOLLOW
                                  | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=directory)
