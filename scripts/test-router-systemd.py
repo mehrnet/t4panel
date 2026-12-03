@@ -452,6 +452,15 @@ def verify_lifecycle(request_fn):
     withdrawn = wait_route_withdrawn(request_fn, "/hello.txt")
     if withdrawn[1] == b"router systemd fixture":
         raise AssertionError("withdrawn route served the bot's public fixture")
+    marker = LIFECYCLE_STATE / f"{BOT}.migration-fence"
+    marker.write_text(json.dumps({"schema": 1, "botId": BOT, "epoch": 2, "operation": "a" * 32}))
+    marker.chmod(0o600)
+    fenced = lifecycle_call("t4panel-agent", "start", BOT)
+    if fenced.get("ok") is not False:
+        raise AssertionError(f"migration-fenced bot was restarted: {fenced!r}")
+    if wait_route_withdrawn(request_fn, "/hello.txt")[1] == b"router systemd fixture":
+        raise AssertionError("migration fence exposed a stopped route")
+    marker.unlink()
     restarted = lifecycle_call("t4panel-agent", "start", BOT)
     if restarted.get("ok") is not True or restarted["data"].get("state") != "running":
         raise AssertionError(f"lifecycle restart failed: {restarted!r}")
