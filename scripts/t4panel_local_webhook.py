@@ -110,6 +110,8 @@ class LocalWebhook:
 
     def close(self):
         """Request local Bot API closure; callers must separately fence and journal ownership."""
+        if self.info()['url']:
+            raise RuntimeError('local webhook must be withdrawn before close')
         result = self._call('close', {})
         if result is not True:
             raise WebhookUnknown('local Bot API close outcome is unknown')
