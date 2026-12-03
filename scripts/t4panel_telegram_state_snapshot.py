@@ -40,6 +40,7 @@ def _private_directory(root, owner):
 
 
 def _check_entries(tree, token, uid, gid):
+    secret = token.split(':', 1)[1]
     root = paths.open_root(tree)
     try:
         info = os.fstat(root)
@@ -57,7 +58,8 @@ def _check_entries(tree, token, uid, gid):
                         or info.st_mode & 0o022
                         or not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode))
                         or (stat.S_ISREG(info.st_mode) and info.st_nlink != 1)
-                        or token in os.path.join(current, name) or count > MAX_FILES or size > MAX_BYTES):
+                        or token in os.path.join(current, name) or secret in os.path.join(current, name)
+                        or count > MAX_FILES or size > MAX_BYTES):
                     raise ValueError('unsupported Telegram state tree')
     finally:
         os.close(root)
@@ -71,7 +73,7 @@ def capture(bot, token, operation, key, source_root, destination_root, *, servic
     if (match is None or match.group(1) != bot or type(service_uid) is not int or service_uid < 0
             or type(service_gid) is not int or service_gid < 0):
         raise ValueError('invalid Telegram state snapshot configuration')
-    if token in str(destination_root):
+    if token in str(destination_root) or token.split(':', 1)[1] in str(destination_root):
         raise ValueError('invalid private snapshot directory')
     destination_root = _private_directory(destination_root, owner)
     source_root = Path(source_root)

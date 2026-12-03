@@ -70,6 +70,13 @@ the directory name in a transfer URL, archive entry, log or error message. The
 target must determine its protected destination locally. This observation is
 not a closed-instance snapshot or proof of recovery.
 
+The separate offline Telegram-state snapshot candidate strips the token-named
+parent from archive paths, rejects links and unexpected ownership, and binds
+authentication to the bot and operation. Its caller must prove that the local
+Bot API instance is closed and the source is immutable. The archive can contain
+credentials inside file contents: its HMAC provides integrity, not encryption.
+It is staged privately and does not install state or set target service ownership.
+
 The offline transport encrypts inbox snapshots over mutually authenticated TLS,
 pins both peer certificates and verifies an HMAC and snapshot integrity before
 storing them. Its disposable-zone rehearsal uses loopback TCP; it does not
