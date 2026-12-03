@@ -672,7 +672,8 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   An uninstalled, same-host inbox-only rollback candidate compares authenticated
   source and target snapshots, fences both runtimes and keeps the previous inbox.
   It does not roll back bot files or databases, and its local ledger is not a
-  distributed ownership fence. Interrupted rollback requires manual recovery;
+  distributed ownership fence. An offline reconciliation candidate records an
+  aborted or completed interruption only when both inboxes prove the outcome;
   neither zone is automatically activated. CI verification is required.
 - [ ] Test interruptions and loss of connectivity at each transfer step using
   two disposable zones; verify one active writer, retained updates and matching

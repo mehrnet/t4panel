@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import tempfile
 from threading import Thread
+from unittest.mock import patch
 
 from t4panel_update_intake import set_paused
 from t4panel_update_compare import fingerprint, preserves
@@ -17,6 +18,8 @@ from t4panel_update_server import Server
 from t4panel_update_snapshot import export
 from t4panel_update_snapshot_auth import signature
 from t4panel_update_rollback import rollback_local
+from t4panel_update_rollback_reconcile import reconcile_rollback
+from t4panel_update_snapshot import _write as snapshot_write
 from t4panel_update_store import UpdateStore
 from t4panel_update_transfer_ledger import restore_once
 
@@ -57,7 +60,7 @@ def zone(root):
     return manager, readiness, inbox, server, worker
 
 
-def run():
+def run(*, fail_after_replace=False):
     with tempfile.TemporaryDirectory(prefix='t4panel-two-zones-') as name:
         root = Path(name)
         source = zone(root / 'source')
@@ -150,8 +153,44 @@ def run():
                         raise AssertionError('rollback accepted open inbox handles')
                     source_store.close()
                     target_store.close()
-                    result = reverse()
-                    assert result['rolledBack'] and Path(result['backup']).is_file()
+                    interrupted_id = 'c' * 32
+                    interrupted_tag = signature(BOT, rollback, interrupted_id, key, owner=os.geteuid())
+                    def interrupted():
+                        return rollback_local(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
+                            snapshot, rollback, transfer, tag, interrupted_id, interrupted_tag, key, ledger)
+                    with patch('t4panel_update_rollback._copy', side_effect=OSError('interrupted copy')):
+                        try:
+                            interrupted()
+                        except OSError:
+                            pass
+                        else:
+                            raise AssertionError('failed rollback was accepted')
+                    try:
+                        reverse()
+                    except RuntimeError:
+                        pass
+                    else:
+                        raise AssertionError('unresolved rollback did not fence new transfer')
+                    assert reconcile_rollback(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
+                        snapshot, rollback, transfer, tag, interrupted_id, interrupted_tag, key, ledger)['outcome'] == 'aborted'
+                    if fail_after_replace:
+                        def interrupted_record(path, content):
+                            if path.name.endswith('.rollback-complete'):
+                                raise OSError('lost rollback completion')
+                            return snapshot_write(path, content)
+                        with patch('t4panel_update_rollback._write', side_effect=interrupted_record):
+                            try:
+                                reverse()
+                            except OSError:
+                                pass
+                            else:
+                                raise AssertionError('lost completion was not detected')
+                        result = reconcile_rollback(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
+                            snapshot, rollback, transfer, tag, safe_id, safe_tag, key, ledger)
+                        assert result['outcome'] == 'completed'
+                    else:
+                        result = reverse()
+                        assert result['rolledBack'] and Path(result['backup']).is_file()
                     source_store = UpdateStore(BOT, src_inbox, owner=os.geteuid())
                     target_store = UpdateStore(BOT, dst_inbox, owner=os.geteuid())
                     assert source_store.stats()['total'] == 0 and not source_store.enqueue(update)
@@ -175,3 +214,4 @@ def run():
 
 if __name__ == '__main__':
     run()
+    run(fail_after_replace=True)

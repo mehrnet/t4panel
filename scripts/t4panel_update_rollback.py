@@ -57,7 +57,7 @@ def _open(path, *, immutable):
     return database
 
 
-def _verify(bot, source, target, original, latest, owner):
+def _verify(bot, source, target, original, latest, owner, *, source_snapshot='original'):
     manifest, token = inspect(bot, original, owner=owner)
     current_manifest, current_token = inspect(bot, latest, owner=owner)
     if token != current_token or read(source, bot, owner) != token or read(target, bot, owner) != token:
@@ -72,7 +72,8 @@ def _verify(bot, source, target, original, latest, owner):
         for db in databases:
             verify(db, token)
         src, dst, first, last = databases
-        if fingerprint(src) != fingerprint(first) or fingerprint(dst) != fingerprint(last):
+        expected = first if source_snapshot == 'original' else last
+        if fingerprint(src) != fingerprint(expected) or fingerprint(dst) != fingerprint(last):
             raise ValueError('a zone inbox changed since its snapshot')
         if not preserves(first, last):
             raise ValueError('rollback snapshot does not preserve original updates')
