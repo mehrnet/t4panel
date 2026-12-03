@@ -671,7 +671,8 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   rehearsed without starting the bot on both local servers.
   An uninstalled offline capture candidate archives relative state paths with
   a token- and operation-bound authentication key, can send the archive over
-  pinned mutual TLS, and stages restoration. Its caller
+  pinned mutual TLS, and stages restoration. A combined synthetic fixture
+  stages both the inbox and Bot API state with the same operation ID. Its caller
   must prove closure and immutable source state; target service ownership,
   installation, real-version compatibility and CI verification remain open.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback

@@ -10,6 +10,8 @@ from threading import Thread
 from t4panel_access_epoch import set_epoch
 from t4panel_local_updates import LocalUpdates
 from t4panel_source_fence import prepare
+from t4panel_telegram_state_snapshot import capture as capture_state, restore_staged as restore_state
+from t4panel_telegram_state_tls import receive_state, send_state
 from t4panel_update_intake import set_paused
 from t4panel_update_lifecycle import dispatch_guarded
 from t4panel_update_snapshot import export
@@ -41,9 +43,11 @@ def run():
         target = TWO.zone(root / 'target')
         source_manager, _source_routes, source_inbox, source_server, _source_thread = source
         target_manager, _target_routes, target_inbox, target_server, _target_thread = target
-        gate, mutations, epochs, snapshots, incoming, ledger, certs = (root / part for part in
-            ('gate', 'mutations', 'epochs', 'snapshots', 'incoming', 'ledger', 'certs'))
-        for directory in (gate, mutations, epochs, snapshots, incoming, ledger, certs):
+        gate, mutations, epochs, snapshots, incoming, ledger, certs, state_source, state_archives, state_incoming, state_restored = (
+            root / part for part in ('gate', 'mutations', 'epochs', 'snapshots', 'incoming', 'ledger', 'certs',
+                                     'state-source', 'state-archives', 'state-incoming', 'state-restored'))
+        for directory in (gate, mutations, epochs, snapshots, incoming, ledger, certs,
+                          state_source, state_archives, state_incoming, state_restored):
             directory.mkdir(mode=0o700)
         lock = mutations / (BOT + '.lock')
         lock.touch(mode=0o640)
@@ -63,16 +67,36 @@ def run():
             assert source_manager.stop(BOT, timeout=0)['state'] == 'stopped'
             target_manager.stop(BOT, timeout=0)
             set_paused(BOT, target_inbox, True, owner=os.geteuid())
-            key, transfer = b'k' * 32, 'f' * 32
-            assert prepare(source_manager, BOT, 'pizza', 'pasta', 2, 'a' * 32, key,
+            key, transfer = b'k' * 32, 'a' * 32
+            assert prepare(source_manager, BOT, 'pizza', 'pasta', 2, transfer, key,
                            gate, mutations, source_inbox, epochs, 1)['proof']['kind'] == 'source_runtime_stopped'
             assert TWO.post(source_server, update) == 503
             source_store = UpdateStore(BOT, source_inbox, owner=os.geteuid())
             client = LocalUpdates(BOT, BOT + ':' + 'A' * 24, port=polling.server_port)
             assert drain(source_store, source_manager, client)['observedEmpty'] and not polling.updates
+            # This is a closed-state fixture, not a real Bot API close or ownership handoff.
+            token = BOT + ':' + 'A' * 24
+            state_tree = state_source / token
+            state_tree.mkdir(mode=0o750)
+            (state_tree / 'td.binlog').write_bytes(b'synthetic closed Bot API state')
+            (state_tree / 'td.binlog').chmod(0o600)
+            state = capture_state(BOT, token, transfer, key, state_source, state_archives,
+                                  service_uid=os.geteuid(), service_gid=os.getegid(), owner=os.geteuid())
             snapshot = Path(export(source_store, source_manager, snapshots)['path'])
             tag = signature(BOT, snapshot, transfer, key, owner=os.geteuid())
             server, client, pins = TLS.certificates(certs)
+            state_archive = state_archives / f'telegram-state-{BOT}-{transfer}.tar.gz'
+            sent_state, stored_state = TLS.TLS.exchange(server, client,
+                lambda secure: send_state(secure, state_archive, BOT, token, transfer, key, state['tag'],
+                                          pins[0], owner=os.geteuid(), timeout=10),
+                lambda secure: receive_state(secure, state_incoming, BOT, token, transfer, key, pins[1],
+                                            owner=os.geteuid(), timeout=10))
+            assert not isinstance(sent_state, Exception), f'{sent_state!r}; receiver: {stored_state!r}'
+            assert sent_state['stored'] and stored_state['stored']
+            staged_state = state_restored / f'telegram-state-{BOT}-{transfer}'
+            assert restore_state(BOT, token, transfer, key, state['tag'], state_incoming / state_archive.name,
+                                 staged_state, owner=os.geteuid())['staged']
+            assert (staged_state / 'tree' / 'td.binlog').read_bytes() == b'synthetic closed Bot API state'
             def sender(secure, pin):
                 return send_snapshot(secure, snapshot, BOT, transfer, key, tag, pin,
                                      owner=os.geteuid(), timeout=10)
