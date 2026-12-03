@@ -31,9 +31,13 @@ def openssl(*arguments):
 def certificates(root):
     ca_key, ca = root / 'ca.key', root / 'ca.pem'
     openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-            '-subj', '/CN=fixture-ca', '-keyout', ca_key, '-out', ca)
-    for role, extensions in (('server', 'subjectAltName=DNS:zone.test\nextendedKeyUsage=serverAuth\n'),
-                             ('client', 'extendedKeyUsage=clientAuth\n')):
+            '-subj', '/CN=fixture-ca', '-addext', 'basicConstraints=critical,CA:TRUE',
+            '-addext', 'keyUsage=critical,keyCertSign,cRLSign', '-addext', 'subjectKeyIdentifier=hash',
+            '-keyout', ca_key, '-out', ca)
+    common = ('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n'
+              'subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n')
+    for role, extensions in (('server', common + 'subjectAltName=DNS:zone.test\nextendedKeyUsage=serverAuth\n'),
+                             ('client', common + 'extendedKeyUsage=clientAuth\n')):
         key, csr, cert, ext = (root / (role + suffix) for suffix in ('.key', '.csr', '.pem', '.ext'))
         ext.write_text(extensions)
         openssl('req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=' + role, '-keyout', key, '-out', csr)
@@ -100,6 +104,8 @@ def run():
             return send_snapshot(secure, snapshot, BOT, transfer, key, tag, pin, owner=os.geteuid(), timeout=10)
         for _ in range(2):
             sent, received = exchange(server, client, pins, destination, BOT, send)
+            assert not isinstance(sent, Exception), f'{sent!r}; receiver: {received!r}'
+            assert not isinstance(received, Exception), repr(received)
             assert sent['stored'] and received['stored'] and Path(received['path']).is_dir()
         store = UpdateStore(BOT, inbox, owner=os.geteuid())
         try:
