@@ -35,6 +35,7 @@ pub fn permits(token: &str, key: &[u8; 32], bot: &str, zone: &str, view: &str, n
         && *grant_zone == zone
         && *grant_view == view
         && crate::access_gate::allowed(bot)
+        && matches!(crate::access_epoch::current(bot), Ok(None))
         && expires
             .parse::<u64>()
             .is_ok_and(|time| time > now && time <= now.saturating_add(30))

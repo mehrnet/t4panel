@@ -20,6 +20,16 @@ pub fn session_bot<'a>(
     now: u64,
     kind: &str,
 ) -> Option<(&'a str, u64)> {
+    session_details(token, key, zone, now, kind).map(|(bot, deadline, _)| (bot, deadline))
+}
+
+fn session_details<'a>(
+    token: &'a str,
+    key: &[u8; 32],
+    zone: &str,
+    now: u64,
+    kind: &str,
+) -> Option<(&'a str, u64, Option<u64>)> {
     if token.len() > 256 {
         return None;
     }
@@ -29,16 +39,21 @@ pub fn session_bot<'a>(
     mac.verify_slice(&crate::read_grant::decode_hex(signature)?)
         .ok()?;
     let mut fields = claims.split(':');
-    let (version, bot, target, expiry, deadline) = (
-        fields.next()?,
-        fields.next()?,
-        fields.next()?,
-        fields.next()?.parse::<u64>().ok()?,
-        fields.next()?.parse::<u64>().ok()?,
-    );
+    let (version, bot, target) = (fields.next()?, fields.next()?, fields.next()?);
+    let current_epoch = crate::access_epoch::current(bot).ok()?;
+    let token_epoch = if version == format!("{kind}2") {
+        Some(fields.next()?.parse::<u64>().ok()?)
+    } else {
+        None
+    };
+    let expiry = fields.next()?.parse::<u64>().ok()?;
+    let deadline = fields.next()?.parse::<u64>().ok()?;
     let limit = if kind == "exchange" { 30 } else { 3600 };
     (fields.next().is_none()
-        && version == kind
+        && ((current_epoch.is_none() && version == kind && token_epoch.is_none())
+            || (current_epoch.is_some()
+                && version == format!("{kind}2")
+                && token_epoch == current_epoch))
         && target == zone
         && crate::bot_id::valid(bot)
         && crate::access_gate::allowed(bot)
@@ -46,7 +61,7 @@ pub fn session_bot<'a>(
         && expiry <= now.saturating_add(limit)
         && deadline >= expiry
         && deadline <= now.saturating_add(8 * 3600))
-    .then_some((bot, deadline))
+    .then_some((bot, deadline, current_epoch))
 }
 
 pub async fn refresh(
@@ -62,11 +77,14 @@ pub async fn refresh(
         .duration_since(UNIX_EPOCH)
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .as_secs();
-    let (bot, deadline) = session_bot(token, &config.1, &config.0, now, "zone")
-        .or_else(|| session_bot(token, &config.1, &config.0, now, "exchange"))
+    let (bot, deadline, epoch) = session_details(token, &config.1, &config.0, now, "zone")
+        .or_else(|| session_details(token, &config.1, &config.0, now, "exchange"))
         .ok_or(StatusCode::UNAUTHORIZED)?;
     let expires = (now + 3600).min(deadline);
-    let claims = format!("zone:{bot}:{}:{expires}:{deadline}", config.0);
+    let claims = match epoch {
+        Some(value) => format!("zone2:{bot}:{}:{value}:{expires}:{deadline}", config.0),
+        None => format!("zone:{bot}:{}:{expires}:{deadline}", config.0),
+    };
     let mut mac = Key::new_from_slice(&config.1).expect("fixed HMAC key");
     mac.update(claims.as_bytes());
     let signature = mac.finalize().into_bytes();

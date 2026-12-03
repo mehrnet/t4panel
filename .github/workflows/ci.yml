@@ -60,6 +60,9 @@ jobs:
       - name: Test session access fence through disposable agent
         timeout-minutes: 2
         run: sudo python3 scripts/test-access-gate-http.py target/debug/t4panel-agent
+      - name: Test ownership epoch access fence through disposable agent
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-access-epoch-http.py target/debug/t4panel-agent
       - name: Test cron and PHP version lock coordination
         run: sudo python3 scripts/test-cron-lock.py
       - name: Test shared scheduler PHP switching and rollback
