@@ -93,5 +93,6 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_auth.py scripts/t4panel_backup_build.py \
   scripts/t4panel_backup_bundle.py scripts/t4panel_backup_manifest.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
-  scripts/t4panel_backup_sql.py docs/offline-backup-candidate.md
+  scripts/t4panel_backup_sql.py scripts/t4panel_local_webhook.py \
+  scripts/t4panel_telegram_state_snapshot.py docs/offline-backup-candidate.md
 (cd "$output" && sha256sum "$backup_archive" > "$backup_archive.sha256")
