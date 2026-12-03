@@ -20,6 +20,7 @@ from t4panel_update_snapshot_auth import signature
 from t4panel_update_rollback import rollback_local
 from t4panel_update_rollback_reconcile import reconcile_rollback
 from t4panel_update_snapshot import _write as snapshot_write
+from t4panel_update_snapshot import _sync as snapshot_sync
 from t4panel_update_store import UpdateStore
 from t4panel_update_transfer_ledger import restore_once
 
@@ -158,7 +159,14 @@ def run(*, fail_after_replace=False):
                     def interrupted():
                         return rollback_local(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
                             snapshot, rollback, transfer, tag, interrupted_id, interrupted_tag, key, ledger)
-                    with patch('t4panel_update_rollback._copy', side_effect=OSError('interrupted copy')):
+                    def interrupted_sync(path):
+                        if path == src_inbox:
+                            raise OSError('interrupted recovery copy sync')
+                        return snapshot_sync(path)
+                    fault = (patch('t4panel_update_rollback._sync', side_effect=interrupted_sync)
+                             if fail_after_replace else
+                             patch('t4panel_update_rollback._copy', side_effect=OSError('interrupted copy')))
+                    with fault:
                         try:
                             interrupted()
                         except OSError:

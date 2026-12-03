@@ -7,6 +7,7 @@ import stat
 
 from t4panel_lifecycle import checked_bot
 from t4panel_update_compare import fingerprint
+from t4panel_update_identity import check_database
 from t4panel_update_restore import _file, inspect
 from t4panel_update_rollback import _fenced, _open, _verify
 from t4panel_update_snapshot import _directory, _sync, _write
@@ -67,7 +68,9 @@ def reconcile_rollback(bot, source, target, source_manager, target_manager, orig
                 with closing(_open(backup, immutable=True)) as old, closing(_open(original / f'updates-{bot}.sqlite3', immutable=True)) as saved:
                     if fingerprint(old) != fingerprint(saved):
                         raise ValueError('rollback recovery copy does not match the original')
+                check_database(backup, owner)
                 outcome = 'completed'
+            check_database(source / f'updates-{bot}.sqlite3', owner)
             _write(complete, (outcome + '\n').encode())
             _sync(ledger)
             return {'botId': bot, 'rollbackId': rollback_id, 'outcome': outcome}

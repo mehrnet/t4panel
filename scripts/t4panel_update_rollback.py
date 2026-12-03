@@ -134,7 +134,10 @@ def rollback_local(bot, source, target, source_manager, target_manager, original
             previous = source / f'rollback-{bot}-{rollback_id}.before.sqlite3'
             staged = source / f'rollback-{bot}-{rollback_id}.next.sqlite3'
             _copy(database, previous, _digest(database))
+            # The recovery copy must survive a crash before the replacement is visible.
+            _sync(source)
             _copy(latest / f'updates-{bot}.sqlite3', staged, last['sha256'])
+            _sync(source)
             os.replace(staged, database)
             _sync(source)
             _write(complete, b'completed\n')
