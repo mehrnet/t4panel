@@ -11,6 +11,8 @@ import sys
 import tempfile
 import time
 from t4panel_source_fence import prepare
+from t4panel_access_gate import set_denied
+from t4panel_access_epoch import set_epoch
 
 SOURCE = Path(__file__).with_name("test-agent-worktrees.py")
 SPEC = importlib.util.spec_from_file_location("worktrees", SOURCE)
@@ -172,7 +174,7 @@ def exercise_router(base, grants, locks):
     policy.expect(status, 200, body)
 
 
-def exercise_source_fence(root, base, grants, locks, gate):
+def exercise_source_fence(root, base, grants, locks, gate, epochs, zone, key, expiry):
     first, peer = BOTS
     life, inbox = root / 'lifecycle', root / 'inbox'
     life.mkdir(mode=0o700)
@@ -183,7 +185,7 @@ def exercise_source_fence(root, base, grants, locks, gate):
     lock.touch(mode=0o640)
     lock.chmod(0o640)
     result = prepare(manager, first, 'pizza', 'pasta', 2, 'a' * 32, b'k' * 32,
-                     gate, locks, inbox)
+                     gate, locks, inbox, epochs, 1)
     assert result['proof']['kind'] == 'source_runtime_stopped'
     status, body = worktrees.call(base, 'GET', f'/v1/files/{first}/same.txt', grants[first])
     worktrees.expect(status, 401, body)
@@ -191,6 +193,12 @@ def exercise_source_fence(root, base, grants, locks, gate):
                                   {'expected': 'released', 'text': 'denied'})
     worktrees.expect(status, 401, body)
     status, body = worktrees.call(base, 'GET', f'/v1/files/{peer}/same.txt', grants[peer])
+    worktrees.expect(status, 200, body)
+    set_denied(first, gate, False)
+    status, body = worktrees.call(base, 'GET', f'/v1/files/{first}/same.txt', grants[first])
+    worktrees.expect(status, 401, body)
+    fresh = worktrees.token(f'zone2:{first}:{zone}:2:{expiry}:{expiry}', key)
+    status, body = worktrees.call(base, 'GET', f'/v1/files/{first}/same.txt', fresh)
     worktrees.expect(status, 200, body)
 
 
@@ -203,12 +211,14 @@ def main():
         locks = root / "locks"
         policies = root / "policies"
         gate = root / "gate"
+        epochs = root / "epochs"
         trees = root / "trees"
         snapshot = root / "snapshot"
-        for path in (locks, trees, snapshot, policies, gate):
+        for path in (locks, trees, snapshot, policies, gate, epochs):
             path.mkdir(mode=0o700)
         database, socket_path, client = start_database(root)
         for bot, value in zip(BOTS, ("alpha", "beta")):
+            set_epoch(bot, epochs, None, 1)
             (trees / bot).mkdir()
             (trees / bot / "same.txt").write_text(value)
             lock = locks / f"{bot}.lock"
@@ -229,6 +239,7 @@ def main():
                     "T4PANEL_AGENT_DYNAMIC_WORKTREES": "1",
                     "T4PANEL_AGENT_MUTATION_FENCE_ROOT": str(locks),
                     "T4PANEL_AGENT_ACCESS_GATE_ROOT": str(gate),
+                    "T4PANEL_AGENT_ACCESS_EPOCH_ROOT": str(epochs),
                     "T4PANEL_AGENT_ROUTER_POLICY_ROOT": str(policies),
                     "T4PANEL_AGENT_DATABASE_EDIT_BOT": BOTS[0],
                     "T4PANEL_AGENT_DATABASES": json.dumps({
@@ -241,12 +252,12 @@ def main():
             base = f"http://127.0.0.1:{port}"
             worktrees.wait_ready(server, base, server_token, logs)
             expiry = int(time.time()) + 1800
-            grants = {bot: worktrees.token(f"zone:{bot}:{zone}:{expiry}:{expiry}", key)
+            grants = {bot: worktrees.token(f"zone2:{bot}:{zone}:1:{expiry}:{expiry}", key)
                       for bot in BOTS}
             exercise_database(base, grants, locks, client)
             exercise_router(base, grants, locks)
             exercise(base, grants, locks, trees)
-            exercise_source_fence(root, base, grants, locks, gate)
+            exercise_source_fence(root, base, grants, locks, gate, epochs, zone, key, expiry)
         except Exception:
             logs.seek(0)
             print(logs.read().decode(errors="replace"), file=sys.stderr)
