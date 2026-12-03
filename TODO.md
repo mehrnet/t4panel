@@ -670,6 +670,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   records the last completed operation for response-loss inspection. Its
   fence confirmation is a caller assertion, not proof that a zone is fenced;
   it does not change placement, issue grants or communicate with agents.
+  A separate HMAC proof primitive binds both zones, bot, epoch, operation,
+  evidence digest and proof type. It is not integrated with an agent; a caller
+  must select the correct zone key and independently verify the evidence.
   Agent-enforced ownership, source fencing, authenticated acknowledgments,
   trusted primary reads and end-to-end migration are still required.
 - [ ] Provide a rollback path at every handoff. Once the target accepts writes,
