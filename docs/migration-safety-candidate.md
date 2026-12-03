@@ -55,8 +55,9 @@ cannot be treated as an unlimited durable queue.
 
 The offline transport encrypts inbox snapshots over mutually authenticated TLS,
 pins both peer certificates and verifies an HMAC and snapshot integrity before
-storing them. A repeated transfer ID with the same snapshot can be retried after
-a lost receipt; a conflicting snapshot is rejected. The receiver stores an
+storing them. Its disposable-zone rehearsal uses loopback TCP; it does not
+verify internet routing or public ingress. A repeated transfer ID with the same
+snapshot can be retried after a lost receipt; a conflicting snapshot is rejected. The receiver stores an
 inbox snapshot only. It does not activate a bot, transfer files or SQL, or
 provide certificate provisioning, retention quotas or a network service.
 

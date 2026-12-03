@@ -56,12 +56,15 @@ def certificates(root):
 
 
 def exchange(server, client, pins, destination, expected_bot, sender, *, client_pin=None, server_pin=None):
-    left, right = socket.socketpair()
-    left.settimeout(10)
-    right.settimeout(10)
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(('127.0.0.1', 0))
+    listener.listen(1)
+    listener.settimeout(10)
     outcomes = []
     def receive():
         try:
+            left, _address = listener.accept()
+            left.settimeout(10)
             with server.wrap_socket(left, server_side=True) as secure:
                 outcomes.append(receive_snapshot(secure, destination, expected_bot, b'k' * 32,
                                                  server_pin or pins[1], owner=os.geteuid(), timeout=10))
@@ -70,12 +73,14 @@ def exchange(server, client, pins, destination, expected_bot, sender, *, client_
     thread = Thread(target=receive, daemon=True)
     thread.start()
     try:
+        right = socket.create_connection(listener.getsockname(), timeout=10)
         with client.wrap_socket(right, server_hostname='zone.test') as secure:
             result = sender(secure, client_pin or pins[0])
     except Exception as error:
         result = error
     finally:
         thread.join(timeout=15)
+        listener.close()
     assert not thread.is_alive()
     return result, outcomes[0]
 
