@@ -85,6 +85,8 @@ jobs:
         run: python3 scripts/test-local-webhook.py
       - name: Test durable local Bot API polling drain
         run: python3 scripts/test-update-poll-drain.py
+      - name: Test journaled local Bot API closure
+        run: python3 scripts/test-telegram-close.py
       - name: Test protected bot webhook configuration
         run: python3 scripts/test-webhook-config.py
       - name: Test protected update delivery configuration
@@ -238,6 +240,8 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_roster.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_local_webhook.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_telegram_close.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_telegram_close_journal.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_config.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_observe.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_transition.py'
@@ -331,10 +335,12 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-update-tls.py" \
              "$GITHUB_WORKSPACE/scripts/test-tls-fixture.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-poll-drain.py" \
+             "$GITHUB_WORKSPACE/scripts/test-telegram-close.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/
           python3 runtime-extracted/scripts/test-source-fence.py
           python3 runtime-extracted/scripts/test-update-poll-drain.py
+          python3 runtime-extracted/scripts/test-telegram-close.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 runtime-extracted/scripts/test-update-migration-e2e.py
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted

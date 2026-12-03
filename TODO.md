@@ -664,7 +664,10 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   The local Bot API connector exposes `close` without an automatic retry;
   [Telegram's Bot API documentation](https://core.telegram.org/bots/api#close)
   specifies webhook removal first and a possible early 429 response. Durable
-  closure reconciliation and a real two-server ownership rehearsal remain open.
+  closure journaling now distinguishes a definite bounded 429 from an unknown
+  result; unknown closure is not retried automatically. Reconciliation, fencing
+  all other local API callers and a real two-server ownership rehearsal remain
+  open. The journaled candidate is not installed or active.
   The [official local-server migration procedure](https://github.com/tdlib/telegram-bot-api#moving-a-bot-from-one-local-server-to-another)
   also requires moving the closed bot's working-directory subdirectory to the
   target. This is not included in the inbox snapshot, and must be designed and
