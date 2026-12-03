@@ -11,12 +11,14 @@ import struct
 import subprocess
 import tempfile
 from threading import Thread
+from unittest.mock import patch
 
 from t4panel_update_intake import set_paused
 from t4panel_update_snapshot import export
 from t4panel_update_snapshot_auth import signature
 from t4panel_update_store import UpdateStore
 from t4panel_update_tls import MAX_DATABASE, receive_snapshot, send_snapshot
+from t4panel_update_tls import _send as transport_send
 
 BOT, PEER = '8863203143', '8973044179'
 SPEC = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
@@ -144,6 +146,21 @@ def run():
             return send_snapshot(secure, snapshot, BOT, interrupted_id, key, interrupted_tag, pin,
                                  owner=os.geteuid(), timeout=10)
         sent, received = exchange(server, client, pins, destination, BOT, retry)
+        assert sent['stored'] and received['stored']
+        lost_id = 'd' * 32
+        lost_tag = signature(BOT, snapshot, lost_id, key, owner=os.geteuid())
+        def lost_receipt(secure, pin):
+            return send_snapshot(secure, snapshot, BOT, lost_id, key, lost_tag, pin,
+                                 owner=os.geteuid(), timeout=10)
+        def interrupted_ack(secure, data, deadline):
+            if data == b'\x01':
+                raise OSError('simulated lost storage receipt')
+            return transport_send(secure, data, deadline)
+        with patch('t4panel_update_tls._send', side_effect=interrupted_ack):
+            sent, received = exchange(server, client, pins, destination, BOT, lost_receipt)
+        assert isinstance(sent, Exception) and isinstance(received, OSError)
+        assert (destination / f'updates-{BOT}-{lost_id}').is_dir()
+        sent, received = exchange(server, client, pins, destination, BOT, lost_receipt)
         assert sent['stored'] and received['stored']
         def oversized(secure, _pin):
             header = json.dumps({'botId': BOT, 'transferId': 'b' * 32, 'tag': tag}).encode()
