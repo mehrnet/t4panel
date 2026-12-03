@@ -43,7 +43,7 @@ def _check_entries(tree, token, uid, gid):
     root = paths.open_root(tree)
     try:
         info = os.fstat(root)
-        if (info.st_uid, info.st_gid) != (uid, gid):
+        if (info.st_uid, info.st_gid) != (uid, gid) or info.st_mode & 0o022:
             raise ValueError('unexpected Telegram state owner')
         device, count, size = info.st_dev, 0, 0
         for current, dirs, files, parent in os.fwalk('.', dir_fd=root, follow_symlinks=False,
@@ -54,6 +54,7 @@ def _check_entries(tree, token, uid, gid):
                 if stat.S_ISREG(info.st_mode):
                     size += info.st_size
                 if ((info.st_uid, info.st_gid) != (uid, gid) or info.st_dev != device
+                        or info.st_mode & 0o022
                         or not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode))
                         or (stat.S_ISREG(info.st_mode) and info.st_nlink != 1)
                         or token in os.path.join(current, name) or count > MAX_FILES or size > MAX_BYTES):
