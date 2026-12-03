@@ -741,6 +741,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   data, and requires CI verification and certificate provisioning. A combined
   two-zone fixture exercises that transport with source fencing and target
   inbox restore; it does not contact Telegram or move live bot data.
+  Full CI run [47058278153](https://github.com/mehrnet/t4panel/actions/runs/47058278153)
+  passed for `f660c4a8a010d2feda488730d6cfc5a42e41e694`, including mutual TLS,
+  wrong peer and key rejection, interrupted transfers, conflicting replay and
+  a lost receipt. All six artifacts passed checksum verification; its runtime
+  archive SHA-256 is `79628ede483a00b0186cf03e11c0e49fdf1d4fcc72bc57c997f1028c6fbd5ecf`.
+  This run predates the combined handoff and polling-drain fixtures.
 
 **Exit gate:** two-zone create, transfer, failure recovery and rollback work
 end to end without concurrent writers or lost accepted updates.
