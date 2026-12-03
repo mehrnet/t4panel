@@ -147,6 +147,9 @@ def restore_staged(bot, token, operation, key, tag, archive, destination, *, own
                                               or type(service_gid) is not int or not 1 <= service_gid <= 4294967294))):
         raise ValueError('invalid target Telegram service identity')
     archive, destination = Path(archive), Path(destination)
+    secret = token.split(':', 1)[1]
+    if any(secret in str(path) for path in (archive, destination)):
+        raise ValueError('invalid private Telegram state path')
     if (archive.name != f'telegram-state-{bot}-{operation}.tar.gz'
             or destination.name != f'telegram-state-{bot}-{operation}'):
         raise ValueError('invalid Telegram state staging name')

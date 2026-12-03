@@ -44,6 +44,9 @@ def run():
         with tarfile.open(archive, 'r:gz') as content:
             assert all(TOKEN not in member.name for member in content.getmembers())
         destination = restored / f'telegram-state-{BOT}-{operation}'
+        rejects(lambda: snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'],
+                                                 root / TOKEN / archive.name, destination,
+                                                 owner=os.geteuid()), ValueError)
         uid = os.geteuid() or 65534
         gid = os.getegid() or 65534
         rejects(lambda: snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'], archive, destination,
