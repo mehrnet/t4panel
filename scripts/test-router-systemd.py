@@ -189,6 +189,7 @@ def install_fixture(port, agent, agent_group):
     for name, mode in (("apply-public-router.py", 0o755),
                        ("public-router-readiness.py", 0o755),
                        ("t4panel_lifecycle.py", 0o755),
+                       ("t4panel_migration_fence.py", 0o644),
                        ("t4panel_scheduler_control.py", 0o755),
                        ("t4panel_scheduler_roster.py", 0o644),
                        ("t4panel_scheduler_owner.py", 0o644),
