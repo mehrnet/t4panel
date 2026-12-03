@@ -50,6 +50,18 @@ export async function activateTarget(db: OwnershipDatabase, bot: string, owner: 
     .bind(bot, owner, target, epoch, id).first<Row>();
 }
 
+export async function abortFence(db: OwnershipDatabase, bot: string, owner: string,
+  target: string, epoch: number, id: string): Promise<Row | null> {
+  identity(bot, owner, epoch); identity(bot, target, epoch); operation(id);
+  if (owner === target) throw new Error("Target is already the owner");
+  return db.prepare(`UPDATE runtime_ownership_candidate
+    SET phase='active', target_zone=NULL, last_operation_id=operation_id,
+        operation_id=NULL, epoch=epoch+1
+    WHERE bot=? AND owner_zone=? AND target_zone=? AND epoch=?
+      AND operation_id=? AND phase='fenced' RETURNING ${columns}`)
+    .bind(bot, owner, target, epoch, id).first<Row>();
+}
+
 export async function readOwnership(db: OwnershipDatabase, bot: string): Promise<Row | null> {
   if (!/^[1-9][0-9]{0,19}$/.test(bot)) throw new Error("Invalid bot identity");
   return db.prepare(`SELECT ${columns} FROM runtime_ownership_candidate WHERE bot=?`)

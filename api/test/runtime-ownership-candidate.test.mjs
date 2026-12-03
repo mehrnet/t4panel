@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { activateTarget, beginFence, confirmFence, readOwnership } from "../dist/runtime-ownership-candidate.js";
+import { abortFence, activateTarget, beginFence, confirmFence, readOwnership } from "../dist/runtime-ownership-candidate.js";
 
 const bot = "8863203143", peer = "8973044179", id = "a".repeat(32);
 function fixture() {
@@ -25,6 +25,7 @@ test("ownership changes compare bot, owner, epoch, phase and operation", async (
     assert.equal(first.epoch, 2);
     assert.equal(competing, null);
     assert.equal(await activateTarget(db, bot, "pizza", "pasta", 2, id), null);
+    assert.equal(await abortFence(db, bot, "pizza", "pasta", 2, id), null);
     assert.equal(await confirmFence(db, bot, "pizza", "pasta", 1, id), null);
     assert.equal(await confirmFence(db, bot, "pizza", "pasta", 2, "b".repeat(32)), null);
     assert.equal((await confirmFence(db, bot, "pizza", "pasta", 2, id)).phase, "fenced");
@@ -37,6 +38,21 @@ test("ownership changes compare bot, owner, epoch, phase and operation", async (
     assert.equal(await beginFence(db, bot, "pizza", "sushi", 1, "c".repeat(32)), null);
     assert.equal(await beginFence(db, bot, "pasta", "sushi", 3, id), null);
     assert.equal((await readOwnership(db, peer)).owner_zone, "pizza");
+  } finally { sqlite.close(); }
+});
+
+test("an aborted fenced handoff advances the epoch and cannot activate later", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    await beginFence(db, bot, "pizza", "pasta", 1, id);
+    await confirmFence(db, bot, "pizza", "pasta", 2, id);
+    const result = await abortFence(db, bot, "pizza", "pasta", 2, id);
+    assert.equal(result.phase, "active");
+    assert.equal(result.owner_zone, "pizza");
+    assert.equal(result.epoch, 3);
+    assert.equal(result.last_operation_id, id);
+    assert.equal(await activateTarget(db, bot, "pizza", "pasta", 2, id), null);
+    assert.equal(await abortFence(db, bot, "pizza", "pasta", 2, id), null);
   } finally { sqlite.close(); }
 });
 
