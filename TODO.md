@@ -792,6 +792,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   its runtime archive SHA-256 is
   `ab3dd0bd452e3beb92c13d87336283c5c6f35aae31e73f3c86625f7064542195`.
   The transport fixture in this run used a local socket pair, not public ingress.
+  Full CI run [47063667347](https://github.com/mehrnet/t4panel/actions/runs/47063667347)
+  passed for `2fb916fd16a101dbf8c34f84f09482c1ebb9b9bb`, repeating the
+  encrypted handoff over loopback TCP from the extracted runtime package. All
+  six artifact checksums passed; its runtime archive SHA-256 is
+  `24c9010393502692473a421f1c0d6ed1f6a5813f99649b1c78fcb0f1a9c8ab39`.
+  Neither run verifies the public network or transfers real Bot API state.
 
 **Exit gate:** two-zone create, transfer, failure recovery and rollback work
 end to end without concurrent writers or lost accepted updates.
