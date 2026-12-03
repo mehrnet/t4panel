@@ -111,6 +111,9 @@ jobs:
       - name: Test authenticated encrypted update snapshot transport
         timeout-minutes: 3
         run: python3 scripts/test-update-tls.py
+      - name: Rehearse fenced encrypted two-zone inbox handoff
+        timeout-minutes: 3
+        run: python3 scripts/test-update-migration-e2e.py
       - name: Test update dispatch lifecycle coordination
         run: python3 scripts/test-update-lifecycle.py
       - name: Test protected update worker iteration

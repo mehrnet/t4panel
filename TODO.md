@@ -724,7 +724,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   An uninstalled mTLS snapshot transport candidate authenticates pinned peer
   certificates and HMAC-protected inbox snapshots; it stores a snapshot without
   activating it. It is not a network service, does not transfer complete bot
-  data, and requires CI verification and certificate provisioning.
+  data, and requires CI verification and certificate provisioning. A combined
+  two-zone fixture exercises that transport with source fencing and target
+  inbox restore; it does not contact Telegram or move live bot data.
 
 **Exit gate:** two-zone create, transfer, failure recovery and rollback work
 end to end without concurrent writers or lost accepted updates.
