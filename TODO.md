@@ -762,6 +762,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   deployed Cloudflare database or zone rehearsal. The old ownership-only
   target activation path is removed. Trusted evidence and agent enforcement
   are still required before this can control a live handoff.
+  Full CI run [47086237804](https://github.com/mehrnet/t4panel/actions/runs/47086237804)
+  passed for `4a273bdf22db686a24d2d5899d7ff052d920fd4e`, including the full
+  placement schema and evidence rejection. All six downloaded artifacts passed
+  checksum verification; its runtime archive SHA-256 is
+  `6f4244544a50b8201f22a5da62974264363bb79e3d18fdaca075fdb1d9054408`.
+  This does not install the candidate or verify real zone ownership.
   An uninstalled optional agent epoch fence can reject legacy and stale owner
   sessions per bot. It does not fence PHP, cron, direct writers or in-flight
   requests, and reverting its configuration can re-enable old tokens. A local
