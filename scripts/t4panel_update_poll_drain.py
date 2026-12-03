@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
 """Offline local Bot API drain; persists each update before confirming its offset."""
 import os
+from time import monotonic
 
 from t4panel_scheduler_control import control_lock
 from t4panel_update_dispatch import _lock as dispatch_lock
 from t4panel_update_intake import lock as intake_lock, paused
 
 
-def drain(store, manager, client, *, max_updates=1000):
-    """Return an observation, never a proof that no later Telegram updates exist."""
+def drain(store, manager, client, *, max_updates=1000, max_seconds=30):
+    """Bound polling between requests; an in-flight call may use its own timeout.
+
+    The result is never proof that no later Telegram updates exist.
+    """
     if (store.owner != manager.root_uid or type(max_updates) is not int
-            or not 1 <= max_updates <= 1000 or client._token.split(':', 1)[0] != store.bot):
+            or not 1 <= max_updates <= 1000 or type(max_seconds) not in (int, float)
+            or not 1 <= max_seconds <= 300 or client._token.split(':', 1)[0] != store.bot):
         raise ValueError('invalid local update drain')
     bot, offset, observed = store.bot, None, 0
+    deadline = monotonic() + max_seconds
     with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
         operation = manager._operation_lock(bot, blocking=False)
         try:
@@ -30,6 +36,8 @@ def drain(store, manager, client, *, max_updates=1000):
                     if client.info()['url']:
                         raise RuntimeError('local webhook must be withdrawn before polling')
                     while True:
+                        if monotonic() >= deadline:
+                            return {'botId': bot, 'observed': observed, 'observedEmpty': False}
                         update = client.next(offset)
                         if update is None:
                             return {'botId': bot, 'observed': observed, 'observedEmpty': True}

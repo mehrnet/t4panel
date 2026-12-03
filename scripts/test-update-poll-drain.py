@@ -97,6 +97,8 @@ def run():
             manager.stop(BOT, timeout=0)
             rejects(lambda: drain(store, manager, client), RuntimeError)
             set_paused(BOT, inbox, True, owner=os.geteuid())
+            with patch('t4panel_update_poll_drain.monotonic', side_effect=[0, 31]):
+                assert drain(store, manager, client)['observedEmpty'] is False
             server.webhook = 'http://127.0.0.1:8080/bot'
             rejects(lambda: drain(store, manager, client), RuntimeError)
             server.webhook = ''
