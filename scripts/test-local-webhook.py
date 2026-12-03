@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 from threading import Thread
 
-from t4panel_local_webhook import LocalWebhook, WebhookRejected, WebhookUnknown
+from t4panel_local_webhook import LocalWebhook, WebhookRateLimited, WebhookRejected, WebhookUnknown
 import t4panel_webhook_observe as observe
 
 
@@ -66,6 +66,17 @@ def exercise(client, server):
     assert server.requests[-1] == (f'/bot{TOKEN}/getWebhookInfo', {})
     server.replies.append((200, encoded({'ok': False, 'description': TOKEN})))
     expect_error(client.delete, WebhookRejected)
+    before = len(server.requests)
+    server.replies.append((429, encoded({'ok': False, 'error_code': 429, 'parameters': {'retry_after': 42}})))
+    try:
+        client.delete()
+    except WebhookRateLimited as error:
+        assert error.retry_after == 42 and TOKEN not in str(error)
+    else:
+        raise AssertionError('valid rate limit was not reported')
+    assert len(server.requests) == before + 1
+    server.replies.append((429, encoded({'ok': False, 'error_code': 429, 'parameters': {'retry_after': True}})))
+    expect_error(client.delete, WebhookUnknown)
     before = len(server.requests)
     server.replies.append((500, encoded({'ok': True, 'result': True})))
     expect_error(client.delete, WebhookUnknown)

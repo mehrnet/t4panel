@@ -20,6 +20,13 @@ class WebhookRejected(RuntimeError):
     """The local API returned a definite rejection without exposing its contents."""
 
 
+class WebhookRateLimited(WebhookRejected):
+    """A definite Telegram rate limit with a bounded server-provided retry delay."""
+    def __init__(self, retry_after):
+        super().__init__('local Telegram Bot API rate limited the request')
+        self.retry_after = retry_after
+
+
 def _unique_fields(pairs):
     result = {}
     for key, value in pairs:
@@ -78,13 +85,22 @@ class LocalWebhook:
                                {'Content-Type': 'application/json'})
             response = connection.getresponse()
             raw = response.read(max_reply + 1)
-            if response.status != 200 or len(raw) > max_reply:
+            if len(raw) > max_reply or response.status not in (200, 429):
                 raise WebhookUnknown('local webhook request outcome is unknown')
             data = json.loads(raw, object_pairs_hook=_unique_fields)
             if not isinstance(data, dict) or type(data.get('ok')) is not bool:
                 raise WebhookUnknown('local webhook request outcome is unknown')
             if not data['ok']:
+                parameters = data.get('parameters')
+                delay = parameters.get('retry_after') if isinstance(parameters, dict) else None
+                if (data.get('error_code') == 429 and type(data.get('error_code')) is int
+                        and type(delay) is int and 1 <= delay <= 600):
+                    raise WebhookRateLimited(delay)
+                if response.status != 200:
+                    raise WebhookUnknown('local webhook request outcome is unknown')
                 raise WebhookRejected('local Telegram Bot API rejected the webhook request')
+            if response.status != 200:
+                raise WebhookUnknown('local webhook request outcome is unknown')
             if 'result' not in data:
                 raise WebhookUnknown('local webhook request outcome is unknown')
             return data['result']
