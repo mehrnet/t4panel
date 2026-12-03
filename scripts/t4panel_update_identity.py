@@ -15,12 +15,41 @@ class IdentityError(RuntimeError):
     """The inbox identity cannot be established safely."""
 
 
+def database_lock(root, bot, owner, *, exclusive=False):
+    path = root / f'updates-{bot}.lock'
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600):
+            raise IdentityError('unsafe inbox database lock')
+        fcntl.flock(fd, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 def _sync_directory(root):
     directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         os.fsync(directory)
     finally:
         os.close(directory)
+
+
+def check_database(path, owner):
+    flags = os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner
+                or info.st_nlink != 1 or info.st_mode & 0o077):
+            raise IdentityError('unsafe update inbox database')
+        os.fsync(fd)
+        _sync_directory(path.parent)
+    finally:
+        os.close(fd)
 
 
 @contextmanager

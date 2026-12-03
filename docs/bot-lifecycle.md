@@ -123,6 +123,9 @@ The inbox now requires an explicit first-time provision and a separate matching
 identity seal; normal opens fail closed if either file or required schema is
 missing. Interrupted provisioning and existing unsealed inboxes require an
 operator recovery procedure and must not be silently initialized.
+Each opened inbox also holds a bot-scoped shared file lock; an exclusive holder
+can therefore detect open managed inbox handles before an offline replacement.
+Direct SQLite access by privileged processes remains outside this protocol.
 The uninstalled `provision-update-inbox.py` candidate provisions a fresh inbox
 only under `/var/lib/t4panel-updates` for the two approved test bots, requires
 root, and refuses existing state. The directory must already be root-owned and

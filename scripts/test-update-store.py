@@ -6,7 +6,7 @@ import tempfile
 from threading import Barrier, Thread
 
 import t4panel_update_store as inbox
-from t4panel_update_identity import IdentityError
+from t4panel_update_identity import IdentityError, database_lock
 
 BOT, PEER = '8863203143', '8973044179'
 
@@ -29,6 +29,7 @@ def run():
         rejected(lambda: inbox.UpdateStore.provision(BOT, root, owner=os.geteuid()))
         store = inbox.UpdateStore(BOT, root, owner=os.geteuid(), clock=lambda: now[0])
         try:
+            rejected(lambda: database_lock(root, BOT, os.geteuid(), exclusive=True))
             assert store.db.execute('PRAGMA journal_mode').fetchone()[0] == 'delete'
             assert store.db.execute('PRAGMA synchronous').fetchone()[0] == 3
             assert store.enqueue({'update_id': 2, 'message': {'text': 'two'}})
@@ -56,6 +57,13 @@ def run():
             assert store.stats()['total'] == 2
         finally:
             store.close()
+        guard = database_lock(root, BOT, os.geteuid(), exclusive=True)
+        try:
+            rejected(lambda: inbox.UpdateStore(BOT, root, owner=os.geteuid()))
+            peer_guard = database_lock(root, PEER, os.geteuid(), exclusive=True)
+            os.close(peer_guard)
+        finally:
+            os.close(guard)
         assert (root / f'updates-{BOT}.sqlite3').stat().st_mode & 0o777 == 0o600
 
         now[0] = 106

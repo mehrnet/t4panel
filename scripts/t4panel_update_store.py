@@ -35,24 +35,6 @@ def _root(root, owner=0):
     return path
 
 
-def _database(path, owner):
-    flags = os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW
-    fd = os.open(path, flags)
-    try:
-        info = os.fstat(fd)
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner
-                or info.st_nlink != 1 or info.st_mode & 0o077):
-            raise InboxError('unsafe update inbox database')
-        os.fsync(fd)
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-    finally:
-        os.close(fd)
-
-
 class UpdateStore:
     def __init__(self, bot, root, *, owner=0, clock=time.time, _provisioning=False):
         checked_bot(bot)
@@ -61,17 +43,22 @@ class UpdateStore:
         self.owner = owner
         self.clock = clock
         self.path = self.root / f'updates-{bot}.sqlite3'
-        token = None if _provisioning else identity.read(self.root, bot, owner)
-        _database(self.path, owner)
-        self.db = sqlite3.connect(self.path.as_uri() + '?mode=rw', uri=True, isolation_level=None, timeout=5)
+        self.guard = identity.database_lock(self.root, bot, owner)
         try:
-            if _provisioning:
-                self._initialize()
-            else:
-                self._settings()
-                identity.verify(self.db, token)
+            token = None if _provisioning else identity.read(self.root, bot, owner)
+            identity.check_database(self.path, owner)
+            self.db = sqlite3.connect(self.path.as_uri() + '?mode=rw', uri=True, isolation_level=None, timeout=5)
+            try:
+                if _provisioning:
+                    self._initialize()
+                else:
+                    self._settings()
+                    identity.verify(self.db, token)
+            except BaseException:
+                self.db.close()
+                raise
         except BaseException:
-            self.db.close()
+            os.close(self.guard)
             raise
 
     def _initialize(self):
@@ -114,7 +101,12 @@ class UpdateStore:
                 store.close()
 
     def close(self):
-        self.db.close()
+        try:
+            self.db.close()
+        finally:
+            if self.guard is not None:
+                os.close(self.guard)
+                self.guard = None
 
     def _payload(self, payload):
         if not isinstance(payload, dict) or type(payload.get('update_id')) is not int:
