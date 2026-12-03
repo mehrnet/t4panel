@@ -62,6 +62,14 @@ confidential transport, destination compatibility, closure uncertainty and
 rollback against the exact Bot API builds. Never assume that observing an
 empty polling response replaces this transfer.
 
+Botsaz's current source derives this directory from the complete bot token,
+so its name is a credential. On 2026-12-03, a read-only metadata check of the
+authorized `8863203143` test bot found its state directory on Pizza owned by
+UID/GID 101 with mode 0750, containing one regular mode-0600 file. Never put
+the directory name in a transfer URL, archive entry, log or error message. The
+target must determine its protected destination locally. This observation is
+not a closed-instance snapshot or proof of recovery.
+
 The offline transport encrypts inbox snapshots over mutually authenticated TLS,
 pins both peer certificates and verifies an HMAC and snapshot integrity before
 storing them. Its disposable-zone rehearsal uses loopback TCP; it does not

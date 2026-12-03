@@ -2,6 +2,16 @@
 
 ## Latest read-only Pizza state
 
+On 2026-12-03, a scoped read-only check of `8863203143` on Pizza found its
+t4panel-named PHP, webhook and cron timer units active, with its working tree
+and PHP socket present. `t8panel-agent.service` and the shared Botsaz local
+Telegram Bot API service were active; `t4panel-agent.service` and the shared
+`t4panel-scheduler.service` were inactive. The test bot's local Bot API state
+directory was owned by UID/GID 101, mode 0750, and contained one mode-0600
+regular file with one link. This is metadata only: it does not prove delivery,
+database consistency, recoverability or current central placement. No service
+or bot was changed. The directory name contains a credential and is not recorded.
+
 On 2026-12-01 a narrower read-only check on Pizza found
 `t8panel-agent.service` active, executing
 `/opt/t8panel-agent/current/t8panel-agent` with SHA-256
