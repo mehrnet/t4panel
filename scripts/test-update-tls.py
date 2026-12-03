@@ -114,6 +114,19 @@ def run():
                                  owner=os.geteuid(), timeout=10)
         sent, received = exchange(server, client, pins, destination, BOT, unauthenticated)
         assert isinstance(sent, Exception) and isinstance(received, ValueError)
+        interrupted_id = 'c' * 32
+        interrupted_tag = signature(BOT, snapshot, interrupted_id, key, owner=os.geteuid())
+        def interrupted(secure, _pin):
+            header = json.dumps({'botId': BOT, 'transferId': interrupted_id, 'tag': interrupted_tag}).encode()
+            secure.sendall(struct.pack('!I', len(header)) + header + struct.pack('!Q', 300) + b'partial')
+        _sent, received = exchange(server, client, pins, destination, BOT, interrupted)
+        assert isinstance(received, Exception)
+        assert not (destination / f'updates-{BOT}-{interrupted_id}').exists()
+        def retry(secure, pin):
+            return send_snapshot(secure, snapshot, BOT, interrupted_id, key, interrupted_tag, pin,
+                                 owner=os.geteuid(), timeout=10)
+        sent, received = exchange(server, client, pins, destination, BOT, retry)
+        assert sent['stored'] and received['stored']
         def oversized(secure, _pin):
             header = json.dumps({'botId': BOT, 'transferId': 'b' * 32, 'tag': tag}).encode()
             secure.sendall(struct.pack('!I', len(header)) + header + struct.pack('!Q', 0)
