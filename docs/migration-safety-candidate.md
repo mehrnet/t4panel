@@ -53,6 +53,15 @@ for when designing the final local-server handoff. The
 also limits how long undelivered updates are retained, so a prolonged handoff
 cannot be treated as an unlimited durable queue.
 
+Telegram's [local Bot API server migration instructions](https://github.com/tdlib/telegram-bot-api#moving-a-bot-from-one-local-server-to-another)
+specify withdrawing the webhook, closing the bot instance and moving that
+bot's working-directory subdirectory before launching it on the new server.
+The inbox snapshot and polling candidate do not transfer that directory.
+Before a real cutover, verify its complete contents, exclusive ownership,
+confidential transport, destination compatibility, closure uncertainty and
+rollback against the exact Bot API builds. Never assume that observing an
+empty polling response replaces this transfer.
+
 The offline transport encrypts inbox snapshots over mutually authenticated TLS,
 pins both peer certificates and verifies an HMAC and snapshot integrity before
 storing them. Its disposable-zone rehearsal uses loopback TCP; it does not
