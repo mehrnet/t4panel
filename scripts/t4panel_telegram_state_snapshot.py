@@ -144,7 +144,10 @@ def restore_staged(bot, token, operation, key, tag, archive, destination, *, own
         restore.sync_directory(staging)
         restore.publish_new(staging, destination)
         staging = None
-        restore.sync_directory(parent)
+        try:
+            restore.sync_directory(parent)
+        except OSError:
+            raise OSError('Telegram state was staged but its durability is unknown; inspect it before retrying') from None
         return {'botId': bot, 'operationId': operation, 'staged': True}
     finally:
         if staging is not None:

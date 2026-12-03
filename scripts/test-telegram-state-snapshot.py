@@ -26,8 +26,9 @@ def rejects(callback, error):
 def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-telegram-state-') as name:
         root = Path(name)
-        source, archives, restored, tampered = (root / part for part in ('source', 'archives', 'restored', 'tampered'))
-        for directory in (source, archives, restored, tampered):
+        source, archives, restored, tampered, uncertain = (root / part for part in
+            ('source', 'archives', 'restored', 'tampered', 'uncertain'))
+        for directory in (source, archives, restored, tampered, uncertain):
             directory.mkdir(mode=0o700)
         tree = source / TOKEN
         tree.mkdir(mode=0o750)
@@ -48,6 +49,18 @@ def run():
         assert (destination / 'tree' / 'td.binlog').read_bytes() == b'synthetic bot API state\0'
         assert (destination / 'tree' / 'database' / 'state').read_bytes() == b'local database'
         assert (destination / 'database.sql').read_bytes() == b''
+        original_sync = snapshot.restore.sync_directory
+        def interrupted_sync(path):
+            if path == uncertain:
+                raise OSError('injected sync failure')
+            return original_sync(path)
+        uncertain_destination = uncertain / f'telegram-state-{BOT}-{operation}'
+        with patch.object(snapshot.restore, 'sync_directory', side_effect=interrupted_sync):
+            rejects(lambda: snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'], archive,
+                                                     uncertain_destination, owner=os.geteuid()), OSError)
+        assert uncertain_destination.is_dir()
+        rejects(lambda: snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'], archive,
+                                                 uncertain_destination, owner=os.geteuid()), FileExistsError)
         rejects(lambda: snapshot.capture(BOT, TOKEN, operation, KEY, source, archives, **options), ValueError)
         rejects(lambda: snapshot.capture('8973044179', TOKEN, 'b' * 32, KEY, source, archives, **options), ValueError)
         rejects(lambda: snapshot.capture(BOT, TOKEN, 'b' * 32, KEY, root / 'missing', archives, **options), ValueError)
