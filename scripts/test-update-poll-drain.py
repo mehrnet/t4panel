@@ -36,7 +36,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.endswith('/getUpdates'):
             assert payload['limit'] == 1 and payload['timeout'] == 0
             offset = payload.get('offset')
-            if offset is not None:
+            if offset is not None and not self.server.ignore_offset:
                 self.server.updates = [item for item in self.server.updates if item['update_id'] >= offset]
                 if self.server.lose_response:
                     self.server.lose_response = False
@@ -88,7 +88,7 @@ def run():
         UpdateStore.provision(BOT, inbox, owner=os.geteuid())
         store = UpdateStore(BOT, inbox, owner=os.geteuid())
         server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-        server.webhook, server.updates, server.lose_response = '', [], False
+        server.webhook, server.updates, server.lose_response, server.ignore_offset = '', [], False, False
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         client = LocalUpdates(BOT, BOT + ':' + 'A' * 24, port=server.server_port)
@@ -125,6 +125,12 @@ def run():
             assert store.stats()['total'] == 7
             assert drain(store, manager, client)['observedEmpty'] is True
             assert not server.updates and store.stats()['total'] == 7
+            server.updates, server.ignore_offset = [{'update_id': 50}], True
+            rejects(lambda: drain(store, manager, client), WebhookUnknown)
+            assert [item['update_id'] for item in server.updates] == [50]
+            server.ignore_offset = False
+            assert drain(store, manager, client)['observedEmpty'] is True
+            assert not server.updates and store.stats()['total'] == 8
         finally:
             server.shutdown()
             worker.join(timeout=5)

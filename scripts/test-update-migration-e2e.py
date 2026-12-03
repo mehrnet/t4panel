@@ -50,7 +50,8 @@ def run():
         lock.chmod(0o640)
         set_epoch(BOT, epochs, None, 1, owner=os.geteuid())
         polling = ThreadingHTTPServer(('127.0.0.1', 0), POLL.Handler)
-        polling.webhook, polling.updates, polling.lose_response = '', [{'update_id': 43}, {'update_id': 44}], False
+        polling.webhook, polling.updates, polling.lose_response, polling.ignore_offset = (
+            '', [{'update_id': 43}, {'update_id': 44}], False, False)
         polling_thread = Thread(target=polling.serve_forever, daemon=True)
         polling_thread.start()
         source_store = target_store = None

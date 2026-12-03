@@ -18,4 +18,6 @@ class LocalUpdates(LocalWebhook):
                 or any(not isinstance(item, dict) or type(item.get('update_id')) is not int
                        or not 0 <= item['update_id'] <= MAX_UPDATE_ID for item in result)):
             raise WebhookUnknown('local update response is invalid')
+        if result and offset is not None and result[0]['update_id'] < offset:
+            raise WebhookUnknown('local update response regressed behind its offset')
         return result[0] if result else None
