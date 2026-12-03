@@ -166,6 +166,14 @@ php_admin_value[auto_prepend_file] = {bootstrap}
                         {'update_id': 42, 'message': {'text': 'x' * 70000}},
                         host='bot.example.test', secret_token='local-secret',
                         remote_addr='149.154.167.99', query_params={'secret': 'fixture-query-secret'}) == 200
+            intent = manager.state_root / (BOT + '.migration-intent')
+            intent.write_text('{}')
+            intent.chmod(0o600)
+            assert post(BOT, trees, sockets, 'bot.php',
+                        {'update_id': 42, 'message': {'text': 'x' * 70000}},
+                        host='bot.example.test', secret_token='local-secret',
+                        remote_addr='149.154.167.99', query_params={'secret': 'fixture-query-secret'}) == 503
+            intent.unlink()
             assert post(BOT, trees, sockets, 'bot.php', {'update_id': 42}) == 422
             exercise_dispatch(root, trees, sockets, manager)
         finally:
