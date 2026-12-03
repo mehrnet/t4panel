@@ -11,6 +11,7 @@ from threading import Thread
 
 from t4panel_migration_fence import protect
 from t4panel_telegram_close import CloseDeferred, ClosePending, close_fenced
+from t4panel_telegram_closed_capture import capture_closed
 from t4panel_update_intake import set_paused
 from t4panel_update_store import UpdateStore
 import t4panel_webhook_config as config
@@ -97,6 +98,17 @@ def run():
             try:
                 now = [1000]
                 close = lambda: close_fenced(store, manager, OPERATION, 2, config_root=settings, clock=lambda: now[0])
+                source, archives = root / 'telegram-source', root / 'archives'
+                source.mkdir(mode=0o700)
+                archives.mkdir(mode=0o700)
+                token = BOT + ':' + 'A' * 24
+                state = source / token
+                state.mkdir(mode=0o750)
+                (state / 'td.binlog').write_bytes(b'synthetic closed state')
+                (state / 'td.binlog').chmod(0o600)
+                capture = lambda: capture_closed(store, manager, OPERATION, 2, b'k' * 32, source, archives,
+                    service_uid=os.geteuid(), service_gid=os.getegid(), config_root=settings)
+                rejects(capture, RuntimeError)
                 server.behaviors = ['limited', 'success']
                 assert rejects(close, CloseDeferred).retry_after == 42
                 before = len(server.calls)
@@ -105,6 +117,8 @@ def run():
                 assert close()['phase'] == 'closed'
                 before = len(server.calls)
                 assert close()['phase'] == 'closed' and len(server.calls) == before
+                receipt = capture()
+                assert receipt['botId'] == BOT and token not in str(receipt) and len(server.calls) == before
                 assert server.calls.count('close') == 2
             finally:
                 store.close()
@@ -116,6 +130,8 @@ def run():
                 before = len(server.calls)
                 rejects(close, ClosePending)
                 assert len(server.calls) == before
+                rejects(lambda: capture_closed(store, manager, OPERATION, 2, b'k' * 32, source, archives,
+                    service_uid=os.geteuid(), service_gid=os.getegid(), config_root=settings), RuntimeError)
             finally:
                 store.close()
             manager, store, settings = fixture(root / 'rejected', server)
