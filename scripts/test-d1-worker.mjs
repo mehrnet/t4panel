@@ -1,7 +1,7 @@
 /** Run the ownership candidate against a local Wrangler D1 binding on CI. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -18,9 +18,13 @@ try {
   const port = reservation.address().port;
   await new Promise((resolveClose, reject) => reservation.close((error) => error ? reject(error) : resolveClose()));
   const config = join(root, "wrangler.json");
+  const files = ["0001_browser_access.sql", "0004_runtime_ownership_candidate.sql", "0005_runtime_ownership_guard.sql"];
+  const migrations = await Promise.all(files.map((file) => readFile(resolve("api/migrations", file), "utf8")));
+  const schema = migrations.flatMap((sql) => sql.replace(/^--.*$/gm, "").split(";").map((part) => part.trim()).filter(Boolean));
   await writeFile(config, JSON.stringify({
     name: "t4panel-d1-local-test", main: resolve("api/fixtures/ownership-d1-worker.ts"),
     compatibility_date: "2026-11-24", workers_dev: false,
+    vars: { SCHEMA: JSON.stringify(schema) },
     d1_databases: [{ binding: "DB", database_name: "isolated", database_id: "00000000-0000-0000-0000-000000000001" }],
   }));
   const env = { ...process.env, CI: "1", NO_COLOR: "1" };

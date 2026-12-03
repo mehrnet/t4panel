@@ -11,13 +11,8 @@ function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
 }
 
-async function exercise(db: any) {
-  await db.batch([
-    db.prepare("CREATE TABLE bot_placements(bot TEXT PRIMARY KEY, zone TEXT NOT NULL)"),
-    db.prepare(`CREATE TABLE runtime_ownership_candidate(bot TEXT PRIMARY KEY, owner_zone TEXT NOT NULL,
-      epoch INTEGER NOT NULL, phase TEXT NOT NULL, target_zone TEXT, operation_id TEXT, last_operation_id TEXT)`),
-    db.prepare("CREATE TABLE runtime_ownership_batch_guard(valid INTEGER NOT NULL CHECK(valid=1))"),
-  ]);
+async function exercise(db: any, schema: string) {
+  await db.batch((JSON.parse(schema) as string[]).map((sql) => db.prepare(sql)));
   await db.batch([
     db.prepare("INSERT INTO bot_placements(bot,zone) VALUES(?, 'pizza'), (?, 'pizza')").bind(bot, peer),
     db.prepare(`INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase,target_zone,operation_id)
@@ -63,9 +58,9 @@ async function exercise(db: any) {
 }
 
 export default {
-  async fetch(request: Request, env: { DB: any }) {
+  async fetch(request: Request, env: { DB: any; SCHEMA: string }) {
     if (new URL(request.url).pathname === "/health") return new Response("ready");
-    try { await exercise(env.DB); return Response.json({ ok: true }); }
+    try { await exercise(env.DB, env.SCHEMA); return Response.json({ ok: true }); }
     catch (error) { return Response.json({ ok: false, error: String(error) }, { status: 500 }); }
   },
 };
