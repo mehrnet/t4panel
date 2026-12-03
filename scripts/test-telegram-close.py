@@ -8,6 +8,7 @@ from pathlib import Path
 import socket
 import tempfile
 from threading import Thread
+from unittest.mock import patch
 
 from t4panel_migration_fence import protect
 from t4panel_telegram_close import CloseDeferred, ClosePending, close_fenced
@@ -16,6 +17,7 @@ from t4panel_update_intake import set_paused
 from t4panel_update_store import UpdateStore
 import t4panel_webhook_config as config
 import t4panel_webhook_handoff as handoff
+import t4panel_telegram_close_journal as close_journal
 
 BOT, OPERATION = '8863203143', 'a' * 32
 SPEC = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
@@ -142,6 +144,24 @@ def run():
                 before = len(server.calls)
                 rejects(close, ClosePending)
                 assert len(server.calls) == before
+            finally:
+                store.close()
+            manager, store, settings = fixture(root / 'lost-journal', server)
+            try:
+                server.behaviors = ['success']
+                close = lambda: close_fenced(store, manager, OPERATION, 2, config_root=settings, clock=lambda: 1000)
+                original_write = close_journal.write
+                def interrupted_write(bot, journal_root, owner, record):
+                    if record['phase'] == 'closed':
+                        raise OSError('simulated closure journal sync failure')
+                    return original_write(bot, journal_root, owner, record)
+                with patch.object(close_journal, 'write', side_effect=interrupted_write):
+                    rejects(close, OSError)
+                before = len(server.calls)
+                rejects(close, ClosePending)
+                assert len(server.calls) == before
+                rejects(lambda: capture_closed(store, manager, OPERATION, 2, b'k' * 32, source, archives,
+                    service_uid=os.geteuid(), service_gid=os.getegid(), config_root=settings), RuntimeError)
             finally:
                 store.close()
         finally:
