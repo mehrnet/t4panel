@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from t4panel_source_fence import prepare
 
 SOURCE = Path(__file__).with_name("test-agent-worktrees.py")
 SPEC = importlib.util.spec_from_file_location("worktrees", SOURCE)
@@ -18,6 +19,9 @@ SPEC.loader.exec_module(worktrees)
 POLICY_SPEC = importlib.util.spec_from_file_location('policy', Path(__file__).with_name('test-router-policy-api.py'))
 policy = importlib.util.module_from_spec(POLICY_SPEC)
 POLICY_SPEC.loader.exec_module(policy)
+LIFECYCLE_SPEC = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
+lifecycle = importlib.util.module_from_spec(LIFECYCLE_SPEC)
+LIFECYCLE_SPEC.loader.exec_module(lifecycle)
 BOTS = ("8863203143", "8973044179")
 
 
@@ -168,6 +172,28 @@ def exercise_router(base, grants, locks):
     policy.expect(status, 200, body)
 
 
+def exercise_source_fence(root, base, grants, locks, gate):
+    first, peer = BOTS
+    life, inbox = root / 'lifecycle', root / 'inbox'
+    life.mkdir(mode=0o700)
+    inbox.mkdir(mode=0o700)
+    manager, _routes, _runtime, _locks = lifecycle.fixture(life)
+    manager.stop(first, timeout=0)
+    lock = locks / f'{first}.lock'
+    lock.touch(mode=0o640)
+    lock.chmod(0o640)
+    result = prepare(manager, first, 'pizza', 'pasta', 2, 'a' * 32, b'k' * 32,
+                     gate, locks, inbox)
+    assert result['proof']['kind'] == 'source_runtime_stopped'
+    status, body = worktrees.call(base, 'GET', f'/v1/files/{first}/same.txt', grants[first])
+    worktrees.expect(status, 401, body)
+    status, body = worktrees.call(base, 'PUT', f'/v1/files/{first}/same.txt', grants[first],
+                                  {'expected': 'released', 'text': 'denied'})
+    worktrees.expect(status, 401, body)
+    status, body = worktrees.call(base, 'GET', f'/v1/files/{peer}/same.txt', grants[peer])
+    worktrees.expect(status, 200, body)
+
+
 def main():
     if os.geteuid() != 0:
         raise SystemExit("requires root for a disposable root-owned fence")
@@ -176,9 +202,10 @@ def main():
         root = Path(temporary)
         locks = root / "locks"
         policies = root / "policies"
+        gate = root / "gate"
         trees = root / "trees"
         snapshot = root / "snapshot"
-        for path in (locks, trees, snapshot, policies):
+        for path in (locks, trees, snapshot, policies, gate):
             path.mkdir(mode=0o700)
         database, socket_path, client = start_database(root)
         for bot, value in zip(BOTS, ("alpha", "beta")):
@@ -201,6 +228,7 @@ def main():
                     "T4PANEL_AGENT_WORKTREE_PARENT": str(trees),
                     "T4PANEL_AGENT_DYNAMIC_WORKTREES": "1",
                     "T4PANEL_AGENT_MUTATION_FENCE_ROOT": str(locks),
+                    "T4PANEL_AGENT_ACCESS_GATE_ROOT": str(gate),
                     "T4PANEL_AGENT_ROUTER_POLICY_ROOT": str(policies),
                     "T4PANEL_AGENT_DATABASE_EDIT_BOT": BOTS[0],
                     "T4PANEL_AGENT_DATABASES": json.dumps({
@@ -218,6 +246,7 @@ def main():
             exercise_database(base, grants, locks, client)
             exercise_router(base, grants, locks)
             exercise(base, grants, locks, trees)
+            exercise_source_fence(root, base, grants, locks, gate)
         except Exception:
             logs.seek(0)
             print(logs.read().decode(errors="replace"), file=sys.stderr)
