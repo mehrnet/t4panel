@@ -48,7 +48,10 @@ call has its own socket timeout. An empty polling response is a point-in-time
 observation, not a guarantee that more updates will not arrive. Telegram's
 [getUpdates contract](https://core.telegram.org/bots/api#getupdates) and
 [close contract](https://core.telegram.org/bots/api#close) must be accounted
-for when designing the final local-server handoff.
+for when designing the final local-server handoff. The
+[Bot API documentation](https://core.telegram.org/bots/api#getting-updates)
+also limits how long undelivered updates are retained, so a prolonged handoff
+cannot be treated as an unlimited durable queue.
 
 The offline transport encrypts inbox snapshots over mutually authenticated TLS,
 pins both peer certificates and verifies an HMAC and snapshot integrity before
