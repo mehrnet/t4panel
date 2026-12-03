@@ -16,6 +16,7 @@ from t4panel_update_lifecycle import dispatch_guarded
 from t4panel_update_server import Server
 from t4panel_update_snapshot import export
 from t4panel_update_snapshot_auth import signature
+from t4panel_update_rollback import rollback_local
 from t4panel_update_store import UpdateStore
 from t4panel_update_transfer_ledger import restore_once
 
@@ -136,6 +137,27 @@ def run():
                     else:
                         raise AssertionError('rollback overwrote the old source inbox')
                     assert source_store.stats()['total'] == 1 and post(src_server, update) == 503
+                    safe_id = 'd' * 32
+                    safe_tag = signature(BOT, rollback, safe_id, key, owner=os.geteuid())
+                    def reverse():
+                        return rollback_local(BOT, src_inbox, dst_inbox, src_manager, dst_manager,
+                            snapshot, rollback, transfer, tag, safe_id, safe_tag, key, ledger)
+                    try:
+                        reverse()
+                    except BlockingIOError:
+                        pass
+                    else:
+                        raise AssertionError('rollback accepted open inbox handles')
+                    source_store.close()
+                    target_store.close()
+                    result = reverse()
+                    assert result['rolledBack'] and Path(result['backup']).is_file()
+                    source_store = UpdateStore(BOT, src_inbox, owner=os.geteuid())
+                    target_store = UpdateStore(BOT, dst_inbox, owner=os.geteuid())
+                    assert source_store.stats()['total'] == 0 and not source_store.enqueue(update)
+                    assert target_store.stats()['total'] == 0
+                    assert post(src_server, update) == 503 and post(dst_server, update) == 503
+                    assert peer.stats()['total'] == 1
                 finally:
                     target_store.close()
             finally:

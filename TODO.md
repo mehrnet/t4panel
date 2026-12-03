@@ -669,6 +669,11 @@ cron/webhook work, using its selected PHP version and one runtime owner.
 - [ ] Provide a rollback path at every handoff. Once the target accepts writes,
   sync them back before returning to the source. Keep a verified recovery copy
   until cutover is confirmed.
+  An uninstalled, same-host inbox-only rollback candidate compares authenticated
+  source and target snapshots, fences both runtimes and keeps the previous inbox.
+  It does not roll back bot files or databases, and its local ledger is not a
+  distributed ownership fence. Interrupted rollback requires manual recovery;
+  neither zone is automatically activated. CI verification is required.
 - [ ] Test interruptions and loss of connectivity at each transfer step using
   two disposable zones; verify one active writer, retained updates and matching
   data before attempting either live test bot.

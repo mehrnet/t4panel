@@ -34,9 +34,9 @@ def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-inbox-restore-') as name:
         root = Path(name)
         manager, _readiness, _runtime, _locks = FIXTURE.fixture(root)
-        source, snapshots, destination, interrupted, ledger, recovered_target = (root / part for part in
-            ('source', 'snapshots', 'destination', 'interrupted', 'ledger', 'recovered-target'))
-        for directory in (source, snapshots, destination, interrupted, ledger, recovered_target):
+        source, snapshots, destination, interrupted, ledger, recovered_target, recovery_ledger = (root / part for part in
+            ('source', 'snapshots', 'destination', 'interrupted', 'ledger', 'recovered-target', 'recovery-ledger'))
+        for directory in (source, snapshots, destination, interrupted, ledger, recovered_target, recovery_ledger):
             directory.mkdir(mode=0o700)
         UpdateStore.provision(BOT, source, owner=os.geteuid())
         store = UpdateStore(BOT, source, owner=os.geteuid(), clock=lambda: 100)
@@ -78,22 +78,24 @@ def run():
             rejected(lambda: UpdateStore(BOT, interrupted, owner=os.geteuid()), OSError)
             rejected(lambda: restore(BOT, snapshot, interrupted, manager), FileExistsError)
             rejected(lambda: restore_once(BOT, snapshot, interrupted, manager, failed_transfer,
-                                          key, failed_tag, ledger), FileExistsError)
+                                          key, failed_tag, ledger), RuntimeError)
             assert (ledger / f'{BOT}-{failed_transfer}.pending').exists()
             set_paused(BOT, recovered_target, True, owner=os.geteuid())
             recover_id = 'd' * 32
             recover_tag = signature(BOT, snapshot, recover_id, key, owner=os.geteuid())
+            rejected(lambda: restore_once(BOT, snapshot, recovered_target, manager, recover_id,
+                                          key, recover_tag, ledger), RuntimeError)
             def interrupted_record(path, content):
                 if path.name.endswith('.complete'):
                     raise OSError('simulated lost completion record')
                 return snapshot_write(path, content)
             with patch('t4panel_update_transfer_ledger._write', side_effect=interrupted_record):
                 rejected(lambda: restore_once(BOT, snapshot, recovered_target, manager, recover_id,
-                                              key, recover_tag, ledger), OSError)
-            assert reconcile(BOT, snapshot, recovered_target, manager, recover_id, key, recover_tag, ledger) == {
+                                              key, recover_tag, recovery_ledger), OSError)
+            assert reconcile(BOT, snapshot, recovered_target, manager, recover_id, key, recover_tag, recovery_ledger) == {
                 'botId': BOT, 'transferId': recover_id, 'reconciled': True}
             rejected(lambda: reconcile(BOT, snapshot, recovered_target, manager, recover_id,
-                                       key, recover_tag, ledger), FileExistsError)
+                                       key, recover_tag, recovery_ledger), FileExistsError)
         finally:
             store.close()
     print('offline inbox restore, corruption rejection and interrupted restore fencing passed')

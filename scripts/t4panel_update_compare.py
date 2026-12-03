@@ -38,6 +38,7 @@ def preserves(origin, target):
             return False
     for update_id, payload_hash in origin.execute('SELECT update_id,payload_hash FROM receipts ORDER BY update_id'):
         receipt = target.execute('SELECT payload_hash FROM receipts WHERE update_id=?', (update_id,)).fetchone()
-        if payload_hash is None or receipt is None or receipt[0] != payload_hash:
+        queued = target.execute('SELECT 1 FROM updates WHERE update_id=?', (update_id,)).fetchone()
+        if payload_hash is None or receipt is None or receipt[0] != payload_hash or queued is not None:
             return False
     return True
