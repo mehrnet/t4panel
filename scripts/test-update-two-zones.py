@@ -112,6 +112,18 @@ def run():
                     assert source_store.stats()['total'] == 1 and peer.stats()['total'] == 1
                     assert src_routes.enabled(PEER) and dst_routes.enabled(PEER)
                     assert post(src_server, update) == 503
+                    assert dst_manager.stop(BOT, timeout=0)['state'] == 'stopped'
+                    assert set_paused(BOT, dst_inbox, True, owner=os.geteuid())
+                    rollback = Path(export(target_store, dst_manager, snapshots)['path'])
+                    rollback_id = 'e' * 32
+                    rollback_tag = signature(BOT, rollback, rollback_id, key, owner=os.geteuid())
+                    try:
+                        restore_once(BOT, rollback, src_inbox, src_manager, rollback_id, key, rollback_tag, ledger)
+                    except FileExistsError:
+                        pass
+                    else:
+                        raise AssertionError('rollback overwrote the old source inbox')
+                    assert source_store.stats()['total'] == 1 and post(src_server, update) == 503
                 finally:
                     target_store.close()
             finally:
