@@ -701,7 +701,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   force across hosts.
   The candidate PHP bootstrap and cron lifecycle guard also treat a persistent
   migration intent or fence as stopped, even if the ordinary state file is
-  missing. This change requires verification and is not installed live.
+  missing. Full CI run [47064870622](https://github.com/mehrnet/t4panel/actions/runs/47064870622)
+  passed for `3a3e093deb67c93fc96fb2d8f7ee2ad4cbff9a2f`, including PHP CLI,
+  real disposable PHP-FPM, cron guard, missing-state and peer-isolation checks.
+  All six downloaded artifacts passed checksum verification; its runtime
+  archive SHA-256 is
+  `44f32ecfc831fa15564a40aadd52c4732b81dec1b222b01f6c1f13f1f226f817`.
+  This candidate is not installed live.
   An offline coordinator candidate stages owner access denial, agent-write
   drain, an operation-bound intent and session epoch change, inbox pause and
   the restart fence, retaining any applied fences on failure. It assumes the
