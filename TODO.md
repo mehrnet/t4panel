@@ -720,6 +720,10 @@ cron/webhook work, using its selected PHP version and one runtime owner.
 - [ ] Test interruptions and loss of connectivity at each transfer step using
   two disposable zones; verify one active writer, retained updates and matching
   data before attempting either live test bot.
+  An uninstalled mTLS snapshot transport candidate authenticates pinned peer
+  certificates and HMAC-protected inbox snapshots; it stores a snapshot without
+  activating it. It is not a network service, does not transfer complete bot
+  data, and requires CI verification and certificate provisioning.
 
 **Exit gate:** two-zone create, transfer, failure recovery and rollback work
 end to end without concurrent writers or lost accepted updates.

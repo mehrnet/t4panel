@@ -108,6 +108,9 @@ jobs:
       - name: Rehearse fenced update inbox handoff across two local zones
         timeout-minutes: 2
         run: python3 scripts/test-update-two-zones.py
+      - name: Test authenticated encrypted update snapshot transport
+        timeout-minutes: 3
+        run: python3 scripts/test-update-tls.py
       - name: Test update dispatch lifecycle coordination
         run: python3 scripts/test-update-lifecycle.py
       - name: Test protected update worker iteration
@@ -239,6 +242,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_health.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_snapshot.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_compare.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_tls.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_rollback.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_rollback_reconcile.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_restore.py'
