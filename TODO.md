@@ -675,8 +675,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   must select the correct zone key and independently verify the evidence.
   An uninstalled optional agent epoch fence can reject legacy and stale owner
   sessions per bot. It does not fence PHP, cron, direct writers or in-flight
-  requests, and reverting its configuration can re-enable old tokens. Epoch
-  provisioning, durable configuration and the central exchange are not wired.
+  requests, and reverting its configuration can re-enable old tokens. A local
+  epoch compare-and-swap helper is not wired to central ownership, durable
+  agent configuration or the central exchange.
   Agent-enforced ownership, source fencing, authenticated acknowledgments,
   trusted primary reads and end-to-end migration are still required.
 - [ ] Provide a rollback path at every handoff. Once the target accepts writes,

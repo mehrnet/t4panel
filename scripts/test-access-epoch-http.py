@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from t4panel_access_epoch import set_epoch as provision_epoch
 
 SPEC = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-access-gate-http.py'))
 FIXTURE = importlib.util.module_from_spec(SPEC)
@@ -30,7 +31,7 @@ def run(binary):
         root.mkdir(mode=0o755)
         first, peer = FIXTURE.BOTS
         for bot in (first, peer):
-            set_epoch(root, bot, '1\n')
+            provision_epoch(bot, root, None, 1)
         with socket.socket() as reservation:
             reservation.bind(('127.0.0.1', 0))
             port = reservation.getsockname()[1]
@@ -59,7 +60,7 @@ def run(binary):
             assert FIXTURE.request(port, 'POST', '/v1/session/refresh', legacy)[0] == 401
             grant = FIXTURE.token(f'v1:{first}:pizza:files:{now + 30}')
             assert FIXTURE.request(port, 'GET', f'/v1/read-access/{first}/files', grant)[0] == 401
-            set_epoch(root, first, '2\n')
+            provision_epoch(first, root, 1, 2)
             assert FIXTURE.request(port, 'POST', '/v1/session/refresh', old)[0] == 401
             assert FIXTURE.request(port, 'POST', '/v1/session/refresh', exchange(first, 1))[0] == 401
             assert FIXTURE.request(port, 'POST', '/v1/session/refresh', exchange(first, 2))[0] == 200
