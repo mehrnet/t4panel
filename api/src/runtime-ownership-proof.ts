@@ -7,7 +7,7 @@ const fields = ["bot", "source", "target", "epoch", "operation", "kind", "eviden
 const zone = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const hex = /^[0-9a-f]{64}$/;
 
-function encode(proof: FenceProof): Uint8Array {
+function encode(proof: FenceProof): Uint8Array<ArrayBuffer> {
   if (!proof || typeof proof !== "object" || Object.keys(proof).length !== fields.length
       || fields.some((key) => !Object.hasOwn(proof, key))
       || typeof proof.bot !== "string" || !/^[1-9][0-9]{0,19}$/.test(proof.bot)
