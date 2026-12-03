@@ -11,6 +11,8 @@ import t4panel_webhook_journal as journal
 from t4panel_webhook_transition import decide
 from t4panel_lifecycle import checked_bot
 from t4panel_migration_fence import assert_unfenced_root
+from t4panel_scheduler_control import control_lock
+import t4panel_telegram_close_journal as close_journal
 
 
 class HandoffPending(RuntimeError):
@@ -54,16 +56,25 @@ def preflight(bot, action, state, *, config_root=config.ROOT):
 
 
 def run(bot, action, root, *, config_root=config.ROOT):
-    """Run once under the bot lock; callers must separately fence bot execution.
+    """Serialize direct calls with migration and closure controls."""
+    checked_bot(bot)
+    with control_lock(bot, root=root):
+        return run_locked(bot, action, root, config_root=config_root)
 
-    Callers must hold the bot's scheduler and lifecycle operation locks. This
-    candidate cannot prove delivery or coordinate external writers.
+
+def run_locked(bot, action, root, *, config_root=config.ROOT):
+    """Run once with the scheduler control lock already held.
+
+    Callers must separately fence bot execution. This candidate cannot prove
+    delivery or coordinate external writers.
     """
     checked_bot(bot)
     if action not in ('attach', 'withdraw'):
         raise ValueError('invalid webhook transition action')
     with journal.lock(bot, root):
         assert_unfenced_root(Path(root), bot)
+        if close_journal.read(bot, root, 0) is not None:
+            raise RuntimeError('Telegram closure has begun; webhook calls are fenced')
         client, target, secret, updates = config.load(bot, root=config_root)
         tag = config_tag(client, target, secret, updates)
         state = journal.read(bot, root)

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import socket
 import tempfile
+from t4panel_scheduler_control import control_lock
 from threading import Event, Thread
 
 import t4panel_webhook_handoff as handoff
@@ -133,6 +134,14 @@ def run():
                     raise AssertionError('fenced webhook call was accepted')
             assert server.calls == []
             marker.unlink()
+            with control_lock(BOTS[0], root=state):
+                try:
+                    handoff.run(BOTS[0], 'withdraw', state, config_root=config)
+                except RuntimeError as error:
+                    assert 'busy' in str(error)
+                else:
+                    raise AssertionError('concurrent webhook operation was accepted')
+            assert server.calls == []
             assert handoff.run(BOTS[0], 'withdraw', state, config_root=config)['phase'] == 'confirmed'
             assert server.urls[BOTS[0]] == '' and server.urls[BOTS[1]] == TARGET
             assert journal.read(BOTS[1], state) is None

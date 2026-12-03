@@ -10,6 +10,7 @@ import t4panel_webhook_journal as journal
 import t4panel_update_health as update_health
 from t4panel_scheduler_control import control_lock
 from t4panel_migration_fence import assert_unfenced_root
+import t4panel_telegram_close_journal as close_journal
 
 
 @contextmanager
@@ -24,7 +25,7 @@ def coordination_lock(bot, root, lifecycle):
         os.close(fd)
 
 
-def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run,
+def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run_locked,
                preflight=handoff.preflight, receiver_ready=update_health.check):
     """Coordinate one test bot; the caller must not expose this to live traffic.
 
@@ -38,6 +39,8 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
     # Lock order: scheduler control, lifecycle operation, webhook journal.
     with control_lock(bot, root=root), coordination_lock(bot, root, lifecycle):
         assert_unfenced_root(Path(root), bot)
+        if close_journal.read(bot, root, 0) is not None:
+            raise RuntimeError('Telegram closure has begun; webhook calls are fenced')
         intended = 'withdraw' if action == 'stop' else 'attach'
         with journal.lock(bot, root):
             previous = journal.read(bot, root)

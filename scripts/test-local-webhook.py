@@ -99,6 +99,8 @@ def exercise(client, server):
 def observe_config(server):
     with tempfile.TemporaryDirectory(prefix='webhook-observe-') as name:
         root = Path(name)
+        state = root / 'state'
+        state.mkdir(mode=0o755)
         path = root / (BOT + '.json')
         target = 'http://127.0.0.1:18080/webhook'
         path.write_text(json.dumps({'schema': 1, 'botId': BOT, 'token': TOKEN, 'target': target,
@@ -106,14 +108,18 @@ def observe_config(server):
         path.chmod(0o600)
         for url, expected in ((target, 'matching'), ('', 'absent'), ('http://127.0.0.1:1/token', 'other')):
             server.replies.append((200, encoded({'ok': True, 'result': {'url': url, 'pending_update_count': 3}})))
-            result = observe.observe(BOT, root=root, owner=os.geteuid())
+            result = observe.observe(BOT, root=root, state_root=state, owner=os.geteuid())
             assert result == {'botId': BOT, 'urlState': expected, 'pendingUpdates': 3}
             if url:
                 assert url not in json.dumps(result)
         server.replies.append((200, encoded({'ok': True, 'result': {'url': '\ud800', 'pending_update_count': 0}})))
-        expect_error(lambda: observe.observe(BOT, root=root, owner=os.geteuid()), WebhookUnknown)
+        expect_error(lambda: observe.observe(BOT, root=root, state_root=state, owner=os.geteuid()), WebhookUnknown)
         before = len(server.requests)
-        expect_error(lambda: observe.observe('99999', root=root, owner=os.geteuid()), OSError)
+        expect_error(lambda: observe.observe('99999', root=root, state_root=state, owner=os.geteuid()), OSError)
+        assert len(server.requests) == before
+        marker = state / (BOT + '.migration-intent')
+        marker.touch()
+        expect_error(lambda: observe.observe(BOT, root=root, state_root=state, owner=os.geteuid()), RuntimeError)
         assert len(server.requests) == before
 
 
