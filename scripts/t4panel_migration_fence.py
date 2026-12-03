@@ -19,8 +19,15 @@ def _path(manager, bot):
 
 def assert_unfenced(manager, bot):
     """Treat every existing marker, including a corrupt or symlinked one, as fenced."""
-    marker = _path(manager, bot)
-    intent = manager.state_root / (bot + '.migration-intent')
+    _path(manager, bot)
+    assert_unfenced_root(manager.state_root, bot)
+
+
+def assert_unfenced_root(root, bot):
+    if not isinstance(bot, str) or not BOT.fullmatch(bot):
+        raise ValueError('invalid bot ID')
+    marker = root / (bot + '.migration-fence')
+    intent = root / (bot + '.migration-intent')
     if os.path.lexists(marker) or os.path.lexists(intent):
         raise RuntimeError('bot is fenced for migration')
 

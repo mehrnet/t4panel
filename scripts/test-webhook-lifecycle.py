@@ -66,6 +66,17 @@ def run():
         def unavailable(_bot, **_kwargs):
             raise RuntimeError('receiver unavailable')
 
+        marker = root / (BOT + '.migration-intent')
+        marker.touch()
+        for action in ('start', 'stop'):
+            try:
+                transition(action)
+            except RuntimeError as error:
+                assert 'fenced for migration' in str(error)
+            else:
+                raise AssertionError('migration-fenced webhook preflight was accepted')
+        assert lifecycle.events == []
+        marker.unlink()
         try:
             coordinator.transition(BOT, 'start', root, lifecycle, config_root=root, webhook=webhook,
                                    preflight=lambda *_args, **_kwargs: None, receiver_ready=unavailable)

@@ -9,6 +9,7 @@ import t4panel_webhook_handoff as handoff
 import t4panel_webhook_journal as journal
 import t4panel_update_health as update_health
 from t4panel_scheduler_control import control_lock
+from t4panel_migration_fence import assert_unfenced_root
 
 
 @contextmanager
@@ -36,6 +37,7 @@ def transition(bot, action, root, lifecycle, *, config_root, webhook=handoff.run
         raise ValueError('invalid lifecycle action')
     # Lock order: scheduler control, lifecycle operation, webhook journal.
     with control_lock(bot, root=root), coordination_lock(bot, root, lifecycle):
+        assert_unfenced_root(Path(root), bot)
         intended = 'withdraw' if action == 'stop' else 'attach'
         with journal.lock(bot, root):
             previous = journal.read(bot, root)

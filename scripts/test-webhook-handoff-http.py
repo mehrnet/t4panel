@@ -122,6 +122,17 @@ def run():
                 path.write_text(json.dumps({'schema': 1, 'botId': bot, 'token': bot + ':' + 'A' * 24,
                     'target': TARGET, 'apiHost': '127.0.0.1', 'apiPort': server.server_port}))
                 path.chmod(0o600)
+            marker = state / (BOTS[0] + '.migration-intent')
+            marker.touch(mode=0o600)
+            for action in ('attach', 'withdraw'):
+                try:
+                    handoff.run(BOTS[0], action, state, config_root=config)
+                except RuntimeError as error:
+                    assert 'fenced for migration' in str(error)
+                else:
+                    raise AssertionError('fenced webhook call was accepted')
+            assert server.calls == []
+            marker.unlink()
             assert handoff.run(BOTS[0], 'withdraw', state, config_root=config)['phase'] == 'confirmed'
             assert server.urls[BOTS[0]] == '' and server.urls[BOTS[1]] == TARGET
             assert journal.read(BOTS[1], state) is None

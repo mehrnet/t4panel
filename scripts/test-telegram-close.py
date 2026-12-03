@@ -11,9 +11,11 @@ from threading import Thread
 from unittest.mock import patch
 
 from t4panel_migration_fence import protect
+from t4panel_local_updates import LocalUpdates
 from t4panel_telegram_close import CloseDeferred, ClosePending, close_fenced
 from t4panel_telegram_closed_capture import capture_closed
 from t4panel_update_intake import set_paused
+from t4panel_update_poll_drain import drain
 from t4panel_update_store import UpdateStore
 import t4panel_webhook_config as config
 import t4panel_webhook_handoff as handoff
@@ -119,6 +121,9 @@ def run():
                 assert close()['phase'] == 'closed'
                 before = len(server.calls)
                 assert close()['phase'] == 'closed' and len(server.calls) == before
+                poll = LocalUpdates(BOT, token, port=server.server_port)
+                rejects(lambda: drain(store, manager, poll), RuntimeError)
+                assert len(server.calls) == before
                 receipt = capture()
                 assert receipt['botId'] == BOT and token not in str(receipt) and len(server.calls) == before
                 assert server.calls.count('close') == 2

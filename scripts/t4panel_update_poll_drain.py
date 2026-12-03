@@ -6,6 +6,7 @@ from time import monotonic
 from t4panel_scheduler_control import control_lock
 from t4panel_update_dispatch import _lock as dispatch_lock
 from t4panel_update_intake import lock as intake_lock, paused
+import t4panel_telegram_close_journal as close_journal
 
 
 def drain(store, manager, client, *, max_updates=1000, max_seconds=30):
@@ -33,6 +34,8 @@ def drain(store, manager, client, *, max_updates=1000, max_seconds=30):
                 if lock is None:
                     raise RuntimeError('update dispatcher is busy')
                 try:
+                    if close_journal.read(bot, manager.state_root, store.owner) is not None:
+                        raise RuntimeError('Telegram closure has begun; polling is fenced')
                     if client.info()['url']:
                         raise RuntimeError('local webhook must be withdrawn before polling')
                     while True:

@@ -3,12 +3,14 @@
 import hashlib
 import hmac
 import json
+from pathlib import Path
 import secrets
 
 import t4panel_webhook_config as config
 import t4panel_webhook_journal as journal
 from t4panel_webhook_transition import decide
 from t4panel_lifecycle import checked_bot
+from t4panel_migration_fence import assert_unfenced_root
 
 
 class HandoffPending(RuntimeError):
@@ -54,13 +56,14 @@ def preflight(bot, action, state, *, config_root=config.ROOT):
 def run(bot, action, root, *, config_root=config.ROOT):
     """Run once under the bot lock; callers must separately fence bot execution.
 
-    This candidate cannot prove webhook delivery, recover a timed-out request,
-    or coordinate external writers. It must not be used for live cutover.
+    Callers must hold the bot's scheduler and lifecycle operation locks. This
+    candidate cannot prove delivery or coordinate external writers.
     """
     checked_bot(bot)
     if action not in ('attach', 'withdraw'):
         raise ValueError('invalid webhook transition action')
     with journal.lock(bot, root):
+        assert_unfenced_root(Path(root), bot)
         client, target, secret, updates = config.load(bot, root=config_root)
         tag = config_tag(client, target, secret, updates)
         state = journal.read(bot, root)
