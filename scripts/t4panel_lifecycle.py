@@ -17,6 +17,7 @@ import traceback
 
 from t4panel_scheduler_control import control_lock
 import t4panel_webhook_journal as webhook_journal
+import t4panel_migration_fence as migration_fence
 
 
 TEST_BOTS = frozenset(("8863203143", "8973044179"))
@@ -289,6 +290,7 @@ class Manager:
 
     def _start_with_webhook_locked(self, bot, timeout, attach):
         """Keep PHP and cron fenced until webhook attachment is confirmed."""
+        migration_fence.assert_unfenced(self, bot)
         self._write_state(bot, "starting")
         self._ensure_marker(bot)
         try:
@@ -304,6 +306,7 @@ class Manager:
         return self.state(bot)
 
     def _start_locked(self, bot, timeout):
+        migration_fence.assert_unfenced(self, bot)
         previous = self._read_state(bot)
         marker_existed = self._marker_exists(bot)
         route_enabled = self.readiness.enabled(bot)

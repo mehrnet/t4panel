@@ -666,6 +666,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
 - [ ] Implement durable zone-change with target readiness, transfer lock,
   source write fencing, request and cron drain, initial copy, final sync and
   database verification before target activation.
+  An uninstalled lifecycle candidate can persist a per-bot migration marker
+  after stop and drain, preventing lifecycle restart and webhook reattachment.
+  It does not fence direct writers or provide an automated safe release.
   An unconnected D1 ownership candidate provides epoch-checked transitions and
   records the last completed operation for response-loss inspection. Its
   fence confirmation is a caller assertion, not proof that a zone is fenced;
