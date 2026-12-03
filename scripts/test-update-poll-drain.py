@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import socket
+import subprocess
+import sys
 import tempfile
 from threading import Thread
 from unittest.mock import patch
@@ -15,6 +17,7 @@ from t4panel_local_webhook import WebhookUnknown
 from t4panel_update_intake import set_paused
 from t4panel_update_poll_drain import drain
 from t4panel_update_store import UpdateStore
+from t4panel_lifecycle import Manager
 
 BOT = '8863203143'
 SPEC = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
@@ -58,6 +61,24 @@ def rejects(callback, error):
     raise AssertionError('unsafe update drain was accepted')
 
 
+def crash_child(root, port):
+    class Readiness:
+        def enabled(self, _bot):
+            return False
+    class CrashUpdates(LocalUpdates):
+        def next(self, offset=None):
+            if offset is not None:
+                os._exit(79)
+            return super().next(offset)
+    manager = Manager(Readiness(), state_root=root / 'state', runtime_root=root / 'runtime',
+                      scheduler_lock_root=root / 'locks', root_uid=os.geteuid(),
+                      group_for_bot=lambda _bot: os.getegid())
+    store = UpdateStore(BOT, root / 'inbox', owner=os.geteuid())
+    client = CrashUpdates(BOT, BOT + ':' + 'A' * 24, port=port)
+    drain(store, manager, client)
+    raise AssertionError('crash hook did not run')
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-poll-drain-') as name:
         root = Path(name)
@@ -96,6 +117,14 @@ def run():
             assert [item['update_id'] for item in server.updates] == [30]
             assert drain(store, manager, client)['observedEmpty'] is True
             assert store.stats()['total'] == 6
+            server.updates = [{'update_id': 40}]
+            child = subprocess.run([sys.executable, __file__, '--crash-child', str(root), str(server.server_port)],
+                                   timeout=15, check=False)
+            assert child.returncode == 79
+            assert [item['update_id'] for item in server.updates] == [40]
+            assert store.stats()['total'] == 7
+            assert drain(store, manager, client)['observedEmpty'] is True
+            assert not server.updates and store.stats()['total'] == 7
         finally:
             server.shutdown()
             worker.join(timeout=5)
@@ -105,4 +134,7 @@ def run():
 
 
 if __name__ == '__main__':
-    run()
+    if len(sys.argv) == 4 and sys.argv[1] == '--crash-child':
+        crash_child(Path(sys.argv[2]), int(sys.argv[3]))
+    else:
+        run()
