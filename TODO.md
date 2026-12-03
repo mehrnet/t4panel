@@ -673,8 +673,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   a token- and operation-bound authentication key, can send the archive over
   pinned mutual TLS, and stages restoration. A combined synthetic fixture
   stages both the inbox and Bot API state with the same operation ID. Its caller
-  must prove closure and immutable source state; target service ownership,
-  installation, real-version compatibility and CI verification remain open.
+  must prove closure and immutable source state. The staged tree can be prepared
+  for an explicit non-root service identity; installation, real-version
+  compatibility and CI verification remain open.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain

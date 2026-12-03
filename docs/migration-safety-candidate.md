@@ -78,9 +78,10 @@ requires the matching bot token at the target without including it in archive
 paths or receipts. The archive can contain
 credentials inside file contents: its HMAC provides integrity, not encryption.
 An offline candidate can transfer it over pinned mutual TLS and verify the
-matching token at the destination. It remains staged privately and does not
-install state, set target service ownership or prove that the source stayed
-closed. Certificate provisioning and real-server compatibility remain open.
+matching token at the destination. The staged tree can be prepared for an
+explicit non-root service UID/GID while its parent remains private. This does
+not install the tree or prove that the source stayed closed. Certificate
+provisioning and real-server compatibility remain open.
 
 The offline transport encrypts inbox snapshots over mutually authenticated TLS,
 pins both peer certificates and verifies an HMAC and snapshot integrity before

@@ -109,9 +109,43 @@ def capture(bot, token, operation, key, source_root, destination_root, *, servic
         raise ValueError('Telegram state snapshot failed; inspect the protected source and destination') from None
 
 
-def restore_staged(bot, token, operation, key, tag, archive, destination, *, owner=0):
+def _prepare_service_tree(staging, manifest, uid, gid):
+    root = paths.open_root(staging / 'tree')
+    try:
+        for item in manifest['files']:
+            parent, name = paths.open_parent(root, item['path'])
+            try:
+                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
+                if item['type'] == 'dir':
+                    flags |= os.O_DIRECTORY
+                descriptor = os.open(name, flags, dir_fd=parent)
+                try:
+                    info = os.fstat(descriptor)
+                    if ((item['type'] == 'dir' and not stat.S_ISDIR(info.st_mode))
+                            or (item['type'] == 'file' and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1))):
+                        raise ValueError('Telegram state staging changed')
+                    os.fchown(descriptor, uid, gid)
+                    os.fchmod(descriptor, item['mode'])
+                    os.fsync(descriptor)
+                finally:
+                    os.close(descriptor)
+            finally:
+                os.close(parent)
+        os.fchown(root, uid, gid)
+        os.fchmod(root, 0o700)
+        os.fsync(root)
+    finally:
+        os.close(root)
+
+
+def restore_staged(bot, token, operation, key, tag, archive, destination, *, owner=0,
+                   service_uid=None, service_gid=None):
     """Authenticate and restore to a new private staging directory; never install it."""
     derived = _key(bot, token, operation, key)
+    if ((service_uid is None) != (service_gid is None)
+            or (service_uid is not None and (type(service_uid) is not int or not 1 <= service_uid <= 4294967294
+                                              or type(service_gid) is not int or not 1 <= service_gid <= 4294967294))):
+        raise ValueError('invalid target Telegram service identity')
     archive, destination = Path(archive), Path(destination)
     if (archive.name != f'telegram-state-{bot}-{operation}.tar.gz'
             or destination.name != f'telegram-state-{bot}-{operation}'):
@@ -141,6 +175,8 @@ def restore_staged(bot, token, operation, key, tag, archive, destination, *, own
                 raise ValueError('invalid Telegram state manifest')
             verified.seek(0)
             restore.unpack_verified(verified, staging, bot)
+        if service_uid is not None:
+            _prepare_service_tree(staging, manifest, service_uid, service_gid)
         restore.sync_directory(staging)
         restore.publish_new(staging, destination)
         staging = None
@@ -148,7 +184,8 @@ def restore_staged(bot, token, operation, key, tag, archive, destination, *, own
             restore.sync_directory(parent)
         except OSError:
             raise OSError('Telegram state was staged but its durability is unknown; inspect it before retrying') from None
-        return {'botId': bot, 'operationId': operation, 'staged': True}
+        return {'botId': bot, 'operationId': operation, 'staged': True,
+                'servicePrepared': service_uid is not None}
     finally:
         if staging is not None:
             restore.remove_staging(staging)

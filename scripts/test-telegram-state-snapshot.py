@@ -44,10 +44,20 @@ def run():
         with tarfile.open(archive, 'r:gz') as content:
             assert all(TOKEN not in member.name for member in content.getmembers())
         destination = restored / f'telegram-state-{BOT}-{operation}'
+        uid = os.geteuid() or 65534
+        gid = os.getegid() or 65534
+        rejects(lambda: snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'], archive, destination,
+                                                 owner=os.geteuid(), service_uid=uid), ValueError)
+        rejects(lambda: snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'], archive, destination,
+                                                 owner=os.geteuid(), service_uid=0, service_gid=gid), ValueError)
+        assert not destination.exists()
         assert snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'], archive, destination,
-                                       owner=os.geteuid())['staged']
+                                       owner=os.geteuid(), service_uid=uid, service_gid=gid)['servicePrepared']
         assert (destination / 'tree' / 'td.binlog').read_bytes() == b'synthetic bot API state\0'
         assert (destination / 'tree' / 'database' / 'state').read_bytes() == b'local database'
+        assert (destination / 'tree').stat().st_uid == uid and (destination / 'tree').stat().st_gid == gid
+        assert (destination / 'tree' / 'td.binlog').stat().st_uid == uid
+        assert (destination / 'tree').stat().st_mode & 0o777 == 0o700
         assert (destination / 'database.sql').read_bytes() == b''
         original_sync = snapshot.restore.sync_directory
         def interrupted_sync(path):
