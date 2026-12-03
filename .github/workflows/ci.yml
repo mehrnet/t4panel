@@ -8,6 +8,21 @@ permissions:
   contents: read
 
 jobs:
+  d1-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install pinned local Workers runtime
+        run: npm install --prefix "$RUNNER_TEMP/t4panel-wrangler" --no-save --no-audit --no-fund wrangler@4.169.1
+      - name: Rehearse ownership activation in local Workers and D1
+        run: node scripts/test-d1-worker.mjs "$RUNNER_TEMP/t4panel-wrangler/node_modules/.bin/wrangler"
+
   router-integration:
     runs-on: ubuntu-latest
     steps:
