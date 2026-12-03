@@ -14,6 +14,7 @@ from t4panel_update_restore import restore
 
 def unresolved(root, bot, owner):
     pattern = re.compile(re.escape(bot) + r'-([0-9a-f]{32})(\.pending|\.rollback-pending)\Z', re.ASCII)
+    completed = False
     for index, path in enumerate(root.iterdir()):
         if index >= 100000:
             raise RuntimeError('update transfer ledger is too large to inspect')
@@ -38,6 +39,11 @@ def unresolved(root, bot, owner):
                 raise ValueError('unsafe update transfer completion')
         finally:
             os.close(descriptor)
+        completed = True
+    # A previous process may have written a completion but failed to sync its
+    # directory. Do not start a later transfer until that record is durable.
+    if completed:
+        _sync(root)
     return False
 
 

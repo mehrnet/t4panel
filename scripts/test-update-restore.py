@@ -70,6 +70,12 @@ def run():
             rejected(lambda: restore(BOT, snapshot, destination, manager), FileExistsError)
             set_paused(BOT, interrupted, True, owner=os.geteuid())
             rejected(lambda: restore_once(BOT, snapshot, interrupted, manager, transfer, key, tag, ledger), FileExistsError)
+            next_id = 'e' * 32
+            next_tag = signature(BOT, snapshot, next_id, key, owner=os.geteuid())
+            with patch('t4panel_update_transfer_ledger._sync', side_effect=OSError('ledger sync failed')):
+                rejected(lambda: restore_once(BOT, snapshot, interrupted, manager, next_id,
+                                              key, next_tag, ledger), OSError)
+            assert not (ledger / f'{BOT}-{next_id}.pending').exists()
             failed_transfer = 'c' * 32
             failed_tag = signature(BOT, snapshot, failed_transfer, key, owner=os.geteuid())
             with patch('t4panel_update_restore.publish', side_effect=OSError('interrupted')):
