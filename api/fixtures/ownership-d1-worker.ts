@@ -24,8 +24,13 @@ async function exercise(db: any) {
       VALUES(?, 'pizza', 2, 'fenced', 'pasta', ?)`).bind(bot, id),
   ]);
   const tag = await signFenceProof(proof, key);
-  await db.prepare("UPDATE bot_placements SET zone='sushi' WHERE bot=?").bind(bot).run();
   let rejected = false;
+  try { await activatePlacement(db, proof, tag, async () => key, async () => false); } catch { rejected = true; }
+  check(rejected, "unverified target evidence was accepted");
+  check((await db.prepare("SELECT phase FROM runtime_ownership_candidate WHERE bot=?").bind(bot).first()).phase === "fenced",
+    "unverified evidence changed ownership");
+  await db.prepare("UPDATE bot_placements SET zone='sushi' WHERE bot=?").bind(bot).run();
+  rejected = false;
   try { await activatePlacement(db, proof, tag, async () => key, async () => true); } catch { rejected = true; }
   check(rejected, "stale placement was accepted");
   check((await db.prepare("SELECT phase FROM runtime_ownership_candidate WHERE bot=?").bind(bot).first()).phase === "fenced",
