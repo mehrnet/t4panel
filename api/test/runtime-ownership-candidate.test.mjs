@@ -6,6 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { Worker } from "node:worker_threads";
 import { abortFence, activateTarget, beginFence, confirmFence, readOwnership } from "../dist/runtime-ownership-candidate.js";
+import { signFenceProof } from "../dist/runtime-ownership-proof.js";
+import { applyOwnershipProof } from "../dist/runtime-ownership-verified.js";
 
 const bot = "8863203143", peer = "8973044179", id = "a".repeat(32);
 function fixture() {
@@ -56,6 +58,26 @@ test("an aborted fenced handoff advances the epoch and cannot activate later", a
     assert.equal(result.last_operation_id, id);
     assert.equal(await activateTarget(db, bot, "pizza", "pasta", 2, id), null);
     assert.equal(await abortFence(db, bot, "pizza", "pasta", 2, id), null);
+  } finally { sqlite.close(); }
+});
+
+test("verified proof transitions bind zone, bot, operation and epoch", async () => {
+  const { sqlite, db } = fixture();
+  const sourceKey = new Uint8Array(32).fill(1), targetKey = new Uint8Array(32).fill(2);
+  const proof = { bot, source: "pizza", target: "pasta", epoch: 2, operation: id,
+    kind: "source_fenced", evidence: "f".repeat(64) };
+  try {
+    await beginFence(db, bot, "pizza", "pasta", 1, id);
+    const signature = await signFenceProof(proof, sourceKey);
+    await assert.rejects(applyOwnershipProof(db, proof, signature, targetKey));
+    assert.equal((await readOwnership(db, bot)).phase, "fencing");
+    assert.equal((await applyOwnershipProof(db, proof, signature, sourceKey)).phase, "fenced");
+    const ready = { ...proof, kind: "target_ready" };
+    const readySignature = await signFenceProof(ready, targetKey);
+    await assert.rejects(applyOwnershipProof(db, { ...ready, bot: peer }, readySignature, targetKey));
+    assert.equal((await applyOwnershipProof(db, ready, readySignature, targetKey)).owner_zone, "pasta");
+    assert.equal(await applyOwnershipProof(db, ready, readySignature, targetKey), null);
+    assert.equal((await readOwnership(db, peer)).owner_zone, "pizza");
   } finally { sqlite.close(); }
 });
 

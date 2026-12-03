@@ -671,8 +671,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   fence confirmation is a caller assertion, not proof that a zone is fenced;
   it does not change placement, issue grants or communicate with agents.
   A separate HMAC proof primitive binds both zones, bot, epoch, operation,
-  evidence digest and proof type. It is not integrated with an agent; a caller
-  must select the correct zone key and independently verify the evidence.
+  evidence digest and proof type, with a proof-bound compare-and-swap helper.
+  It is not integrated with an agent; a caller must select the correct zone key
+  for the proof type and independently verify the evidence.
   An uninstalled optional agent epoch fence can reject legacy and stale owner
   sessions per bot. It does not fence PHP, cron, direct writers or in-flight
   requests, and reverting its configuration can re-enable old tokens. A local
