@@ -48,6 +48,9 @@ def exercise(client, server):
     client.delete(drop_pending_updates=True)
     assert server.requests[-1][1]['drop_pending_updates'] is True
     server.replies.append((200, encoded({'ok': True, 'result': True})))
+    client.close()
+    assert server.requests[-1] == (f'/bot{TOKEN}/close', {})
+    server.replies.append((200, encoded({'ok': True, 'result': True})))
     client.set('http://127.0.0.1:18080/webhook', secret_token='fixture_secret',
                allowed_updates=['message', 'callback_query'])
     assert server.requests[-1] == (f'/bot{TOKEN}/setWebhook', {

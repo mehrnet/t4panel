@@ -651,6 +651,10 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   advancing its Bot API offset and treats a lost response as uncertain. An
   observed empty queue is only a point-in-time observation; it does not prove
   that later updates cannot arrive or that local Bot API ownership transferred.
+  The local Bot API connector exposes `close` without an automatic retry;
+  [Telegram's Bot API documentation](https://core.telegram.org/bots/api#close)
+  specifies webhook removal first and a possible early 429 response. Durable
+  closure reconciliation and a real two-server ownership rehearsal remain open.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain

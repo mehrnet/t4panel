@@ -108,6 +108,12 @@ class LocalWebhook:
         if result is not True:
             raise WebhookUnknown('local webhook delete outcome is unknown')
 
+    def close(self):
+        """Request local Bot API closure; callers must separately fence and journal ownership."""
+        result = self._call('close', {})
+        if result is not True:
+            raise WebhookUnknown('local Bot API close outcome is unknown')
+
     def set(self, target, *, secret_token=None, allowed_updates=None, drop_pending_updates=False):
         payload = {'url': validate_target(target), 'drop_pending_updates': drop_pending_updates}
         if type(drop_pending_updates) is not bool:
