@@ -5,6 +5,7 @@ interface Env {
     };
   };
   ZONE_ROUTES?: string;
+  ENFORCE_ACCESS_EPOCH?: string;
 }
 
 const origin = "https://t4panel.mehrnet.com";
@@ -20,7 +21,7 @@ const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes),
 
 const error = (status: number, code: string) => Response.json({ error: code }, { status, headers });
 
-async function exchange(env: Env, botId: string, zoneId: string, username?: string) {
+async function exchange(env: Env, botId: string, zoneId: string, username?: string, epoch?: number) {
   const zones = JSON.parse(env.ZONE_ROUTES ?? "{}") as Record<string, { endpoint: string; key: string }>;
   const route = Object.hasOwn(zones, zoneId) ? zones[zoneId] : undefined;
   if (!route || !/^[0-9a-f]{64}$/.test(route.key)) return error(503, "zone_unavailable");
@@ -29,7 +30,8 @@ async function exchange(env: Env, botId: string, zoneId: string, username?: stri
     return error(503, "zone_unavailable");
   }
   const now = Math.floor(Date.now() / 1000);
-  const claims = `exchange:${botId}:${zoneId}:${now + 30}:${now + 8 * 3600}`;
+  const claims = epoch === undefined ? `exchange:${botId}:${zoneId}:${now + 30}:${now + 8 * 3600}`
+    : `exchange2:${botId}:${zoneId}:${epoch}:${now + 30}:${now + 8 * 3600}`;
   const key = Uint8Array.from(route.key.match(/../g) ?? [], (byte) => parseInt(byte, 16));
   const hmac = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = hex(await crypto.subtle.sign("HMAC", hmac, new TextEncoder().encode(claims)));
@@ -87,13 +89,26 @@ export default {
     const [, botId, password] = decoded.match(/^([1-9][0-9]{0,19}):([a-f0-9]{64})$/) ?? [];
     if (!botId || !password) return error(401, "invalid_credentials");
     try {
+      if (env.ENFORCE_ACCESS_EPOCH !== undefined && !["0", "1"].includes(env.ENFORCE_ACCESS_EPOCH)) {
+        return error(503, "session_unavailable");
+      }
+      const useEpoch = env.ENFORCE_ACCESS_EPOCH === "1";
       const digest = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(password)));
       const account = await env.ACCESS.prepare(
-        "SELECT p.zone, p.username FROM bot_credentials c LEFT JOIN bot_placements p ON c.bot = p.bot WHERE c.bot = ? AND c.digest = ?",
-      ).bind(botId, digest).first<{ zone: string | null; username?: string | null }>();
+        useEpoch ? `SELECT p.zone, p.username, o.epoch, o.phase AS ownership_phase, o.owner_zone FROM bot_credentials c
+          LEFT JOIN bot_placements p ON c.bot=p.bot LEFT JOIN runtime_ownership_candidate o ON o.bot=c.bot
+          WHERE c.bot=? AND c.digest=?`
+          : "SELECT p.zone, p.username FROM bot_credentials c LEFT JOIN bot_placements p ON c.bot = p.bot WHERE c.bot = ? AND c.digest = ?",
+      ).bind(botId, digest).first<{ zone: string | null; username?: string | null; epoch?: number;
+        ownership_phase?: string | null; owner_zone?: string | null }>();
       if (!account) return error(401, "invalid_credentials");
+      if (useEpoch && (!Number.isSafeInteger(account.epoch) || (account.epoch ?? 0) < 1
+          || account.ownership_phase !== "active" || !account.zone || account.owner_zone !== account.zone)) {
+        return error(503, "zone_unavailable");
+      }
       const username = account.username && /^[A-Za-z0-9_]{5,32}$/.test(account.username) ? account.username : undefined;
-      return account.zone ? await exchange(env, botId, account.zone, username) : error(503, "zone_unavailable");
+      return account.zone ? await exchange(env, botId, account.zone, username, useEpoch ? account.epoch : undefined)
+        : error(503, "zone_unavailable");
     } catch (cause) {
       console.warn("Zone session request failed", cause instanceof Error ? cause.name : "unknown");
       return error(503, "session_unavailable");
