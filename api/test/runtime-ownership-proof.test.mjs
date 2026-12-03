@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { signFenceProof, verifyFenceProof } from "../dist/runtime-ownership-proof.js";
 
@@ -18,4 +20,12 @@ test("proof authentication binds every handoff field and the zone key", async ()
   await assert.rejects(signFenceProof({ ...proof, extra: true }, key));
   await assert.rejects(signFenceProof({ ...proof, epoch: 1.5 }, key));
   await assert.rejects(signFenceProof(proof, new Uint8Array(16)));
+});
+
+test("verifies a fenced source attestation produced by the Python agent", async () => {
+  const script = fileURLToPath(new URL("../../scripts/test-migration-attestation.py", import.meta.url));
+  const result = JSON.parse(execFileSync("python3", [script, "--json"], { encoding: "utf8", timeout: 10000 }));
+  assert.equal(await verifyFenceProof(result.proof, result.signature, new Uint8Array(32).fill(107)), true);
+  assert.equal(await verifyFenceProof({ ...result.proof, target: "sushi" }, result.signature,
+    new Uint8Array(32).fill(107)), false);
 });
