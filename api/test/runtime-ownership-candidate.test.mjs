@@ -80,7 +80,7 @@ test("concurrent independent database connections admit only one fence", { timeo
     sqlite.exec(readFileSync(new URL("../migrations/0004_runtime_ownership_candidate.sql", import.meta.url), "utf8"));
     sqlite.prepare("INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase) VALUES(?, 'pizza', 1, 'active')").run(bot);
     const barrier = new SharedArrayBuffer(4);
-    workers = ["pasta", "sushi"].map((target, index) => new Worker(new URL("./fixtures/ownership-worker.cjs", import.meta.url), {
+    workers = ["pasta", "sushi"].map((target, index) => new Worker(new URL("../fixtures/ownership-worker.cjs", import.meta.url), {
       workerData: { database, barrier, target, id: (index ? "b" : "a").repeat(32),
         module: new URL("../dist/runtime-ownership-candidate.js", import.meta.url).href },
     }));
