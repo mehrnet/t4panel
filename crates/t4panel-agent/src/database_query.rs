@@ -99,7 +99,7 @@ pub(crate) async fn execute(
     authorize(&headers, &state, &bot)?;
     let (sql, write) = query_for(&request, crate::database_edit::enabled(&bot))?;
     let fence = if write {
-        crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?
     } else {
         None
     };

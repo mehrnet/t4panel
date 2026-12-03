@@ -687,6 +687,8 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   epoch compare-and-swap helper and an opt-in central epoch exchange exist in
   source, but are not wired into the migration coordinator or durable agent
   configuration. Both sides must be provisioned together before enabling them.
+  Owner file and database writes revalidate the session after taking their
+  mutation lock; direct writers and processes outside the agent are not covered.
   Agent-enforced ownership, source fencing, authenticated acknowledgments,
   trusted primary reads and end-to-end migration are still required.
 - [ ] Provide a rollback path at every handoff. Once the target accepts writes,

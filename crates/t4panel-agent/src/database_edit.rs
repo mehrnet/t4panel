@@ -155,8 +155,7 @@ pub(crate) async fn save(
     if !enabled(&bot) {
         return Err(StatusCode::FORBIDDEN);
     }
-    let fence =
-        crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    let fence = crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
     if !valid_edit(&edit) {
         return Err(StatusCode::BAD_REQUEST);
     }

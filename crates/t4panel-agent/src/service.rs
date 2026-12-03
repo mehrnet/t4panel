@@ -212,7 +212,7 @@ async fn save_file(
     }
     tokio::task::spawn_blocking(move || {
         let _fence =
-            crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+            crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
         if state.worktrees.configured() {
             let tree = state
                 .worktrees

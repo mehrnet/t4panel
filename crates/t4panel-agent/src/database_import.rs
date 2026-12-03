@@ -54,7 +54,7 @@ pub(crate) async fn handle(
 ) -> Result<Json<Value>, StatusCode> {
     authorized(&headers, &state, &bot)?;
     let fence = if request.apply {
-        crate::mutation_fence::acquire(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?
     } else {
         None
     };

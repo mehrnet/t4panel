@@ -42,6 +42,33 @@ pub(crate) fn acquire(bot: &str) -> io::Result<Option<File>> {
     acquire_from(Path::new(&root), bot, 0).map(Some)
 }
 
+/// Recheck the session after acquiring the lock: ownership may have changed
+/// between an endpoint's initial authentication and the start of its write.
+pub(crate) fn acquire_authorized(
+    bot: &str,
+    headers: &axum::http::HeaderMap,
+    key: &[u8; 32],
+    zone: &str,
+) -> Result<Option<File>, axum::http::StatusCode> {
+    use axum::http::{StatusCode, header};
+    let fence = acquire(bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .as_secs();
+    if !crate::browser_grant::session_bot(token, key, zone, now, "zone")
+        .is_some_and(|(subject, _)| subject == bot)
+    {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    Ok(fence)
+}
+
 fn acquire_from(root: &Path, bot: &str, owner: u32) -> io::Result<File> {
     if !root.is_absolute() || fs::canonicalize(root)? != root {
         return Err(io::Error::other("unsafe mutation fence directory"));
@@ -71,6 +98,28 @@ fn acquire_from(root: &Path, bot: &str, owner: u32) -> io::Result<File> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn write_session_is_revalidated_after_lock_acquisition() {
+        use hmac::{Hmac, Mac};
+        use sha2::Sha256;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let key = [7; 32];
+        let claims = format!("zone:8863203143:pizza:{}:{}", now + 60, now + 120);
+        let mut mac = Hmac::<Sha256>::new_from_slice(&key).unwrap();
+        mac.update(claims.as_bytes());
+        let token = format!("Bearer {claims}.{:x}", mac.finalize().into_bytes());
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert(axum::http::header::AUTHORIZATION, token.parse().unwrap());
+        assert!(acquire_authorized("8863203143", &headers, &key, "pizza").is_ok());
+        assert!(acquire_authorized("8973044179", &headers, &key, "pizza").is_err());
+        assert!(acquire_authorized("8863203143", &headers, &key, "pasta").is_err());
+        headers.clear();
+        assert!(acquire_authorized("8863203143", &headers, &key, "pizza").is_err());
+    }
 
     #[test]
     fn held_exclusive_lock_blocks_one_bot_without_blocking_a_peer() {
