@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Rehearse a fenced inbox handoff between two disposable local zones."""
+from http.client import HTTPConnection
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+from threading import Thread
+
+from t4panel_update_intake import set_paused
+from t4panel_update_lifecycle import dispatch_guarded
+from t4panel_update_server import Server
+from t4panel_update_snapshot import export
+from t4panel_update_snapshot_auth import signature
+from t4panel_update_store import UpdateStore
+from t4panel_update_transfer_ledger import restore_once
+
+BOT, PEER = '8863203143', '8973044179'
+SECRET = 'local-receiver-secret'
+SPEC = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('test-t4panel-lifecycle.py'))
+FIXTURE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(FIXTURE)
+
+
+def post(server, update):
+    connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+    try:
+        connection.request('POST', '/' + BOT, json.dumps(update).encode(),
+                           {'X-Telegram-Bot-Api-Secret-Token': SECRET})
+        response = connection.getresponse()
+        response.read()
+        return response.status
+    finally:
+        connection.close()
+
+
+def zone(root):
+    root.mkdir(mode=0o700)
+    manager, readiness, _runtime, _locks = FIXTURE.fixture(root)
+    inbox, settings = root / 'inbox', root / 'settings'
+    inbox.mkdir(mode=0o700)
+    settings.mkdir(mode=0o700)
+    server = Server(('127.0.0.1', 0), settings, inbox, owner=os.geteuid(), bots={BOT})
+    config = {'schema': 1, 'botId': BOT, 'token': BOT + ':' + 'A' * 24,
+              'target': f'http://127.0.0.1:{server.server_port}/{BOT}',
+              'apiHost': '127.0.0.1', 'apiPort': 48081, 'secretToken': SECRET}
+    path = settings / (BOT + '.json')
+    path.write_text(json.dumps(config))
+    path.chmod(0o600)
+    worker = Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    return manager, readiness, inbox, server, worker
+
+
+def run():
+    with tempfile.TemporaryDirectory(prefix='t4panel-two-zones-') as name:
+        root = Path(name)
+        source = zone(root / 'source')
+        target = zone(root / 'target')
+        src_manager, src_routes, src_inbox, src_server, _src_thread = source
+        dst_manager, dst_routes, dst_inbox, dst_server, _dst_thread = target
+        snapshots, received, ledger = root / 'snapshots', root / 'received', root / 'ledger'
+        for directory in (snapshots, received, ledger):
+            directory.mkdir(mode=0o700)
+        try:
+            UpdateStore.provision(BOT, src_inbox, owner=os.geteuid())
+            UpdateStore.provision(PEER, src_inbox, owner=os.geteuid())
+            peer = UpdateStore(PEER, src_inbox, owner=os.geteuid())
+            peer.enqueue({'update_id': 7})
+            src_manager.start(BOT, timeout=0)
+            update = {'update_id': 42, 'message': {'text': 'synthetic'}}
+            assert post(src_server, update) == 200
+            assert src_manager.stop(BOT, timeout=0)['state'] == 'stopped'
+            assert set_paused(BOT, src_inbox, True, owner=os.geteuid())
+            assert post(src_server, {'update_id': 43}) == 503
+            dst_manager.stop(BOT, timeout=0)
+            set_paused(BOT, dst_inbox, True, owner=os.geteuid())
+            source_store = UpdateStore(BOT, src_inbox, owner=os.geteuid())
+            try:
+                snapshot = Path(export(source_store, src_manager, snapshots)['path'])
+                target_snapshot = received / 'snapshot'
+                shutil.copytree(snapshot, target_snapshot)
+                key, transfer = b't' * 32, 'f' * 32
+                tag = signature(BOT, snapshot, transfer, key, owner=os.geteuid())
+                manifest = target_snapshot / 'manifest.json'
+                original = manifest.read_bytes()
+                manifest.write_text('{}')
+                try:
+                    restore_once(BOT, target_snapshot, dst_inbox, dst_manager, transfer, key, tag, ledger)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError('tampered snapshot was accepted')
+                manifest.write_bytes(original)
+                assert restore_once(BOT, target_snapshot, dst_inbox, dst_manager, transfer, key, tag, ledger)['restored']
+                assert post(dst_server, update) == 503
+                set_paused(BOT, dst_inbox, False, owner=os.geteuid())
+                dst_manager.start(BOT, timeout=0)
+                assert post(dst_server, update) == 200
+                target_store = UpdateStore(BOT, dst_inbox, owner=os.geteuid())
+                try:
+                    seen = []
+                    def deliver(bot, _trees, _sockets, _script, payload, **_kwargs):
+                        seen.append((bot, payload['update_id']))
+                        return 200
+                    assert dispatch_guarded(target_store, dst_manager, tree_root='/unused', socket_root='/unused',
+                        script='bot.php', host='bot.example', secret_token=SECRET, deliver=deliver)['state'] == 'succeeded'
+                    assert post(dst_server, update) == 200 and target_store.stats()['total'] == 0
+                    assert seen == [(BOT, 42)]
+                    assert source_store.stats()['total'] == 1 and peer.stats()['total'] == 1
+                    assert src_routes.enabled(PEER) and dst_routes.enabled(PEER)
+                    assert post(src_server, update) == 503
+                finally:
+                    target_store.close()
+            finally:
+                source_store.close()
+                peer.close()
+        finally:
+            for _manager, _routes, _inbox, server, thread in (source, target):
+                server.shutdown()
+                thread.join(timeout=5)
+                server.server_close()
+    print('two-zone inbox fence, authenticated transfer and deduplicated target execution passed')
+
+
+if __name__ == '__main__':
+    run()

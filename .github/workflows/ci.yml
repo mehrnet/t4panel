@@ -94,6 +94,9 @@ jobs:
         run: python3 scripts/test-update-snapshot.py
       - name: Test offline update inbox snapshot restore
         run: python3 scripts/test-update-restore.py
+      - name: Rehearse fenced update inbox handoff across two local zones
+        timeout-minutes: 2
+        run: python3 scripts/test-update-two-zones.py
       - name: Test update dispatch lifecycle coordination
         run: python3 scripts/test-update-lifecycle.py
       - name: Test protected update worker iteration
