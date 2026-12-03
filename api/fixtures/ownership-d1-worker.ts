@@ -1,6 +1,6 @@
 /** Local-only Worker fixture. It must never be published. */
-import { activatePlacement } from "../../src/runtime-ownership-placement.js";
-import { signFenceProof } from "../../src/runtime-ownership-proof.js";
+import { activatePlacement } from "../src/runtime-ownership-placement.js";
+import { signFenceProof } from "../src/runtime-ownership-proof.js";
 
 const bot = "8863203143", peer = "8973044179", id = "a".repeat(32);
 const key = new Uint8Array(32).fill(7);

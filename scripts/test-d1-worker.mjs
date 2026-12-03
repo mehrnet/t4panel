@@ -19,7 +19,7 @@ try {
   await new Promise((resolveClose, reject) => reservation.close((error) => error ? reject(error) : resolveClose()));
   const config = join(root, "wrangler.json");
   await writeFile(config, JSON.stringify({
-    name: "t4panel-d1-local-test", main: resolve("api/test/fixtures/ownership-d1-worker.ts"),
+    name: "t4panel-d1-local-test", main: resolve("api/fixtures/ownership-d1-worker.ts"),
     compatibility_date: "2026-11-24", workers_dev: false,
     d1_databases: [{ binding: "DB", database_name: "isolated", database_id: "00000000-0000-0000-0000-000000000001" }],
   }));
