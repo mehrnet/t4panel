@@ -64,19 +64,21 @@ test("an aborted fenced handoff advances the epoch and cannot activate later", a
 test("verified proof transitions bind zone, bot, operation and epoch", async () => {
   const { sqlite, db } = fixture();
   const sourceKey = new Uint8Array(32).fill(1), targetKey = new Uint8Array(32).fill(2);
+  const keyForZone = async (zone) => zone === "pizza" ? sourceKey : zone === "pasta" ? targetKey : null;
   const proof = { bot, source: "pizza", target: "pasta", epoch: 2, operation: id,
     kind: "source_fenced", evidence: "f".repeat(64) };
   try {
     await beginFence(db, bot, "pizza", "pasta", 1, id);
     const signature = await signFenceProof(proof, sourceKey);
-    await assert.rejects(applyOwnershipProof(db, proof, signature, targetKey));
+    await assert.rejects(applyOwnershipProof(db, proof, signature, async () => targetKey));
     assert.equal((await readOwnership(db, bot)).phase, "fencing");
-    assert.equal((await applyOwnershipProof(db, proof, signature, sourceKey)).phase, "fenced");
+    assert.equal((await applyOwnershipProof(db, proof, signature, keyForZone)).phase, "fenced");
     const ready = { ...proof, kind: "target_ready" };
+    await assert.rejects(applyOwnershipProof(db, ready, await signFenceProof(ready, sourceKey), keyForZone));
     const readySignature = await signFenceProof(ready, targetKey);
-    await assert.rejects(applyOwnershipProof(db, { ...ready, bot: peer }, readySignature, targetKey));
-    assert.equal((await applyOwnershipProof(db, ready, readySignature, targetKey)).owner_zone, "pasta");
-    assert.equal(await applyOwnershipProof(db, ready, readySignature, targetKey), null);
+    await assert.rejects(applyOwnershipProof(db, { ...ready, bot: peer }, readySignature, keyForZone));
+    assert.equal((await applyOwnershipProof(db, ready, readySignature, keyForZone)).owner_zone, "pasta");
+    assert.equal(await applyOwnershipProof(db, ready, readySignature, keyForZone), null);
     assert.equal((await readOwnership(db, peer)).owner_zone, "pizza");
   } finally { sqlite.close(); }
 });
