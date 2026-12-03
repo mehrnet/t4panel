@@ -654,6 +654,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   [Telegram's getUpdates contract](https://core.telegram.org/bots/api#getupdates)
   confirms updates only when a later offset is requested; the candidate uses
   bounded short polling solely for the offline handoff rehearsal.
+  Full CI run [47061002135](https://github.com/mehrnet/t4panel/actions/runs/47061002135)
+  passed for `ead9aad04455fa1c95761438baaee7e9fbd3d6c8`, including an abrupt
+  process exit before offset confirmation and synthetic pending updates carried
+  through the two-zone encrypted inbox rehearsal. All six artifacts passed
+  checksum verification; its runtime archive SHA-256 is
+  `5bfe2c6833505e2cc8b2019f666ecb487388738a816d8ab156a68d9711798c00`.
+  This does not establish real Telegram ownership transfer.
   The local Bot API connector exposes `close` without an automatic retry;
   [Telegram's Bot API documentation](https://core.telegram.org/bots/api#close)
   specifies webhook removal first and a possible early 429 response. Durable
