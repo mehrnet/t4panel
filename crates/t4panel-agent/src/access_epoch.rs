@@ -32,7 +32,8 @@ fn read_from(root: &Path, bot: &str, owner: u32) -> io::Result<u64> {
     )?;
     let file = File::from(fd);
     let info = file.metadata()?;
-    if !info.is_file() || info.uid() != owner || info.nlink() != 1 || info.mode() & 0o777 != 0o644 {
+    if !info.is_file() || info.uid() != owner || info.nlink() != 1 || info.mode() & 0o7777 != 0o644
+    {
         return Err(io::Error::other("unsafe epoch file"));
     }
     let mut content = String::new();
@@ -62,6 +63,9 @@ mod tests {
         fs::write(&file, "7\n").unwrap();
         fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
         assert_eq!(read_from(&root, "8863203143", owner).unwrap(), 7);
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).unwrap();
+        assert!(read_from(&root, "8863203143", owner).is_err());
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
         fs::write(&file, "07\n").unwrap();
         assert!(read_from(&root, "8863203143", owner).is_err());
         fs::remove_file(&file).unwrap();
