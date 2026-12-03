@@ -747,6 +747,10 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   evidence digest and proof type, with a proof-bound compare-and-swap helper.
   It is not integrated with an agent; a caller must supply a trusted zone-key
   lookup and independently verify the evidence.
+  An unconnected D1 batch candidate atomically updates the ownership record and
+  bot placement after a signed target-ready claim; a failed guard rolls both
+  back. This still needs real D1 verification, trusted evidence, and agent
+  enforcement before it can control a live handoff.
   An uninstalled optional agent epoch fence can reject legacy and stale owner
   sessions per bot. It does not fence PHP, cron, direct writers or in-flight
   requests, and reverting its configuration can re-enable old tokens. A local
