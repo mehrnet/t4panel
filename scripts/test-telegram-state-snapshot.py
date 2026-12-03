@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise offline protected local Bot API state snapshots with synthetic data."""
 import os
+import io
 from pathlib import Path
 import shutil
 import tarfile
@@ -24,6 +25,10 @@ def rejects(callback, error):
 
 
 def run():
+    with patch.object(snapshot, 'MAX_ARCHIVE', 4):
+        bounded = snapshot.BoundedArchive(io.BytesIO(b'12345'))
+        assert bounded.read(4) == b'1234'
+        rejects(lambda: bounded.read(4), ValueError)
     with tempfile.TemporaryDirectory(prefix='t4panel-telegram-state-') as name:
         root = Path(name)
         source, archives, restored, tampered, uncertain = (root / part for part in

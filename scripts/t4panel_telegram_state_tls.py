@@ -11,7 +11,7 @@ import struct
 
 import t4panel_backup_auth as auth
 from t4panel_backup_restore import sync_directory
-from t4panel_telegram_state_snapshot import MAX_ARCHIVE, _key, _private_directory
+from t4panel_telegram_state_snapshot import BoundedArchive, MAX_ARCHIVE, _key, _private_directory
 from t4panel_tls_transport import deadline, peer, receive, receive_file, send, send_file
 
 TAG = re.compile(r'[0-9a-f]{64}\Z', re.ASCII)
@@ -43,7 +43,7 @@ def _authenticate(path, bot, derived, tag, owner):
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1
                 or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > MAX_ARCHIVE):
             raise ValueError('unsafe Telegram state archive')
-        auth.authenticate(archive, bot, derived, tag)
+        auth.authenticate(BoundedArchive(archive), bot, derived, tag)
 
 
 def _root(root, token, owner):

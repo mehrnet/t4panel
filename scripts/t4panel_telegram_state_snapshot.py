@@ -21,6 +21,19 @@ MAX_ARCHIVE = MAX_BYTES + 128 * 1024 * 1024
 EMPTY_SQL = hashlib.sha256(b'').hexdigest()
 
 
+class BoundedArchive:
+    def __init__(self, source):
+        self.source = source
+        self.total = 0
+
+    def read(self, length):
+        chunk = self.source.read(min(length, MAX_ARCHIVE + 1 - self.total))
+        self.total += len(chunk)
+        if self.total > MAX_ARCHIVE:
+            raise ValueError('Telegram state archive exceeds limit')
+        return chunk
+
+
 def _key(bot, token, operation, key):
     match = TOKEN.fullmatch(token) if isinstance(token, str) else None
     if (not isinstance(bot, str) or bot not in TEST_BOTS or not isinstance(operation, str) or len(operation) != 32
@@ -100,7 +113,7 @@ def capture(bot, token, operation, key, source_root, destination_root, *, servic
             if staged.stat().st_size > MAX_ARCHIVE:
                 raise ValueError('Telegram state archive exceeds limit')
             with staged.open('rb') as archive:
-                tag = auth.signature(archive, bot, derived)
+                tag = auth.signature(BoundedArchive(archive), bot, derived)
             os.link(staged, destination, follow_symlinks=False)
             restore.sync_directory(destination_root)
         return {'botId': bot, 'operationId': operation, 'tag': tag, 'files': len(entries),
@@ -165,7 +178,7 @@ def restore_staged(bot, token, operation, key, tag, archive, destination, *, own
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1
                     or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > MAX_ARCHIVE):
                 raise ValueError('unsafe Telegram state archive')
-            auth.copy_authenticated(source, verified, bot, derived, tag)
+            auth.copy_authenticated(BoundedArchive(source), verified, bot, derived, tag)
             with tarfile.open(fileobj=verified, mode='r:gz') as tar:
                 manifest = restore.manifest_from(tar)
                 sql = tar.next()
