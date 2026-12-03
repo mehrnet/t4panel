@@ -54,6 +54,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_ingress.py scripts/t4panel_update_intake.py scripts/t4panel_update_health.py \
   scripts/t4panel_update_snapshot.py scripts/t4panel_update_compare.py scripts/t4panel_update_rollback.py \
   scripts/t4panel_update_tls.py \
+  scripts/t4panel_local_updates.py scripts/t4panel_update_poll_drain.py \
   scripts/t4panel_update_rollback_reconcile.py \
   scripts/t4panel_update_restore.py scripts/t4panel_update_snapshot_auth.py scripts/t4panel_update_transfer_ledger.py \
   scripts/t4panel_update_transfer_reconcile.py \

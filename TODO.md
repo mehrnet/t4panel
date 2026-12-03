@@ -647,6 +647,10 @@ cron/webhook work, using its selected PHP version and one runtime owner.
 - [ ] Preserve pending Telegram updates by default. Persist accepted updates
   before acknowledgement, deduplicate retries, and verify local Bot API
   ownership and restart/outage recovery.
+  An uninstalled polling candidate persists each returned update before
+  advancing its Bot API offset and treats a lost response as uncertain. An
+  observed empty queue is only a point-in-time observation; it does not prove
+  that later updates cannot arrive or that local Bot API ownership transferred.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain

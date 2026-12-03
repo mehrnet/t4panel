@@ -64,6 +64,8 @@ def exercise(client, server):
     assert len(server.requests) == before + 1, 'mutations must never be retried automatically'
     server.replies.append((200, b'x' * (64 * 1024 + 1)))
     expect_error(client.info, WebhookUnknown)
+    server.replies.append((200, b'{"ok":true,"ok":true,"result":true}'))
+    expect_error(client.delete, WebhookUnknown)
     server.replies.append((200, encoded({'ok': True, 'result': {'url': '', 'pending_update_count': True}})))
     expect_error(client.info, WebhookUnknown)
     before_invalid = len(server.requests)

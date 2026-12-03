@@ -83,6 +83,8 @@ jobs:
         run: sudo python3 scripts/test-scheduler-control.py
       - name: Test local webhook connector with a synthetic server
         run: python3 scripts/test-local-webhook.py
+      - name: Test durable local Bot API polling drain
+        run: python3 scripts/test-update-poll-drain.py
       - name: Test protected bot webhook configuration
         run: python3 scripts/test-webhook-config.py
       - name: Test protected update delivery configuration
@@ -246,6 +248,8 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_snapshot.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_compare.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_tls.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_local_updates.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_poll_drain.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_rollback.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_rollback_reconcile.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_update_restore.py'

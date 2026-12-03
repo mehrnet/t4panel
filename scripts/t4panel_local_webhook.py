@@ -20,6 +20,15 @@ class WebhookRejected(RuntimeError):
     """The local API returned a definite rejection without exposing its contents."""
 
 
+def _unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate local API response field')
+        result[key] = value
+    return result
+
+
 def loopback_host(host):
     if not isinstance(host, str):
         raise ValueError('local API address must be a numeric loopback IP')
@@ -61,17 +70,17 @@ class LocalWebhook:
         self._port = port
         self._timeout = timeout
 
-    def _call(self, method, payload):
+    def _call(self, method, payload, *, max_reply=MAX_REPLY):
         connection = http.client.HTTPConnection(self._host, self._port, timeout=self._timeout)
         try:
             body = json.dumps(payload, separators=(',', ':')).encode('utf-8')
             connection.request('POST', f'/bot{self._token}/{method}', body,
                                {'Content-Type': 'application/json'})
             response = connection.getresponse()
-            raw = response.read(MAX_REPLY + 1)
-            if response.status != 200 or len(raw) > MAX_REPLY:
+            raw = response.read(max_reply + 1)
+            if response.status != 200 or len(raw) > max_reply:
                 raise WebhookUnknown('local webhook request outcome is unknown')
-            data = json.loads(raw)
+            data = json.loads(raw, object_pairs_hook=_unique_fields)
             if not isinstance(data, dict) or type(data.get('ok')) is not bool:
                 raise WebhookUnknown('local webhook request outcome is unknown')
             if not data['ok']:
