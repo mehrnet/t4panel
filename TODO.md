@@ -678,6 +678,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   the restart fence, retaining any applied fences on failure. It assumes the
   agent uses those configured roots and does not drain
   Telegram's own queue or fence external database/filesystem writers.
+  Full CI run [47057554867](https://github.com/mehrnet/t4panel/actions/runs/47057554867)
+  passed for `a0ed633d25d9fe5de3795d002f4e3f083bb2e9e4`, including staged
+  source fencing and the systemd router rehearsal. All six artifacts passed
+  checksum verification; its runtime archive SHA-256 is
+  `06b77374d0338ff6a8ffae70c0952b7999ddab0f6c939ae00ede1d9cdc9d5e18`.
+  This run predates operation-bound source intents and encrypted transport.
   An unconnected D1 ownership candidate provides epoch-checked transitions and
   records the last completed operation for response-loss inspection. Its
   fence confirmation is a caller assertion, not proof that a zone is fenced;
