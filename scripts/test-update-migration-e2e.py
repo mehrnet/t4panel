@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Rehearse a bot-scoped inbox handoff across two isolated TLS-connected zones."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -10,7 +11,9 @@ from threading import Thread
 from t4panel_access_epoch import set_epoch
 from t4panel_local_updates import LocalUpdates
 from t4panel_source_fence import prepare
-from t4panel_telegram_state_snapshot import capture as capture_state, restore_staged as restore_state
+from t4panel_telegram_close import close_fenced
+from t4panel_telegram_closed_capture import capture_closed
+from t4panel_telegram_state_snapshot import restore_staged as restore_state
 from t4panel_telegram_state_tls import receive_state, send_state
 from t4panel_update_intake import set_paused
 from t4panel_update_lifecycle import dispatch_guarded
@@ -20,6 +23,8 @@ from t4panel_update_poll_drain import drain
 from t4panel_update_store import UpdateStore
 from t4panel_update_tls import send_snapshot
 from t4panel_update_transfer_ledger import restore_once
+import t4panel_webhook_config as webhook_config
+import t4panel_webhook_handoff as handoff
 
 BOT = '8863203143'
 
@@ -34,6 +39,21 @@ def load(name, filename):
 TWO = load('two_zones', 'test-update-two-zones.py')
 TLS = load('tls_fixture', 'test-update-tls.py')
 POLL = load('poll_fixture', 'test-update-poll-drain.py')
+
+
+class BotAPI(POLL.Handler):
+    def do_POST(self):
+        if self.server.closed_bot:
+            raise AssertionError('closed local Bot API was addressed again')
+        if not self.path.endswith('/close'):
+            return super().do_POST()
+        self.rfile.read(int(self.headers['Content-Length']))
+        self.server.closed_bot = True
+        content = b'{"ok":true,"result":true}'
+        self.send_response(200)
+        self.send_header('Content-Length', str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
 
 
 def run():
@@ -53,9 +73,10 @@ def run():
         lock.touch(mode=0o640)
         lock.chmod(0o640)
         set_epoch(BOT, epochs, None, 1, owner=os.geteuid())
-        polling = ThreadingHTTPServer(('127.0.0.1', 0), POLL.Handler)
+        polling = ThreadingHTTPServer(('127.0.0.1', 0), BotAPI)
         polling.webhook, polling.updates, polling.lose_response, polling.ignore_offset = (
             '', [{'update_id': 43}, {'update_id': 44}], False, False)
+        polling.closed_bot = False
         polling_thread = Thread(target=polling.serve_forever, daemon=True)
         polling_thread.start()
         source_store = target_store = None
@@ -74,14 +95,28 @@ def run():
             source_store = UpdateStore(BOT, source_inbox, owner=os.geteuid())
             client = LocalUpdates(BOT, BOT + ':' + 'A' * 24, port=polling.server_port)
             assert drain(source_store, source_manager, client)['observedEmpty'] and not polling.updates
-            # This is a closed-state fixture, not a real Bot API close or ownership handoff.
+            # Simulate confirmed withdrawal and bind the close to the same API.
+            settings = root / 'source' / 'settings'
+            config_path = settings / (BOT + '.json')
+            document = json.loads(config_path.read_text())
+            document['apiPort'] = polling.server_port
+            config_path.write_text(json.dumps(document))
+            local, target_url, secret, updates = webhook_config.load(BOT, root=settings, owner=os.geteuid())
+            prior = {'schema': 1, 'botId': BOT, 'action': 'withdraw', 'phase': 'confirmed',
+                     'operationId': 'b' * 32, 'configTag': handoff.config_tag(local, target_url, secret, updates)}
+            journal = source_manager.state_root / ('webhook-' + BOT + '.json')
+            journal.write_text(json.dumps(prior))
+            journal.chmod(0o600)
+            assert close_fenced(source_store, source_manager, transfer, 2, config_root=settings)['phase'] == 'closed'
+            assert polling.closed_bot
+            # This is synthetic state, not a real Bot API ownership handoff.
             token = BOT + ':' + 'A' * 24
             state_tree = state_source / token
             state_tree.mkdir(mode=0o750)
             (state_tree / 'td.binlog').write_bytes(b'synthetic closed Bot API state')
             (state_tree / 'td.binlog').chmod(0o600)
-            state = capture_state(BOT, token, transfer, key, state_source, state_archives,
-                                  service_uid=os.geteuid(), service_gid=os.getegid(), owner=os.geteuid())
+            state = capture_closed(source_store, source_manager, transfer, 2, key, state_source, state_archives,
+                                   service_uid=os.geteuid(), service_gid=os.getegid(), config_root=settings)
             snapshot = Path(export(source_store, source_manager, snapshots)['path'])
             tag = signature(BOT, snapshot, transfer, key, owner=os.geteuid())
             server, client, pins = TLS.certificates(certs)

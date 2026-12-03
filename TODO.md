@@ -788,7 +788,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   data, and requires real-zone verification and certificate provisioning. A combined
   two-zone fixture exercises that transport with source fencing and target
   inbox restore, including synthetic local Bot API polling; it does not contact
-  Telegram or move live bot data.
+  Telegram or move live bot data. A newer combined fixture journals a synthetic
+  local API closure before capturing state; real local API caller fencing and
+  Bot API ownership verification remain open.
   Full CI run [47058278153](https://github.com/mehrnet/t4panel/actions/runs/47058278153)
   passed for `f660c4a8a010d2feda488730d6cfc5a42e41e694`, including mutual TLS,
   wrong peer and key rejection, interrupted transfers, conflicting replay and
