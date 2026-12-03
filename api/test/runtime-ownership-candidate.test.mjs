@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { Worker } from "node:worker_threads";
 import { abortFence, activateTarget, beginFence, confirmFence, readOwnership } from "../dist/runtime-ownership-candidate.js";
 
 const bot = "8863203143", peer = "8973044179", id = "a".repeat(32);
@@ -66,4 +69,44 @@ test("invalid identities cannot modify ownership", async () => {
     ]) await assert.rejects(beginFence(db, subject, owner, target, epoch, operation));
     assert.equal((await readOwnership(db, bot)).phase, "active");
   } finally { sqlite.close(); }
+});
+
+test("concurrent independent database connections admit only one fence", { timeout: 15000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "t4panel-ownership-"));
+  const database = join(dir, "state.sqlite");
+  const sqlite = new DatabaseSync(database);
+  let workers = [];
+  try {
+    sqlite.exec(readFileSync(new URL("../migrations/0004_runtime_ownership_candidate.sql", import.meta.url), "utf8"));
+    sqlite.prepare("INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase) VALUES(?, 'pizza', 1, 'active')").run(bot);
+    const barrier = new SharedArrayBuffer(4);
+    workers = ["pasta", "sushi"].map((target, index) => new Worker(new URL("./fixtures/ownership-worker.cjs", import.meta.url), {
+      workerData: { database, barrier, target, id: (index ? "b" : "a").repeat(32),
+        module: new URL("../dist/runtime-ownership-candidate.js", import.meta.url).href },
+    }));
+    const launch = workers.map((worker) => new Promise((resolve, reject) => {
+      worker.on("error", reject);
+      worker.on("message", (message) => {
+        if (message.ready) { resolve(); return; }
+        if (message.error) reject(new Error(message.error));
+      });
+    }));
+    const results = workers.map((worker) => new Promise((resolve, reject) => {
+      worker.on("error", reject);
+      worker.on("message", (message) => {
+        if (message.error) reject(new Error(message.error));
+        else if (Object.hasOwn(message, "result")) resolve(message.result);
+      });
+    }));
+    await Promise.all(launch);
+    Atomics.store(new Int32Array(barrier), 0, 1);
+    Atomics.notify(new Int32Array(barrier), 0);
+    const values = await Promise.all(results);
+    assert.equal(values.filter(Boolean).length, 1);
+    assert.equal(sqlite.prepare("SELECT phase,epoch FROM runtime_ownership_candidate WHERE bot=?").get(bot).epoch, 2);
+  } finally {
+    await Promise.all(workers.map((worker) => worker.terminate()));
+    sqlite.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
