@@ -781,6 +781,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   SHA-256 is `d832260a2cb704e56905902224c1616686dbc7494072f3ecc95ec00df424d789`.
   This run predates the local Bot API polling-drain addition and is not a live
   migration or evidence of complete bot-data transfer.
+  Full CI run [47062248170](https://github.com/mehrnet/t4panel/actions/runs/47062248170)
+  passed for `28cea91093e71c3d0a35d2b6c819d71195271290`, including source
+  fencing, polling crash recovery and the combined handoff rerun using the
+  extracted runtime archive. All six artifacts passed checksum verification;
+  its runtime archive SHA-256 is
+  `ab3dd0bd452e3beb92c13d87336283c5c6f35aae31e73f3c86625f7064542195`.
+  The transport fixture in this run used a local socket pair, not public ingress.
 
 **Exit gate:** two-zone create, transfer, failure recovery and rollback work
 end to end without concurrent writers or lost accepted updates.
