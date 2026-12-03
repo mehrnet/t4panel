@@ -687,6 +687,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   epoch compare-and-swap helper and an opt-in central epoch exchange exist in
   source, but are not wired into the migration coordinator or durable agent
   configuration. Both sides must be provisioned together before enabling them.
+  Full CI run [47054585563](https://github.com/mehrnet/t4panel/actions/runs/47054585563)
+  passed for `24791b1ec5efd3570a06601f235fc7500467e5ce`, including epoch
+  contention, interrupted sync and a disposable agent revocation check. All
+  six artifacts passed checksum verification; its agent archive SHA-256 is
+  `df6de3c0ab861481de655498633219e45d29bd2e5a2943d84a92c99600d8ec90`.
+  This run predates the opt-in central exchange and has not been deployed.
   Owner file and database writes revalidate the session after taking their
   mutation lock; direct writers and processes outside the agent are not covered.
   Agent-enforced ownership, source fencing, authenticated acknowledgments,
