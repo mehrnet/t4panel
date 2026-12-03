@@ -702,6 +702,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   the agent archive SHA-256 is
   `e68bdd49c2c3d026f1fc75130cc2c60d3d4f90b27504759af68f35d407acd615`.
   The candidate has not been installed on a live zone.
+  Full CI run [47059330113](https://github.com/mehrnet/t4panel/actions/runs/47059330113)
+  passed for `ffe5ec9bfaaed3503d31233cdddb6710b581c8a2`, including an
+  operation-bound source fence and stale-session denial through the packaged
+  agent after reopening its test access gate. All six artifact checksums passed;
+  its agent archive SHA-256 is
+  `9cb289b377ed71ed908d317b649de7c8fdc521f088aa5180621060c10019f056`.
   An unconnected D1 ownership candidate provides epoch-checked transitions and
   records the last completed operation for response-loss inspection. Its
   fence confirmation is a caller assertion, not proof that a zone is fenced;
