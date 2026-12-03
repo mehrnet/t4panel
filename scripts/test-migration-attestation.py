@@ -26,6 +26,8 @@ def rejects(callback, error):
 def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-attestation-') as name:
         manager, _readiness, _runtime, _locks = FIXTURE.fixture(Path(name))
+        rejects(lambda: attest_source(manager, '12345', 'pizza', 'pasta', 2, 'a' * 32, b'k' * 32), ValueError)
+        assert not (manager.state_root / '12345.lock').exists()
         args = (manager, BOT, 'pizza', 'pasta', 2, 'a' * 32, b'k' * 32)
         manager.start(BOT, timeout=0)
         rejects(lambda: attest_source(*args), RuntimeError)

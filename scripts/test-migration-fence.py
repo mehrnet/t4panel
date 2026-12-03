@@ -24,6 +24,8 @@ def rejects(callback, error):
 def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-migration-fence-') as name:
         manager, readiness, _runtime, _locks = FIXTURE.fixture(Path(name))
+        rejects(lambda: protect(manager, '12345', 2, 'a' * 32), ValueError)
+        assert not (manager.state_root / '12345.lock').exists()
         manager.start(BOT, timeout=0)
         rejects(lambda: protect(manager, BOT, 2, 'a' * 32), RuntimeError)
         manager.stop(BOT, timeout=0)

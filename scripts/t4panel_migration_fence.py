@@ -27,6 +27,8 @@ def assert_unfenced(manager, bot):
 
 def protect(manager, bot, epoch, operation):
     """Install a durable fence only while the bot is stopped and drained."""
+    # Validate the pilot scope before creating a per-bot lock or marker.
+    manager.state(bot)
     if (type(epoch) is not int or not 1 <= epoch <= 9_007_199_254_740_991
             or not isinstance(operation, str) or not OPERATION.fullmatch(operation)):
         raise ValueError('invalid migration fence')

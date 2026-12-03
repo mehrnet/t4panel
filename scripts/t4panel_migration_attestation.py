@@ -8,6 +8,7 @@ import re
 import stat
 
 from t4panel_migration_fence import _path, BOT, OPERATION
+from t4panel_lifecycle import checked_bot
 from t4panel_scheduler_control import control_lock
 from t4panel_webhook_config import unique_fields
 
@@ -40,6 +41,7 @@ def _read_fence(manager, bot, epoch, operation):
 
 def attest_source(manager, bot, source, target, epoch, operation, key):
     """Sign only a stopped and drained source with a matching persistent fence."""
+    checked_bot(bot)
     if (not isinstance(bot, str) or not BOT.fullmatch(bot)
             or not isinstance(source, str) or not ZONE.fullmatch(source)
             or not isinstance(target, str) or not ZONE.fullmatch(target) or source == target
