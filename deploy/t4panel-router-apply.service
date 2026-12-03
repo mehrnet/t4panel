@@ -2,6 +2,9 @@
 Description=Validate and apply saved t4panel public route policies
 After=local-fs.target t4panel-agent.service
 Requires=t4panel-agent.service
+# Route changes and the path watcher may legitimately request several applies
+# during one handoff. A hard systemd start limit can strand the watcher.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
@@ -13,6 +16,8 @@ RuntimeDirectory=t4panel-router-apply
 RuntimeDirectoryMode=0700
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStartPre=/usr/bin/systemctl start t4panel-router.service
+# Bound repeated reload work without turning a burst into a permanent failure.
+ExecStartPre=/usr/bin/sleep 0.2
 ExecStart=/usr/local/libexec/t4panel/apply-public-router.py
 ProtectSystem=strict
 ProtectHome=yes

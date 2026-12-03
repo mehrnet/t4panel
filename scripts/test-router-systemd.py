@@ -408,6 +408,13 @@ def verify_apply(port, caddy_port):
         write_policy(policy_root, [], agent.pw_uid, agent_group.gr_gid)
         run(["systemctl", "start", "t4panel-router-apply.service"])
         run(["systemctl", "start", "t4panel-router-apply.path"])
+        # A migration can generate more starts than systemd's default burst
+        # limit. The watcher and later readiness changes must remain usable.
+        for _ in range(8):
+            run(["systemctl", "start", "t4panel-router-apply.service"])
+        if subprocess.run(["systemctl", "is-failed", "--quiet", "t4panel-router-apply.path"],
+                          check=False).returncode == 0:
+            raise AssertionError("router path watcher entered a failed state during an apply burst")
         verify_lifecycle(via_caddy)
         write_policy(policy_root, ["/open.txt"], agent.pw_uid, agent_group.gr_gid)
         wait_response(via_caddy, "/open.txt", 404)

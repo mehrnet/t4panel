@@ -1,5 +1,11 @@
 # Public router apply service
 
+The candidate apply service disables systemd's service start limit because a
+legitimate burst of readiness and policy changes can otherwise leave its path
+watcher failed. A short pre-apply delay bounds repeated reload work. The
+systemd rehearsal exercises more than the default start burst; this is not a
+production load test, and the candidate has not been rolled out on Pizza.
+
 The agent stores validated blocked-path policies in
 `/var/lib/t4panel-agent/router-policies`. A systemd path unit starts the
 root-owned reconciler when that directory changes. The reconciler includes only
