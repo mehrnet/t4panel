@@ -21,6 +21,7 @@ function encode(proof: FenceProof): Uint8Array<ArrayBuffer> {
   }
   return new TextEncoder().encode(JSON.stringify(["t4panel-ownership-proof-v1", ...fields.map((key) => proof[key])]));
 }
+export function validateFenceProof(proof: FenceProof): void { encode(proof); }
 async function keyFor(secret: Uint8Array, usage: KeyUsage): Promise<CryptoKey> {
   if (!(secret instanceof Uint8Array) || secret.length < 32 || secret.length > 64) throw new Error("Invalid proof key");
   return crypto.subtle.importKey("raw", new Uint8Array(secret), { name: "HMAC", hash: "SHA-256" }, false, [usage]);

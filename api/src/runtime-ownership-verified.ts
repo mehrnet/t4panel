@@ -1,11 +1,12 @@
 /** Isolated proof-bound CAS helpers; key lookup and physical fencing are external. */
 import { abortFence, activateTarget, confirmFence, type OwnershipDatabase } from "./runtime-ownership-candidate.js";
-import { verifyFenceProof, type FenceProof } from "./runtime-ownership-proof.js";
+import { validateFenceProof, verifyFenceProof, type FenceProof } from "./runtime-ownership-proof.js";
 
 export async function applyOwnershipProof(db: OwnershipDatabase, candidate: FenceProof,
   signature: string, trustedZoneKey: (zone: string) => Promise<Uint8Array | null>) {
   // Keep the verified fields stable across asynchronous cryptographic work.
   const proof = Object.freeze({ ...candidate });
+  validateFenceProof(proof);
   if (!["source_fenced", "target_ready", "target_fenced"].includes(proof.kind)) {
     throw new Error("Invalid ownership proof type");
   }

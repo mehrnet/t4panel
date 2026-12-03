@@ -70,6 +70,8 @@ test("verified proof transitions bind zone, bot, operation and epoch", async () 
   try {
     await beginFence(db, bot, "pizza", "pasta", 1, id);
     const signature = await signFenceProof(proof, sourceKey);
+    await assert.rejects(applyOwnershipProof(db, { ...proof, source: "../../bad" }, signature,
+      async () => { throw new Error("must not look up an invalid zone"); }), /Invalid ownership proof/);
     await assert.rejects(applyOwnershipProof(db, proof, signature, async () => targetKey));
     assert.equal((await readOwnership(db, bot)).phase, "fencing");
     assert.equal((await applyOwnershipProof(db, proof, signature, keyForZone)).phase, "fenced");
