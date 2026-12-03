@@ -21,13 +21,15 @@ MAX_ARCHIVE = MAX_BYTES + 128 * 1024 * 1024
 EMPTY_SQL = hashlib.sha256(b'').hexdigest()
 
 
-def _key(bot, operation, key):
+def _key(bot, token, operation, key):
+    match = TOKEN.fullmatch(token) if isinstance(token, str) else None
     if (not isinstance(bot, str) or bot not in TEST_BOTS or not isinstance(operation, str) or len(operation) != 32
             or any(char not in '0123456789abcdef' for char in operation)
-            or not isinstance(key, bytes) or not 32 <= len(key) <= 64):
+            or not isinstance(key, bytes) or not 32 <= len(key) <= 64
+            or match is None or match.group(1) != bot):
         raise ValueError('invalid Telegram state snapshot identity')
-    return hmac.new(key, b't4panel-telegram-state-v1\0' + bot.encode() + b'\0' + operation.encode(),
-                    hashlib.sha256).digest()
+    message = b't4panel-telegram-state-v1\0' + bot.encode() + b'\0' + operation.encode() + b'\0' + token.encode()
+    return hmac.new(key, message, hashlib.sha256).digest()
 
 
 def _private_directory(root, owner):
@@ -68,7 +70,7 @@ def _check_entries(tree, token, uid, gid):
 
 def capture(bot, token, operation, key, source_root, destination_root, *, service_uid, service_gid, owner=0):
     """Capture a closed, immutable test-bot directory without including its token in paths."""
-    derived = _key(bot, operation, key)
+    derived = _key(bot, token, operation, key)
     match = TOKEN.fullmatch(token) if isinstance(token, str) else None
     if (match is None or match.group(1) != bot or type(service_uid) is not int or service_uid < 0
             or type(service_gid) is not int or service_gid < 0):
@@ -107,9 +109,9 @@ def capture(bot, token, operation, key, source_root, destination_root, *, servic
         raise ValueError('Telegram state snapshot failed; inspect the protected source and destination') from None
 
 
-def restore_staged(bot, operation, key, tag, archive, destination, *, owner=0):
+def restore_staged(bot, token, operation, key, tag, archive, destination, *, owner=0):
     """Authenticate and restore to a new private staging directory; never install it."""
-    derived = _key(bot, operation, key)
+    derived = _key(bot, token, operation, key)
     archive, destination = Path(archive), Path(destination)
     if (archive.name != f'telegram-state-{bot}-{operation}.tar.gz'
             or destination.name != f'telegram-state-{bot}-{operation}'):

@@ -73,7 +73,9 @@ not a closed-instance snapshot or proof of recovery.
 The separate offline Telegram-state snapshot candidate strips the token-named
 parent from archive paths, rejects links and unexpected ownership, and binds
 authentication to the bot and operation. Its caller must prove that the local
-Bot API instance is closed and the source is immutable. The archive can contain
+Bot API instance is closed and the source is immutable. Authentication also
+requires the matching bot token at the target without including it in archive
+paths or receipts. The archive can contain
 credentials inside file contents: its HMAC provides integrity, not encryption.
 It is staged privately and does not install state or set target service ownership.
 

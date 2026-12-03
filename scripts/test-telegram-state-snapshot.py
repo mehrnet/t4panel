@@ -43,7 +43,7 @@ def run():
         with tarfile.open(archive, 'r:gz') as content:
             assert all(TOKEN not in member.name for member in content.getmembers())
         destination = restored / f'telegram-state-{BOT}-{operation}'
-        assert snapshot.restore_staged(BOT, operation, KEY, result['tag'], archive, destination,
+        assert snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'], archive, destination,
                                        owner=os.geteuid())['staged']
         assert (destination / 'tree' / 'td.binlog').read_bytes() == b'synthetic bot API state\0'
         assert (destination / 'tree' / 'database' / 'state').read_bytes() == b'local database'
@@ -68,9 +68,12 @@ def run():
         copied = tampered / archive.name
         shutil.copyfile(archive, copied)
         copied.chmod(0o600)
+        rejects(lambda: snapshot.restore_staged(BOT, BOT + ':' + 'B' * 24, operation, KEY, result['tag'], copied,
+                                                 tampered / f'telegram-state-{BOT}-{operation}',
+                                                 owner=os.geteuid()), ValueError)
         with copied.open('ab') as output:
             output.write(b'tampered')
-        rejects(lambda: snapshot.restore_staged(BOT, operation, KEY, result['tag'], copied,
+        rejects(lambda: snapshot.restore_staged(BOT, TOKEN, operation, KEY, result['tag'], copied,
                                                  tampered / f'telegram-state-{BOT}-{operation}',
                                                  owner=os.geteuid()), ValueError)
         assert not (tampered / f'telegram-state-{BOT}-{operation}').exists()
