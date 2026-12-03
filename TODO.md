@@ -666,6 +666,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
 - [ ] Implement durable zone-change with target readiness, transfer lock,
   source write fencing, request and cron drain, initial copy, final sync and
   database verification before target activation.
+  An unconnected D1 ownership candidate provides epoch-checked transitions and
+  records the last completed operation for response-loss inspection. Its
+  fence confirmation is a caller assertion, not proof that a zone is fenced;
+  it does not change placement, issue grants or communicate with agents.
+  Agent-enforced ownership, source fencing, authenticated acknowledgments,
+  trusted primary reads and end-to-end migration are still required.
 - [ ] Provide a rollback path at every handoff. Once the target accepts writes,
   sync them back before returning to the source. Keep a verified recovery copy
   until cutover is confirmed.
