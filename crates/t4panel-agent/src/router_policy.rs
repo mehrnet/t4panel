@@ -111,6 +111,8 @@ pub(crate) async fn save(
 ) -> Result<(axum::http::HeaderMap, axum::Json<serde_json::Value>), axum::http::StatusCode> {
     use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
     authorize(&state, &bot, &headers)?;
+    let _fence =
+        crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
     policy.validate().map_err(|_| StatusCode::BAD_REQUEST)?;
     policy.normalize();
     let expected = headers

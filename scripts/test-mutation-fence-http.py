@@ -15,6 +15,9 @@ SOURCE = Path(__file__).with_name("test-agent-worktrees.py")
 SPEC = importlib.util.spec_from_file_location("worktrees", SOURCE)
 worktrees = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(worktrees)
+POLICY_SPEC = importlib.util.spec_from_file_location('policy', Path(__file__).with_name('test-router-policy-api.py'))
+policy = importlib.util.module_from_spec(POLICY_SPEC)
+POLICY_SPEC.loader.exec_module(policy)
 BOTS = ("8863203143", "8973044179")
 
 
@@ -144,6 +147,27 @@ def exercise(base, grants, locks, trees):
     assert (trees / first / "same.txt").read_text() == "released"
 
 
+def exercise_router(base, grants, locks):
+    first, peer = BOTS
+    path = lambda bot: f'/v1/router/{bot}/policy'
+    revisions = {}
+    for bot in BOTS:
+        status, body, _ = policy.call(base, 'GET', path(bot), grants[bot])
+        policy.expect(status, 200, body)
+        revisions[bot] = json.loads(body)['revision']
+    def save(bot):
+        return policy.call(base, 'PUT', path(bot), grants[bot], {'blocked_paths': ['/private']},
+                           {'If-Match': f'"{revisions[bot]}"'})
+    with (locks / f'{first}.lock').open('r') as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        status, body, _ = save(first)
+        policy.expect(status, 503, body)
+        status, body, _ = save(peer)
+        policy.expect(status, 200, body)
+    status, body, _ = save(first)
+    policy.expect(status, 200, body)
+
+
 def main():
     if os.geteuid() != 0:
         raise SystemExit("requires root for a disposable root-owned fence")
@@ -151,9 +175,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="t4panel-fence-http-") as temporary:
         root = Path(temporary)
         locks = root / "locks"
+        policies = root / "policies"
         trees = root / "trees"
         snapshot = root / "snapshot"
-        for path in (locks, trees, snapshot):
+        for path in (locks, trees, snapshot, policies):
             path.mkdir(mode=0o700)
         database, socket_path, client = start_database(root)
         for bot, value in zip(BOTS, ("alpha", "beta")):
@@ -176,6 +201,7 @@ def main():
                     "T4PANEL_AGENT_WORKTREE_PARENT": str(trees),
                     "T4PANEL_AGENT_DYNAMIC_WORKTREES": "1",
                     "T4PANEL_AGENT_MUTATION_FENCE_ROOT": str(locks),
+                    "T4PANEL_AGENT_ROUTER_POLICY_ROOT": str(policies),
                     "T4PANEL_AGENT_DATABASE_EDIT_BOT": BOTS[0],
                     "T4PANEL_AGENT_DATABASES": json.dumps({
                         BOTS[0]: [str(socket_path), "fence_test", "fence", "fixture"],
@@ -190,6 +216,7 @@ def main():
             grants = {bot: worktrees.token(f"zone:{bot}:{zone}:{expiry}:{expiry}", key)
                       for bot in BOTS}
             exercise_database(base, grants, locks, client)
+            exercise_router(base, grants, locks)
             exercise(base, grants, locks, trees)
         except Exception:
             logs.seek(0)

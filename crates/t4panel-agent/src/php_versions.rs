@@ -100,6 +100,8 @@ pub(crate) async fn change(
         return Err(StatusCode::BAD_REQUEST);
     }
     tokio::task::spawn_blocking(move || {
+        let _fence =
+            crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
         use std::io::{Read, Write};
         use std::os::unix::net::UnixStream;
         let mut socket = UnixStream::connect("/run/t4panel-8863203143-php-control.sock")
