@@ -1,0 +1,74 @@
+# Migration safety candidates
+
+These components are uninstalled development candidates. They do not provide
+a production zone change, complete bot backup, or automatic rollback. Tests use
+disposable services and synthetic updates. The live pilot and customer bots have
+not been migrated by these tests.
+
+## Ownership and sessions
+
+The optional D1 ownership table tracks an owner, a monotonically increasing
+epoch and a handoff operation. Its conditional updates move from `active` to
+`fencing`, then `fenced`, then either `active` on the target or `active` on the
+original source after an abort. Starting and completing a handoff each advance
+the epoch. A losing or stale operation cannot update the same record. An
+operation ID remains on the final record to help inspect an uncertain response.
+
+The table does not stop a bot, change its placement or prove that either zone
+has acted. The proof-bound helper selects the source key for a source-fence
+claim and the target key for target claims, but its caller must supply a trusted
+key registry and independently verify the evidence. No live endpoint invokes
+it. A `source_runtime_stopped` attestation proves only the narrow stopped and
+drained state recorded by the local candidate; it is deliberately rejected by
+the complete source-fence transition.
+
+Optional epoch-bound sessions reject old epochs at the agent. The central
+exchange can issue these only when explicitly configured and when the D1 owner
+is active and agrees with the placement. Provision and verify both sides before
+enabling this configuration. Removing the agent's epoch configuration can make
+old, unexpired tokens usable again. The local epoch file is not a distributed
+lease, and it does not stop PHP, cron, direct database clients or in-flight work.
+
+## Fencing and inboxes
+
+The offline source coordinator records an operation-bound intent, denies owner
+access, drains agent writes, advances the local session epoch, pauses inbox
+intake and installs a persistent lifecycle restart fence. It keeps applied
+fences on an error and does not provide an automatic release. Owner writes are
+revalidated after obtaining their mutation lock. These controls assume the agent
+actually uses the same configured roots. They do not stop external filesystem
+or MariaDB writers and do not establish ownership of Telegram's queue.
+
+The polling candidate requires a stopped bot, paused intake and a withdrawn
+local webhook. It persists each returned update before requesting a later
+offset. An abrupt exit or lost response leaves the already accepted updates in
+the durable inbox; a later run may receive a duplicate. Limits apply to both
+the number of polling iterations and the time between requests. The local API
+call has its own socket timeout. An empty polling response is a point-in-time
+observation, not a guarantee that more updates will not arrive. Telegram's
+[getUpdates contract](https://core.telegram.org/bots/api#getupdates) and
+[close contract](https://core.telegram.org/bots/api#close) must be accounted
+for when designing the final local-server handoff.
+
+The offline transport encrypts inbox snapshots over mutually authenticated TLS,
+pins both peer certificates and verifies an HMAC and snapshot integrity before
+storing them. A repeated transfer ID with the same snapshot can be retried after
+a lost receipt; a conflicting snapshot is rejected. The receiver stores an
+inbox snapshot only. It does not activate a bot, transfer files or SQL, or
+provide certificate provisioning, retention quotas or a network service.
+
+The same-host rollback candidate requires stopped, drained, paused source and
+target inboxes. It compares authenticated snapshots, preserves the old source
+copy and leaves both sides fenced. Interrupted attempts must be reconciled
+before another local transfer. This is not a cross-host ownership fence or a
+rollback of a bot's working tree, database and external effects.
+
+## Remaining release gates
+
+Before a live test-bot handoff, the implementation still needs a trusted
+central ownership and zone-key workflow, real Telegram local-server transfer,
+external-writer fencing, coordinated full filesystem/Git/MariaDB backup and
+restore, scheduler ownership transfer, and a tested recovery path at every
+step. Rehearse the exact release on isolated infrastructure first, then verify
+the placement and recovery path of each approved test bot immediately before
+any cutover. Customer deployments remain outside the authorized test scope.

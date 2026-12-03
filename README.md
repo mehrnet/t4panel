@@ -64,6 +64,8 @@ verify live-file revalidation before use.
 The target runtime describes the intended design. Package updates, full backup
 and recovery, webhook handoff and a production shared-runtime rollout remain
 open; the pilot does not establish that these are ready for customer migration.
+See [migration safety candidates](docs/migration-safety-candidate.md) for the
+isolated ownership, inbox transfer and recovery work and its current limits.
 
 ## Static website
 
