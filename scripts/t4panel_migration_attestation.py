@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline source-fence proof candidate; does not activate or transfer a bot."""
+"""Offline source-runtime proof candidate; it does not prove complete fencing."""
 import hashlib
 import hmac
 import json
@@ -56,9 +56,9 @@ def attest_source(manager, bot, source, target, epoch, operation, key):
             with manager._wait_for_drain(bot, 0):
                 evidence = _read_fence(manager, bot, epoch, operation)
                 proof = {'bot': bot, 'source': source, 'target': target, 'epoch': epoch,
-                         'operation': operation, 'kind': 'source_fenced', 'evidence': evidence}
+                         'operation': operation, 'kind': 'source_runtime_stopped', 'evidence': evidence}
                 message = ['t4panel-ownership-proof-v1', bot, source, target, epoch, operation,
-                           'source_fenced', evidence]
+                           'source_runtime_stopped', evidence]
                 encoded = json.dumps(message, ensure_ascii=False, separators=(',', ':')).encode()
                 signature = hmac.new(key, encoded, hashlib.sha256).hexdigest()
                 return {'proof': proof, 'signature': signature}

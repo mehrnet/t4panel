@@ -668,8 +668,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   database verification before target activation.
   An uninstalled lifecycle candidate can persist a per-bot migration marker
   after stop and drain, preventing lifecycle restart and webhook reattachment.
-  A matching offline source attestation signs the marker digest after checking
-  state and drain. It does not fence direct writers or provide an automated
+  A matching offline source-runtime-stopped attestation signs the marker digest
+  after checking state and drain. It cannot authorize the complete source-fence
+  transition. It does not fence direct writers or provide an automated
   safe release, a trusted zone-key registry or proof that fencing remains in
   force across hosts.
   An unconnected D1 ownership candidate provides epoch-checked transitions and

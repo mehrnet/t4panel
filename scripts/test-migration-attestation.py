@@ -33,7 +33,7 @@ def run():
         rejects(lambda: attest_source(*args), FileNotFoundError)
         protect(manager, BOT, 2, 'a' * 32)
         result = attest_source(*args)
-        assert result['proof']['bot'] == BOT and result['proof']['kind'] == 'source_fenced'
+        assert result['proof']['bot'] == BOT and result['proof']['kind'] == 'source_runtime_stopped'
         rejects(lambda: attest_source(manager, BOT, 'pizza', 'pasta', 3, 'a' * 32, b'k' * 32), ValueError)
         marker = manager.state_root / (BOT + '.migration-fence')
         marker.write_text('{}')

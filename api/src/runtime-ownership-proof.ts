@@ -1,7 +1,7 @@
 /** Authentication primitive for a future zone handoff; not an agent or endpoint. */
 export type FenceProof = {
   bot: string; source: string; target: string; epoch: number; operation: string;
-  kind: "source_fenced" | "target_ready" | "target_fenced"; evidence: string;
+  kind: "source_fenced" | "source_runtime_stopped" | "target_ready" | "target_fenced"; evidence: string;
 };
 const fields = ["bot", "source", "target", "epoch", "operation", "kind", "evidence"] as const;
 const zone = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -15,7 +15,7 @@ function encode(proof: FenceProof): Uint8Array<ArrayBuffer> {
       || typeof proof.target !== "string" || !zone.test(proof.target) || proof.source === proof.target
       || !Number.isSafeInteger(proof.epoch) || proof.epoch < 1
       || typeof proof.operation !== "string" || !/^[0-9a-f]{32}$/.test(proof.operation)
-      || !["source_fenced", "target_ready", "target_fenced"].includes(proof.kind)
+      || !["source_fenced", "source_runtime_stopped", "target_ready", "target_fenced"].includes(proof.kind)
       || typeof proof.evidence !== "string" || !hex.test(proof.evidence)) {
     throw new Error("Invalid ownership proof");
   }
