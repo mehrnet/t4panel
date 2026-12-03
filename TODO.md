@@ -680,7 +680,14 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   It does not roll back bot files or databases, and its local ledger is not a
   distributed ownership fence. An offline reconciliation candidate records an
   aborted or completed interruption only when both inboxes prove the outcome;
-  neither zone is automatically activated. CI verification is required.
+  neither zone is automatically activated. Full CI run
+  [47051633275](https://github.com/mehrnet/t4panel/actions/runs/47051633275)
+  passed for `421c415d38426f96af674877d6fb5cb88c353eda`, including interrupted
+  copies, failed recovery-copy sync, a lost completion record, unauthorized
+  reconciliation, and missing backup rejection. All six downloaded artifacts
+  passed checksum verification; the runtime archive SHA-256 is
+  `652a9b89687d7b20b39a8c1fe5bbeccf9ea5146c1f280e8c7bf942a93358d3ed`.
+  No live handoff or complete bot rollback is established by this rehearsal.
 - [ ] Test interruptions and loss of connectivity at each transfer step using
   two disposable zones; verify one active writer, retained updates and matching
   data before attempting either live test bot.
