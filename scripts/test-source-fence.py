@@ -37,6 +37,12 @@ def run():
             path = mutations / (bot + '.lock')
             path.touch(mode=0o640)
             path.chmod(0o640)
+        manager.stop(PEER, timeout=0)
+        set_epoch(PEER, epochs, 1, 2, owner=os.geteuid())
+        rejects(lambda: prepare(manager, PEER, 'pizza', 'pasta', 2, 'c' * 32, b'k' * 32,
+                                gate, mutations, inbox, epochs, 1), RuntimeError)
+        assert not (gate / (PEER + '.denied')).exists()
+        manager.start(PEER, timeout=0)
         args = (manager, BOT, 'pizza', 'pasta', 2, 'a' * 32, b'k' * 32, gate, mutations, inbox, epochs, 1)
         manager.start(BOT, timeout=0)
         rejects(lambda: prepare(*args), RuntimeError)

@@ -118,8 +118,11 @@ def prepare(manager, bot, source, target, epoch, operation, key, gate_root, muta
     owner = manager.root_uid
     inbox_root = _root(inbox_root, owner)
     epoch_root = epoch_directory(epoch_root, owner)
-    if read_epoch(epoch_root / (bot + '.epoch'), owner) not in (expected_epoch, epoch):
+    current_epoch = read_epoch(epoch_root / (bot + '.epoch'), owner)
+    if current_epoch not in (expected_epoch, epoch):
         raise RuntimeError('source access epoch is stale or unprovisioned')
+    if current_epoch == epoch and not os.path.lexists(manager.state_root / (bot + '.migration-intent')):
+        raise RuntimeError('advanced source epoch has no matching migration intent')
     state = manager.state(bot)
     if state['state'] != 'stopped' or not state['draining'] or state['publicRoute'] != 'disabled':
         raise RuntimeError('source is not stopped and fenced')
