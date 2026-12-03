@@ -651,6 +651,9 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   advancing its Bot API offset and treats a lost response as uncertain. An
   observed empty queue is only a point-in-time observation; it does not prove
   that later updates cannot arrive or that local Bot API ownership transferred.
+  [Telegram's getUpdates contract](https://core.telegram.org/bots/api#getupdates)
+  confirms updates only when a later offset is requested; the candidate uses
+  bounded short polling solely for the offline handoff rehearsal.
   The local Bot API connector exposes `close` without an automatic retry;
   [Telegram's Bot API documentation](https://core.telegram.org/bots/api#close)
   specifies webhook removal first and a possible early 429 response. Durable
@@ -755,6 +758,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   a lost receipt. All six artifacts passed checksum verification; its runtime
   archive SHA-256 is `79628ede483a00b0186cf03e11c0e49fdf1d4fcc72bc57c997f1028c6fbd5ecf`.
   This run predates the combined handoff and polling-drain fixtures.
+  Full CI run [47059607974](https://github.com/mehrnet/t4panel/actions/runs/47059607974)
+  passed for `6c0c1a5d87afad5d595e61586dda9170098f029d`, including the combined
+  fenced source, pinned TLS transfer, target restore and single synthetic
+  execution. All six artifacts passed checksum verification; its runtime archive
+  SHA-256 is `d832260a2cb704e56905902224c1616686dbc7494072f3ecc95ec00df424d789`.
+  This run predates the local Bot API polling-drain addition and is not a live
+  migration or evidence of complete bot-data transfer.
 
 **Exit gate:** two-zone create, transfer, failure recovery and rollback work
 end to end without concurrent writers or lost accepted updates.
