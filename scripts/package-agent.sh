@@ -48,6 +48,9 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_local_webhook.py scripts/t4panel_webhook_config.py scripts/t4panel_webhook_observe.py \
   scripts/t4panel_telegram_close.py scripts/t4panel_telegram_close_journal.py \
   scripts/t4panel_telegram_closed_capture.py \
+  scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py \
+  scripts/t4panel_backup_auth.py scripts/t4panel_backup_build.py scripts/t4panel_backup_manifest.py \
+  scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
   scripts/t4panel_webhook_transition.py scripts/t4panel_webhook_journal.py scripts/t4panel_webhook_handoff.py \
   scripts/t4panel_webhook_lifecycle.py \
   scripts/t4panel_update_store.py scripts/t4panel_update_identity.py scripts/provision-update-inbox.py \
