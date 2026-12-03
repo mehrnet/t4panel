@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { Worker } from "node:worker_threads";
-import { abortFence, activateTarget, beginFence, confirmFence, readOwnership } from "../dist/runtime-ownership-candidate.js";
+import { abortFence, beginFence, confirmFence, readOwnership } from "../dist/runtime-ownership-candidate.js";
 import { signFenceProof } from "../dist/runtime-ownership-proof.js";
 import { applyOwnershipProof } from "../dist/runtime-ownership-verified.js";
 
@@ -29,19 +29,12 @@ test("ownership changes compare bot, owner, epoch, phase and operation", async (
     assert.equal(first.phase, "fencing");
     assert.equal(first.epoch, 2);
     assert.equal(competing, null);
-    assert.equal(await activateTarget(db, bot, "pizza", "pasta", 2, id), null);
     assert.equal(await abortFence(db, bot, "pizza", "pasta", 2, id), null);
     assert.equal(await confirmFence(db, bot, "pizza", "pasta", 1, id), null);
     assert.equal(await confirmFence(db, bot, "pizza", "pasta", 2, "b".repeat(32)), null);
     assert.equal((await confirmFence(db, bot, "pizza", "pasta", 2, id)).phase, "fenced");
-    const result = await activateTarget(db, bot, "pizza", "pasta", 2, id);
-    assert.equal(result.owner_zone, "pasta");
-    assert.equal(result.epoch, 3);
-    assert.equal(result.last_operation_id, id);
-    assert.deepEqual(await readOwnership(db, bot), result);
-    assert.equal(await activateTarget(db, bot, "pizza", "pasta", 2, id), null);
+    assert.equal((await readOwnership(db, bot)).phase, "fenced");
     assert.equal(await beginFence(db, bot, "pizza", "sushi", 1, "c".repeat(32)), null);
-    assert.equal(await beginFence(db, bot, "pasta", "sushi", 3, id), null);
     assert.equal((await readOwnership(db, peer)).owner_zone, "pizza");
   } finally { sqlite.close(); }
 });
@@ -56,7 +49,6 @@ test("an aborted fenced handoff advances the epoch and cannot activate later", a
     assert.equal(result.owner_zone, "pizza");
     assert.equal(result.epoch, 3);
     assert.equal(result.last_operation_id, id);
-    assert.equal(await activateTarget(db, bot, "pizza", "pasta", 2, id), null);
     assert.equal(await abortFence(db, bot, "pizza", "pasta", 2, id), null);
   } finally { sqlite.close(); }
 });
@@ -76,11 +68,14 @@ test("verified proof transitions bind zone, bot, operation and epoch", async () 
     assert.equal((await readOwnership(db, bot)).phase, "fencing");
     assert.equal((await applyOwnershipProof(db, proof, signature, keyForZone)).phase, "fenced");
     const ready = { ...proof, kind: "target_ready" };
-    await assert.rejects(applyOwnershipProof(db, ready, await signFenceProof(ready, sourceKey), keyForZone));
     const readySignature = await signFenceProof(ready, targetKey);
-    await assert.rejects(applyOwnershipProof(db, { ...ready, bot: peer }, readySignature, keyForZone));
-    assert.equal((await applyOwnershipProof(db, ready, readySignature, keyForZone)).owner_zone, "pasta");
-    assert.equal(await applyOwnershipProof(db, ready, readySignature, keyForZone), null);
+    await assert.rejects(applyOwnershipProof(db, ready, readySignature, keyForZone), /Invalid ownership proof type/);
+    const fenced = { ...proof, kind: "target_fenced" };
+    await assert.rejects(applyOwnershipProof(db, fenced, await signFenceProof(fenced, sourceKey), keyForZone));
+    const fencedSignature = await signFenceProof(fenced, targetKey);
+    await assert.rejects(applyOwnershipProof(db, { ...fenced, bot: peer }, fencedSignature, keyForZone));
+    assert.equal((await applyOwnershipProof(db, fenced, fencedSignature, keyForZone)).owner_zone, "pizza");
+    assert.equal(await applyOwnershipProof(db, fenced, fencedSignature, keyForZone), null);
     assert.equal((await readOwnership(db, peer)).owner_zone, "pizza");
   } finally { sqlite.close(); }
 });

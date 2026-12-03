@@ -749,8 +749,13 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   lookup and independently verify the evidence.
   An unconnected D1 batch candidate atomically updates the ownership record and
   bot placement after a signed target-ready claim; a failed guard rolls both
-  back. This still needs real D1 verification, trusted evidence, and agent
-  enforcement before it can control a live handoff.
+  back. The isolated Workers/D1 job in CI run
+  [47084091102](https://github.com/mehrnet/t4panel/actions/runs/47084091102)
+  passed stale-placement, forced-rollback, concurrent-activation, replay and
+  peer-isolation checks. This uses Wrangler's local D1 runtime; it is not a
+  deployed Cloudflare database or zone rehearsal. The old ownership-only
+  target activation path is removed. Trusted evidence and agent enforcement
+  are still required before this can control a live handoff.
   An uninstalled optional agent epoch fence can reject legacy and stale owner
   sessions per bot. It does not fence PHP, cron, direct writers or in-flight
   requests, and reverting its configuration can re-enable old tokens. A local

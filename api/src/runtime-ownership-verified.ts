@@ -1,5 +1,5 @@
 /** Isolated proof-bound CAS helpers; key lookup and physical fencing are external. */
-import { abortFence, activateTarget, confirmFence, type OwnershipDatabase } from "./runtime-ownership-candidate.js";
+import { abortFence, confirmFence, type OwnershipDatabase } from "./runtime-ownership-candidate.js";
 import { validateFenceProof, verifyFenceProof, type FenceProof } from "./runtime-ownership-proof.js";
 
 export async function applyOwnershipProof(db: OwnershipDatabase, candidate: FenceProof,
@@ -7,7 +7,7 @@ export async function applyOwnershipProof(db: OwnershipDatabase, candidate: Fenc
   // Keep the verified fields stable across asynchronous cryptographic work.
   const proof = Object.freeze({ ...candidate });
   validateFenceProof(proof);
-  if (!["source_fenced", "target_ready", "target_fenced"].includes(proof.kind)) {
+  if (!["source_fenced", "target_fenced"].includes(proof.kind)) {
     throw new Error("Invalid ownership proof type");
   }
   const issuer = proof.kind === "source_fenced" ? proof.source : proof.target;
@@ -16,8 +16,6 @@ export async function applyOwnershipProof(db: OwnershipDatabase, candidate: Fenc
   switch (proof.kind) {
     case "source_fenced":
       return confirmFence(db, proof.bot, proof.source, proof.target, proof.epoch, proof.operation);
-    case "target_ready":
-      return activateTarget(db, proof.bot, proof.source, proof.target, proof.epoch, proof.operation);
     case "target_fenced":
       return abortFence(db, proof.bot, proof.source, proof.target, proof.epoch, proof.operation);
   }
