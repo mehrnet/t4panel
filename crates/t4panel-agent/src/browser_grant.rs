@@ -41,7 +41,12 @@ fn session_details<'a>(
     let mut fields = claims.split(':');
     let (version, bot, target) = (fields.next()?, fields.next()?, fields.next()?);
     let current_epoch = crate::access_epoch::current(bot).ok()?;
-    let token_epoch = if version == format!("{kind}2") {
+    let epoch_version = match kind {
+        "zone" => "zone2",
+        "exchange" => "exchange2",
+        _ => return None,
+    };
+    let token_epoch = if version == epoch_version {
         Some(fields.next()?.parse::<u64>().ok()?)
     } else {
         None
@@ -52,7 +57,7 @@ fn session_details<'a>(
     (fields.next().is_none()
         && ((current_epoch.is_none() && version == kind && token_epoch.is_none())
             || (current_epoch.is_some()
-                && version == format!("{kind}2")
+                && version == epoch_version
                 && token_epoch == current_epoch))
         && target == zone
         && crate::bot_id::valid(bot)
