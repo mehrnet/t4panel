@@ -668,6 +668,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   result; unknown closure is not retried automatically. Reconciliation, fencing
   all other local API callers and a real two-server ownership rehearsal remain
   open. The journaled candidate is not installed or active.
+  Full CI run [47081931573](https://github.com/mehrnet/t4panel/actions/runs/47081931573)
+  passed for `71d20fa11ef71d3a0bda4c1abd7f6011d6776014`; all six downloaded
+  artifacts passed their SHA-256 checks. Its runtime archive SHA-256 is
+  `906bf1f4fe2a69d7c8610be813ea6f85223fa8194167547979a0463202176c3d`.
+  The tests use synthetic local API responses and do not establish real Telegram
+  closure or ownership transfer.
   The [official local-server migration procedure](https://github.com/tdlib/telegram-bot-api#moving-a-bot-from-one-local-server-to-another)
   also requires moving the closed bot's working-directory subdirectory to the
   target. This is not included in the inbox snapshot, and must be designed and

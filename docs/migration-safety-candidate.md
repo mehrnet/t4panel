@@ -14,13 +14,22 @@ original source after an abort. Starting and completing a handoff each advance
 the epoch. A losing or stale operation cannot update the same record. An
 operation ID remains on the final record to help inspect an uncertain response.
 
-The table does not stop a bot, change its placement or prove that either zone
-has acted. The proof-bound helper selects the source key for a source-fence
-claim and the target key for target claims, but its caller must supply a trusted
-key registry and independently verify the evidence. No live endpoint invokes
-it. A `source_runtime_stopped` attestation proves only the narrow stopped and
-drained state recorded by the local candidate; it is deliberately rejected by
-the complete source-fence transition.
+The table does not stop a bot or prove that either zone has acted. An isolated
+batch candidate changes placement together with ownership after a signed target
+claim; the separate ownership-only target activation path has been removed.
+The proof-bound helper selects the source key for a source-fence claim and the
+target key for target claims, but its caller must supply a trusted key registry
+and independently verify the evidence. No live endpoint invokes it. A
+`source_runtime_stopped` attestation proves only the narrow stopped and drained
+state recorded by the local candidate; it is deliberately rejected by the
+complete source-fence transition.
+
+CI exercises the batch against Wrangler's local Workers/D1 runtime, including
+concurrent activation and an injected transaction failure. This does not
+establish deployed D1 behavior or zone fencing. Cloudflare documents that
+queries without the Sessions API go to the primary; any future use of read
+replicas for ownership decisions must explicitly require a primary read. See
+the [D1 database binding documentation](https://developers.cloudflare.com/d1/worker-api/d1-database/).
 
 Optional epoch-bound sessions reject old epochs at the agent. The central
 exchange can issue these only when explicitly configured and when the D1 owner
