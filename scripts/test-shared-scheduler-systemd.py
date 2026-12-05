@@ -220,7 +220,6 @@ def verify_unit():
         if (checked.get("botId") != bot or checked.get("phpVersion") != version
                 or checked.get("entrypoint") != str(Path("/t4panel") / bot / ENTRYPOINTS[bot])):
             raise RuntimeError(f"scheduler readiness selected the wrong PHP version: {checked!r}")
-    verify_external_guard()
     roster = ROSTER.Roster()
     peer_revision = roster.revision(BOTS[1][0])
     already_enabled = scheduler_control.control("enable", BOTS[0][0], roster)
@@ -282,14 +281,10 @@ def verify_unit():
         time.sleep(0.25)
     else:
         raise RuntimeError("scheduler fixture left a cron child running after service stop")
+    verify_external_guard()
 
 
 def verify_external_guard():
-    deadline = time.monotonic() + 15
-    while any(scheduler_control.runner_active(bot) for bot, _ in BOTS):
-        if time.monotonic() >= deadline:
-            raise RuntimeError("synthetic crons did not drain before external guard check")
-        time.sleep(0.1)
     EXTERNAL_PATH.write_text("[Service]\nType=simple\nExecStart=/usr/bin/sleep infinity\n")
     try:
         command(["systemctl", "daemon-reload"])
