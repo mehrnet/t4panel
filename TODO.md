@@ -128,8 +128,15 @@ check. Verify actual services, versions, grants and ownership before acting.
   [run 47582343425](https://github.com/mehrnet/botsaz-zone/actions/runs/47582343425)
   for `1c0ff2c2ada40f1ed6ba01f583203fbecef62850`. It uses a fresh challenge,
   Unix peer PID and expected executable digest, and reports drain as unknown.
-  The coordinator, independent service identity checks, managed-service
-  rehearsal for all roles and bot-scoped acknowledgment remain open.
+  The coordinator, production service identity checks and bot-scoped
+  acknowledgment remain open.
+  A disposable systemd rehearsal for all three synthetic roles passed in
+  [Botsaz CI run 47582860596](https://github.com/mehrnet/botsaz-zone/actions/runs/47582860596)
+  for `a1c72ec9f1e0170bef9c27dd9d4f89da7cd67909`. It verified the CI-built
+  executable and active MainPID, rejected stale scheduler/control PIDs after
+  restart, and rejected a mismatched seal. The agent was held during initial
+  local catalog fetch. Production units, a coordinator and bot transition
+  acknowledgment are not verified; execution drain remains unknown.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

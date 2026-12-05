@@ -23,10 +23,19 @@ An opt-in process observation candidate is also present in draft PR 1. Botsaz
 passed for `1c0ff2c2ada40f1ed6ba01f583203fbecef62850`, including a separate
 synthetic scheduler process, challenge verification, peer PID, executable
 digest, startup-seal changes and missing-seal rejection. The endpoint reports
-`executionDrained: unknown`. The control and agent roles have not been
-rehearsed as separately managed services, and independently obtaining and
-revalidating their actual service identities remains a coordinator requirement.
+`executionDrained: unknown`. Independently obtaining and revalidating actual
+production service identities remains a coordinator requirement.
 This observation does not acknowledge a bot transition or prove drain.
+
+Botsaz [CI run 47582860596](https://github.com/mehrnet/botsaz-zone/actions/runs/47582860596)
+passed for `a1c72ec9f1e0170bef9c27dd9d4f89da7cd67909`. A disposable systemd
+runner started distinct synthetic scheduler, control and agent services using
+the CI-built binary, checked their current active MainPID and executable digest,
+and challenged each socket. Scheduler and control restarts rejected their old
+PIDs; all three rejected a mismatched seal. The agent was held during its
+initial local catalog request and killed before reconciliation. These synthetic
+units are not the deployed Pizza units, and the test does not establish a bot
+transition acknowledgment or drain.
 
 ## Required behavior
 
