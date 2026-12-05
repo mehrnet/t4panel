@@ -149,6 +149,25 @@ isolated candidate and must not be used on Pizza until the real systemd
 handoff's reboot recovery and the actual host's installed files and recovery
 path have been verified.
 
+A read-only Pizza inspection on 2026-12-05 found the `8863203143` legacy
+timer active, but its service fragment and two drop-ins differ from the
+candidate's pinned configuration. The same inspection found
+`8973044179-job-1` in the active shared Botsaz scheduler's generated roster;
+there was no per-bot t4panel timer for that bot and no installed shared
+t4panel scheduler. A roster entry is not proof of whether a job is currently
+running. These observations can become stale and are not authorization for a
+cutover.
+
+The newer candidate refuses a shared scheduler enable or a forward handoff
+whenever the known `botsaz-zone-scheduler.service` is installed or its state
+cannot be verified. This conservative preflight avoids relying on the absence
+of a job in a regenerated file; a running Botsaz job can outlive a roster
+change. It does not continuously fence the service, discover renamed or
+external schedulers, or drain existing work. A coordinated, bot-scoped Botsaz
+adapter and runner-level ownership fence remain necessary before coexistence
+or migration on a zone where Botsaz is installed. Disabling and rollback remain
+available.
+
 The candidate agent has an owner-scoped scheduler toggle at
 `PUT /v1/php/{bot}/scheduler`. It forwards enable/disable through the
 peer-checked root lifecycle socket. The root helper checks the durable bot

@@ -14,7 +14,8 @@ BASE = f"t4panel-{BOT}-cron"
 UNIT_DIR = Path("/etc/systemd/system")
 TIMER = f"{BASE}.timer"
 SERVICE = f"{BASE}.service"
-PATHS = (UNIT_DIR / TIMER, UNIT_DIR / SERVICE)
+EXTERNAL = "botsaz-zone-scheduler.service"
+PATHS = (UNIT_DIR / TIMER, UNIT_DIR / SERVICE, UNIT_DIR / EXTERNAL)
 
 
 def command(*args):
@@ -42,6 +43,7 @@ def expect_state(expected, description):
 
 
 def exercise_units():
+    control.require_botsaz_absent()
     expect_state(False, "installed but inactive")
     command("systemctl", "start", TIMER)
     expect_state(True, "active timer")
@@ -54,10 +56,27 @@ def exercise_units():
     expect_state(True, "running legacy cron")
     command("systemctl", "stop", SERVICE)
     expect_state(False, "legacy cron withdrawn")
+    PATHS[2].write_text("[Service]\nType=simple\nExecStart=/usr/bin/sleep infinity\n")
+    command("systemctl", "daemon-reload")
+    expect_external_rejected("installed inactive Botsaz scheduler")
+    command("systemctl", "start", EXTERNAL)
+    expect_external_rejected("active Botsaz scheduler")
+    command("systemctl", "stop", EXTERNAL)
+    expect_external_rejected("stopped Botsaz scheduler")
+
+
+def expect_external_rejected(description):
+    try:
+        control.require_botsaz_absent()
+    except RuntimeError as error:
+        if "coordinated per-bot handoff" not in str(error):
+            raise
+    else:
+        raise AssertionError(f"{description} was accepted")
 
 
 def cleanup():
-    for args in (("systemctl", "stop", TIMER, SERVICE),
+    for args in (("systemctl", "stop", TIMER, SERVICE, EXTERNAL),
                  ("systemctl", "disable", "--runtime", TIMER)):
         subprocess.run(args, check=False, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=15)

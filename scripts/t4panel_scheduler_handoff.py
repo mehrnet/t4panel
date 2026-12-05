@@ -118,6 +118,7 @@ def change_lock_mode(mode):
 
 
 def begin(store):
+    control.require_botsaz_absent()
     if owner_for(BOT, ROOT) not in (None, "legacy") or store.enabled(BOT):
         raise RuntimeError("legacy scheduler is not the sole recorded owner")
     if not control.scheduler_running():
@@ -137,6 +138,7 @@ def begin(store):
 
 
 def forward(store, data):
+    control.require_botsaz_absent()
     if data["phase"] not in ("forward", "shared"):
         raise RuntimeError("complete or roll back the existing handoff first")
     if data["phase"] == "shared":

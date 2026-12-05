@@ -60,6 +60,13 @@ def run_fixture(state, lock):
     handoff.verify_legacy_runner = lambda: None
     handoff.timer_state = lambda: (True, True)
     handoff.control.scheduler_running = lambda: True
+    def blocked():
+        raise RuntimeError("Botsaz scheduler requires a coordinated per-bot handoff")
+
+    handoff.control.require_botsaz_absent = blocked
+    expect_retry(lambda: handoff.begin(Store()), "Botsaz scheduler")
+    assert journal.read(handoff.BOT, state) is None
+    handoff.control.require_botsaz_absent = lambda: None
     handoff.control.check_bot_ready = lambda _bot: "8.5"
     active = {"cron": True, "timer": True, "enabled": True}
 

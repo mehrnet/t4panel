@@ -90,11 +90,20 @@ check. Verify actual services, versions, grants and ownership before acting.
   control and live activation remain separate gates. See
   [shared scheduler](docs/shared-scheduler-pilot.md).
 - [ ] Complete the scheduler handoff and full runtime supervision. The shared
-  scheduler pilot is not activated; the recorded test-bot runtime still uses
-  per-bot systemd units. Durable lifecycle state now fences the candidate PHP
+  scheduler pilot is not activated; the recorded first test bot still uses a
+  per-bot timer and the second remains in the Botsaz scheduler roster. Durable lifecycle state now fences the candidate PHP
   bootstrap, shared scheduler and legacy cron runner, but Telegram webhook
   registration and installed systemd handoff remain open. See [scheduler pilot](docs/shared-scheduler-pilot.md)
   and [lifecycle control](docs/bot-lifecycle.md).
+  A read-only Pizza inspection on 2026-12-05 found `8863203143` on its active
+  per-bot timer, with service drop-ins and a fragment differing from the pinned
+  handoff candidate; `8973044179` appeared in the running Botsaz scheduler's
+  generated roster. The shared t4panel scheduler was not installed. These are
+  point-in-time observations, not proof of a drained or current owner. The
+  newer candidate rejects shared-scheduler enable and forward handoff while the
+  known Botsaz scheduler unit is installed or cannot be checked. This preflight
+  does not fence later service changes or in-flight work; a bot-scoped Botsaz
+  adapter and runner-level fence are still required.
 - [x] Rehearse revision retirement after an idle bot disable, with a separate
   peer revision and a required root-owned runner lock. Full CI run
   [46703010030](https://github.com/mehrnet/t4panel/actions/runs/46703010030)

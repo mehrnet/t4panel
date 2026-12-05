@@ -12,6 +12,7 @@ import time
 
 from t4panel_scheduler_roster import APPROVED_BOTS, Roster
 from t4panel_scheduler_owner import owner_for
+from t4panel_scheduler_external import require_botsaz_absent
 import t4panel_webhook_journal as webhook_journal
 
 
@@ -179,6 +180,7 @@ def control(action, bot, roster=None):
 def control_locked(action, bot, roster=None, *, allow_transition=False):
     store = roster or Roster()
     if action == "enable":
+        require_botsaz_absent()
         transition = webhook_journal.read(bot, CONTROL_ROOT)
         if transition is not None and transition['phase'] != 'confirmed':
             raise RuntimeError('unresolved webhook transition requires reconciliation')

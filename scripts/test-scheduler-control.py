@@ -8,6 +8,7 @@ import tempfile
 import time
 
 import t4panel_scheduler_control as control
+import t4panel_scheduler_external as external
 
 
 BOTS = ("8863203143", "8973044179")
@@ -38,6 +39,7 @@ class Roster:
 
 def run():
     test_legacy_unit_states()
+    test_external_scheduler_state()
     test_scheduler_lock_validation()
     test_report_revision()
     with tempfile.TemporaryDirectory() as temporary:
@@ -120,6 +122,34 @@ def test_scheduler_lock_validation():
             control.LOCK_ROOT = original
 
 
+def test_external_scheduler_state():
+    original = external.subprocess.run
+    cases = (
+        (0, "LoadState=not-found\nActiveState=inactive\n", True),
+        (0, "LoadState=loaded\nActiveState=active\n", False),
+        (0, "LoadState=loaded\nActiveState=inactive\n", False),
+        (0, "LoadState=not-found\nActiveState=failed\n", False),
+        (0, "LoadState=not-found\nLoadState=not-found\nActiveState=inactive\n", False),
+        (1, "LoadState=not-found\nActiveState=inactive\n", False),
+        (0, "not systemd output\n", False),
+    )
+    try:
+        for code, output, allowed in cases:
+            external.subprocess.run = lambda _args, **_kwargs: type(
+                "Result", (), {"returncode": code, "stdout": output}
+            )()
+            try:
+                external.require_botsaz_absent()
+            except RuntimeError:
+                if allowed:
+                    raise
+            else:
+                if not allowed:
+                    raise AssertionError("unsafe external scheduler state was accepted")
+    finally:
+        external.subprocess.run = original
+
+
 def expect_lock_error(bot, message):
     try:
         control.runner_active(bot, require_present=True)
@@ -149,8 +179,15 @@ def test_control_decisions():
     store.set_enabled(BOTS[1], True)
     original = (control.scheduler_running, control.check_bot_ready,
                 control.wait_report, control.runner_active, control.legacy_cron_active,
-                control.owner_for)
+                control.owner_for, control.require_botsaz_absent)
     try:
+        def external_blocked():
+            raise RuntimeError("Botsaz scheduler requires a coordinated per-bot handoff")
+
+        control.require_botsaz_absent = external_blocked
+        expect_enable_rejected(store, BOTS[0], "Botsaz scheduler")
+        expect_enable_rejected(store, BOTS[1], "Botsaz scheduler", expected_enabled=True)
+        control.require_botsaz_absent = lambda: None
         control.scheduler_running = lambda: True
         control.owner_for = lambda _bot, _root: "shared"
         control.check_bot_ready = lambda bot: "8.5" if bot == BOTS[0] else "8.6"
@@ -241,7 +278,7 @@ def test_control_decisions():
     finally:
         (control.scheduler_running, control.check_bot_ready,
          control.wait_report, control.runner_active, control.legacy_cron_active,
-         control.owner_for) = original
+         control.owner_for, control.require_botsaz_absent) = original
 
 
 def expect_enable_rejected(store, bot, message, expected_enabled=False):
