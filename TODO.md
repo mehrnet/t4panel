@@ -47,7 +47,12 @@ check. Verify actual services, versions, grants and ownership before acting.
   [46337456961](https://github.com/mehrnet/t4panel/actions/runs/46337456961).
   Systemd apply and Caddy-to-Nginx routing now pass on an ephemeral GitHub
   runner; no zone has these services installed and the configuration is not
-  active on Pizza.
+  active on Pizza. The idempotent activation helper now validates the complete
+  parent ACL and refuses unexpected grants. Full CI run
+  [47492833949](https://github.com/mehrnet/t4panel/actions/runs/47492833949)
+  passed the activation fixture and the complete suite for `8d0336fe`; all
+  six artifacts passed checksum verification. Its runtime archive SHA-256 is
+  `fab933287321a474a4fbf8f5d2dee953ebad2d28ef7a0e7f9038eab740658c4c`.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.
 - [x] Rehearse the exact static CI candidate against the installed Pizza

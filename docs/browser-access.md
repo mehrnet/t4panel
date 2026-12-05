@@ -94,10 +94,12 @@ not found; the agent does not fall back to reviewed-snapshot files in this mode.
 On-demand lookup applies the same decimal-ID, no-symlink and no-mount-crossing
 checks as the explicit registry.
 
-On a zone, enable this mode only after provisioning filesystem ACLs. Install
+On a zone, enable this mode only after provisioning filesystem ACLs. The root
+helper `scripts/enable-dynamic-worktrees.sh /t4panel` installs
 `deploy/t4panel-agent-dynamic-worktrees.conf` as a systemd drop-in for
-`t4panel-agent.service`; it sets the parent, enables dynamic lookup, and adds
-`/t4panel` to the agent's writable systemd paths. The parent directory should
+`t4panel-agent.service`; it refuses an unsafe parent, unexpected ACL entries,
+or an unexpected existing drop-in. It sets the parent, enables dynamic lookup,
+and adds `/t4panel` to the agent's writable systemd paths. The parent directory should
 be root-owned, mode `0711`, with `u:t4panel-agent:rx` so the agent can open it
 without getting write access to unprovisioned bot directories. For example:
 
