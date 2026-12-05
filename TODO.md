@@ -108,8 +108,10 @@ check. Verify actual services, versions, grants and ownership before acting.
   document rather than assuming `cronbot/run.php`. It supports a relative PHP
   path within the tenant tree and rejects unsafe ownership and paths. No
   owner-facing editor, per-job schedule or argument support is wired yet.
-  Selecting `cron/cron.php` does not prove Faoxima CLI compatibility or drain
-  detached child processes; those require a separate isolated rehearsal.
+  Selecting `cron/cron.php` does not prove Faoxima CLI compatibility. The
+  newer uninstalled shared-service candidate tracks descendants in delegated
+  bot cgroups and checks them during scheduler recovery and lifecycle drain;
+  its real package behavior and safe coexistence with Botsaz remain open.
 - [x] Rehearse revision retirement after an idle bot disable, with a separate
   peer revision and a required root-owned runner lock. Full CI run
   [46703010030](https://github.com/mehrnet/t4panel/actions/runs/46703010030)

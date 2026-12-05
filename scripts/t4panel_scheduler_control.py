@@ -13,6 +13,7 @@ import time
 from t4panel_scheduler_roster import APPROVED_BOTS, Roster
 from t4panel_scheduler_owner import owner_for
 from t4panel_scheduler_external import require_botsaz_absent
+import t4panel_scheduler_cgroup as cgroup
 import t4panel_webhook_journal as webhook_journal
 
 
@@ -61,7 +62,7 @@ def runner_active(bot, require_present=False):
     except FileNotFoundError:
         if require_present:
             raise ValueError("root-owned scheduler lock is not provisioned")
-        return False
+        return cgroup.active(bot)
     try:
         info = os.fstat(descriptor)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
@@ -71,8 +72,9 @@ def runner_active(bot, require_present=False):
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return True
+        active = cgroup.active(bot)
         fcntl.flock(descriptor, fcntl.LOCK_UN)
-        return False
+        return active
     finally:
         os.close(descriptor)
 

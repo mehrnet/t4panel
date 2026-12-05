@@ -38,9 +38,20 @@ bootstrap receives the tenant's worktree, runtime, local Telegram API, and
 lifecycle identity.
 
 Entrypoint selection alone does not provide per-job schedules or arguments,
-prove that a package behaves identically under CLI and FastCGI, or track
-detached descendants. In particular, Faoxima can start background children;
-its cron and broadcast behavior must be rehearsed before cutover.
+or prove that a package behaves identically under CLI and FastCGI. In
+particular, Faoxima can start background children; its real cron and broadcast
+behavior must be rehearsed before cutover.
+
+The newer uninstalled systemd candidate enables cgroup v2 delegation for the
+single shared scheduler service. Its runner places each cron process and its
+descendants in a bot-scoped subgroup before executing PHP, and holds the PHP
+lock until that subgroup is empty. The scheduler, lifecycle drain, and handoff
+checks also inspect a surviving subgroup if the runner dies. Startup fails if
+the expected delegated service cgroup is unavailable. Direct invocations
+without `T4PANEL_SCHEDULER_CGROUP=1` retain the older lock-only behavior for
+offline fixtures and must not be used as evidence of production drain safety.
+The candidate does not fence Botsaz, external processes, or a privileged actor
+moving processes between cgroups. It has not been installed on a zone.
 
 Ticks use UTC epoch-minute boundaries. The shared process allows four active
 tenant runners at once, rotates its priority through the roster each minute,

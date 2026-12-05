@@ -25,9 +25,11 @@ TIMER_SHA256 = "305e8581495c7c24f86392dac7676a76482528173d79605d64d2cb6da532f563
 SERVICE_SHA256 = "02938c52fdaf8fc9941c3e40e6e640a4d717f9a1d75ebb55a22ac54ea5a11f3b"
 LEGACY_RUNNER = Path("/etc/t4panel-pizza-pilot/run-cron.sh")
 FENCED_RUNNER_SHA256 = "67da10fba2e1296af6b27f590cff6016b15d8734b687cce441491cb1f1d1d9d0"
-SHARED_RUNNER_SHA256 = "ece7010ba81f393318415676744f0abf64381f2868e475e90b4f4dde4b404712"
+SHARED_RUNNER_SHA256 = "af2ac0b74d52f1038b53fcd1804d329c254cb537a17ea3ae74025a1245c03579"
 ENTRYPOINT_MODULE = Path("/usr/local/libexec/t4panel/t4panel_scheduler_entrypoint.py")
 ENTRYPOINT_SHA256 = "a50446de95bb6c2665d9f56f4df22beab2fba89537bf92ca6f64ae728e764b59"
+CGROUP_MODULE = Path("/usr/local/libexec/t4panel/t4panel_scheduler_cgroup.py")
+CGROUP_SHA256 = "47cfec57ccc0e7b31a8ee3c5e88c1ef956b9d2c2be394791ad3e4e11d7264b67"
 OWNER_GUARD = Path("/usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py")
 OWNER_LIBRARY = Path("/usr/local/libexec/t4panel/t4panel_scheduler_owner.py")
 OWNER_GUARD_SHA256 = "eed3603514959a3f7d9fdfa5bd3e010c7850c657a2196691c3fea2bacb7e24a4"
@@ -75,6 +77,8 @@ def verify_legacy_runner():
         raise RuntimeError("shared runner does not match the verified ownership-fenced runner")
     if runner_digest(ENTRYPOINT_MODULE) != ENTRYPOINT_SHA256:
         raise RuntimeError("scheduler entrypoint validator does not match the verified candidate")
+    if runner_digest(CGROUP_MODULE) != CGROUP_SHA256:
+        raise RuntimeError("scheduler cgroup tracker does not match the verified candidate")
     if (runner_digest(OWNER_GUARD) != OWNER_GUARD_SHA256
             or runner_digest(OWNER_LIBRARY) != OWNER_LIBRARY_SHA256):
         raise RuntimeError("scheduler ownership guard does not match the verified candidate")
@@ -115,6 +119,8 @@ def change_lock_mode(mode):
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise RuntimeError("a cron still holds the PHP lock; retry after it drains") from error
+        if control.cgroup.active(BOT):
+            raise RuntimeError("cron descendants are still running; retry after they drain")
         os.fchmod(descriptor, mode)
         os.fsync(descriptor)
     finally:

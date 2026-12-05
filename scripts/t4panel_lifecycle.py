@@ -16,6 +16,7 @@ import time
 import traceback
 
 from t4panel_scheduler_control import control_lock
+import t4panel_scheduler_cgroup as cgroup
 import t4panel_webhook_journal as webhook_journal
 import t4panel_migration_fence as migration_fence
 
@@ -220,6 +221,10 @@ class Manager:
                             os.close(fd)
                             raise TimeoutError("bot work is still draining")
                         self.sleeper(0.05)
+            while cgroup.active(bot):
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("bot cron descendants are still draining")
+                self.sleeper(0.05)
             yield
         finally:
             for fd in reversed(held):

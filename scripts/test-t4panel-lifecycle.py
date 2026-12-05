@@ -90,6 +90,18 @@ def verify():
         assert manager._marker_exists(BOTS[0])
         assert readiness.enabled(BOTS[1])
         assert manager.state(BOTS[1])["state"] == "unknown"
+        original_active = LIFECYCLE.cgroup.active
+        LIFECYCLE.cgroup.active = lambda bot: bot == BOTS[0]
+        try:
+            try:
+                with manager._wait_for_drain(BOTS[0], 0):
+                    raise AssertionError("active descendants were treated as drained")
+            except TimeoutError:
+                pass
+            with manager._wait_for_drain(BOTS[1], 0):
+                pass
+        finally:
+            LIFECYCLE.cgroup.active = original_active
         started = manager.start(BOTS[0])
         assert started["state"] == "running" and started["publicRoute"] == "enabled"
         assert not manager._marker_exists(BOTS[0])

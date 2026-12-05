@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 import t4panel_scheduler_entrypoint as entrypoint
+import t4panel_scheduler_cgroup as cgroup
 
 
 BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
@@ -170,7 +171,7 @@ def php_paths(version):
             str(root / "config/php.ini"), str(root / "config/conf.d"))
 
 
-def execute(bot, tree, script, runtime, user, version):
+def execute(bot, tree, script, runtime, user, version, group=None):
     php, phprc, scan = php_paths(version)
     binary = os.stat(php)
     if (not stat.S_ISREG(binary.st_mode) or binary.st_uid != 0
@@ -192,6 +193,8 @@ def execute(bot, tree, script, runtime, user, version):
                "pdo_mysql.default_socket=/run/mysqld/mysqld.sock", "-d",
                "mysqli.default_socket=/run/mysqld/mysqld.sock", "-d",
                f"auto_prepend_file={BOOTSTRAP}", str(script)]
+    if group is not None:
+        return cgroup.execute(command, group, cwd=tree)
     return subprocess.run(command, cwd=tree, stdin=subprocess.DEVNULL,
                           close_fds=True, check=False).returncode
 
@@ -220,6 +223,7 @@ def run(bot):
     descriptor = acquire_lock(bot)
     if descriptor is None:
         return 75
+    group = None
     try:
         configured = validate(bot)
         user, _, gid = tenant_identity(bot)
@@ -227,9 +231,17 @@ def run(bot):
         runtime = RUNTIME_ROOT / bot
         if is_draining(bot, gid) or not lifecycle_allows(bot) or not ownership_allows(bot):
             return 75
-        return execute(bot, tree, script, runtime, user, configured["phpVersion"])
+        if cgroup.enabled():
+            group = cgroup.prepare(bot)
+            if group is None:
+                return 75
+        return execute(bot, tree, script, runtime, user, configured["phpVersion"], group)
     finally:
-        os.close(descriptor)
+        try:
+            if group is not None:
+                cgroup.retire(group)
+        finally:
+            os.close(descriptor)
 
 
 def main():

@@ -47,6 +47,7 @@ def check_candidate_hashes():
     cases = (("deploy/pizza-pilot/run-cron.sh", handoff.FENCED_RUNNER_SHA256),
              ("deploy/shared-scheduler/run-cron.py", handoff.SHARED_RUNNER_SHA256),
              ("deploy/shared-scheduler/t4panel_scheduler_entrypoint.py", handoff.ENTRYPOINT_SHA256),
+             ("scripts/t4panel_scheduler_cgroup.py", handoff.CGROUP_SHA256),
              ("deploy/pizza-pilot/t4panel-8863203143-cron.service", handoff.SERVICE_SHA256),
              ("deploy/pizza-pilot/t4panel-8863203143-cron.timer", handoff.TIMER_SHA256),
              ("scripts/check-t4panel-scheduler-owner.py", handoff.OWNER_GUARD_SHA256),
@@ -68,6 +69,13 @@ def run_fixture(state, lock):
     expect_retry(lambda: handoff.begin(Store()), "Botsaz scheduler")
     assert journal.read(handoff.BOT, state) is None
     handoff.control.require_botsaz_absent = lambda: None
+    original_active = handoff.control.cgroup.active
+    try:
+        handoff.control.cgroup.active = lambda _bot: True
+        expect_retry(lambda: handoff.change_lock_mode(0o600), "cron descendants")
+        assert lock.stat().st_mode & 0o777 == 0o644
+    finally:
+        handoff.control.cgroup.active = original_active
     handoff.control.check_bot_ready = lambda _bot: "8.5"
     active = {"cron": True, "timer": True, "enabled": True}
 

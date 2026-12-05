@@ -72,6 +72,10 @@ impl Job {
             .arg(&self.bot)
             .env_clear()
             .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
+            .env(
+                "T4PANEL_SCHEDULER_CGROUP",
+                std::env::var("T4PANEL_SCHEDULER_CGROUP").unwrap_or_else(|_| "0".into()),
+            )
             .stdin(Stdio::null())
             .spawn()
         {

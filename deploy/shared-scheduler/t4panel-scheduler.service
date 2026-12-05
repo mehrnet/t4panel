@@ -14,6 +14,8 @@ ExecStart=/opt/t4panel-agent/current/t4panel-agent scheduler
 Restart=on-failure
 RestartSec=2s
 KillMode=process
+Delegate=yes
+Environment=T4PANEL_SCHEDULER_CGROUP=1
 TimeoutStopSec=infinity
 ProtectSystem=strict
 ProtectHome=yes

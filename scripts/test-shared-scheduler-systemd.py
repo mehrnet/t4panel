@@ -108,6 +108,7 @@ def install_fixture(agent):
     mkdir(Path("/usr/local/libexec/t4panel"))
     for source in (REPO / "deploy/shared-scheduler/run-cron.py",
                    REPO / "deploy/shared-scheduler/t4panel_scheduler_entrypoint.py",
+                   REPO / "scripts/t4panel_scheduler_cgroup.py",
                    REPO / "scripts/check-t4panel-lifecycle.py",
                    REPO / "scripts/check-t4panel-scheduler-owner.py",
                    REPO / "scripts/t4panel_scheduler_owner.py"):
@@ -166,7 +167,7 @@ def install_fixture(agent):
 
 def verify_unit():
     expected = {"ProtectSystem": "strict", "ProtectHome": "yes", "NoNewPrivileges": "yes",
-                "PrivateTmp": "yes", "KillMode": "process"}
+                "PrivateTmp": "yes", "KillMode": "process", "Delegate": "yes"}
     for key, value in expected.items():
         result = command(["systemctl", "show", UNIT, f"--property={key}", "--value"])
         if result.stdout.strip() != value:

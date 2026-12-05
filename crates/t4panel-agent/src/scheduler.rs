@@ -135,6 +135,7 @@ fn report_all(
 }
 
 pub(crate) fn run() -> io::Result<()> {
+    crate::scheduler_cgroup::verify()?;
     validate_directory(Path::new(STATUS_ROOT))?;
     validate_directory(Path::new(STATE_ROOT))?;
     let _singleton = singleton_lock()?;

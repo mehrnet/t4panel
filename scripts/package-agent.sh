@@ -47,6 +47,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_scheduler_handoff.py scripts/t4panel_scheduler_handoff_journal.py \
   scripts/provision-mutation-fence.py scripts/provision-scheduler-state.py \
   scripts/t4panel_scheduler_roster.py scripts/t4panel_scheduler_control.py scripts/t4panel_scheduler_external.py \
+  scripts/t4panel_scheduler_cgroup.py \
   scripts/t4panel_local_webhook.py scripts/t4panel_webhook_config.py scripts/t4panel_webhook_observe.py \
   scripts/t4panel_telegram_close.py scripts/t4panel_telegram_close_journal.py \
   scripts/t4panel_telegram_closed_capture.py \

@@ -116,8 +116,9 @@ impl Job {
         }
         match flock(&file, FlockOperation::NonBlockingLockExclusive) {
             Ok(()) => {
+                let active = crate::scheduler_cgroup::active(&self.bot);
                 flock(file.as_fd(), FlockOperation::Unlock).map_err(io::Error::from)?;
-                Ok(false)
+                active
             }
             Err(error) if error == rustix::io::Errno::WOULDBLOCK => Ok(true),
             Err(error) => Err(io::Error::from(error)),

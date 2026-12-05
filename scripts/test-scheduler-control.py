@@ -41,6 +41,7 @@ def run():
     test_legacy_unit_states()
     test_external_scheduler_state()
     test_scheduler_lock_validation()
+    test_cgroup_observation()
     test_report_revision()
     with tempfile.TemporaryDirectory() as temporary:
         original = control.CONTROL_ROOT
@@ -148,6 +149,36 @@ def test_external_scheduler_state():
                     raise AssertionError("unsafe external scheduler state was accepted")
     finally:
         external.subprocess.run = original
+
+
+def test_cgroup_observation():
+    original_lock, original_cgroup = control.LOCK_ROOT, control.cgroup.ROOT
+    with tempfile.TemporaryDirectory(prefix="t4panel-cgroup-state-") as temporary:
+        root = Path(temporary)
+        control.LOCK_ROOT, control.cgroup.ROOT = root / "locks", root / "groups"
+        control.LOCK_ROOT.mkdir(mode=0o755)
+        control.cgroup.ROOT.mkdir(mode=0o755)
+        lock = control.LOCK_ROOT / f"t4panel-{BOTS[0]}-php.lock"
+        lock.touch(mode=0o600)
+        lock.chmod(0o600)
+        group = control.cgroup.ROOT / f"t4panel-job-{BOTS[0]}"
+        group.mkdir(mode=0o755)
+        status = group / "cgroup.events"
+        try:
+            status.write_text("populated 1\nfrozen 0\n")
+            assert control.runner_active(BOTS[0], require_present=True)
+            assert not control.runner_active(BOTS[1])
+            status.write_text("populated 0\nfrozen 0\n")
+            assert not control.runner_active(BOTS[0], require_present=True)
+            status.write_text("populated 0\npopulated 1\n")
+            try:
+                control.runner_active(BOTS[0], require_present=True)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("malformed cgroup status was accepted")
+        finally:
+            control.LOCK_ROOT, control.cgroup.ROOT = original_lock, original_cgroup
 
 
 def expect_lock_error(bot, message):
