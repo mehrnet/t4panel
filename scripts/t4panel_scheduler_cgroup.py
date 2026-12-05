@@ -14,7 +14,7 @@ BOT = re.compile(r"[1-9][0-9]{0,19}\Z", re.ASCII)
 
 
 def enabled():
-    value = os.environ.get("T4PANEL_SCHEDULER_CGROUP", "0")
+    value = os.environ.get("T4PANEL_SCHEDULER_CGROUP", "1")
     if value not in ("0", "1"):
         raise ValueError("invalid scheduler cgroup mode")
     return value == "1"

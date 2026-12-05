@@ -8,7 +8,7 @@ pub(crate) fn enabled() -> io::Result<bool> {
     match std::env::var("T4PANEL_SCHEDULER_CGROUP") {
         Ok(value) if value == "1" => Ok(true),
         Ok(value) if value == "0" => Ok(false),
-        Err(std::env::VarError::NotPresent) => Ok(false),
+        Err(std::env::VarError::NotPresent) => Ok(true),
         _ => Err(io::Error::other("invalid scheduler cgroup mode")),
     }
 }

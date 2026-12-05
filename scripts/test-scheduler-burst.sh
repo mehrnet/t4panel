@@ -12,6 +12,7 @@ docker run -i --rm --network none -e "T4PANEL_TEST_BURST_MODE=${T4PANEL_TEST_BUR
   -v "$repo/scripts/t4panel_scheduler_owner.py:/t4panel_scheduler_owner.py:ro" \
   -v "$repo/scripts/provision-scheduler-state.py:/provision-scheduler-state.py:ro" \
   t4panel-scheduler-test:ci /bin/sh -eu <<'CONTAINER'
+export T4PANEL_SCHEDULER_CGROUP=0
 trap 'code=$?; if [ "$code" -ne 0 ]; then cat /tmp/scheduler.log 2>/dev/null || true; for bot in $bots; do cat "/var/lib/t4panel-scheduler/$bot.json" 2>/dev/null || true; done; fi; exit "$code"' EXIT
 bots="7654321101 7654321102 7654321103 7654321104 7654321105 7654321106"
 mkdir -p /run/lock /usr/local/libexec/t4panel /etc/t4panel-scheduler \

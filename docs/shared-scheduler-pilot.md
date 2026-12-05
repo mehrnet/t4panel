@@ -47,9 +47,9 @@ single shared scheduler service. Its runner places each cron process and its
 descendants in a bot-scoped subgroup before executing PHP, and holds the PHP
 lock until that subgroup is empty. The scheduler, lifecycle drain, and handoff
 checks also inspect a surviving subgroup if the runner dies. Startup fails if
-the expected delegated service cgroup is unavailable. Direct invocations
-without `T4PANEL_SCHEDULER_CGROUP=1` retain the older lock-only behavior for
-offline fixtures and must not be used as evidence of production drain safety.
+the expected delegated service cgroup is unavailable, including for direct
+invocations. An explicit `T4PANEL_SCHEDULER_CGROUP=0` retains the older
+lock-only behavior for offline fixtures and must not be used in production.
 The candidate does not fence Botsaz, external processes, or a privileged actor
 moving processes between cgroups. It has not been installed on a zone.
 

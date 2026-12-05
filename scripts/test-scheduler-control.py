@@ -38,6 +38,7 @@ class Roster:
 
 
 def run():
+    test_cgroup_mode()
     test_legacy_unit_states()
     test_external_scheduler_state()
     test_scheduler_lock_validation()
@@ -52,6 +53,27 @@ def run():
             test_control_decisions()
         finally:
             control.CONTROL_ROOT = original
+
+
+def test_cgroup_mode():
+    name = "T4PANEL_SCHEDULER_CGROUP"
+    previous = os.environ.pop(name, None)
+    try:
+        assert control.cgroup.enabled()
+        os.environ[name] = "0"
+        assert not control.cgroup.enabled()
+        os.environ[name] = "invalid"
+        try:
+            control.cgroup.enabled()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid scheduler cgroup mode was accepted")
+    finally:
+        if previous is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = previous
 
 
 def test_control_lock():

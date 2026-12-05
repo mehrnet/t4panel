@@ -16,6 +16,7 @@ docker run -i --rm --network none \
   -v "$repo/scripts/provision-scheduler-state.py:/provision-scheduler-state.py:ro" \
   t4panel-scheduler-test:ci \
   /bin/sh -eu <<'CONTAINER'
+export T4PANEL_SCHEDULER_CGROUP=0
 trap 'code=$?; if [ "$code" -ne 0 ]; then cat /tmp/first-scheduler.log 2>/dev/null || true; for bot in 8863203143 8973044179; do cat "/run/t4panel-scheduler/$bot.json" 2>/dev/null || true; cat "/var/lib/t4panel-scheduler/$bot.json" 2>/dev/null || true; ls -l "/run/lock/t4panel-$bot-php.lock" 2>/dev/null || true; done; fi; exit "$code"' EXIT
 
 users="8863203143 8973044179"
