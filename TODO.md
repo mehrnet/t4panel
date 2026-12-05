@@ -121,6 +121,15 @@ check. Verify actual services, versions, grants and ownership before acting.
   SHA-256 is `b8dcffe13c56bfae25c6dd6a09b8676065e3efd445c161c02f8d5bfe12c8c80a`.
   The fixture uses synthetic PHP, not live bot code or Telegram. The candidate
   remains uninstalled, and Botsaz drain/ownership coordination is still open.
+- [x] Recheck the known Botsaz scheduler before each production-mode shared
+  cron dispatch. Full CI run
+  [47569474264](https://github.com/mehrnet/t4panel/actions/runs/47569474264)
+  passed for `969265431be70c606e31bff16cb169d4f15bac0c`; the disposable systemd
+  fixture rejected both active and installed-but-inactive external units for
+  each synthetic tenant. All six artifact checksums verified; runtime archive
+  SHA-256 `cae1353ee1bd3de8fc6e6c14ae8aed37910f0cf80999ffdd44169cb16718b0b5`.
+  The check is not atomic with Botsaz activation and does not drain work. The
+  candidate is uninstalled; see [handoff contract](docs/botsaz-scheduler-handoff.md).
 - [x] Rehearse revision retirement after an idle bot disable, with a separate
   peer revision and a required root-owned runner lock. Full CI run
   [46703010030](https://github.com/mehrnet/t4panel/actions/runs/46703010030)

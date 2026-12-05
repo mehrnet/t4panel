@@ -1,0 +1,49 @@
+# Botsaz scheduler handoff: required contract
+
+This describes the missing cooperation needed to move a bot while the Botsaz
+scheduler remains available to other bots. It is not implemented or deployed.
+The current t4panel guard still refuses to dispatch when the known Botsaz
+scheduler unit exists, even when that unit is inactive.
+
+## Required behavior
+
+- A root-controlled, bot-scoped ownership record must have a durable generation
+  and an explicit `botsaz`, `transition`, or `t4panel` owner. Unknown, malformed,
+  stale, or unavailable state must fence both dispatchers. A generation prevents
+  a delayed acknowledgment from satisfying a later handoff.
+- Both automatic Botsaz dispatch and its separate manual-run path must check the
+  same record under the same bot-scoped dispatch lock immediately before each
+  FastCGI request. Acquiring the lock, rechecking ownership, recording execution
+  intent, and dispatching must be serialized against starting a transition.
+  Checking the marker during an earlier scan is insufficient.
+- The transition first fences new work, then obtains an acknowledgment from the
+  specific running Botsaz scheduler generation and from every other dispatch
+  path. A config reload, elapsed timer, missing roster entry, or inactive unit
+  alone is not that acknowledgment. A scheduler restart must continue honoring
+  the fence before it can dispatch any work.
+- Execution intent and uncertain outcomes must survive crashes and reboot. A
+  FastCGI timeout, disconnected client, lost scheduler process, or missing
+  response cannot establish that the PHP worker or detached descendants ended.
+  The bot remains fenced until a verified execution boundary is empty or an
+  explicitly documented recovery procedure resolves the uncertainty. Successful
+  FastCGI completion alone does not establish that detached children ended.
+- Only after the old dispatchers acknowledge the exact generation and the old
+  work boundary is proven empty may t4panel grant itself ownership and enable
+  the bot. Rollback uses the same fence and drain in reverse; it must never
+  enable both owners. Journal every transition before the related side effect so
+  interrupted operations can resume conservatively.
+- A peer bot must continue running throughout a bot-scoped handoff. No shared
+  service restart, production bot failure injection, or assumptions about
+  another tenant's process are allowed for a live test.
+
+## Verification still needed
+
+The existing Botsaz FastCGI workers are not children of the t4panel scheduler's
+cgroups. Before defining a drain acknowledgment, verify the exact deployed
+Botsaz worker identity, pool configuration, timeout behavior, detached process
+behavior, and manual dispatch paths for the designated test bot. Rehearse the
+real package and exact candidate on an isolated host, including scheduler and
+control-service restart, FastCGI timeout, detached child, stale acknowledgment,
+lock contention, rollback, and an unaffected peer. Keep Telegram and customer
+data out of fixtures. The existing synthetic t4panel cgroup test does not prove
+any of these Botsaz-side properties.

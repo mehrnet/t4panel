@@ -59,6 +59,8 @@ even if the t4panel roster was enabled earlier. This is a conservative
 per-dispatch check: service activation can race the check, it does not stop
 already-dispatched work, and it cannot acknowledge a bot-scoped Botsaz drain.
 It therefore does not permit the two schedulers to coexist safely for a bot.
+The outstanding cooperation and recovery requirements are documented in
+[Botsaz scheduler handoff](botsaz-scheduler-handoff.md).
 
 Ticks use UTC epoch-minute boundaries. The shared process allows four active
 tenant runners at once, rotates its priority through the roster each minute,
