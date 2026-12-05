@@ -320,6 +320,8 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-8863203143-php-control.socket'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_lifecycle.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/enable-dynamic-worktrees.sh'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-worktree-acl.sh'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_migration_fence.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_migration_attestation.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_source_fence.py'
