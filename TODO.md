@@ -53,6 +53,11 @@ check. Verify actual services, versions, grants and ownership before acting.
   passed the activation fixture and the complete suite for `8d0336fe`; all
   six artifacts passed checksum verification. Its runtime archive SHA-256 is
   `fab933287321a474a4fbf8f5d2dee953ebad2d28ef7a0e7f9038eab740658c4c`.
+  The activation and ACL helpers are included in the runtime-config artifact;
+  full CI run [47496699271](https://github.com/mehrnet/t4panel/actions/runs/47496699271)
+  passed for `fed9f12` and all six artifact checksums verified. Its runtime
+  archive SHA-256 is
+  `8cc970bc9576cc1c2b753b6c89520ed3676e79fafe8da1b4e7a609dbd7604020`.
 - [x] The repository contains database-wide table search and expanded index
   and foreign-key metadata. The web view has an older-agent fallback.
 - [x] Rehearse the exact static CI candidate against the installed Pizza
