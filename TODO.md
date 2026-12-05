@@ -112,6 +112,15 @@ check. Verify actual services, versions, grants and ownership before acting.
   newer uninstalled shared-service candidate tracks descendants in delegated
   bot cgroups and checks them during scheduler recovery and lifecycle drain;
   its real package behavior and safe coexistence with Botsaz remain open.
+- [x] Rehearse delegated per-bot cron descendant tracking with the installed
+  shared systemd unit on a disposable GitHub runner. Full CI run
+  [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
+  passed for `85608ba364cf722fd32099c6d05a5d843c9a74c7`, including a killed
+  supervisor, detached child, scheduler restart, no overlapping run, and a
+  continuing peer. All six artifact checksums verified; the runtime archive
+  SHA-256 is `b8dcffe13c56bfae25c6dd6a09b8676065e3efd445c161c02f8d5bfe12c8c80a`.
+  The fixture uses synthetic PHP, not live bot code or Telegram. The candidate
+  remains uninstalled, and Botsaz drain/ownership coordination is still open.
 - [x] Rehearse revision retirement after an idle bot disable, with a separate
   peer revision and a required root-owned runner lock. Full CI run
   [46703010030](https://github.com/mehrnet/t4panel/actions/runs/46703010030)
