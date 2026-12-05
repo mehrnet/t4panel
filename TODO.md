@@ -114,11 +114,12 @@ check. Verify actual services, versions, grants and ownership before acting.
   its real package behavior and safe coexistence with Botsaz remain open.
   An uninstalled Botsaz-side dispatch-fence candidate now exists in
   [draft PR 1](https://github.com/mehrnet/botsaz-zone/pull/1); its
-  [CI run 47574963181](https://github.com/mehrnet/botsaz-zone/actions/runs/47574963181)
-  passed for `21f168f869ed63b936a2332eda0b42645f8d91a9`. It serializes automatic
+  [CI run 47580882808](https://github.com/mehrnet/botsaz-zone/actions/runs/47580882808)
+  passed for `d80efff66d9967c046f1886a16119c10a399f9f3`. It serializes automatic
   and manual FastCGI dispatch against generation-checked transitions, binds
   policies to lock identities, persists uncertainty and preserves sealed,
-  bot-scoped settings across configuration regeneration. Offline preparation
+  bot-scoped settings across configuration regeneration, rejects stale settings
+  generations, and supports a 2,048-bot settings roster. Offline preparation
   refuses existing known services; it does not prove that other launchers or
   PHP work have drained. Live activation, process-generation acknowledgments,
   worker/descendant drain verification and recovery remain open. See
