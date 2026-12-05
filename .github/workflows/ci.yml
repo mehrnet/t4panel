@@ -191,6 +191,9 @@ jobs:
       - name: Test scheduler restart with a surviving cron
         timeout-minutes: 8
         run: sh scripts/test-scheduler-container.sh
+      - name: Probe delegated cron descendant tracking
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-scheduler-cgroup-systemd.py
       - name: Test scheduler burst dispatch under a four-worker limit
         timeout-minutes: 6
         run: |
