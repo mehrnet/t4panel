@@ -165,8 +165,9 @@ of a job in a regenerated file; a running Botsaz job can outlive a roster
 change. It does not continuously fence the service, discover renamed or
 external schedulers, or drain existing work. A coordinated, bot-scoped Botsaz
 adapter and runner-level ownership fence remain necessary before coexistence
-or migration on a zone where Botsaz is installed. Disabling and rollback remain
-available.
+or migration on a zone where Botsaz is installed. Disabling remains available.
+Rollback can be attempted, but stays fenced if recovery requires a shared
+re-enable that the preflight rejects.
 
 The candidate agent has an owner-scoped scheduler toggle at
 `PUT /v1/php/{bot}/scheduler`. It forwards enable/disable through the

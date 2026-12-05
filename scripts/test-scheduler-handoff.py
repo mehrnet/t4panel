@@ -91,6 +91,11 @@ def run_fixture(state, lock):
     handoff.control.control_locked = control
     store = Store()
     data = handoff.begin(store)
+    handoff.control.require_botsaz_absent = blocked
+    expect_retry(lambda: handoff.forward(store, data), "Botsaz scheduler")
+    assert ownership.owner_for(handoff.BOT, state) is None
+    assert active["timer"] and active["enabled"] and not store.enabled(handoff.BOT)
+    handoff.control.require_botsaz_absent = lambda: None
     expect_retry(lambda: handoff.forward(store, data), "legacy cron is still active")
     assert ownership.owner_for(handoff.BOT, state) == "transition"
     assert not active["timer"] and not active["enabled"] and not store.enabled(handoff.BOT)

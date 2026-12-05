@@ -187,6 +187,12 @@ def test_control_decisions():
         control.require_botsaz_absent = external_blocked
         expect_enable_rejected(store, BOTS[0], "Botsaz scheduler")
         expect_enable_rejected(store, BOTS[1], "Botsaz scheduler", expected_enabled=True)
+        disable_store = Roster()
+        disable_store.set_enabled(BOTS[0], True)
+        control.scheduler_running = lambda: False
+        control.runner_active = lambda _bot, require_present=False: False
+        disabled = control.control("disable", BOTS[0], disable_store)
+        assert not disabled["enabled"] and disabled["pendingDrain"] and not disabled["applied"]
         control.require_botsaz_absent = lambda: None
         control.scheduler_running = lambda: True
         control.owner_for = lambda _bot, _root: "shared"
