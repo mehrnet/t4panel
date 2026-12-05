@@ -39,6 +39,8 @@ jobs:
         run: sudo python3 scripts/test-update-fastcgi-fpm.py
       - name: Test generated multi-bot router, PHP, and Git isolation
         run: sudo python3 scripts/test-multi-bot-router.py
+      - name: Test dynamic worktree systemd activation
+        run: sudo bash scripts/test-enable-dynamic-worktrees.sh
 
   check:
     runs-on: ubuntu-latest
