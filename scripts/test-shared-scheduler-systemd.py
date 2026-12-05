@@ -29,6 +29,8 @@ ROOTS = tuple(Path(path) for path in (
     "/opt/t4panel-agent", "/opt/t4panel/runtime/php", "/opt/t4panel/php",
     "/usr/local/libexec/t4panel"))
 UNIT_PATH = Path("/etc/systemd/system") / UNIT
+EXTERNAL_UNIT = "botsaz-zone-scheduler.service"
+EXTERNAL_PATH = UNIT_PATH.parent / EXTERNAL_UNIT
 LOCK_PATHS = tuple(Path("/run/lock") / f"t4panel-{bot}-php.lock" for bot, _ in BOTS)
 created_users, created_groups = [], []
 
@@ -59,7 +61,8 @@ def ensure_identity(name):
 def preflight(agent):
     if os.geteuid() != 0 or not Path("/run/systemd/system").is_dir():
         raise RuntimeError("rehearsal needs root on an isolated systemd host")
-    if (UNIT_PATH.exists() or any(path.exists() or path.is_symlink()
+    if (UNIT_PATH.exists() or EXTERNAL_PATH.exists() or EXTERNAL_PATH.is_symlink()
+            or any(path.exists() or path.is_symlink()
                                   for path in (*ROOTS, *LOCK_PATHS))):
         raise RuntimeError("refusing to overwrite an existing scheduler fixture")
     if not agent.is_file() or not os.access(agent, os.X_OK):
@@ -109,6 +112,7 @@ def install_fixture(agent):
     for source in (REPO / "deploy/shared-scheduler/run-cron.py",
                    REPO / "deploy/shared-scheduler/t4panel_scheduler_entrypoint.py",
                    REPO / "scripts/t4panel_scheduler_cgroup.py",
+                   REPO / "scripts/t4panel_scheduler_external.py",
                    REPO / "scripts/check-t4panel-lifecycle.py",
                    REPO / "scripts/check-t4panel-scheduler-owner.py",
                    REPO / "scripts/t4panel_scheduler_owner.py"):
@@ -216,6 +220,7 @@ def verify_unit():
         if (checked.get("botId") != bot or checked.get("phpVersion") != version
                 or checked.get("entrypoint") != str(Path("/t4panel") / bot / ENTRYPOINTS[bot])):
             raise RuntimeError(f"scheduler readiness selected the wrong PHP version: {checked!r}")
+    verify_external_guard()
     roster = ROSTER.Roster()
     peer_revision = roster.revision(BOTS[1][0])
     already_enabled = scheduler_control.control("enable", BOTS[0][0], roster)
@@ -277,6 +282,29 @@ def verify_unit():
         time.sleep(0.25)
     else:
         raise RuntimeError("scheduler fixture left a cron child running after service stop")
+
+
+def verify_external_guard():
+    deadline = time.monotonic() + 15
+    while any(scheduler_control.runner_active(bot) for bot, _ in BOTS):
+        if time.monotonic() >= deadline:
+            raise RuntimeError("synthetic crons did not drain before external guard check")
+        time.sleep(0.1)
+    EXTERNAL_PATH.write_text("[Service]\nType=simple\nExecStart=/usr/bin/sleep infinity\n")
+    try:
+        command(["systemctl", "daemon-reload"])
+        for state in ("inactive", "active"):
+            if state == "active":
+                command(["systemctl", "start", EXTERNAL_UNIT])
+            for bot, _ in BOTS:
+                result = command(["/usr/local/libexec/t4panel/run-cron.py", bot], check=False)
+                if result.returncode != 74 or "coordinated per-bot handoff" not in result.stderr:
+                    raise AssertionError(f"{state} external scheduler did not fence {bot}")
+    finally:
+        command(["systemctl", "stop", EXTERNAL_UNIT], check=False)
+        EXTERNAL_PATH.unlink(missing_ok=True)
+        command(["systemctl", "daemon-reload"], check=False)
+    print("cron runner rejected inactive and active uncoordinated Botsaz scheduler")
 
 
 def cleanup():

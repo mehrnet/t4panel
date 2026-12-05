@@ -13,6 +13,7 @@ import sys
 
 import t4panel_scheduler_entrypoint as entrypoint
 import t4panel_scheduler_cgroup as cgroup
+import t4panel_scheduler_external as external
 
 
 BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
@@ -232,6 +233,9 @@ def run(bot):
         if is_draining(bot, gid) or not lifecycle_allows(bot) or not ownership_allows(bot):
             return 75
         if cgroup.enabled():
+            # A preflight at roster enable is not enough if Botsaz is started
+            # later. This check is conservative, not an atomic handoff fence.
+            external.require_botsaz_absent()
             group = cgroup.prepare(bot)
             if group is None:
                 return 75

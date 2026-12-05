@@ -53,6 +53,13 @@ lock-only behavior for offline fixtures and must not be used in production.
 The candidate does not fence Botsaz, external processes, or a privileged actor
 moving processes between cgroups. It has not been installed on a zone.
 
+The newer runner also checks for the known Botsaz scheduler immediately before
+preparing a production cgroup, rejecting an installed or unverifiable service
+even if the t4panel roster was enabled earlier. This is a conservative
+per-dispatch check: service activation can race the check, it does not stop
+already-dispatched work, and it cannot acknowledge a bot-scoped Botsaz drain.
+It therefore does not permit the two schedulers to coexist safely for a bot.
+
 Ticks use UTC epoch-minute boundaries. The shared process allows four active
 tenant runners at once, rotates its priority through the roster each minute,
 and reports overlap, drain, and capacity counters per bot. The earlier candidate
