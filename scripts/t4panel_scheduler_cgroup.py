@@ -77,12 +77,16 @@ def prepare(bot):
 
 
 def execute(command, group, *, cwd):
-    def join_group():
-        (group / "cgroup.procs").write_text(str(os.getpid()))
-
-    process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL,
-                               close_fds=True, preexec_fn=join_group)
-    status = process.wait()
+    # Join before fork so even a supervisor crash during spawn leaves every
+    # child in the job group. The scheduler lock is held throughout.
+    (group / "cgroup.procs").write_text(str(os.getpid()))
+    try:
+        process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, close_fds=True)
+        status = process.wait()
+    finally:
+        # Move the supervisor back before waiting for an empty child group.
+        # If this fails, exiting leaves surviving children visible to recovery.
+        (ROOT / "cgroup.procs").write_text(str(os.getpid()))
     while populated(group):
         time.sleep(0.1)
     return status
