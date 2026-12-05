@@ -144,6 +144,12 @@ check. Verify actual services, versions, grants and ownership before acting.
   around all three challenges. Wrong generation, binary digest and busy-lock
   cases were rejected. It does not acknowledge the transition or establish
   drain; no live deployment was made.
+  The three known processes now provide bot-generation-scoped observations to
+  a root peer while the coordinator holds the bot lock. This passed
+  [Botsaz CI run 47583947368](https://github.com/mehrnet/botsaz-zone/actions/runs/47583947368)
+  for `4898a5d07cdc46b02571425c068972fd1cbfd2e1`, including disposable systemd
+  services, incorrect generation and unprivileged-peer rejection. It does not
+  establish a complete dispatcher inventory or PHP drain and remains uninstalled.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

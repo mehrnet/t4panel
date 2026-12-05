@@ -48,6 +48,17 @@ point-in-time observation: the result deliberately says transition acknowledgmen
 is false and execution drain is unknown. It has not been installed or tested
 against live service identities or real package code.
 
+A later bot-scoped observation candidate passed
+[Botsaz CI run 47583947368](https://github.com/mehrnet/botsaz-zone/actions/runs/47583947368)
+for `4898a5d07cdc46b02571425c068972fd1cbfd2e1`. Each of the three known
+processes reads the target bot's transition record, generation and lock identity
+in its response to a root peer. The coordinator holds the bot lock during the
+challenges and rechecks the record before returning. The result reports that
+the services observed the transition, but keeps `transitionAcknowledged: false`
+and `executionDrained: unknown`: it does not cover alternate launchers,
+already-dispatched PHP workers or detached children. This candidate is not
+installed and is not a cutover authorization.
+
 ## Required behavior
 
 - A root-controlled, bot-scoped ownership record must have a durable generation
