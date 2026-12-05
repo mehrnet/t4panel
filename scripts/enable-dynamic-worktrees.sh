@@ -8,8 +8,9 @@ if [[ $(id -u) -ne 0 || $# -gt 1 ]]; then
 fi
 parent=${1:-/t4panel}
 etc_root=${T4PANEL_SYSTEMD_ROOT:-/etc}
-service_file="$etc_root/systemd/system/t4panel-agent.service"
-dropin_dir="$etc_root/systemd/system/t4panel-agent.service.d"
+systemd_dir="$etc_root/systemd/system"
+service_file="$systemd_dir/t4panel-agent.service"
+dropin_dir="$systemd_dir/t4panel-agent.service.d"
 dropin="$dropin_dir/dynamic-worktrees.conf"
 [[ $parent =~ ^/[A-Za-z0-9._/-]+$ && $parent != / && $(realpath -e -- "$parent") == "$parent" ]] || {
   echo 'worktree parent must be an existing absolute path' >&2; exit 1;
@@ -18,7 +19,12 @@ dropin="$dropin_dir/dynamic-worktrees.conf"
 (( (8#$(stat -c %a -- "$parent") & 0022) == 0 )) || {
   echo 'worktree parent must not be group- or world-writable' >&2; exit 1;
 }
-[[ -f $service_file && ! -L $service_file ]] || { echo 'agent service is missing' >&2; exit 1; }
+[[ -d $systemd_dir && ! -L $systemd_dir && $(realpath -e -- "$systemd_dir") == "$systemd_dir"
+   && $(stat -c %u -- "$systemd_dir") == 0 ]] || { echo 'unsafe systemd directory' >&2; exit 1; }
+(( (8#$(stat -c %a -- "$systemd_dir") & 0022) == 0 )) || { echo 'unsafe systemd directory' >&2; exit 1; }
+[[ -f $service_file && ! -L $service_file && $(stat -c %u -- "$service_file") == 0
+   && $(stat -c %h -- "$service_file") == 1 ]] || { echo 'unsafe agent service' >&2; exit 1; }
+(( (8#$(stat -c %a -- "$service_file") & 0022) == 0 )) || { echo 'unsafe agent service' >&2; exit 1; }
 for command_name in setfacl getfacl; do
   command -v "$command_name" >/dev/null || { echo "$command_name is required" >&2; exit 1; }
 done
@@ -28,10 +34,20 @@ if getfacl -cp -- "$parent" | grep -v '^#' | grep -Ev \
   echo 'worktree parent has unexpected ACL entries' >&2
   exit 1
 fi
-install -d -o root -g root -m 0755 -- "$dropin_dir"
+if [[ -e $dropin_dir || -L $dropin_dir ]]; then
+  [[ -d $dropin_dir && ! -L $dropin_dir && $(stat -c %u -- "$dropin_dir") == 0 ]] || {
+    echo 'unsafe agent drop-in directory' >&2; exit 1;
+  }
+  (( (8#$(stat -c %a -- "$dropin_dir") & 0022) == 0 )) || { echo 'unsafe agent drop-in directory' >&2; exit 1; }
+else
+  install -d -o root -g root -m 0755 -- "$dropin_dir"
+fi
 content=$'[Service]\nEnvironment=T4PANEL_AGENT_WORKTREE_PARENT='"$parent"$'\nEnvironment=T4PANEL_AGENT_DYNAMIC_WORKTREES=1\nReadWritePaths='"$parent"$'\n'
 if [[ -e $dropin || -L $dropin ]]; then
-  [[ ! -L $dropin ]] && cmp -s <(printf '%s' "$content") "$dropin" || {
+  [[ -f $dropin && ! -L $dropin && $(stat -c %u -- "$dropin") == 0
+     && $(stat -c %h -- "$dropin") == 1 ]] &&
+    (( (8#$(stat -c %a -- "$dropin") & 0022) == 0 )) &&
+    cmp -s <(printf '%s' "$content") "$dropin" || {
     echo 'refusing to replace an unexpected dynamic-worktrees drop-in' >&2; exit 1;
   }
 else

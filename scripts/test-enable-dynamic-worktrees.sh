@@ -25,4 +25,21 @@ before=$(sha256sum "$dropin")
 T4PANEL_SYSTEMD_ROOT="$systemd_root" T4PANEL_SKIP_DAEMON_RELOAD=1 \
   scripts/enable-dynamic-worktrees.sh "$parent" >/dev/null
 [[ $before == "$(sha256sum "$dropin")" ]]
+reject() {
+  if T4PANEL_SYSTEMD_ROOT="$systemd_root" T4PANEL_SKIP_DAEMON_RELOAD=1 \
+      scripts/enable-dynamic-worktrees.sh "$parent" >/dev/null 2>&1; then
+    echo 'unsafe dynamic worktree activation was accepted' >&2
+    exit 1
+  fi
+}
+chmod 0666 "$systemd_root/systemd/system/t4panel-agent.service"
+reject
+chmod 0644 "$systemd_root/systemd/system/t4panel-agent.service"
+chmod 0777 "$(dirname "$dropin")"
+reject
+chmod 0755 "$(dirname "$dropin")"
+setfacl -m u:65534:r-x "$parent"
+reject
+setfacl -x u:65534 "$parent"
+[[ $before == "$(sha256sum "$dropin")" ]]
 echo 'dynamic worktree systemd activation is idempotent and scoped'
