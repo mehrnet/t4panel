@@ -37,6 +37,17 @@ initial local catalog request and killed before reconciliation. These synthetic
 units are not the deployed Pizza units, and the test does not establish a bot
 transition acknowledgment or drain.
 
+A root-only observation coordinator candidate passed
+[Botsaz CI run 47583586671](https://github.com/mehrnet/botsaz-zone/actions/runs/47583586671)
+for `51d68e521b5efd4bef38bb81bdbcd276d302ca22`. It holds the selected bot's
+dispatch lock, checks its transition generation, independently inspects each
+systemd invocation, MainPID, process start time and pinned executable before
+and after three fresh socket challenges. The disposable rehearsal rejects an
+incorrect bot generation, executable digest and busy bot lock. This is a
+point-in-time observation: the result deliberately says transition acknowledgment
+is false and execution drain is unknown. It has not been installed or tested
+against live service identities or real package code.
+
 ## Required behavior
 
 - A root-controlled, bot-scoped ownership record must have a durable generation

@@ -137,6 +137,13 @@ check. Verify actual services, versions, grants and ownership before acting.
   restart, and rejected a mismatched seal. The agent was held during initial
   local catalog fetch. Production units, a coordinator and bot transition
   acknowledgment are not verified; execution drain remains unknown.
+  A read-only coordinator candidate passed
+  [Botsaz CI run 47583586671](https://github.com/mehrnet/botsaz-zone/actions/runs/47583586671)
+  for `51d68e521b5efd4bef38bb81bdbcd276d302ca22`, checking the bot lock and
+  transition generation with independently inspected systemd/process identities
+  around all three challenges. Wrong generation, binary digest and busy-lock
+  cases were rejected. It does not acknowledge the transition or establish
+  drain; no live deployment was made.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
