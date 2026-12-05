@@ -124,6 +124,12 @@ check. Verify actual services, versions, grants and ownership before acting.
   PHP work have drained. Live activation, process-generation acknowledgments,
   worker/descendant drain verification and recovery remain open. See
   [handoff contract](docs/botsaz-scheduler-handoff.md).
+  An opt-in startup-seal process observation is CI-tested in Botsaz
+  [run 47582343425](https://github.com/mehrnet/botsaz-zone/actions/runs/47582343425)
+  for `1c0ff2c2ada40f1ed6ba01f583203fbecef62850`. It uses a fresh challenge,
+  Unix peer PID and expected executable digest, and reports drain as unknown.
+  The coordinator, independent service identity checks, managed-service
+  rehearsal for all roles and bot-scoped acknowledgment remain open.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

@@ -18,6 +18,16 @@ Telegram. A loaded snapshot now rejects a changed settings seal and the settings
 reader supports its 2,048-bot roster. Live activation and process-generation
 acknowledgment are not wired; the seal check is not a process acknowledgment.
 
+An opt-in process observation candidate is also present in draft PR 1. Botsaz
+[CI run 47582343425](https://github.com/mehrnet/botsaz-zone/actions/runs/47582343425)
+passed for `1c0ff2c2ada40f1ed6ba01f583203fbecef62850`, including a separate
+synthetic scheduler process, challenge verification, peer PID, executable
+digest, startup-seal changes and missing-seal rejection. The endpoint reports
+`executionDrained: unknown`. The control and agent roles have not been
+rehearsed as separately managed services, and independently obtaining and
+revalidating their actual service identities remains a coordinator requirement.
+This observation does not acknowledge a bot transition or prove drain.
+
 ## Required behavior
 
 - A root-controlled, bot-scoped ownership record must have a durable generation
