@@ -114,12 +114,15 @@ check. Verify actual services, versions, grants and ownership before acting.
   its real package behavior and safe coexistence with Botsaz remain open.
   An uninstalled Botsaz-side dispatch-fence candidate now exists in
   [draft PR 1](https://github.com/mehrnet/botsaz-zone/pull/1); its
-  [CI run 47572821768](https://github.com/mehrnet/botsaz-zone/actions/runs/47572821768)
-  passed for `aa0d2e6961723dc95485c70039da354016a699a1`. It serializes automatic
-  and manual FastCGI dispatch against generation-checked transitions and
-  persists an uncertainty marker, but does not prove execution drain or enable
-  coexistence. Generated configuration, sealed activation and recovery remain
-  open. See [handoff contract](docs/botsaz-scheduler-handoff.md).
+  [CI run 47574963181](https://github.com/mehrnet/botsaz-zone/actions/runs/47574963181)
+  passed for `21f168f869ed63b936a2332eda0b42645f8d91a9`. It serializes automatic
+  and manual FastCGI dispatch against generation-checked transitions, binds
+  policies to lock identities, persists uncertainty and preserves sealed,
+  bot-scoped settings across configuration regeneration. Offline preparation
+  refuses existing known services; it does not prove that other launchers or
+  PHP work have drained. Live activation, process-generation acknowledgments,
+  worker/descendant drain verification and recovery remain open. See
+  [handoff contract](docs/botsaz-scheduler-handoff.md).
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

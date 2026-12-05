@@ -6,13 +6,15 @@ candidate exists in [draft PR 1](https://github.com/mehrnet/botsaz-zone/pull/1).
 It does not establish a safe handoff. The current t4panel guard still refuses to
 dispatch when the known Botsaz scheduler unit exists, even when it is inactive.
 
-Candidate `aa0d2e6961723dc95485c70039da354016a699a1` passed Botsaz
-[CI run 47572821768](https://github.com/mehrnet/botsaz-zone/actions/runs/47572821768),
+Candidate `21f168f869ed63b936a2332eda0b42645f8d91a9` passed Botsaz
+[CI run 47574963181](https://github.com/mehrnet/botsaz-zone/actions/runs/47574963181),
 including root-owned policy, an unprivileged dispatcher, a synthetic FastCGI
-socket, manual and automatic dispatch, lock contention and peer isolation. It
-persists uncertainty before dispatch and never reports execution as drained.
-Its generated configuration and sealed activation are not wired; it is not
-installed, cannot clear uncertainty, and has not run real bot code or Telegram.
+socket, manual and automatic dispatch, lock contention, restart, a killed
+dispatcher and peer isolation. It persists uncertainty before dispatch and
+never reports execution as drained. It preserves sealed, bot-scoped settings
+across regeneration and prepares them only when known units are absent. It is
+not installed, cannot clear uncertainty, and has not run real bot code or
+Telegram. Live activation and process-generation acknowledgment are not wired.
 
 ## Required behavior
 
