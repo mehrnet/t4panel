@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -55,11 +56,73 @@ def exercise():
         group.rmdir()
 
 
+def wait_file(path, timeout):
+    deadline = time.monotonic() + timeout
+    while not path.is_file():
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"missing delegated scheduler marker: {path.name}")
+        time.sleep(0.1)
+
+
+def restart_worker(directory):
+    directory = Path(directory)
+    group = service_cgroup() / "t4panel-ci-restart-job"
+    started = directory / "started"
+    if not started.exists():
+        group.mkdir()
+
+        def join_group():
+            (group / "cgroup.procs").write_text(str(os.getpid()))
+
+        script = ("import os,time; pid=os.fork(); "
+                  "(os.setsid(),time.sleep(20),os._exit(0)) if pid==0 else os._exit(0)")
+        process = subprocess.Popen([sys.executable, "-c", script], preexec_fn=join_group,
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL)
+        if process.wait(timeout=10) != 0 or not populated(group):
+            raise RuntimeError("could not start the synthetic restart descendant")
+        started.write_text("started\n")
+    else:
+        if not populated(group):
+            raise RuntimeError("restart lost the surviving descendant")
+        (directory / "recovered").write_text("recovered\n")
+        deadline = time.monotonic() + 30
+        while populated(group):
+            if time.monotonic() >= deadline:
+                raise RuntimeError("restart descendant did not drain")
+            time.sleep(0.1)
+        group.rmdir()
+        (directory / "drained").write_text("drained\n")
+    while True:
+        time.sleep(1)
+
+
+def exercise_restart():
+    unit = f"t4panel-ci-cgroup-restart-{os.getpid()}.service"
+    with tempfile.TemporaryDirectory(prefix="t4panel-cgroup-restart-") as temporary:
+        root = Path(temporary)
+        try:
+            command(["systemd-run", f"--unit={unit}", "--property=Delegate=yes",
+                     "--property=KillMode=process", "--property=TimeoutStopSec=5",
+                     sys.executable, str(Path(__file__).resolve()), "--restart-worker", str(root)])
+            wait_file(root / "started", 15)
+            command(["systemctl", "restart", unit])
+            wait_file(root / "recovered", 15)
+            wait_file(root / "drained", 30)
+        finally:
+            subprocess.run(["systemctl", "stop", unit], check=False, capture_output=True, timeout=15)
+            subprocess.run(["systemctl", "reset-failed", unit], check=False, capture_output=True, timeout=15)
+    print("delegated job cgroup survived service restart until its descendant drained")
+
+
 def main():
     if os.geteuid() != 0 or not Path("/run/systemd/system").is_dir():
         raise RuntimeError("probe requires an isolated root systemd host")
     if sys.argv[1:] == ["--inside"]:
         exercise()
+        return
+    if len(sys.argv) == 3 and sys.argv[1] == "--restart-worker":
+        restart_worker(sys.argv[2])
         return
     unit = f"t4panel-ci-cgroup-{os.getpid()}.service"
     result = command(["systemd-run", "--wait", "--collect", "--pipe", f"--unit={unit}",
@@ -68,6 +131,7 @@ def main():
     if result.returncode:
         raise RuntimeError(f"delegated cgroup probe failed: {result.stderr}{result.stdout}")
     print(result.stdout.strip())
+    exercise_restart()
 
 
 if __name__ == "__main__":
