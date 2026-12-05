@@ -112,6 +112,14 @@ check. Verify actual services, versions, grants and ownership before acting.
   newer uninstalled shared-service candidate tracks descendants in delegated
   bot cgroups and checks them during scheduler recovery and lifecycle drain;
   its real package behavior and safe coexistence with Botsaz remain open.
+  An uninstalled Botsaz-side dispatch-fence candidate now exists in
+  [draft PR 1](https://github.com/mehrnet/botsaz-zone/pull/1); its
+  [CI run 47572821768](https://github.com/mehrnet/botsaz-zone/actions/runs/47572821768)
+  passed for `aa0d2e6961723dc95485c70039da354016a699a1`. It serializes automatic
+  and manual FastCGI dispatch against generation-checked transitions and
+  persists an uncertainty marker, but does not prove execution drain or enable
+  coexistence. Generated configuration, sealed activation and recovery remain
+  open. See [handoff contract](docs/botsaz-scheduler-handoff.md).
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

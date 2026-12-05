@@ -1,9 +1,18 @@
 # Botsaz scheduler handoff: required contract
 
-This describes the missing cooperation needed to move a bot while the Botsaz
-scheduler remains available to other bots. It is not implemented or deployed.
-The current t4panel guard still refuses to dispatch when the known Botsaz
-scheduler unit exists, even when that unit is inactive.
+This describes the cooperation needed to move a bot while the Botsaz scheduler
+remains available to other bots. An uninstalled, opt-in Botsaz dispatch-fence
+candidate exists in [draft PR 1](https://github.com/mehrnet/botsaz-zone/pull/1).
+It does not establish a safe handoff. The current t4panel guard still refuses to
+dispatch when the known Botsaz scheduler unit exists, even when it is inactive.
+
+Candidate `aa0d2e6961723dc95485c70039da354016a699a1` passed Botsaz
+[CI run 47572821768](https://github.com/mehrnet/botsaz-zone/actions/runs/47572821768),
+including root-owned policy, an unprivileged dispatcher, a synthetic FastCGI
+socket, manual and automatic dispatch, lock contention and peer isolation. It
+persists uncertainty before dispatch and never reports execution as drained.
+Its generated configuration and sealed activation are not wired; it is not
+installed, cannot clear uncertainty, and has not run real bot code or Telegram.
 
 ## Required behavior
 
