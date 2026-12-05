@@ -8,6 +8,7 @@ docker build --file "$repo/scripts/t4panel-scheduler-test.Dockerfile" \
 docker run -i --rm --network none \
   -v "$repo/target/debug/t4panel-agent:/agent:ro" \
   -v "$repo/deploy/shared-scheduler/run-cron.py:/run-cron.py:ro" \
+  -v "$repo/deploy/shared-scheduler/t4panel_scheduler_entrypoint.py:/t4panel_scheduler_entrypoint.py:ro" \
   -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
   -v "$repo/scripts/check-t4panel-scheduler-owner.py:/check-t4panel-scheduler-owner.py:ro" \
   -v "$repo/scripts/t4panel_scheduler_owner.py:/t4panel_scheduler_owner.py:ro" \
@@ -24,16 +25,17 @@ for bot in $users; do
   groupadd --system "$user"
   useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
     --gid "$user" "$user"
-  mkdir -p "/t4panel/$bot/cronbot" "/run/t4panel-runtime/$bot"
+  if [ "$bot" = 8973044179 ]; then cron_dir=cron; cron_file=cron.php; else cron_dir=cronbot; cron_file=run.php; fi
+  mkdir -p "/t4panel/$bot/$cron_dir" "/run/t4panel-runtime/$bot"
   chown -R "$user:$user" "/t4panel/$bot"
   chmod 0750 "/t4panel/$bot"
-  chmod 0750 "/t4panel/$bot/cronbot"
+  chmod 0750 "/t4panel/$bot/$cron_dir"
   chown "root:$user" "/run/t4panel-runtime/$bot"
   chmod 0750 "/run/t4panel-runtime/$bot"
   touch "/run/lock/t4panel-$bot-php.lock"
   chmod 0600 "/run/lock/t4panel-$bot-php.lock"
-  touch "/t4panel/$bot/cronbot/run.php"
-  chown "$user:$user" "/t4panel/$bot/cronbot/run.php"
+  touch "/t4panel/$bot/$cron_dir/$cron_file"
+  chown "$user:$user" "/t4panel/$bot/$cron_dir/$cron_file"
 done
 
 mkdir -p /usr/local/libexec/t4panel /etc/t4panel-scheduler \
@@ -41,6 +43,7 @@ mkdir -p /usr/local/libexec/t4panel /etc/t4panel-scheduler \
   /run/t4panel-scheduler /var/lib/t4panel-scheduler \
   /var/lib/t4panel-lifecycle /opt/t4panel/runtime/php \
   /opt/t4panel/php/8.5/usr/bin /opt/t4panel/php/8.5/config/conf.d
+mkdir -m 0755 /etc/t4panel-scheduler/entrypoints
 chmod 0750 /run/t4panel-scheduler
 chmod 0700 /var/lib/t4panel-scheduler
 chmod 0755 /var/lib/t4panel-lifecycle
@@ -48,8 +51,12 @@ chmod 0755 /opt/t4panel/runtime/php
 for bot in $users; do
   printf '{"schema":1,"botId":"%s","owner":"shared"}\n' "$bot" \
     > "/var/lib/t4panel-lifecycle/scheduler-owner-$bot.json"
+  if [ "$bot" = 8973044179 ]; then script=cron/cron.php; else script=cronbot/run.php; fi
+  printf '{"schema":1,"botId":"%s","path":"%s"}\n' "$bot" "$script" \
+    > "/etc/t4panel-scheduler/entrypoints/$bot.json"
 done
 install -m 0755 /run-cron.py /usr/local/libexec/t4panel/run-cron.py
+install -m 0644 /t4panel_scheduler_entrypoint.py /usr/local/libexec/t4panel/t4panel_scheduler_entrypoint.py
 install -m 0755 /check-t4panel-lifecycle.py \
   /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
 install -m 0755 /check-t4panel-scheduler-owner.py \

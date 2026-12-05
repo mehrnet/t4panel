@@ -20,6 +20,7 @@ ROSTER_MODULE.loader.exec_module(ROSTER)
 import t4panel_scheduler_control as scheduler_control
 
 BOTS = (("8863203143", "8.5"), ("8973044179", "8.6"))
+ENTRYPOINTS = {"8863203143": "cronbot/run.php", "8973044179": "cron/cron.php"}
 UNIT = "t4panel-scheduler.service"
 ROOTS = tuple(Path(path) for path in (
     "/etc/t4panel-scheduler", "/etc/t4panel/php-fpm",
@@ -106,6 +107,7 @@ def install_fixture(agent):
     bootstrap.chmod(0o644)
     mkdir(Path("/usr/local/libexec/t4panel"))
     for source in (REPO / "deploy/shared-scheduler/run-cron.py",
+                   REPO / "deploy/shared-scheduler/t4panel_scheduler_entrypoint.py",
                    REPO / "scripts/check-t4panel-lifecycle.py",
                    REPO / "scripts/check-t4panel-scheduler-owner.py",
                    REPO / "scripts/t4panel_scheduler_owner.py"):
@@ -116,19 +118,21 @@ def install_fixture(agent):
     for bot, version in BOTS:
         user, group = ensure_identity("t4b" + bot)
         tree = Path("/t4panel") / bot
-        cron = tree / "cronbot"
+        cron = tree / Path(ENTRYPOINTS[bot]).parent
         mkdir(tree, 0o750)
         mkdir(cron, 0o750)
         os.chown(tree, user.pw_uid, group.gr_gid)
         os.chown(cron, user.pw_uid, group.gr_gid)
-        entry = cron / "run.php"
+        entry = tree / ENTRYPOINTS[bot]
         write(entry, "<?php\n$status = file_get_contents('/proc/self/status');\n"
               "$cap = preg_match('/^CapEff:\\s*([0-9a-f]+)$/m', $status, $matches) "
               "? $matches[1] : 'missing';\n"
-              "file_put_contents(getenv('BOTSAZ_INSTANCE_DIR') . '/cronbot/observed', "
+              "file_put_contents(__DIR__ . '/observed', "
               "getenv('T4PANEL_BOT_ID') . '|' . PHP_VERSION . '|' . getenv('PHPRC') . "
               "'|' . getcwd() . '|' . $cap . \"\\n\", FILE_APPEND | LOCK_EX);\n")
         os.chown(entry, user.pw_uid, group.gr_gid)
+        write(Path("/etc/t4panel-scheduler/entrypoints") / f"{bot}.json", json.dumps({
+            "schema": 1, "botId": bot, "path": ENTRYPOINTS[bot]}))
         pool_dir = Path("/etc/t4panel/php-fpm") / version / "pools"
         pool_dir.mkdir(parents=True, exist_ok=True)
         write(pool_dir / f"{bot}.conf", f"; Generated for PHP {version}\n")
@@ -189,18 +193,18 @@ def verify_unit():
                 complete &= json.loads(path.read_text()).get("succeeded", 0) > 0
             except (OSError, json.JSONDecodeError):
                 complete = False
-        if complete and all((Path("/t4panel") / bot / "cronbot/observed").is_file()
+        if complete and all((Path("/t4panel") / bot / Path(ENTRYPOINTS[bot]).parent / "observed").is_file()
                             for bot, _ in BOTS):
             break
         time.sleep(0.5)
     else:
         raise RuntimeError("installed scheduler did not execute both tenant crons")
     for bot, version in BOTS:
-        observed = (Path("/t4panel") / bot / "cronbot/observed").read_text().strip().split("|")
+        observed = (Path("/t4panel") / bot / Path(ENTRYPOINTS[bot]).parent / "observed").read_text().strip().split("|")
         expected_ini = ("/etc/php/8.2/cli/php.ini" if version == "8.2"
                         else f"/opt/t4panel/php/{version}/config/php.ini")
         if (len(observed) != 5 or observed[0] != bot or observed[1] != expected_php
-                or observed[2:4] != [expected_ini, str(Path("/t4panel") / bot / "cronbot")]
+                or observed[2:4] != [expected_ini, str(Path("/t4panel") / bot / Path(ENTRYPOINTS[bot]).parent)]
                 or observed[4] != "0000000000000000"):
             raise RuntimeError(f"tenant {bot} ran with unexpected runtime: {observed!r}")
         state = json.loads((Path("/var/lib/t4panel-scheduler") / f"{bot}.json").read_text())
@@ -208,7 +212,8 @@ def verify_unit():
             raise RuntimeError(f"scheduler did not record successful tenant {bot}: {state!r}")
         checked = json.loads(command([
             "/usr/local/libexec/t4panel/run-cron.py", "--check", bot]).stdout)
-        if checked.get("botId") != bot or checked.get("phpVersion") != version:
+        if (checked.get("botId") != bot or checked.get("phpVersion") != version
+                or checked.get("entrypoint") != str(Path("/t4panel") / bot / ENTRYPOINTS[bot])):
             raise RuntimeError(f"scheduler readiness selected the wrong PHP version: {checked!r}")
     roster = ROSTER.Roster()
     peer_revision = roster.revision(BOTS[1][0])

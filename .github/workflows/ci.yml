@@ -94,6 +94,8 @@ jobs:
         run: python3 scripts/test-shared-php-switch.py
       - name: Test atomic scheduler roster updates
         run: python3 scripts/test-scheduler-roster.py
+      - name: Test bot-scoped scheduler entrypoints
+        run: sudo python3 scripts/test-scheduler-entrypoint.py
       - name: Test scheduler state provisioning
         run: sudo python3 scripts/test-scheduler-state-provision.py
       - name: Test scheduler enable and disable decisions
@@ -316,6 +318,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-paths.sh'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-scheduler.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/shared-scheduler/run-cron.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/shared-scheduler/t4panel_scheduler_entrypoint.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/shared-scheduler/bots.example.json'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/shared-scheduler/t4panel-scheduler.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-8863203143-php-control.socket'

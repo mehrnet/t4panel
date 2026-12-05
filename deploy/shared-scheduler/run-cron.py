@@ -11,6 +11,8 @@ import stat
 import subprocess
 import sys
 
+import t4panel_scheduler_entrypoint as entrypoint
+
 
 BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
 VERSIONS = ("7.4", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6")
@@ -79,13 +81,7 @@ def worktree(bot, uid, gid):
     safe_directory(WORKTREE_ROOT)
     tree = WORKTREE_ROOT / bot
     safe_directory(tree, owner=uid, group=gid, allow_group_write=True)
-    cron_dir = tree / "cronbot"
-    safe_directory(cron_dir, owner=uid, group=gid, allow_group_write=True)
-    script = cron_dir / "run.php"
-    info = script.lstat()
-    if (not stat.S_ISREG(info.st_mode) or info.st_uid != uid or info.st_gid != gid
-            or info.st_nlink != 1 or info.st_mode & 0o002):
-        raise ValueError("tenant cron entrypoint is missing or unsafe")
+    script = entrypoint.resolve(tree, entrypoint.read(bot), uid, gid)
     return tree, script
 
 
@@ -219,14 +215,16 @@ def validate(bot):
 
 
 def run(bot):
-    configured = validate(bot)
-    user, uid, gid = tenant_identity(bot)
-    tree, script = worktree(bot, uid, gid)
-    runtime = RUNTIME_ROOT / bot
+    if not isinstance(bot, str) or BOT_ID.fullmatch(bot) is None:
+        raise ValueError("invalid bot ID")
     descriptor = acquire_lock(bot)
     if descriptor is None:
         return 75
     try:
+        configured = validate(bot)
+        user, _, gid = tenant_identity(bot)
+        tree, script = WORKTREE_ROOT / bot, Path(configured["entrypoint"])
+        runtime = RUNTIME_ROOT / bot
         if is_draining(bot, gid) or not lifecycle_allows(bot) or not ownership_allows(bot):
             return 75
         return execute(bot, tree, script, runtime, user, configured["phpVersion"])

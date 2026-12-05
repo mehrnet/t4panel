@@ -79,7 +79,8 @@ tar -czf "$output/$runtime_archive" \
   deploy/pizza-pilot/t4panel-pilot-lock.conf \
   deploy/pizza-pilot/run-cron.sh deploy/pizza-pilot/php-paths.sh \
   deploy/pizza-pilot/t4panel-scheduler.service \
-  deploy/shared-scheduler/run-cron.py deploy/shared-scheduler/bots.example.json \
+  deploy/shared-scheduler/run-cron.py deploy/shared-scheduler/t4panel_scheduler_entrypoint.py \
+  deploy/shared-scheduler/bots.example.json \
   deploy/shared-scheduler/t4panel-scheduler.service \
   deploy/pizza-pilot/t4panel-8863203143-php-control.socket \
   deploy/pizza-pilot/t4panel-8863203143-php-control@.service \

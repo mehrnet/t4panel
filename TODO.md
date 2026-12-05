@@ -104,6 +104,12 @@ check. Verify actual services, versions, grants and ownership before acting.
   known Botsaz scheduler unit is installed or cannot be checked. This preflight
   does not fence later service changes or in-flight work; a bot-scoped Botsaz
   adapter and runner-level fence are still required.
+  The uninstalled runner now requires a root-owned per-bot PHP entrypoint
+  document rather than assuming `cronbot/run.php`. It supports a relative PHP
+  path within the tenant tree and rejects unsafe ownership and paths. No
+  owner-facing editor, per-job schedule or argument support is wired yet.
+  Selecting `cron/cron.php` does not prove Faoxima CLI compatibility or drain
+  detached child processes; those require a separate isolated rehearsal.
 - [x] Rehearse revision retirement after an idle bot disable, with a separate
   peer revision and a required root-owned runner lock. Full CI run
   [46703010030](https://github.com/mehrnet/t4panel/actions/runs/46703010030)

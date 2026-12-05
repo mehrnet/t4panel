@@ -5,6 +5,7 @@ repo=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 docker run -i --rm --network none -e "T4PANEL_TEST_BURST_MODE=${T4PANEL_TEST_BURST_MODE:-short}" \
   -v "$repo/target/debug/t4panel-agent:/agent:ro" \
   -v "$repo/deploy/shared-scheduler/run-cron.py:/run-cron.py:ro" \
+  -v "$repo/deploy/shared-scheduler/t4panel_scheduler_entrypoint.py:/t4panel_scheduler_entrypoint.py:ro" \
   -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
   -v "$repo/scripts/check-t4panel-scheduler-owner.py:/check-t4panel-scheduler-owner.py:ro" \
   -v "$repo/scripts/t4panel_scheduler_owner.py:/t4panel_scheduler_owner.py:ro" \
@@ -15,6 +16,7 @@ bots="7654321101 7654321102 7654321103 7654321104 7654321105 7654321106"
 mkdir -p /run/lock /usr/local/libexec/t4panel /etc/t4panel-scheduler \
   /etc/t4panel/php-fpm/8.2/pools /run/t4panel-scheduler /var/lib/t4panel-scheduler \
   /var/lib/t4panel-lifecycle /opt/t4panel/runtime/php
+mkdir -m 0755 /etc/t4panel-scheduler/entrypoints
 chmod 1777 /run/lock
 chmod 0750 /run/t4panel-scheduler
 chmod 0700 /var/lib/t4panel-scheduler
@@ -24,6 +26,7 @@ mkdir -m 1777 /tmp/burst-active
 touch /tmp/burst-count
 chmod 0666 /tmp/burst-count
 install -m 0755 /run-cron.py /usr/local/libexec/t4panel/run-cron.py
+install -m 0644 /t4panel_scheduler_entrypoint.py /usr/local/libexec/t4panel/t4panel_scheduler_entrypoint.py
 install -m 0755 /check-t4panel-lifecycle.py /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
 install -m 0755 /check-t4panel-scheduler-owner.py /usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py
 install -m 0644 /t4panel_scheduler_owner.py /usr/local/libexec/t4panel/t4panel_scheduler_owner.py
@@ -53,6 +56,7 @@ for bot in $bots; do
   chmod 0600 "/run/lock/t4panel-$bot-php.lock"
   printf '; Generated for PHP 8.2\n' > "/etc/t4panel/php-fpm/8.2/pools/$bot.conf"
   printf '{"schema":1,"botId":"%s","owner":"shared"}\n' "$bot" > "/var/lib/t4panel-lifecycle/scheduler-owner-$bot.json"
+  printf '{"schema":1,"botId":"%s","path":"cronbot/run.php"}\n' "$bot" > "/etc/t4panel-scheduler/entrypoints/$bot.json"
 done
 printf '%s\n' '{"schema":1,"botIds":["7654321101","7654321102","7654321103","7654321104","7654321105","7654321106"]}' > /etc/t4panel-scheduler/bots.json
 chmod 0644 /etc/t4panel-scheduler/bots.json

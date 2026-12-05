@@ -19,7 +19,15 @@ The roster can hold that many entries; this is not a throughput guarantee.
 
 For every configured bot, the root-owned dispatcher derives the Unix identity
 `t4b<botId>`, worktree `/t4panel/<botId>`, runtime marker, and shared PHP lock.
-It runs only that tenant's `cronbot/run.php`. It selects the CLI version from
+It selects one PHP entrypoint from the root-owned
+`/etc/t4panel-scheduler/entrypoints/<botId>.json` document. The document has
+exactly `schema`, `botId`, and a relative `path`, for example
+`{"schema":1,"botId":"7654321101","path":"cronbot/run.php"}`. There is
+no package-specific fallback: a missing, unsafe, or malformed document fences
+that bot's runner. Configure it only while the bot's scheduler is stopped and
+drained; an owner-facing editor and coordinated updates are not implemented.
+The runner rejects symlinked path components, mount crossings, hard links and
+paths outside the tenant's tree. It selects the CLI version from
 the single active root-owned PHP-FPM pool file for that bot, so the pool
 reconciler's selected PHP version is the scheduler's source of truth. The
 runtime provisioner now creates the corresponding root-owned mode `0600` lock
@@ -28,6 +36,11 @@ while the tenant process runs. Its close-on-exec descriptor is not inherited
 by `runuser` or PHP, and the tenant cannot open or replace the lock. The CLI
 bootstrap receives the tenant's worktree, runtime, local Telegram API, and
 lifecycle identity.
+
+Entrypoint selection alone does not provide per-job schedules or arguments,
+prove that a package behaves identically under CLI and FastCGI, or track
+detached descendants. In particular, Faoxima can start background children;
+its cron and broadcast behavior must be rehearsed before cutover.
 
 Ticks use UTC epoch-minute boundaries. The shared process allows four active
 tenant runners at once, rotates its priority through the roster each minute,
