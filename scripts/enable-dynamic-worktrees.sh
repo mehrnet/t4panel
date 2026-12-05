@@ -15,6 +15,7 @@ dropin="$dropin_dir/dynamic-worktrees.conf"
   echo 'worktree parent must be an existing absolute path' >&2; exit 1;
 }
 [[ $(stat -c %u -- "$parent") == 0 ]] || { echo 'worktree parent must be root-owned' >&2; exit 1; }
+[[ $(stat -c %a -- "$parent") == 711 ]] || { echo 'worktree parent must be mode 0711' >&2; exit 1; }
 (( (8#$(stat -c %a -- "$parent") & 0022) == 0 )) || {
   echo 'worktree parent must not be group- or world-writable' >&2; exit 1;
 }
