@@ -42,4 +42,18 @@ setfacl -m u:65534:r-x "$parent"
 reject
 setfacl -x u:65534 "$parent"
 [[ $before == "$(sha256sum "$dropin")" ]]
+failed_root="$root/failure"
+failed_parent="$failed_root/t4panel"
+failed_etc="$failed_root/etc"
+mkdir -p "$failed_parent" "$failed_etc/systemd/system" "$failed_root/shim"
+chmod 0711 "$failed_parent"
+install -m 0644 deploy/t4panel-agent.service "$failed_etc/systemd/system/t4panel-agent.service"
+printf '#!/bin/sh\nexit 1\n' > "$failed_root/shim/setfacl"
+chmod 0755 "$failed_root/shim/setfacl"
+if PATH="$failed_root/shim:$PATH" T4PANEL_SYSTEMD_ROOT="$failed_etc" T4PANEL_SKIP_DAEMON_RELOAD=1 \
+    scripts/enable-dynamic-worktrees.sh "$failed_parent" >/dev/null 2>&1; then
+  echo 'failed ACL setup was accepted' >&2
+  exit 1
+fi
+[[ ! -e "$failed_etc/systemd/system/t4panel-agent.service.d/dynamic-worktrees.conf" ]]
 echo 'dynamic worktree systemd activation is idempotent and scoped'

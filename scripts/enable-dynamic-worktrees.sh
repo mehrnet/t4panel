@@ -43,6 +43,7 @@ else
   install -d -o root -g root -m 0755 -- "$dropin_dir"
 fi
 content=$'[Service]\nEnvironment=T4PANEL_AGENT_WORKTREE_PARENT='"$parent"$'\nEnvironment=T4PANEL_AGENT_DYNAMIC_WORKTREES=1\nReadWritePaths='"$parent"$'\n'
+publish=0
 if [[ -e $dropin || -L $dropin ]]; then
   [[ -f $dropin && ! -L $dropin && $(stat -c %u -- "$dropin") == 0
      && $(stat -c %h -- "$dropin") == 1 ]] &&
@@ -51,6 +52,15 @@ if [[ -e $dropin || -L $dropin ]]; then
     echo 'refusing to replace an unexpected dynamic-worktrees drop-in' >&2; exit 1;
   }
 else
+  publish=1
+fi
+setfacl -m u:t4panel-agent:rx -- "$parent"
+for acl_entry in 'user::rwx' 'user:t4panel-agent:r-x' 'group::--x' 'mask::r-x' 'other::--x'; do
+  getfacl -cp -- "$parent" | grep -Fx "$acl_entry" >/dev/null || {
+    echo "worktree parent ACL is missing $acl_entry" >&2; exit 1;
+  }
+done
+if [[ $publish == 1 ]]; then
   temporary=$(mktemp "$dropin_dir/.dynamic-worktrees.XXXXXX")
   trap 'rm -f -- "$temporary"' EXIT
   printf '%s' "$content" >"$temporary"
@@ -59,12 +69,6 @@ else
   mv -- "$temporary" "$dropin"
   trap - EXIT
 fi
-setfacl -m u:t4panel-agent:rx -- "$parent"
-for acl_entry in 'user::rwx' 'user:t4panel-agent:r-x' 'group::--x' 'mask::r-x' 'other::--x'; do
-  getfacl -cp -- "$parent" | grep -Fx "$acl_entry" >/dev/null || {
-    echo "worktree parent ACL is missing $acl_entry" >&2; exit 1;
-  }
-done
 if [[ ${T4PANEL_SKIP_DAEMON_RELOAD:-0} != 1 ]]; then
   systemctl daemon-reload
 fi
