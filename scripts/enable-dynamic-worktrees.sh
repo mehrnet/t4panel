@@ -24,7 +24,7 @@ getent passwd t4panel-agent >/dev/null || { echo 't4panel-agent user is missing'
 install -d -o root -g root -m 0755 -- "$dropin_dir"
 content=$'[Service]\nEnvironment=T4PANEL_AGENT_WORKTREE_PARENT='"$parent"$'\nEnvironment=T4PANEL_AGENT_DYNAMIC_WORKTREES=1\nReadWritePaths='"$parent"$'\n'
 if [[ -e $dropin || -L $dropin ]]; then
-  [[ ! -L $dropin && $(cat -- "$dropin") == "$content" ]] || {
+  [[ ! -L $dropin ]] && cmp -s <(printf '%s' "$content") "$dropin" || {
     echo 'refusing to replace an unexpected dynamic-worktrees drop-in' >&2; exit 1;
   }
 else
