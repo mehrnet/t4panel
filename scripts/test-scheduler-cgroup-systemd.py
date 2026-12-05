@@ -2,10 +2,17 @@
 """Probe detached cron descendants in one disposable delegated systemd service."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
+
+
+SANDBOX = ["--property=ProtectSystem=strict", "--property=ProtectHome=yes",
+           "--property=PrivateTmp=yes", "--property=NoNewPrivileges=yes",
+           "--property=CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SETUID CAP_SETGID",
+           "--property=AmbientCapabilities=CAP_DAC_READ_SEARCH CAP_SETUID CAP_SETGID"]
 
 
 def command(args, *, check=True):
@@ -97,14 +104,15 @@ def restart_worker(directory):
         time.sleep(1)
 
 
-def exercise_restart():
+def exercise_restart(script_path):
     unit = f"t4panel-ci-cgroup-restart-{os.getpid()}.service"
-    with tempfile.TemporaryDirectory(prefix="t4panel-cgroup-restart-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="t4panel-cgroup-restart-", dir="/run") as temporary:
         root = Path(temporary)
         try:
             command(["systemd-run", f"--unit={unit}", "--property=Delegate=yes",
-                     "--property=KillMode=process", "--property=TimeoutStopSec=5",
-                     sys.executable, str(Path(__file__).resolve()), "--restart-worker", str(root)])
+                     "--property=KillMode=process", "--property=TimeoutStopSec=5", *SANDBOX,
+                     f"--property=ReadWritePaths={root}",
+                     sys.executable, str(script_path), "--restart-worker", str(root)])
             wait_file(root / "started", 15)
             command(["systemctl", "restart", unit])
             wait_file(root / "recovered", 15)
@@ -124,14 +132,20 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--restart-worker":
         restart_worker(sys.argv[2])
         return
-    unit = f"t4panel-ci-cgroup-{os.getpid()}.service"
-    result = command(["systemd-run", "--wait", "--collect", "--pipe", f"--unit={unit}",
-                      "--property=Delegate=yes", "--property=KillMode=process",
-                      sys.executable, str(Path(__file__).resolve()), "--inside"], check=False)
-    if result.returncode:
-        raise RuntimeError(f"delegated cgroup probe failed: {result.stderr}{result.stdout}")
-    print(result.stdout.strip())
-    exercise_restart()
+    with tempfile.TemporaryDirectory(prefix="t4panel-cgroup-script-", dir="/run") as temporary:
+        root = Path(temporary)
+        root.chmod(0o755)
+        script_path = root / "probe.py"
+        shutil.copyfile(Path(__file__).resolve(), script_path)
+        script_path.chmod(0o644)
+        unit = f"t4panel-ci-cgroup-{os.getpid()}.service"
+        result = command(["systemd-run", "--wait", "--collect", "--pipe", f"--unit={unit}",
+                          "--property=Delegate=yes", "--property=KillMode=process", *SANDBOX,
+                          sys.executable, str(script_path), "--inside"], check=False)
+        if result.returncode:
+            raise RuntimeError(f"delegated cgroup probe failed: {result.stderr}{result.stdout}")
+        print(result.stdout.strip())
+        exercise_restart(script_path)
 
 
 if __name__ == "__main__":
