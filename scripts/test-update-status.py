@@ -33,7 +33,8 @@ def run():
         assert observe(status, BOT, owner=os.geteuid())['state'] == 'unknown'
         publish(status, BOT, 'blocked_uncertain', owner=os.geteuid())
         result = execute(BOT, 'status', manager, root=inbox, status_root=status)
-        assert result['inbox'] == {'total': 1, 'queued': 0, 'leased': 1, 'uncertain': 1, 'unverifiedReceipts': 0}
+        assert result['inbox'] == {'total': 1, 'queued': 0, 'leased': 1, 'uncertain': 1,
+                                   'unverifiedReceipts': 0, 'legacyFallbacks': 0}
         assert result['worker']['state'] == 'blocked_uncertain'
         assert observe(status, PEER, owner=os.geteuid())['state'] == 'unknown'
         publish(status, BOT, 'idle', owner=os.geteuid(), clock=lambda: 100)

@@ -154,11 +154,16 @@ test('legacy completion visibility accepts older agents and rejects invalid reco
     unverifiedReceipts: [{ updateId: '3', completedAt: 8_640_000_001 }], limitedTo: 100 });
   assert.equal((await updates.listUncertainUpdates(bot)).status, 502);
   global.fetch = async () => Response.json({ botId: bot,
-    inbox: { total: 0, queued: 0, leased: 0, uncertain: 0, unverifiedReceipts: 1 },
+    inbox: { total: 0, queued: 0, leased: 0, uncertain: 0, unverifiedReceipts: 1, legacyFallbacks: 2 },
     worker: { state: 'unknown', updatedAt: null } });
   const status = await updates.getUpdateStatus(bot);
   assert.ok(status.ok);
   assert.equal(status.data.inbox.unverifiedReceipts, 1);
+  assert.equal(status.data.inbox.legacyFallbacks, 2);
+  global.fetch = async () => Response.json({ botId: bot,
+    inbox: { total: 0, queued: 0, leased: 0, uncertain: 0, legacyFallbacks: -1 },
+    worker: { state: 'unknown', updatedAt: null } });
+  assert.equal((await updates.getUpdateStatus(bot)).status, 502);
   global.fetch = async () => Response.json({ botId: bot,
     inbox: { total: 0, queued: 0, leased: 0, uncertain: 0, unverifiedReceipts: -1 },
     worker: { state: 'unknown', updatedAt: null } });

@@ -30,7 +30,7 @@ def sign_snapshot(bot, operation, epoch, key, root, *, owner=0):
     snapshot = scan(root, owner)
     return {'botId': bot, 'operationId': operation, 'epoch': epoch, 'digest': snapshot['digest'],
             'tag': _tag(bot, operation, epoch, key, snapshot['digest']),
-            'pending': len(snapshot['pending']), 'done': len(snapshot['done'])}
+            'pending': len(snapshot['pending']), 'done': len(snapshot['done']) + len(snapshot['fallbackDone'])}
 
 
 def verify_snapshot(bot, operation, epoch, key, tag, root, owner):

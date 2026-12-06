@@ -28,6 +28,12 @@ def _list(store):
     return {'botId': store.bot, 'uncertain': uncertain, 'unverifiedReceipts': unverified, 'limitedTo': 100}
 
 
+def _fallback_count(store):
+    table = store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                             "AND name='legacy_inbox_fallback_receipts'").fetchone()
+    return store.db.execute('SELECT COUNT(*) FROM legacy_inbox_fallback_receipts').fetchone()[0] if table else 0
+
+
 def execute(bot, action, manager, *, root=INBOX, status_root=STATUS, update_id=None):
     checked_bot(bot)
     store = UpdateStore(bot, root, owner=manager.root_uid)
@@ -36,7 +42,8 @@ def execute(bot, action, manager, *, root=INBOX, status_root=STATUS, update_id=N
             count = store.db.execute("SELECT COUNT(*) FROM updates JOIN update_attempts USING(update_id) "
                                      "WHERE state='leased' AND lease_until<=?", (int(store.clock()),)).fetchone()[0]
             unverified = store.db.execute('SELECT COUNT(*) FROM receipts WHERE payload_hash IS NULL').fetchone()[0]
-            return {'botId': bot, 'inbox': {**store.stats(), 'uncertain': count, 'unverifiedReceipts': unverified},
+            return {'botId': bot, 'inbox': {**store.stats(), 'uncertain': count, 'unverifiedReceipts': unverified,
+                                          'legacyFallbacks': _fallback_count(store)},
                     'worker': observe(status_root, bot, owner=manager.root_uid, clock=store.clock)}
         if action == 'list':
             return _list(store)

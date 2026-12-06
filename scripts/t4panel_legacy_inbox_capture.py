@@ -62,10 +62,11 @@ def sign_captured(bot, operation, epoch, generation, key, wrapper, *, owner=0):
         raise ValueError('legacy capture receipt authentication failed')
     snapshot = scan(root / 'snapshot', owner)
     if (not hmac.compare_digest(record['digest'], snapshot['digest'])
-            or record['pending'] != len(snapshot['pending']) or record['done'] != len(snapshot['done'])
+            or record['pending'] != len(snapshot['pending'])
+            or record['done'] != len(snapshot['done']) + len(snapshot['fallbackDone'])
             or record['bytes'] != snapshot['bytes']):
         raise ValueError('legacy capture content does not match its receipt')
     return {'botId': bot, 'operationId': operation, 'epoch': epoch, 'generation': generation,
             'digest': snapshot['digest'], 'tag': _tag(bot, operation, epoch, key, snapshot['digest']),
-            'pending': len(snapshot['pending']), 'done': len(snapshot['done']),
+            'pending': len(snapshot['pending']), 'done': len(snapshot['done']) + len(snapshot['fallbackDone']),
             'sourceComplete': False, 'executionDrained': 'unknown', 'safeToActivate': False}

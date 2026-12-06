@@ -33,7 +33,7 @@ def valid_status(data):
     inbox, worker = data.get('inbox'), data.get('worker')
     required = {'total', 'queued', 'leased', 'uncertain'}
     if (set(data) != {'botId', 'inbox', 'worker'} or not isinstance(inbox, dict)
-            or set(inbox) not in (required, required | {'unverifiedReceipts'})
+            or not required <= set(inbox) or set(inbox) - required - {'unverifiedReceipts', 'legacyFallbacks'}
             or any(type(value) is not int or value < 0 for value in inbox.values())
             or inbox['total'] != inbox['queued'] + inbox['leased'] or inbox['uncertain'] > inbox['leased']
             or not isinstance(worker, dict) or set(worker) != {'state', 'updatedAt'}

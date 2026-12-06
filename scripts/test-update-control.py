@@ -53,6 +53,12 @@ def run():
     status['inbox']['unverifiedReceipts'] = 1
     response, _calls = exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status)
     assert response['data']['inbox']['unverifiedReceipts'] == 1
+    status['inbox']['legacyFallbacks'] = 1
+    response, _calls = exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status)
+    assert response['data']['inbox']['legacyFallbacks'] == 1
+    status['inbox']['legacyFallbacks'] = -1
+    rejected(lambda: exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status))
+    status['inbox']['legacyFallbacks'] = 1
     status['inbox']['unverifiedReceipts'] = -1
     rejected(lambda: exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status))
     extended = {'botId': BOT, 'uncertain': [{'updateId': '1', 'startedAt': 1}],

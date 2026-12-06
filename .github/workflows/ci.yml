@@ -136,6 +136,8 @@ jobs:
         run: sudo python3 scripts/test-legacy-inbox-visibility.py
       - name: Test legacy redelivery quarantine and owner review
         run: sudo python3 scripts/test-legacy-inbox-redelivery.py
+      - name: Test opaque legacy completion preservation
+        run: sudo python3 scripts/test-legacy-inbox-fallback.py
       - name: Rehearse fenced legacy inbox and Telegram state migration
         timeout-minutes: 3
         run: sudo python3 scripts/test-legacy-inbox-e2e.py
@@ -437,6 +439,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-visibility.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-redelivery.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-redelivery-crash.py" \
+             "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-fallback.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-e2e.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/
@@ -455,6 +458,7 @@ jobs:
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-rollback.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-visibility.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-redelivery.py
+          sudo python3 runtime-extracted/scripts/test-legacy-inbox-fallback.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-e2e.py
           python3 runtime-extracted/scripts/test-update-migration-e2e.py
           mkdir extracted

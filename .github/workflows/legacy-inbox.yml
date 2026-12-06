@@ -62,6 +62,8 @@ jobs:
           python3 scripts/test-update-status.py
       - name: Quarantine and review synthetic legacy redeliveries
         run: sudo python3 scripts/test-legacy-inbox-redelivery.py
+      - name: Preserve opaque legacy completion markers
+        run: sudo python3 scripts/test-legacy-inbox-fallback.py
 
   web-contract:
     runs-on: ubuntu-latest

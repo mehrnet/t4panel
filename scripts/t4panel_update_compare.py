@@ -6,7 +6,8 @@ import json
 from t4panel_update_receipts import canonical, digest
 
 REQUIRED = {'updates', 'receipts', 'update_attempts', 'inbox_usage', 'inbox_identity'}
-OPTIONAL = {'update_resolutions', 'legacy_inbox_imports', 'legacy_inbox_redeliveries'}
+OPTIONAL = {'update_resolutions', 'legacy_inbox_imports', 'legacy_inbox_redeliveries',
+            'legacy_inbox_fallback_receipts'}
 
 
 def fingerprint(db):
@@ -69,10 +70,25 @@ def _preserves_redeliveries(origin, target):
     return True
 
 
+def _preserves_fallbacks(origin, target):
+    exists = lambda db: db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                                   "AND name='legacy_inbox_fallback_receipts'").fetchone() is not None
+    if not exists(origin):
+        return True
+    if not exists(target):
+        return False
+    for row in origin.execute('SELECT marker_name,operation_id,marker_base64 FROM legacy_inbox_fallback_receipts'):
+        current = target.execute('SELECT marker_name,operation_id,marker_base64 '
+                                 'FROM legacy_inbox_fallback_receipts WHERE marker_name=?', (row[0],)).fetchone()
+        if current is None or tuple(current) != tuple(row):
+            return False
+    return True
+
+
 def preserves(origin, target):
     """Reject rollback snapshots that omit or change any original accepted update."""
     if (not _preserves_imports(origin, target) or not _preserves_attempts(origin, target)
-            or not _preserves_redeliveries(origin, target)):
+            or not _preserves_redeliveries(origin, target) or not _preserves_fallbacks(origin, target)):
         return False
     for update_id, payload in origin.execute('SELECT update_id,payload FROM updates ORDER BY update_id'):
         original = canonical(json.loads(payload))

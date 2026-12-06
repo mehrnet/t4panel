@@ -12,7 +12,9 @@ The root-owned snapshot root and its `pending` and `done` directories must be
 mode 0700, with protected ancestors; files must be root-owned mode 0600, regular
 and unlinked elsewhere. The snapshot contains only those two directories. The
 helper accepts canonical numeric update IDs and bounded valid Telegram JSON.
-It refuses unknown hashed filenames, malformed payloads, symlinks, extra entries,
+It also accepts legacy `sha256-<32 lowercase hex>` completion markers and
+preserves their exact names and contents separately. It refuses hashed pending
+files, unknown filenames, malformed payloads, symlinks, extra entries,
 changes during scanning, updates larger than the target inbox limit and copies
 larger than its conservative offline limits. Refusal leaves the copy intact for
 separate review; no file is silently skipped or truncated.
@@ -47,6 +49,10 @@ The update-status view reports unverified receipts and the owner can recognize
 held redeliveries within the shared 100-item limit without exposing payloads.
 An older agent may not report these additional records. A receipt without a
 redelivery still has no payload to inspect or execute and remains guarded.
+An opaque hashed completion has neither a recoverable update ID nor its
+original payload. It is counted for the owner and retained for review; it is
+not used to suppress or acknowledge any future delivery. Resolving its meaning
+requires separate evidence.
 
 The pending rows, unverified receipts and operation record are committed in one
 SQLite transaction after rechecking the copy. Repeating the same authenticated

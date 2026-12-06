@@ -6,7 +6,7 @@ export type UnverifiedReceipt = { updateId: string; completedAt: number };
 export type UpdateDecision = "retry" | "acknowledge";
 export type UpdateStatus = {
   botId: string;
-  inbox: { total: number; queued: number; leased: number; uncertain: number; unverifiedReceipts?: number };
+  inbox: { total: number; queued: number; leased: number; uncertain: number; unverifiedReceipts?: number; legacyFallbacks?: number };
   worker: { state: string; updatedAt: number | null };
 };
 type UpdateList = { botId: string; uncertain: UncertainUpdate[]; unverifiedReceipts?: UnverifiedReceipt[]; limitedTo: 100 };
@@ -46,11 +46,12 @@ function validList(value: unknown, botId: string): value is UpdateList {
 
 function validStatus(value: unknown, botId: string): value is UpdateStatus {
   if (!record(value) || value.botId !== botId || !record(value.inbox) || !record(value.worker)) return false;
-  const { total, queued, leased, uncertain, unverifiedReceipts } = value.inbox;
+  const { total, queued, leased, uncertain, unverifiedReceipts, legacyFallbacks } = value.inbox;
   const count = (item: unknown): item is number => typeof item === "number" && Number.isSafeInteger(item) && item >= 0;
   if (!count(total) || !count(queued) || !count(leased) || !count(uncertain)
       || total !== queued + leased || uncertain > leased
-      || (unverifiedReceipts !== undefined && !count(unverifiedReceipts))) return false;
+      || (unverifiedReceipts !== undefined && !count(unverifiedReceipts))
+      || (legacyFallbacks !== undefined && !count(legacyFallbacks))) return false;
   const { state, updatedAt } = value.worker;
   return typeof state === "string" && workerStates.has(state)
     && (state === "unknown" ? updatedAt === null : timestamp(updatedAt));

@@ -80,7 +80,7 @@ def test_import(root):
         rejects(lambda: do_import(manager, store, snapshot, tag), RuntimeError)
         fence(manager, store)
         result = do_import(manager, store, snapshot, tag)
-        assert result == {'pending': 2, 'unverifiedDone': 1, 'overlap': 1, 'alreadyApplied': False,
+        assert result == {'pending': 2, 'unverifiedDone': 1, 'overlap': 1, 'fallbackDone': 0, 'alreadyApplied': False,
                           'botId': BOT, 'operationId': OPERATION, 'executionDrained': 'unknown',
                           'safeToActivate': False}
         assert [row['updateId'] for row in store.uncertain()] == [1, 2]

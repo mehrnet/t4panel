@@ -853,10 +853,20 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   synthetic capture. Its digest and tag are checked by the Python importer's
   contract fixture. This does not verify local Bot API retries, distinguish key
   holders or exclude old/uncoordinated writers.
+  The exact CI-built Botsaz capture was imported into a fenced t4panel target
+  in [cross-runtime run 47709361950](https://github.com/mehrnet/botsaz-zone/actions/runs/47709361950),
+  including wrong-key rejection, repeat import and peer isolation. The newer
+  [full Botsaz run 47709361915](https://github.com/mehrnet/botsaz-zone/actions/runs/47709361915)
+  passed for `914ca8e`; its downloaded archive SHA-256 is
+  `553a08c630357daa60dbdb993340d464f23dfd386aef79b0f161137b29a514c6`.
   The candidate update-status view also lists unverified completion IDs and
   their exact count without exposing payloads. Authenticated redeliveries are
   quarantined for owner review. Focused [CI run 47708506537](https://github.com/mehrnet/t4panel/actions/runs/47708506537)
   passed for `1b961f7`; the full packaged build remains under verification.
+  A read-only metadata check on 2026-12-06 found one legacy truncated-SHA256
+  completion marker in test bot `8863203143`'s old inbox. A newer candidate
+  preserves such opaque markers without inventing an update ID or treating
+  them as verified completions; its verification remains in progress.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain

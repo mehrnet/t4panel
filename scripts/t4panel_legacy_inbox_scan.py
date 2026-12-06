@@ -16,6 +16,7 @@ MAX_DONE = 100_000
 MAX_BYTES = 128 * 1024 * 1024
 MAX_MARKER = 4096
 ID = re.compile(r'(?:0|[1-9][0-9]{0,18})\Z', re.ASCII)
+FALLBACK = re.compile(r'sha256-[a-f0-9]{32}\Z', re.ASCII)
 
 
 def _update_id(name, suffix):
@@ -73,19 +74,20 @@ def _entries(directory, category, owner, device):
     names = sorted(os.listdir(directory))
     if len(names) > (MAX_PENDING if category == 'pending' else MAX_DONE):
         raise ValueError('legacy inbox has too many entries')
-    result, total = [], 0
+    result, fallback, total = [], [], 0
     for name in names:
-        update_id = _update_id(name, '.json' if category == 'pending' else '')
+        opaque = category == 'done' and FALLBACK.fullmatch(name) is not None
+        update_id = name if opaque else _update_id(name, '.json' if category == 'pending' else '')
         content = _read(directory, name, owner, device, MAX_PAYLOAD if category == 'pending' else MAX_MARKER)
         if category == 'pending':
             _pending(content, update_id)
         total += len(content)
         if total > MAX_BYTES:
             raise ValueError('legacy inbox exceeds its snapshot limit')
-        result.append((update_id, len(content), hashlib.sha256(content).hexdigest()))
+        (fallback if opaque else result).append((update_id, len(content), hashlib.sha256(content).hexdigest()))
     if sorted(os.listdir(directory)) != names:
         raise ValueError('legacy inbox changed while scanning')
-    return result, total
+    return result, fallback, total
 
 
 def scan(root, owner=0):
@@ -102,15 +104,15 @@ def scan(root, owner=0):
         try:
             for name in ('pending', 'done'):
                 directories.append(_directory(fd, name, owner, info.st_dev))
-            pending, pending_bytes = _entries(directories[0], 'pending', owner, info.st_dev)
-            done, done_bytes = _entries(directories[1], 'done', owner, info.st_dev)
+            pending, _, pending_bytes = _entries(directories[0], 'pending', owner, info.st_dev)
+            done, fallback, done_bytes = _entries(directories[1], 'done', owner, info.st_dev)
             if pending_bytes + done_bytes > MAX_BYTES or sorted(os.listdir(fd)) != ['done', 'pending']:
                 raise ValueError('legacy inbox exceeds its snapshot limit or changed')
             digest = hashlib.sha256()
-            for kind, entries in (('pending', pending), ('done', done)):
+            for kind, entries in (('pending', pending), ('done', done), ('done-fallback', fallback)):
                 for update_id, size, content_hash in entries:
                     digest.update(f'{kind}\0{update_id}\0{size}\0{content_hash}\n'.encode('ascii'))
-            return {'pending': pending, 'done': done, 'digest': digest.hexdigest(),
+            return {'pending': pending, 'done': done, 'fallbackDone': fallback, 'digest': digest.hexdigest(),
                     'bytes': pending_bytes + done_bytes}
         finally:
             for directory in directories:
@@ -129,6 +131,22 @@ def read_pending(root, update_id, owner=0):
         try:
             content = _read(directory, f'{update_id}.json', owner, info.st_dev, MAX_PAYLOAD)
             return _pending(content, update_id), len(content), hashlib.sha256(content).hexdigest()
+        finally:
+            os.close(directory)
+    finally:
+        os.close(fd)
+
+
+def read_fallback(root, name, owner=0):
+    if not isinstance(name, str) or not FALLBACK.fullmatch(name):
+        raise ValueError('unsupported legacy fallback marker')
+    root = private_root(root, owner)
+    fd = os.open(root, DIR)
+    try:
+        info = os.fstat(fd)
+        directory = _directory(fd, 'done', owner, info.st_dev)
+        try:
+            return _read(directory, name, owner, info.st_dev, MAX_MARKER)
         finally:
             os.close(directory)
     finally:

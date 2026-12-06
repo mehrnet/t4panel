@@ -179,6 +179,18 @@ synthetic digest is checked by the t4panel importer fixture. The result still
 reports `sourceComplete: false` and `executionDrained: unknown`; upstream retry
 retention, other writers and live service activation are not established.
 
+The newer [Botsaz CI run 47709361915](https://github.com/mehrnet/botsaz-zone/actions/runs/47709361915)
+passed for draft head `914ca8edb9f38767cef507d0f98e744aa5de744f`. Its root-only
+capture requires a protected shared key and authenticates the receipt without
+asserting completeness or drain. The exact CI-built capture was also imported
+into the fenced t4panel candidate `d249e4d8bff8483d56d60c0b90e8ca96adcfad9c`
+in [cross-runtime run 47709361950](https://github.com/mehrnet/botsaz-zone/actions/runs/47709361950).
+That synthetic rehearsal covered a wrong key, idempotent retry and an
+unaffected peer. The downloaded source archive passed its SHA-256 check:
+`553a08c630357daa60dbdb993340d464f23dfd386aef79b0f161137b29a514c6`.
+Its recorded CI checkout `dbdac93b0a0294d038af387ba227ebbfde768e77` has that
+draft head as its second parent. The candidate remains uninstalled.
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The
