@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Rehearse state and legacy inbox transfer into one fenced synthetic target."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import pwd
@@ -9,6 +10,7 @@ from http.server import ThreadingHTTPServer
 from threading import Thread
 
 from t4panel_legacy_inbox_auth import sign_snapshot
+from t4panel_legacy_inbox_capture import sign_captured
 from t4panel_legacy_inbox_import import import_fenced
 from t4panel_telegram_close import close_fenced
 from t4panel_telegram_closed_capture import capture_closed
@@ -23,12 +25,25 @@ BOT, OPERATION, KEY = INSTALL.BOT, INSTALL.OPERATION, INSTALL.KEY
 
 def snapshot(root):
     root.mkdir(mode=0o700)
+    wrapper = root / f'legacy-inbox-{BOT}-{OPERATION}'
+    wrapper.mkdir(mode=0o700)
+    root = wrapper / 'snapshot'
+    root.mkdir(mode=0o700)
     for name in ('pending', 'done'):
         (root / name).mkdir(mode=0o700)
     for path, content in ((root / 'pending' / '1.json', b'{"update_id":1}\n'),
                           (root / 'done' / '2', b'2026-01-01T00:00:00Z\n')):
         path.write_bytes(content)
         path.chmod(0o600)
+    summary = sign_snapshot(BOT, OPERATION, 2, KEY, root)
+    receipt = {'botId': BOT, 'operationId': OPERATION, 'generation': 'b' * 32,
+               'snapshot': wrapper.name + '/snapshot', 'digest': summary['digest'],
+               'pending': 1, 'done': 1, 'bytes': sum(path.stat().st_size for path in
+                   (root / 'pending' / '1.json', root / 'done' / '2')),
+               'sourceComplete': False, 'executionDrained': 'unknown'}
+    (wrapper / 'capture.json').write_text(json.dumps(receipt))
+    (wrapper / 'capture.json').chmod(0o600)
+    return wrapper, root
 
 
 def exercise(root, server, service, token):
@@ -42,7 +57,7 @@ def exercise(root, server, service, token):
             private.mkdir(mode=0o700)
         target.mkdir(mode=0o750)
         os.chown(target, service.pw_uid, service.pw_gid)
-        snapshot(legacy)
+        wrapper, copied = snapshot(legacy)
         assert close_fenced(source_store, manager, OPERATION, 2, config_root=settings)['phase'] == 'closed'
         receipt = capture_closed(source_store, manager, OPERATION, 2, KEY, source, archives,
                                  service_uid=service.pw_uid, service_gid=service.pw_gid, config_root=settings)
@@ -53,12 +68,12 @@ def exercise(root, server, service, token):
                                    incoming / archive.name, staging, journals, target,
                                    service_uid=service.pw_uid, service_gid=service.pw_gid)
         assert installed['installed']
-        legacy_tag = sign_snapshot(BOT, OPERATION, 2, KEY, legacy)['tag']
-        imported = import_fenced(target_store, target_manager, OPERATION, 2, KEY, legacy_tag, legacy)
+        legacy_tag = sign_captured(BOT, OPERATION, 2, 'b' * 32, KEY, wrapper)['tag']
+        imported = import_fenced(target_store, target_manager, OPERATION, 2, KEY, legacy_tag, copied)
         assert imported['pending'] == 1 and imported['unverifiedDone'] == 1 and not imported['safeToActivate']
         assert [row['updateId'] for row in target_store.uncertain()] == [1]
         INSTALL.CLOSE.rejects(lambda: target_store.enqueue({'update_id': 2}), InboxError)
-        assert import_fenced(target_store, target_manager, OPERATION, 2, KEY, legacy_tag, legacy)['alreadyApplied']
+        assert import_fenced(target_store, target_manager, OPERATION, 2, KEY, legacy_tag, copied)['alreadyApplied']
         assert (target / token / 'td.binlog').read_bytes() == b'synthetic closed and transferred state'
         INSTALL.CLOSE.rejects(lambda: manager.start(BOT, timeout=0), RuntimeError)
         INSTALL.CLOSE.rejects(lambda: target_manager.start(BOT, timeout=0), RuntimeError)
