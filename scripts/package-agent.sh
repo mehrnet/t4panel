@@ -53,6 +53,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_telegram_closed_capture.py \
   scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py \
   scripts/t4panel_telegram_state_install.py scripts/t4panel_telegram_install_journal.py scripts/t4panel_telegram_install_paths.py \
+  scripts/t4panel_telegram_install_inspect.py \
   scripts/t4panel_telegram_fenced_install.py \
   scripts/t4panel_backup_auth.py scripts/t4panel_backup_build.py scripts/t4panel_backup_manifest.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
@@ -107,5 +108,6 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_sql.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
   scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py scripts/t4panel_webhook_config.py \
   scripts/t4panel_telegram_state_install.py scripts/t4panel_telegram_install_journal.py scripts/t4panel_telegram_install_paths.py \
+  scripts/t4panel_telegram_install_inspect.py \
   docs/offline-backup-candidate.md docs/telegram-state-install.md
 (cd "$output" && sha256sum "$backup_archive" > "$backup_archive.sha256")

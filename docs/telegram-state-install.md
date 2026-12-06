@@ -37,6 +37,12 @@ external writer, or proof that a running service cannot create or mutate state.
 It also cannot prove that older Botsaz workers or local Bot API requests have
 drained. Restoring an old journal directory can lose history and is unsafe.
 
+The root-only `inspect()` helper checks the journal against the bot, operation,
+epoch, archive tag and a keyed identity commitment, then reports whether the
+recorded tree inode is observed in staging or at the target. It does not hash
+the tree, prove that data is unchanged, establish durable ownership, or resolve
+an interruption; its result always reports that activation is not authorized.
+
 The isolated CI fixture uses synthetic files and disposable service users. It
 does not contact Telegram, move customer state or prove real-version behavior.
 

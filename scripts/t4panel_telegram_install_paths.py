@@ -52,7 +52,7 @@ def check_target(fd, root, uid, gid, owner):
     return opened
 
 
-def open_staged(root, bot, operation, uid, gid, owner):
+def open_stage_directory(root, bot, operation, owner):
     root = private_root(root, owner)
     parent = os.open(root, DIR)
     try:
@@ -63,6 +63,16 @@ def open_staged(root, bot, operation, uid, gid, owner):
         info = os.fstat(fd)
         if info.st_uid != owner or stat.S_IMODE(info.st_mode) != 0o700:
             raise ValueError('unsafe Telegram staging directory')
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def open_staged(root, bot, operation, uid, gid, owner):
+    fd = open_stage_directory(root, bot, operation, owner)
+    try:
+        info = os.fstat(fd)
         tree = os.open('tree', DIR, dir_fd=fd)
         try:
             data = os.fstat(tree)

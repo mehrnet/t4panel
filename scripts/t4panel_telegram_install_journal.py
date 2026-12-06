@@ -14,12 +14,13 @@ HEX64 = re.compile(r'[0-9a-f]{64}\Z', re.ASCII)
 
 
 def validate(bot, record):
-    keys = {'schema', 'botId', 'operationId', 'epoch', 'tag', 'phase', 'serviceUid', 'serviceGid',
+    keys = {'schema', 'botId', 'operationId', 'epoch', 'tag', 'identityTag', 'phase', 'serviceUid', 'serviceGid',
             'targetDevice', 'targetInode', 'treeDevice', 'treeInode'}
     if (bot not in TEST_BOTS or not isinstance(record, dict) or set(record) != keys
             or type(record['schema']) is not int or record['schema'] != 1 or record['botId'] != bot
             or not isinstance(record['operationId'], str) or not HEX32.fullmatch(record['operationId'])
             or not isinstance(record['tag'], str) or not HEX64.fullmatch(record['tag'])
+            or not isinstance(record['identityTag'], str) or not HEX64.fullmatch(record['identityTag'])
             or record['phase'] not in ('prepared', 'installed')):
         raise ValueError('invalid Telegram installation journal')
     for name in ('targetInode', 'treeInode'):

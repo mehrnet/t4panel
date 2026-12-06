@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Offline target state publication; never starts or fences a Bot API service."""
+import hashlib
+import hmac
 import os
 from pathlib import Path
 import stat
@@ -44,8 +46,14 @@ def _target_absent(fd, token):
     raise FileExistsError('Telegram target already exists')
 
 
-def _prepared(bot, operation, epoch, tag, uid, gid, target, tree):
-    return {'schema': 1, 'botId': bot, 'operationId': operation, 'epoch': epoch, 'tag': tag, 'phase': 'prepared',
+def _identity_tag(bot, token, operation, epoch, key):
+    message = b't4panel-telegram-install-identity-v1\0' + str(epoch).encode('ascii')
+    return hmac.new(_key(bot, token, operation, key), message, hashlib.sha256).hexdigest()
+
+
+def _prepared(bot, operation, epoch, tag, identity, uid, gid, target, tree):
+    return {'schema': 1, 'botId': bot, 'operationId': operation, 'epoch': epoch, 'tag': tag,
+            'identityTag': identity, 'phase': 'prepared',
             'serviceUid': uid, 'serviceGid': gid, 'targetDevice': target.st_dev, 'targetInode': target.st_ino,
             'treeDevice': tree.st_dev, 'treeInode': tree.st_ino}
 
@@ -84,7 +92,8 @@ def _install(bot, token, operation, epoch, key, tag, archive, staging, journals,
         restore_staged(bot, token, operation, key, tag, archive, destination, owner=owner,
                        service_uid=uid, service_gid=gid)
         source_fd, tree = paths.open_staged(staging, bot, operation, uid, gid, owner)
-        record = _prepared(bot, operation, epoch, tag, uid, gid, os.fstat(target_fd), tree)
+        identity = _identity_tag(bot, token, operation, epoch, key)
+        record = _prepared(bot, operation, epoch, tag, identity, uid, gid, os.fstat(target_fd), tree)
         journal.write(journals, bot, owner, record, initial=True)
         _publish(source_fd, target_fd, target, token, record, journals, owner)
         return {'botId': bot, 'operationId': operation, 'epoch': epoch, 'installed': True}

@@ -7,6 +7,7 @@ on:
       - 'scripts/t4panel_backup_*.py'
       - 'scripts/test-telegram-state-install.py'
       - 'scripts/test-telegram-state-install-guards.py'
+      - 'scripts/test-telegram-state-install-inspect.py'
       - 'scripts/test-telegram-state-install-fenced.py'
       - 'scripts/test-telegram-state-install-e2e.py'
       - '.github/workflows/telegram-state-install.yml'
@@ -16,6 +17,7 @@ on:
       - 'scripts/t4panel_backup_*.py'
       - 'scripts/test-telegram-state-install.py'
       - 'scripts/test-telegram-state-install-guards.py'
+      - 'scripts/test-telegram-state-install-inspect.py'
       - 'scripts/test-telegram-state-install-fenced.py'
       - 'scripts/test-telegram-state-install-e2e.py'
       - '.github/workflows/telegram-state-install.yml'
@@ -33,6 +35,8 @@ jobs:
         run: sudo python3 scripts/test-telegram-state-install.py
       - name: Reject invalid ownership, permissions and journals
         run: sudo python3 scripts/test-telegram-state-install-guards.py
+      - name: Observe interrupted installs without authorizing activation
+        run: sudo python3 scripts/test-telegram-state-install-inspect.py
       - name: Exercise the target lifecycle and inbox fences
         run: sudo python3 scripts/test-telegram-state-install-fenced.py
       - name: Rehearse synthetic closure, encrypted transfer and installation
