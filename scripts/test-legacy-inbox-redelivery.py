@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise durable quarantine and owner review of legacy redeliveries."""
 import importlib.util
+from http.client import HTTPConnection
 import json
 import os
 from pathlib import Path
@@ -8,12 +9,14 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from threading import Barrier, Thread
 from unittest.mock import patch
 
-import t4panel_update_ingress as ingress
 from t4panel_update_admin import execute
 from t4panel_update_compare import fingerprint, preserves
+from t4panel_update_intake import set_paused
 from t4panel_update_resolution import resolve
+from t4panel_update_server import Server
 from t4panel_update_store import InboxError, UpdateStore
 
 SPEC = importlib.util.spec_from_file_location('legacy_fixture', Path(__file__).with_name('test-legacy-inbox-import.py'))
@@ -120,8 +123,36 @@ def test_crashes_and_review(root):
             peer.close()
 
 
+def test_concurrent_redeliveries(root):
+    _manager, store = imported(root / 'concurrent')
+    barrier, results, errors = Barrier(3), [], []
+    def deliver():
+        instance = None
+        try:
+            instance = UpdateStore(FILES.BOT, store.root, owner=0, clock=lambda: 100)
+            barrier.wait(timeout=5)
+            results.append(instance.enqueue(PAYLOAD, quarantine_legacy=True))
+        except Exception as error:
+            errors.append(error)
+        finally:
+            if instance is not None:
+                instance.close()
+    threads = [Thread(target=deliver) for _ in range(2)]
+    try:
+        for thread in threads:
+            thread.start()
+        barrier.wait(timeout=5)
+        for thread in threads:
+            thread.join(timeout=10)
+        assert not errors and all(not thread.is_alive() for thread in threads)
+        assert sorted(results) == [False, True]
+        assert store.db.execute('SELECT COUNT(*) FROM legacy_inbox_redeliveries').fetchone()[0] == 1
+    finally:
+        store.close()
+
+
 def test_ingress(root):
-    _manager, store = imported(root / 'ingress')
+    manager, store = imported(root / 'ingress')
     config = root / 'config'
     config.mkdir(mode=0o700)
     secret = 'synthetic-secret'
@@ -132,14 +163,34 @@ def test_ingress(root):
     path.chmod(0o600)
     body = json.dumps(PAYLOAD).encode()
     try:
-        accept = lambda key, data: ingress.accept(FILES.BOT, key, data, config_root=config, inbox_root=store.root)
-        assert accept('wrong-secret', body) == 403
-        assert_original(store)
-        assert accept(secret, body) == 200 and accept(secret, body) == 200
-        assert accept(secret, b'{"update_id":3,"changed":true}') == 503
-        assert store.db.execute('SELECT state FROM updates WHERE update_id=3').fetchone()[0] == 'leased'
+        with Server(('127.0.0.1', 0), config, store.root, owner=0, bots={FILES.BOT}) as server:
+            worker = Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                assert request(server, 'wrong-secret', body) == 403
+                assert request(server, secret, body) == 503
+                assert_original(store)
+                (manager.state_root / (FILES.BOT + '.migration-fence')).unlink()
+                set_paused(FILES.BOT, store.root, False, owner=0)
+                assert request(server, secret, body) == 200 and request(server, secret, body) == 200
+                assert request(server, secret, b'{"update_id":3,"changed":true}') == 503
+                assert store.db.execute('SELECT state FROM updates WHERE update_id=3').fetchone()[0] == 'leased'
+            finally:
+                server.shutdown()
+                worker.join(timeout=5)
     finally:
         store.close()
+
+
+def request(server, secret, body):
+    connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+    try:
+        connection.request('POST', '/' + FILES.BOT, body, {'X-Telegram-Bot-Api-Secret-Token': secret})
+        response = connection.getresponse()
+        response.read()
+        return response.status
+    finally:
+        connection.close()
 
 
 def run():
@@ -149,6 +200,7 @@ def run():
         root = Path(name)
         test_quotas_and_rollback(root)
         test_crashes_and_review(root)
+        test_concurrent_redeliveries(root)
         test_ingress(root)
     print('legacy redeliveries are authenticated, durable, bounded and held for owner review')
 
