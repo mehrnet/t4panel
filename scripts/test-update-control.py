@@ -59,6 +59,12 @@ def run():
                 'unverifiedReceipts': [{'updateId': '9223372036854775807', 'completedAt': 2}], 'limitedTo': 100}
     response, _calls = exchange(json.dumps({'action': 'list', 'botId': BOT}).encode(), extended)
     assert response['data']['unverifiedReceipts'][0]['updateId'] == '9223372036854775807'
+    extended['uncertain'][0]['legacyRedelivery'] = True
+    response, _calls = exchange(json.dumps({'action': 'list', 'botId': BOT}).encode(), extended)
+    assert response['data']['uncertain'][0]['legacyRedelivery'] is True
+    extended['uncertain'][0]['legacyRedelivery'] = False
+    rejected(lambda: exchange(json.dumps({'action': 'list', 'botId': BOT}).encode(), extended))
+    extended['uncertain'][0]['legacyRedelivery'] = True
     extended['unverifiedReceipts'][0]['updateId'] = '1'
     rejected(lambda: exchange(json.dumps({'action': 'list', 'botId': BOT}).encode(), extended))
     data = {'botId': BOT, 'decision': 'retry', 'updateId': 9223372036854775807}

@@ -139,6 +139,14 @@ test('legacy completion visibility accepts older agents and rejects invalid reco
   const list = await updates.listUncertainUpdates(bot);
   assert.ok(list.ok);
   assert.equal(list.data.unverifiedReceipts[0].updateId, '9223372036854775807');
+  global.fetch = async () => Response.json({ botId: bot,
+    uncertain: [{ updateId: '4', startedAt: 1, legacyRedelivery: true }], limitedTo: 100 });
+  const held = await updates.listUncertainUpdates(bot);
+  assert.ok(held.ok);
+  assert.equal(held.data.uncertain[0].legacyRedelivery, true);
+  global.fetch = async () => Response.json({ botId: bot,
+    uncertain: [{ updateId: '4', startedAt: 1, legacyRedelivery: 'yes' }], limitedTo: 100 });
+  assert.equal((await updates.listUncertainUpdates(bot)).status, 502);
   global.fetch = async () => Response.json({ botId: bot, uncertain: [{ updateId: '3', startedAt: 1 }],
     unverifiedReceipts: [{ updateId: '3', completedAt: 1 }], limitedTo: 100 });
   assert.equal((await updates.listUncertainUpdates(bot)).status, 502);

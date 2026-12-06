@@ -86,7 +86,6 @@ def test_import(root):
         assert [row['updateId'] for row in store.uncertain()] == [1, 2]
         assert store.claim()[1] == []
         assert store.db.execute('SELECT payload_hash FROM receipts WHERE update_id=3').fetchone()[0] is None
-        rejects(lambda: store.enqueue({'update_id': 3}), InboxError)
         assert not store.enqueue({'update_id': 1, 'message': {'text': 'one'}})
         rejects(lambda: store.enqueue({'update_id': 1, 'message': {'text': 'different'}}), InboxError)
         assert do_import(manager, store, snapshot, tag)['alreadyApplied']

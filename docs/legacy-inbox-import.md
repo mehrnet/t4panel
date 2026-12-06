@@ -32,12 +32,20 @@ separate reconciliation.
 Every imported pending update is marked **uncertain**, including one that also
 has a legacy completion marker: a FastCGI response can be lost after the PHP
 handler has already acted. A done-only numeric ID has no recoverable payload
-hash and is stored as an unverified receipt. A later delivery with that ID is
-rejected for reconciliation rather than silently acknowledged or executed.
-Unverified receipts do not expire through normal receipt cleanup. The candidate
-update-status view reports their count and lists up to the shared 100-item limit
-without revealing payloads. There is no automatic resolution for them yet; an
-older agent may not report these additional records.
+hash and is stored as an unverified receipt. Unverified receipts do not expire
+through normal receipt cleanup. When an authenticated redelivery arrives, the
+candidate commits the payload as an **uncertain** attempt and retains the old
+marker time, observed time, lease and payload hash in an audit ledger. It only
+acknowledges the delivery after that transaction succeeds; a repeated matching
+delivery is deduplicated and a conflicting payload is rejected. The update is
+not executed until the owner explicitly retries it. The owner can instead mark
+it complete without executing it, accepting that its original result is not
+known. Neither decision is permitted while a migration fence remains active.
+
+The update-status view reports unverified receipts and the owner can recognize
+held redeliveries within the shared 100-item limit without exposing payloads.
+An older agent may not report these additional records. A receipt without a
+redelivery still has no payload to inspect or execute and remains guarded.
 
 The pending rows, unverified receipts and operation record are committed in one
 SQLite transaction after rechecking the copy. Repeating the same authenticated
@@ -55,7 +63,7 @@ source cannot continue accepting updates.
 The synthetic capture digest in Botsaz CI run 47706085077 is also checked by
 the importer's independent fixture to detect format drift between languages.
 
-The offline rollback comparison retains the import ledger and rejects a
+The offline rollback comparison retains the import and redelivery ledgers and rejects a
 snapshot that changes or drops an already-started uncertain attempt. It also
 refuses automatic rollback while the original inbox contains unverified
 done-only IDs; their payloads cannot be compared. A separate reconciliation

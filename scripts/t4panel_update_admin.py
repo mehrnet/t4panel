@@ -9,6 +9,7 @@ import sys
 
 from t4panel_lifecycle import Manager, Readiness, checked_bot
 from t4panel_update_resolution import resolve
+from t4panel_update_receipts import legacy_uncertain
 from t4panel_update_status import observe
 from t4panel_update_store import UpdateStore
 
@@ -17,8 +18,10 @@ STATUS = Path('/run/t4panel-updates')
 
 
 def _list(store):
-    uncertain = [{'updateId': str(item['updateId']), 'startedAt': item['startedAt']}
-                 for item in store.uncertain()]
+    items = store.uncertain()
+    legacy = legacy_uncertain(store.db, [item['updateId'] for item in items])
+    uncertain = [{'updateId': str(item['updateId']), 'startedAt': item['startedAt'],
+                  **({'legacyRedelivery': True} if item['updateId'] in legacy else {})} for item in items]
     rows = store.db.execute('SELECT update_id,completed_at FROM receipts WHERE payload_hash IS NULL '
                             'ORDER BY update_id LIMIT ?', (100 - len(uncertain),)).fetchall()
     unverified = [{'updateId': str(row[0]), 'completedAt': row[1]} for row in rows]

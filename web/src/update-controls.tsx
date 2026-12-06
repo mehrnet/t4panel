@@ -112,7 +112,7 @@ function StatusDisplay(props: { status: UpdateStatus }) {
 function LegacyReceipts(props: { items: UnverifiedReceipt[] }) {
   return <section aria-label="Unverified legacy completions">
     <h4>Unverified legacy completions</h4>
-    <p>These older completion records have no stored payload. A repeated delivery is rejected for review; automatic resolution is not available yet.</p>
+    <p>These older completion records have no stored payload. Check uncertain updates if a matching update is delivered again.</p>
     <ul class="listing"><For each={props.items}>{(item) => <li>
       <span class="mono">{item.updateId}</span>{" · "}
       <time dateTime={new Date(item.completedAt * 1000).toISOString()}>{new Date(item.completedAt * 1000).toLocaleString()}</time>
@@ -139,7 +139,10 @@ export function UpdateControls(props: { botId: string; state: string }) {
         <ul class="listing">
           <For each={items()}>{(item) => <li style={{ padding: ".75rem 0", display: "grid", gap: ".5rem" }}>
             <div>Update ID: <span class="mono">{item.updateId}</span></div>
-            <p>Started: <time dateTime={new Date(item.startedAt * 1000).toISOString()}>
+            <Show when={item.legacyRedelivery}>
+              <p>A legacy completion was redelivered without its original payload. Review prior activity before choosing an action.</p>
+            </Show>
+            <p>{item.legacyRedelivery ? "Redelivery received" : "Started"}: <time dateTime={new Date(item.startedAt * 1000).toISOString()}>
               {new Date(item.startedAt * 1000).toLocaleString()}
             </time></p>
             <div style={{ display: "flex", "flex-wrap": "wrap", gap: ".5rem" }}>

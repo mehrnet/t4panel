@@ -838,13 +838,14 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   require verification; the candidate does not authorize activation.
   An uninstalled legacy inbox importer can verify a protected, authenticated
   offline copy and atomically import its numeric pending updates as uncertain.
-  Done-only IDs become unverified receipts that reject conflicting redelivery
-  rather than silently accepting it, and do not expire through normal cleanup.
+  Done-only IDs become unverified receipts and do not expire through normal
+  cleanup. The candidate holds authenticated redelivery as an uncertain update
+  for an explicit owner decision and rejects conflicting payloads.
   Focused [CI run 47704224299](https://github.com/mehrnet/t4panel/actions/runs/47704224299)
   passed for `ac83644`, including process exits before and after commit,
   target fencing, wrong-bot authentication, changed snapshots and peer
   independence. Source completeness, authenticated live capture, old-worker
-  drain, receipt reconciliation and a safe ownership handoff remain open.
+  drain, unobserved receipt reconciliation and a safe ownership handoff remain open.
   The uninstalled Botsaz draft can copy numeric pending and done files while
   holding the selected transition fence; its receipt reports source completeness
   as false and execution drain as unknown. [Botsaz CI run 47706085077](https://github.com/mehrnet/botsaz-zone/actions/runs/47706085077)

@@ -6,6 +6,8 @@ on:
       - 'scripts/t4panel_legacy_inbox_*.py'
       - 'scripts/t4panel_telegram_*.py'
       - 'scripts/t4panel_update_receipts.py'
+      - 'scripts/t4panel_update_store.py'
+      - 'scripts/t4panel_update_ingress.py'
       - 'scripts/t4panel_update_compare.py'
       - 'scripts/t4panel_update_admin.py'
       - 'scripts/test-legacy-inbox-*.py'
@@ -20,6 +22,8 @@ on:
       - 'scripts/t4panel_legacy_inbox_*.py'
       - 'scripts/t4panel_telegram_*.py'
       - 'scripts/t4panel_update_receipts.py'
+      - 'scripts/t4panel_update_store.py'
+      - 'scripts/t4panel_update_ingress.py'
       - 'scripts/t4panel_update_compare.py'
       - 'scripts/t4panel_update_admin.py'
       - 'scripts/test-legacy-inbox-*.py'
@@ -56,6 +60,8 @@ jobs:
           sudo python3 scripts/test-legacy-inbox-visibility.py
           python3 scripts/test-update-control.py
           python3 scripts/test-update-status.py
+      - name: Quarantine and review synthetic legacy redeliveries
+        run: sudo python3 scripts/test-legacy-inbox-redelivery.py
 
   web-contract:
     runs-on: ubuntu-latest

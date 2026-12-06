@@ -53,7 +53,10 @@ def valid_list(data):
     ids = set()
     for items, timestamp in ((uncertain, 'startedAt'), (unverified, 'completedAt')):
         for item in items:
-            if (not isinstance(item, dict) or set(item) != {'updateId', timestamp}
+            allowed = {'updateId', timestamp}
+            if (not isinstance(item, dict)
+                    or (set(item) != allowed and not (timestamp == 'startedAt'
+                        and set(item) == allowed | {'legacyRedelivery'} and item['legacyRedelivery'] is True))
                     or not valid_id(item['updateId']) or item['updateId'] in ids
                     or type(item[timestamp]) is not int or item[timestamp] < 0):
                 return False

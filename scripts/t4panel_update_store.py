@@ -123,6 +123,9 @@ class UpdateStore:
         self.db.execute('BEGIN IMMEDIATE')
         try:
             try:
+                if receipts.quarantine_redelivery(self.db, update_id, content, int(self.clock()), MAX_ROWS, MAX_BYTES):
+                    self.db.execute('COMMIT')
+                    return True
                 known = receipts.known(self.db, update_id, content)
             except receipts.ReceiptConflict as error:
                 raise InboxError('conflicting Telegram update ID') from error

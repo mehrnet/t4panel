@@ -1,7 +1,7 @@
 import { freshSession, type Result } from "./api";
 import { request } from "./http";
 
-export type UncertainUpdate = { updateId: string; startedAt: number };
+export type UncertainUpdate = { updateId: string; startedAt: number; legacyRedelivery?: true };
 export type UnverifiedReceipt = { updateId: string; completedAt: number };
 export type UpdateDecision = "retry" | "acknowledge";
 export type UpdateStatus = {
@@ -30,7 +30,8 @@ function validList(value: unknown, botId: string): value is UpdateList {
   const ids = new Set<string>();
   if (!value.uncertain.every((item: unknown) => {
     if (!record(item) || !validUpdate(item.updateId) || ids.has(item.updateId)
-        || !timestamp(item.startedAt)) return false;
+        || !timestamp(item.startedAt)
+        || (item.legacyRedelivery !== undefined && item.legacyRedelivery !== true)) return false;
     ids.add(item.updateId);
     return true;
   })) return false;
