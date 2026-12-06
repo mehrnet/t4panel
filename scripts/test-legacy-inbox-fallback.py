@@ -68,7 +68,8 @@ def test_rejections(root):
     try:
         done, pending = snapshot / 'done', snapshot / 'pending'
         for directory, name in ((done, 'sha256-' + 'e' * 31), (done, 'sha256-' + 'E' * 32),
-                                (pending, MARKER + '.json'), (done, 'sha256-' + 'e' * 33)):
+                                (pending, MARKER + '.json'), (done, 'sha256-' + 'e' * 33),
+                                (pending, '0001.json'), (done, '1' * 21)):
             path = directory / name
             FILES.write(path, BODY)
             FILES.rejects(lambda: scan(snapshot), ValueError)
@@ -83,6 +84,22 @@ def test_rejections(root):
         store.close()
 
 
+def test_legacy_numeric_names(root):
+    manager, store, snapshot = FILES.setup(root / 'numeric')
+    names = ('0001', '9223372036854775808', '99999999999999999999')
+    try:
+        for name in names:
+            FILES.write(snapshot / 'done' / name, BODY)
+        assert len(scan(snapshot)['fallbackDone']) == len(names)
+        FILES.fence(manager, store)
+        result = FILES.do_import(manager, store, snapshot, FILES.signed(FILES.BOT, snapshot))
+        assert result['fallbackDone'] == len(names) and result['unverifiedDone'] == 0
+        rows = store.db.execute('SELECT marker_name FROM legacy_inbox_fallback_receipts ORDER BY marker_name')
+        assert [row[0] for row in rows] == list(names)
+    finally:
+        store.close()
+
+
 def run():
     if os.geteuid() != 0:
         raise RuntimeError('fallback marker fixture requires a disposable root runner')
@@ -90,6 +107,7 @@ def run():
         root = Path(name)
         test_fallback(root)
         test_rejections(root)
+        test_legacy_numeric_names(root)
     print('opaque legacy completion markers survive import and rollback comparison')
 
 

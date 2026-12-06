@@ -17,6 +17,13 @@ MAX_BYTES = 128 * 1024 * 1024
 MAX_MARKER = 4096
 ID = re.compile(r'(?:0|[1-9][0-9]{0,18})\Z', re.ASCII)
 FALLBACK = re.compile(r'sha256-[a-f0-9]{32}\Z', re.ASCII)
+LEGACY_NUMERIC = re.compile(r'[0-9]{1,20}\Z', re.ASCII)
+
+
+def fallback_done(name):
+    return (FALLBACK.fullmatch(name) is not None or
+            (LEGACY_NUMERIC.fullmatch(name) is not None
+             and (ID.fullmatch(name) is None or int(name) > 9223372036854775807)))
 
 
 def _update_id(name, suffix):
@@ -76,7 +83,7 @@ def _entries(directory, category, owner, device):
         raise ValueError('legacy inbox has too many entries')
     result, fallback, total = [], [], 0
     for name in names:
-        opaque = category == 'done' and FALLBACK.fullmatch(name) is not None
+        opaque = category == 'done' and fallback_done(name)
         update_id = name if opaque else _update_id(name, '.json' if category == 'pending' else '')
         content = _read(directory, name, owner, device, MAX_PAYLOAD if category == 'pending' else MAX_MARKER)
         if category == 'pending':
@@ -138,7 +145,7 @@ def read_pending(root, update_id, owner=0):
 
 
 def read_fallback(root, name, owner=0):
-    if not isinstance(name, str) or not FALLBACK.fullmatch(name):
+    if not isinstance(name, str) or not fallback_done(name):
         raise ValueError('unsupported legacy fallback marker')
     root = private_root(root, owner)
     fd = os.open(root, DIR)

@@ -99,7 +99,7 @@ function StatusDisplay(props: { status: UpdateStatus }) {
         <div><dt>Unverified legacy completions</dt><dd>{props.status.inbox.unverifiedReceipts}</dd></div>
       </Show>
       <Show when={props.status.inbox.legacyFallbacks !== undefined}>
-        <div><dt>Legacy hashed completions</dt><dd>{props.status.inbox.legacyFallbacks}</dd></div>
+        <div><dt>Opaque legacy completions</dt><dd>{props.status.inbox.legacyFallbacks}</dd></div>
       </Show>
       <div><dt>Observed worker state</dt><dd>{props.status.worker.state.replaceAll("_", " ")}</dd></div>
       <div><dt>Worker observation time</dt><dd>
@@ -110,7 +110,7 @@ function StatusDisplay(props: { status: UpdateStatus }) {
     </dl>
     <p>Counts and the update list are separate snapshots and may differ. Worker state is an observation and may become stale; unknown means no current observation is available.</p>
     <Show when={(props.status.inbox.legacyFallbacks ?? 0) > 0}>
-      <p>Hashed legacy completions have no recoverable update ID. Their markers are preserved for review.</p>
+      <p>These legacy completion markers cannot be matched safely to an update ID. They are preserved for review.</p>
     </Show>
   </section>;
 }
