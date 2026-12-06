@@ -95,6 +95,8 @@ def test_import(root):
         _test_unknown_receipt_retention(store)
         write(snapshot / 'pending' / '1.json', b'{"update_id":1,"changed":true}')
         rejects(lambda: do_import(manager, store, snapshot, tag), ValueError)
+        changed_tag = signed(BOT, snapshot)
+        rejects(lambda: do_import(manager, store, snapshot, changed_tag), ValueError)
         assert [row['updateId'] for row in store.uncertain()] == [1, 2]
     finally:
         store.close()
@@ -150,6 +152,37 @@ def test_conflicting_target(root):
         store.close()
 
 
+def test_cross_bot_authentication(root):
+    manager, store, snapshot = setup(root / 'cross-bot', PEER)
+    try:
+        updates(snapshot)
+        source_tag = signed(BOT, snapshot)
+        fence(manager, store)
+        rejects(lambda: do_import(manager, store, snapshot, source_tag), ValueError)
+        assert store.stats()['total'] == 0
+        assert do_import(manager, store, snapshot, signed(PEER, snapshot))['pending'] == 2
+    finally:
+        store.close()
+
+
+def test_peer_independence(root):
+    manager, store, snapshot = setup(root / 'peer')
+    UpdateStore.provision(PEER, store.root, owner=0)
+    peer = UpdateStore(PEER, store.root, owner=0, clock=lambda: 100)
+    try:
+        updates(snapshot)
+        tag = signed(BOT, snapshot)
+        assert peer.enqueue({'update_id': 9})
+        manager.start(PEER, timeout=0)
+        fence(manager, store)
+        assert do_import(manager, store, snapshot, tag)['pending'] == 2
+        assert peer.stats() == {'total': 1, 'queued': 1, 'leased': 0}
+        assert peer.claim()[1][0][0] == 9 and manager.state(PEER)['state'] == 'running'
+    finally:
+        peer.close()
+        store.close()
+
+
 def test_process_crashes(root):
     manager, store, snapshot = setup(root / 'process-crash')
     updates(snapshot)
@@ -188,6 +221,8 @@ def run():
         test_import(root)
         test_rollback(root)
         test_conflicting_target(root)
+        test_cross_bot_authentication(root)
+        test_peer_independence(root)
         test_process_crashes(root)
     print('legacy pending updates remain uncertain and completed IDs remain guarded')
 
