@@ -81,6 +81,18 @@ guarantee that all children inherit or retain the lock. The production-style
 disabled-functions fixture remains separate, and neither fixture establishes a
 boundary for historical work in the existing shared pool.
 
+[Botsaz CI run 47643014575](https://github.com/mehrnet/botsaz-zone/actions/runs/47643014575)
+passed for `95e33233a6f66b961caab8018e7ebc84897d7e1d`. On a disposable
+delegated cgroup-v2 service, separate real PHP-FPM masters started in separate
+bot subgroups before creating workers. A disconnected worker remained visible
+after its master was killed; killing that subgroup left the peer responsive.
+An old-pool worker remained outside the new subgroups even when they were empty.
+In a separate restart fixture, a replacement supervisor observed surviving FPM
+processes and drained the target subgroup without stopping the peer. These are
+synthetic service fixtures: no privileged production supervisor or socket
+handoff is implemented, and the old shared pool still has no verified recovery
+boundary. Neither the fence nor uncertainty is cleared by this rehearsal.
+
 ## Required behavior
 
 - A root-controlled, bot-scoped ownership record must have a durable generation

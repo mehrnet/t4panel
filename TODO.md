@@ -163,6 +163,12 @@ check. Verify actual services, versions, grants and ownership before acting.
   remained unavailable while the detached child was outstanding and became
   available after it finished. This observed behavior does not prove that every
   child retains the lock or that historical production work has drained.
+  [Botsaz CI run 47643014575](https://github.com/mehrnet/botsaz-zone/actions/runs/47643014575)
+  passed for `95e33233a6f66b961caab8018e7ebc84897d7e1d`, exercising separate
+  real FPM masters in delegated bot cgroups, master failure, supervisor restart,
+  target-only drain and a responsive peer. It also kept an old-pool worker
+  outside the new boundaries. This is a disposable rehearsal, not a deployed
+  supervisor, and it cannot establish that historical production work drained.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
