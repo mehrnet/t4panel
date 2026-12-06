@@ -131,6 +131,29 @@ whose second parent is the candidate commit above. The tested binary was
 byte-compared with the one in the archive. This is not a deployment artifact
 for live cutover until the remaining coordination and recovery work is complete.
 
+[Botsaz CI run 47648897594](https://github.com/mehrnet/botsaz-zone/actions/runs/47648897594)
+passed for candidate `7dd0fdf`. Selected bot lifecycle, restore, deploy,
+delete, rebuild, migration, backup, import/export and webhook registration
+operations use the per-bot lease. A synthetic local Bot API test checked that
+the target is fenced while a peer can still be reconciled. This candidate is
+not installed. [Botsaz CI run 47649073313](https://github.com/mehrnet/botsaz-zone/actions/runs/47649073313)
+passed for `7c517ff`, adding fenced ingress and replay, retained pending
+files on a fenced ingress, retryable responses and refreshed webhook state.
+The legacy inbox still needs a crash-safe transfer protocol.
+The subsequent [CI run 47649176795](https://github.com/mehrnet/botsaz-zone/actions/runs/47649176795)
+passed for `fe22f77`, including rechecking that refreshed webhook state still
+belongs to the same bot and deployment, and rejecting replay during restore.
+
+The current fence command accepts a caller-selected generation and does not
+remember every previously used generation. Reusing an old value could make a
+stale observation appear current. An uninstalled candidate reserves
+generations in the root-owned policy directory before publication, rejects
+reuse and fences dispatch when the current reservation is missing.
+[Botsaz CI run 47649236020](https://github.com/mehrnet/botsaz-zone/actions/runs/47649236020)
+passed for `b0cfc27`, including interrupted reservation and reuse tests. It
+still needs a recovery plan for older or restored policy directories before
+treating observations as acknowledgments.
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The

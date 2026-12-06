@@ -95,6 +95,14 @@ check. Verify actual services, versions, grants and ownership before acting.
   bootstrap, shared scheduler and legacy cron runner, but Telegram webhook
   registration and installed systemd handoff remain open. See [scheduler pilot](docs/shared-scheduler-pilot.md)
   and [lifecycle control](docs/bot-lifecycle.md).
+  The uninstalled Botsaz draft also fences selected lifecycle and webhook
+  operations; [CI run 47649073313](https://github.com/mehrnet/botsaz-zone/actions/runs/47649073313)
+  exercised fenced ingress and replay with synthetic inputs. Durable inbox
+  transfer, old-worker drain and live activation are still unproven.
+  The draft now reserves generations durably; its
+  [CI run 47649236020](https://github.com/mehrnet/botsaz-zone/actions/runs/47649236020)
+  tested reuse and incomplete reservations. Recovery from an old policy
+  directory and historical work remain open.
   A read-only Pizza inspection on 2026-12-05 found `8863203143` on its active
   per-bot timer, with service drop-ins and a fragment differing from the pinned
   handoff candidate; `8973044179` appeared in the running Botsaz scheduler's
