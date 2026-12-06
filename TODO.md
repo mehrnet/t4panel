@@ -182,6 +182,15 @@ check. Verify actual services, versions, grants and ownership before acting.
   The inspected legacy instance and its execution and cron lock files for
   `8973044179` are owned by `www-data`; the identity can replace those locks
   via the writable parent. Do not treat them alone as a secure handoff proof.
+  [Botsaz CI run 47647366837](https://github.com/mehrnet/botsaz-zone/actions/runs/47647366837)
+  passed for `4927ec23019134cc129dfc3dcee2b3e870bba0a2`, combining the three
+  synthetic dispatcher observations with the supervisor and exercising pinned
+  Mirzabot and Faoxima cron entrypoints in network-isolated synthetic tenants.
+  The fixtures have no customer database and do not establish full package or
+  Telegram behavior. Read-only inspection found the current shared FPM master
+  uses `/usr/sbin/php-fpm8.2`; the binary hash is recorded in the handoff
+  contract and must be rechecked. Scheduler routing and historical recovery
+  remain unimplemented; no candidate has been activated on Pizza.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

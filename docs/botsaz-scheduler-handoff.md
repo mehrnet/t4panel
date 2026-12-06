@@ -108,10 +108,26 @@ It also exercised the legacy marker and execution lock in a shared-FPM fixture.
 The code remains uninstalled: scheduler socket routing, activation and a
 verified recovery for work from the old shared pool are still missing.
 
+[Botsaz CI run 47647366837](https://github.com/mehrnet/botsaz-zone/actions/runs/47647366837)
+passed for `4927ec23019134cc129dfc3dcee2b3e870bba0a2`. It combined the
+candidate supervisor with all three synthetic dispatch services and checked
+the target transition, peer response and preservation of historical
+uncertainty. Its isolated, network-separated FPM fixtures also entered pinned
+Mirzabot `6c0944b2cad444bc7c83e7882c012cc7ef75a070` and Faoxima
+`a96ccf23a6693bf52313e1f0f78ea000ef702111` cron entrypoints. They used
+synthetic tenant files and no customer database; they do not prove complete
+package functionality or Telegram delivery. The supervisor now requires an
+explicit PHP-FPM binary and digest, prepares private configs, probes the new
+socket and rejects stale configs. A source comparison is not an atomic routing
+or old-drain proof.
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The
 installed PHP bootstrap and cron-bootstrap hashes matched the draft templates.
+The running shared FPM binary and `/usr/sbin/php-fpm8.2` also had the same
+SHA-256 `c1be2b8b27e4d4b49959a6b714d2adaf6e4022cfe2312872e5e1cd5cb69fccb8`;
+this is a point-in-time observation and must be rechecked before any use.
 The generated cron pools for the two bots specify a 60-second FPM termination
 setting and disable process-launch functions; this does not prove which config
 was loaded or that workers and descendants have drained. Other live bots were
