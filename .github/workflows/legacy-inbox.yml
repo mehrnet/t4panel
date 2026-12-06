@@ -27,3 +27,5 @@ jobs:
         run: sudo python3 scripts/test-legacy-inbox-import.py
       - name: Reject invalid or changing legacy snapshots
         run: sudo python3 scripts/test-legacy-inbox-guards.py
+      - name: Exercise target lifecycle and ownership fences
+        run: sudo python3 scripts/test-legacy-inbox-fences.py
