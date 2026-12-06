@@ -163,6 +163,12 @@ Its recorded CI checkout `76064dc41fece3b6d27bfc6bf06c8be108407633` is the
 merge commit with that draft head as its second parent. This candidate is not
 installed and is not sufficient to authorize a live cutover.
 
+[Botsaz CI run 47649712049](https://github.com/mehrnet/botsaz-zone/actions/runs/47649712049)
+passed for draft head `74577fc6bf211dd4007903d9439ac3cd5b6b8ef0`. Its
+coordinated webhook dispatch records the existing durable uncertainty marker
+before FastCGI execution. The marker is not cleared on a response or timeout;
+it is not a proof that a historical worker or child has stopped.
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The

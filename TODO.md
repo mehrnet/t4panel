@@ -99,6 +99,9 @@ check. Verify actual services, versions, grants and ownership before acting.
   operations; [CI run 47649073313](https://github.com/mehrnet/botsaz-zone/actions/runs/47649073313)
   exercised fenced ingress and replay with synthetic inputs. Durable inbox
   transfer, old-worker drain and live activation are still unproven.
+  The draft records uncertainty before coordinated webhook execution as well;
+  [Botsaz CI run 47649712049](https://github.com/mehrnet/botsaz-zone/actions/runs/47649712049)
+  passed for `74577fc`. This records possible work and does not prove drain.
   The draft now reserves generations durably; its
   [CI run 47649236020](https://github.com/mehrnet/botsaz-zone/actions/runs/47649236020)
   tested reuse and incomplete reservations. Recovery from an old policy
@@ -821,8 +824,18 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   stages both the inbox and Bot API state with the same operation ID. Its caller
   can require the matching closure journal before capture, but must still fence
   all other local API callers and prove immutable source state. The staged tree can be prepared
-  for an explicit non-root service identity; installation, real-version
-  compatibility and CI verification remain open.
+  for an explicit non-root service identity. Its synthetic snapshot, permission
+  and mTLS fixtures passed in [CI run 47649641384](https://github.com/mehrnet/t4panel/actions/runs/47649641384).
+  Real-version compatibility, all-caller fencing and live verification remain open.
+  A newer uninstalled target installer authenticates and stages the archive,
+  journals and publishes without overwriting an existing target, and keeps the
+  candidate target lifecycle and inbox fences held. A non-authorizing inspector
+  reports observed inode locations after interruption. The focused
+  [CI run 47702655909](https://github.com/mehrnet/t4panel/actions/runs/47702655909)
+  passed for `496e02c`, including synthetic closure, mutual TLS transfer,
+  target fencing, conflicts, interruption and peer independence. The packaged
+  artifact, genuine Telegram state, central ownership and reconciliation still
+  require verification; the candidate does not authorize activation.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain
