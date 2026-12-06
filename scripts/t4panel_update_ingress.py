@@ -48,7 +48,7 @@ def accept(bot, supplied_secret, body, *, config_root, inbox_root, owner=0):
                             parse_constant=_invalid_constant)
         store = UpdateStore(bot, inbox_root, owner=owner)
         try:
-            store.enqueue(update)
+            store.enqueue(update, quarantine_legacy=True)
         finally:
             store.close()
     except (ValueError, TypeError, UnicodeError, RecursionError):

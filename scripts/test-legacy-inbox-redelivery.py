@@ -42,11 +42,11 @@ def test_quotas_and_rollback(root):
         used = store.db.execute('SELECT payload_bytes FROM inbox_usage').fetchone()[0]
         for setting, value in (('MAX_ROWS', 2), ('MAX_BYTES', used)):
             with patch('t4panel_update_store.' + setting, value):
-                FILES.rejects(lambda: store.enqueue(PAYLOAD), InboxError)
+                FILES.rejects(lambda: store.enqueue(PAYLOAD, quarantine_legacy=True), InboxError)
             assert_original(store)
         store.db.execute("CREATE TRIGGER broken_redelivery BEFORE INSERT ON update_attempts "
                          "WHEN NEW.update_id=3 BEGIN SELECT RAISE(ABORT,'synthetic failure'); END")
-        FILES.rejects(lambda: store.enqueue(PAYLOAD), sqlite3.IntegrityError)
+        FILES.rejects(lambda: store.enqueue(PAYLOAD, quarantine_legacy=True), sqlite3.IntegrityError)
         assert_original(store)
         assert store.db.execute("SELECT 1 FROM sqlite_master WHERE name='legacy_inbox_redeliveries'").fetchone() is None
         store.db.execute('DROP TRIGGER broken_redelivery')
@@ -86,7 +86,7 @@ def check_owner(manager, store):
     assert not store.enqueue(PAYLOAD)
     FILES.rejects(lambda: store.enqueue({'update_id': 3, 'changed': True}), InboxError)
     store.db.execute('INSERT INTO receipts(update_id,completed_at,payload_hash) VALUES(4,100,NULL)')
-    assert store.enqueue({'update_id': 4})
+    assert store.enqueue({'update_id': 4}, quarantine_legacy=True)
     assert resolve(store, manager, 4, 'retry')['decision'] == 'retry'
     assert store.db.execute('SELECT state FROM updates WHERE update_id=4').fetchone()[0] == 'queued'
     assert store.db.execute('SELECT COUNT(*) FROM legacy_inbox_redeliveries').fetchone()[0] == 2

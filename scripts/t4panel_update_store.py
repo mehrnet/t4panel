@@ -118,12 +118,15 @@ class UpdateStore:
             raise ValueError('Telegram update exceeds size limit')
         return payload['update_id'], content.decode('utf-8')
 
-    def enqueue(self, payload):
+    def enqueue(self, payload, *, quarantine_legacy=False):
+        if type(quarantine_legacy) is not bool:
+            raise ValueError('invalid legacy redelivery policy')
         update_id, content = self._payload(payload)
         self.db.execute('BEGIN IMMEDIATE')
         try:
             try:
-                if receipts.quarantine_redelivery(self.db, update_id, content, int(self.clock()), MAX_ROWS, MAX_BYTES):
+                if quarantine_legacy and receipts.quarantine_redelivery(
+                        self.db, update_id, content, int(self.clock()), MAX_ROWS, MAX_BYTES):
                     self.db.execute('COMMIT')
                     return True
                 known = receipts.known(self.db, update_id, content)

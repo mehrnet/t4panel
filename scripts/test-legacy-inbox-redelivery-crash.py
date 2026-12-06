@@ -18,5 +18,5 @@ if point == 'before':
     receipts.quarantine_redelivery = interrupt
 elif point != 'after':
     raise ValueError('invalid interruption point')
-store.enqueue(payload)
+store.enqueue(payload, quarantine_legacy=True)
 os._exit(80)
