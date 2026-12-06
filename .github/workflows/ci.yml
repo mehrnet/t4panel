@@ -195,6 +195,8 @@ jobs:
         run: sudo python3 scripts/test-telegram-state-permissions.py
       - name: Test offline Telegram state installation and recovery fencing
         run: sudo python3 scripts/test-telegram-state-install.py
+      - name: Test Telegram installation ownership and journal guards
+        run: sudo python3 scripts/test-telegram-state-install-guards.py
       - name: Test lifecycle-fenced Telegram state installation
         run: sudo python3 scripts/test-telegram-state-install-fenced.py
       - name: Rehearse synthetic Telegram closure, transfer and target installation
@@ -376,6 +378,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/scripts/test-backup-archive.py" "$GITHUB_WORKSPACE/scripts/test-backup-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-snapshot.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install.py" \
+             "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-guards.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-tls.py" \
              "$GITHUB_WORKSPACE/scripts/test-tls-fixture.py" backup-tests/
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-archive.py
@@ -383,6 +386,7 @@ jobs:
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-snapshot.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-tls.py
           sudo env PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-install.py
+          sudo env PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-install-guards.py
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle.socket'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle-control.py'
@@ -396,6 +400,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-update-poll-drain.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-close.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install.py" \
+             "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-guards.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-fenced.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-e2e.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
@@ -404,6 +409,7 @@ jobs:
           python3 runtime-extracted/scripts/test-update-poll-drain.py
           python3 runtime-extracted/scripts/test-telegram-close.py
           sudo python3 runtime-extracted/scripts/test-telegram-state-install.py
+          sudo python3 runtime-extracted/scripts/test-telegram-state-install-guards.py
           sudo python3 runtime-extracted/scripts/test-telegram-state-install-fenced.py
           sudo python3 runtime-extracted/scripts/test-telegram-state-install-e2e.py
           python3 runtime-extracted/scripts/test-update-migration-e2e.py
