@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'scripts/t4panel_legacy_inbox_*.py'
+      - 'scripts/t4panel_telegram_*.py'
       - 'scripts/t4panel_update_receipts.py'
       - 'scripts/t4panel_update_compare.py'
       - 'scripts/test-legacy-inbox-*.py'
@@ -11,6 +12,7 @@ on:
   pull_request:
     paths:
       - 'scripts/t4panel_legacy_inbox_*.py'
+      - 'scripts/t4panel_telegram_*.py'
       - 'scripts/t4panel_update_receipts.py'
       - 'scripts/t4panel_update_compare.py'
       - 'scripts/test-legacy-inbox-*.py'
@@ -33,3 +35,5 @@ jobs:
         run: sudo python3 scripts/test-legacy-inbox-fences.py
       - name: Verify rollback preserves uncertain attempts and import history
         run: sudo python3 scripts/test-legacy-inbox-rollback.py
+      - name: Rehearse the combined fenced target
+        run: sudo python3 scripts/test-legacy-inbox-e2e.py
