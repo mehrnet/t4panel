@@ -6,12 +6,14 @@ on:
       - 'scripts/t4panel_telegram_*.py'
       - 'scripts/t4panel_backup_*.py'
       - 'scripts/test-telegram-state-install.py'
+      - 'scripts/test-telegram-state-install-fenced.py'
       - '.github/workflows/telegram-state-install.yml'
   pull_request:
     paths:
       - 'scripts/t4panel_telegram_*.py'
       - 'scripts/t4panel_backup_*.py'
       - 'scripts/test-telegram-state-install.py'
+      - 'scripts/test-telegram-state-install-fenced.py'
       - '.github/workflows/telegram-state-install.yml'
 
 permissions:
@@ -25,3 +27,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Exercise offline installation with disposable service identities
         run: sudo python3 scripts/test-telegram-state-install.py
+      - name: Exercise the target lifecycle and inbox fences
+        run: sudo python3 scripts/test-telegram-state-install-fenced.py

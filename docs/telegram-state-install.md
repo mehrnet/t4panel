@@ -39,3 +39,10 @@ drained. Restoring an old journal directory can lose history and is unsafe.
 
 The isolated CI fixture uses synthetic files and disposable service users. It
 does not contact Telegram, move customer state or prove real-version behavior.
+
+The separate uninstalled `install_fenced()` wrapper also holds the target's
+candidate scheduler-control, lifecycle, intake and dispatch locks. It requires
+the target to remain stopped and drained, its public route disabled, intake
+paused, and the migration fence to match the supplied bot, epoch and operation.
+It leaves those fences in place. These local checks still do not establish
+source closure, central ownership, or prevent direct calls to the local Bot API.

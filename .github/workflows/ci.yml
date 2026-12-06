@@ -195,6 +195,8 @@ jobs:
         run: sudo python3 scripts/test-telegram-state-permissions.py
       - name: Test offline Telegram state installation and recovery fencing
         run: sudo python3 scripts/test-telegram-state-install.py
+      - name: Test lifecycle-fenced Telegram state installation
+        run: sudo python3 scripts/test-telegram-state-install-fenced.py
       - name: Test encrypted Telegram Bot API state transfer
         timeout-minutes: 3
         run: python3 scripts/test-telegram-state-tls.py
@@ -364,6 +366,7 @@ jobs:
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_telegram_state_tls.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_telegram_state_install.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_telegram_state_install.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_telegram_fenced_install.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_tls_transport.py'
           mkdir backup-extracted backup-tests
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted
@@ -390,12 +393,14 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-update-poll-drain.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-close.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install.py" \
+             "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-fenced.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/
           python3 runtime-extracted/scripts/test-source-fence.py
           python3 runtime-extracted/scripts/test-update-poll-drain.py
           python3 runtime-extracted/scripts/test-telegram-close.py
           sudo python3 runtime-extracted/scripts/test-telegram-state-install.py
+          sudo python3 runtime-extracted/scripts/test-telegram-state-install-fenced.py
           python3 runtime-extracted/scripts/test-update-migration-e2e.py
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted
