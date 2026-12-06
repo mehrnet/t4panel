@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import hmac
+from itertools import zip_longest
 import secrets
 
 from t4panel_legacy_inbox_scan import read_fallback, read_pending, scan
@@ -16,11 +17,11 @@ def _fallback_table(db):
 
 def _verify_fallbacks(db, operation, expected):
     rows = (db.execute('SELECT marker_name,marker_base64,operation_id FROM legacy_inbox_fallback_receipts '
-                       'ORDER BY marker_name').fetchall()
-            if _fallback_table(db) else [])
-    if len(rows) != len(expected):
-        raise ValueError('legacy fallback records changed after import')
-    for row, (name, size, digest) in zip(rows, expected, strict=True):
+                       'ORDER BY marker_name') if _fallback_table(db) else ())
+    for row, item in zip_longest(rows, expected):
+        if row is None or item is None:
+            raise ValueError('legacy fallback records changed after import')
+        name, size, digest = item
         try:
             body = base64.b64decode(row[1], validate=True)
         except (ValueError, TypeError) as error:

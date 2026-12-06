@@ -41,6 +41,10 @@ def test_fallback(root):
         assert row[0] == MARKER and base64.b64decode(row[1], validate=True) == BODY
         assert execute(FILES.BOT, 'status', manager, root=store.root)['inbox']['legacyFallbacks'] == 1
         assert FILES.do_import(manager, store, snapshot, tag)['alreadyApplied']
+        store.db.execute('INSERT INTO legacy_inbox_fallback_receipts VALUES(?,?,?)',
+                         ('sha256-' + 'f' * 32, 'f' * 32, 'eA=='))
+        FILES.rejects(lambda: FILES.do_import(manager, store, snapshot, tag), ValueError)
+        store.db.execute('DELETE FROM legacy_inbox_fallback_receipts WHERE marker_name=?', ('sha256-' + 'f' * 32,))
         UpdateStore.provision(FILES.PEER, store.root, owner=0)
         peer = UpdateStore(FILES.PEER, store.root, owner=0)
         assert execute(FILES.PEER, 'status', manager, root=store.root)['inbox']['legacyFallbacks'] == 0
