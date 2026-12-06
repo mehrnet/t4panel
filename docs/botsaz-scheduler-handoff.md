@@ -121,6 +121,16 @@ explicit PHP-FPM binary and digest, prepares private configs, probes the new
 socket and rejects stale configs. A source comparison is not an atomic routing
 or old-drain proof.
 
+[Botsaz CI run 47647868205](https://github.com/mehrnet/botsaz-zone/actions/runs/47647868205)
+passed for `c51af6c75f897f040b941f1b16ddbc1fb0aed069`, including fenced
+rollback to a new Botsaz generation, target-only termination and peer isolation.
+The downloaded experimental artifact passed its SHA-256 check:
+`d9376873d3ac5ec5b698cc29c178def4361af7db24d87de4394062dfdaccf3a9`.
+Its recorded CI checkout was merge commit `2221fe179dbc101e26145e11bc8eee62d279fcbf`,
+whose second parent is the candidate commit above. The tested binary was
+byte-compared with the one in the archive. This is not a deployment artifact
+for live cutover until the remaining coordination and recovery work is complete.
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The

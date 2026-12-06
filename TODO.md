@@ -191,6 +191,11 @@ check. Verify actual services, versions, grants and ownership before acting.
   uses `/usr/sbin/php-fpm8.2`; the binary hash is recorded in the handoff
   contract and must be rechecked. Scheduler routing and historical recovery
   remain unimplemented; no candidate has been activated on Pizza.
+  [Botsaz CI run 47647868205](https://github.com/mehrnet/botsaz-zone/actions/runs/47647868205)
+  passed for `c51af6c75f897f040b941f1b16ddbc1fb0aed069`, including rollback
+  to a new generation and exact candidate packaging. The downloaded archive
+  verified as `d9376873d3ac5ec5b698cc29c178def4361af7db24d87de4394062dfdaccf3a9`.
+  The archive is experimental and has not been installed or activated.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
