@@ -415,6 +415,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-fenced.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-e2e.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-import.py" \
+             "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-crash-worker.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-guards.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/

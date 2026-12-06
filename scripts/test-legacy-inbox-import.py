@@ -4,6 +4,8 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 from unittest.mock import patch
 
@@ -148,6 +150,36 @@ def test_conflicting_target(root):
         store.close()
 
 
+def test_process_crashes(root):
+    manager, store, snapshot = setup(root / 'process-crash')
+    updates(snapshot)
+    tag = signed(BOT, snapshot)
+    fence(manager, store)
+    inbox = store.root
+    store.close()
+    worker = Path(__file__).with_name('test-legacy-inbox-crash-worker.py')
+    def crash(mode):
+        return subprocess.run([sys.executable, str(worker), BOT, str(inbox), str(snapshot), tag, mode],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30, check=False)
+    result = crash('before')
+    assert result.returncode == 73, result.stderr.decode(errors='replace')
+    store = UpdateStore(BOT, inbox, owner=0, clock=lambda: 100)
+    try:
+        assert store.stats()['total'] == 0
+        assert store.db.execute('SELECT COUNT(*) FROM receipts').fetchone()[0] == 0
+    finally:
+        store.close()
+    result = crash('after')
+    assert result.returncode == 74, result.stderr.decode(errors='replace')
+    store = UpdateStore(BOT, inbox, owner=0, clock=lambda: 100)
+    try:
+        assert [row['updateId'] for row in store.uncertain()] == [1, 2]
+        assert do_import(manager, store, snapshot, tag)['alreadyApplied']
+        assert store.stats()['total'] == 2
+    finally:
+        store.close()
+
+
 def run():
     if os.geteuid() != 0:
         raise RuntimeError('legacy inbox fixture requires a disposable root runner')
@@ -156,6 +188,7 @@ def run():
         test_import(root)
         test_rollback(root)
         test_conflicting_target(root)
+        test_process_crashes(root)
     print('legacy pending updates remain uncertain and completed IDs remain guarded')
 
 
