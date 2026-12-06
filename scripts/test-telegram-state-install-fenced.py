@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise target lifecycle and inbox fences around offline state installation."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import pwd
@@ -11,6 +12,7 @@ from t4panel_migration_fence import protect
 from t4panel_scheduler_control import control_lock
 from t4panel_telegram_fenced_install import install_fenced
 import t4panel_telegram_install_journal as journal
+import t4panel_telegram_close_journal as close_journal
 from t4panel_update_intake import set_paused
 from t4panel_update_store import UpdateStore
 
@@ -24,6 +26,20 @@ def load(name, file):
 
 FILES = load('installation_fixture', 'test-telegram-state-install.py')
 LIFECYCLE = load('lifecycle_fixture', 'test-t4panel-lifecycle.py')
+
+
+def reject_target_history(manager, bot, operation, epoch, call, token):
+    history = manager.state_root / f'webhook-{bot}.json'
+    history.write_text(json.dumps({'schema': 1, 'botId': bot, 'action': 'attach', 'phase': 'mutating',
+                                   'operationId': 'c' * 32, 'configTag': 'd' * 64}))
+    history.chmod(0o600)
+    FILES.rejects(call, RuntimeError, token)
+    history.unlink()
+    record = {'schema': 1, 'botId': bot, 'operationId': operation, 'epoch': epoch,
+              'configTag': 'd' * 64, 'phase': 'prepared', 'retryAt': 0}
+    close_journal.write(bot, manager.state_root, 0, record)
+    FILES.rejects(call, RuntimeError, token)
+    (manager.state_root / f'telegram-close-{bot}.json').unlink()
 
 
 def run():
@@ -62,6 +78,7 @@ def run():
                 FILES.rejects(call, RuntimeError, token)
             other_owner = SimpleNamespace(bot=bot, owner=1)
             FILES.rejects(lambda: install_fenced(other_owner, manager, *args[1:], **options), ValueError, token)
+            reject_target_history(manager, bot, operation, epoch, call, token)
             assert journal.read(journals, bot, 0) is None
             assert not (target / token).exists() and not (staging / f'telegram-state-{bot}-{operation}').exists()
             assert call()['installed']

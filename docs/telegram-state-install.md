@@ -44,7 +44,9 @@ The separate uninstalled `install_fenced()` wrapper also holds the target's
 candidate scheduler-control, lifecycle, intake and dispatch locks. It requires
 the target to remain stopped and drained, its public route disabled, intake
 paused, and the migration fence to match the supplied bot, epoch and operation.
-It leaves those fences in place. These local checks still do not establish
+It refuses an existing target webhook or Telegram-closure journal until a future
+reconciliation procedure handles that history, and leaves the fences in place.
+These local checks still do not establish
 source closure, central ownership, or prevent direct calls to the local Bot API.
 The combined fixture journals a synthetic source closure, transfers its
 authenticated state over mutually authenticated loopback TLS, and installs it
