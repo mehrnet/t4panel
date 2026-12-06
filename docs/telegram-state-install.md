@@ -46,3 +46,6 @@ the target to remain stopped and drained, its public route disabled, intake
 paused, and the migration fence to match the supplied bot, epoch and operation.
 It leaves those fences in place. These local checks still do not establish
 source closure, central ownership, or prevent direct calls to the local Bot API.
+The combined fixture journals a synthetic source closure, transfers its
+authenticated state over mutually authenticated loopback TLS, and installs it
+while the separate target fixture stays fenced. It does not activate either bot.

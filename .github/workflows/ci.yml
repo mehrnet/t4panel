@@ -197,6 +197,9 @@ jobs:
         run: sudo python3 scripts/test-telegram-state-install.py
       - name: Test lifecycle-fenced Telegram state installation
         run: sudo python3 scripts/test-telegram-state-install-fenced.py
+      - name: Rehearse synthetic Telegram closure, transfer and target installation
+        timeout-minutes: 3
+        run: sudo python3 scripts/test-telegram-state-install-e2e.py
       - name: Test encrypted Telegram Bot API state transfer
         timeout-minutes: 3
         run: python3 scripts/test-telegram-state-tls.py
@@ -394,6 +397,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-telegram-close.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-fenced.py" \
+             "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-e2e.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/
           python3 runtime-extracted/scripts/test-source-fence.py
@@ -401,6 +405,7 @@ jobs:
           python3 runtime-extracted/scripts/test-telegram-close.py
           sudo python3 runtime-extracted/scripts/test-telegram-state-install.py
           sudo python3 runtime-extracted/scripts/test-telegram-state-install-fenced.py
+          sudo python3 runtime-extracted/scripts/test-telegram-state-install-e2e.py
           python3 runtime-extracted/scripts/test-update-migration-e2e.py
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted

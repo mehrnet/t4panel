@@ -7,6 +7,7 @@ on:
       - 'scripts/t4panel_backup_*.py'
       - 'scripts/test-telegram-state-install.py'
       - 'scripts/test-telegram-state-install-fenced.py'
+      - 'scripts/test-telegram-state-install-e2e.py'
       - '.github/workflows/telegram-state-install.yml'
   pull_request:
     paths:
@@ -14,6 +15,7 @@ on:
       - 'scripts/t4panel_backup_*.py'
       - 'scripts/test-telegram-state-install.py'
       - 'scripts/test-telegram-state-install-fenced.py'
+      - 'scripts/test-telegram-state-install-e2e.py'
       - '.github/workflows/telegram-state-install.yml'
 
 permissions:
@@ -29,3 +31,5 @@ jobs:
         run: sudo python3 scripts/test-telegram-state-install.py
       - name: Exercise the target lifecycle and inbox fences
         run: sudo python3 scripts/test-telegram-state-install-fenced.py
+      - name: Rehearse synthetic closure, encrypted transfer and installation
+        run: sudo python3 scripts/test-telegram-state-install-e2e.py
