@@ -1,0 +1,27 @@
+name: Offline Telegram state installation
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_telegram_*.py'
+      - 'scripts/t4panel_backup_*.py'
+      - 'scripts/test-telegram-state-install.py'
+      - '.github/workflows/telegram-state-install.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_telegram_*.py'
+      - 'scripts/t4panel_backup_*.py'
+      - 'scripts/test-telegram-state-install.py'
+      - '.github/workflows/telegram-state-install.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise offline installation with disposable service identities
+        run: sudo python3 scripts/test-telegram-state-install.py

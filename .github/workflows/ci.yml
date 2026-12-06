@@ -193,6 +193,8 @@ jobs:
         run: python3 scripts/test-telegram-state-snapshot.py
       - name: Test Telegram state service identity isolation
         run: sudo python3 scripts/test-telegram-state-permissions.py
+      - name: Test offline Telegram state installation and recovery fencing
+        run: sudo python3 scripts/test-telegram-state-install.py
       - name: Test encrypted Telegram Bot API state transfer
         timeout-minutes: 3
         run: python3 scripts/test-telegram-state-tls.py
@@ -360,17 +362,21 @@ jobs:
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_sql.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_telegram_state_snapshot.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_telegram_state_tls.py'
+          tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_telegram_state_install.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_telegram_state_install.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_tls_transport.py'
           mkdir backup-extracted backup-tests
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted
           cp "$GITHUB_WORKSPACE/scripts/test-backup-archive.py" "$GITHUB_WORKSPACE/scripts/test-backup-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-snapshot.py" \
+             "$GITHUB_WORKSPACE/scripts/test-telegram-state-install.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-tls.py" \
              "$GITHUB_WORKSPACE/scripts/test-tls-fixture.py" backup-tests/
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-archive.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mariadb.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-snapshot.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-tls.py
+          sudo env PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-install.py
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle.socket'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-lifecycle-control.py'
@@ -383,11 +389,13 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-tls-fixture.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-poll-drain.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-close.py" \
+             "$GITHUB_WORKSPACE/scripts/test-telegram-state-install.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/
           python3 runtime-extracted/scripts/test-source-fence.py
           python3 runtime-extracted/scripts/test-update-poll-drain.py
           python3 runtime-extracted/scripts/test-telegram-close.py
+          sudo python3 runtime-extracted/scripts/test-telegram-state-install.py
           python3 runtime-extracted/scripts/test-update-migration-e2e.py
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted

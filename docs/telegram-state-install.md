@@ -1,0 +1,41 @@
+# Offline Telegram state installation candidate
+
+This uninstalled helper publishes an authenticated, previously captured local
+Bot API state tree for the two designated test bots. It is an offline primitive,
+not an operator command, API, scheduler or production cutover procedure. Its
+caller must independently fence every source and target Bot API caller, verify
+the source closure and ownership, and hold the appropriate migration ownership
+and lifecycle locks throughout. The supplied epoch is recorded but is not
+verified against a central authority by this helper. It never starts a service,
+changes a webhook, contacts Telegram or releases a fence.
+
+The root-only `install()` function in `t4panel_telegram_state_install.py`
+authenticates and extracts the bot- and operation-bound archive into a private
+staging root. The staging root and journal must be root-owned mode 0700, with
+protected ancestors. The target root must be owned by the configured non-root
+Bot API service identity and must not be writable by its group or others. The
+target and staging directories must be on the same filesystem and cannot
+contain each other. The destination directory name is the bot token, as required
+by the local Bot API state layout; the token is not written into the journal,
+result or helper-generated error messages.
+
+With a bot-scoped lock held, the helper durably records a prepared journal
+containing the operation, archive authentication tag and target and tree inode
+identities. It then uses pinned directory descriptors and `RENAME_NOREPLACE` to
+publish the staged tree, syncs both directories and records completion. It never
+overwrites a pre-existing target, including a symlink. A per-bot journal blocks
+subsequent installs for that bot until a separate, carefully designed recovery
+procedure handles it; another bot uses a separate lock and journal.
+
+Any interruption after a prepared journal, a failed publication, or a failed
+sync is an **uncertain outcome**. Do not retry or remove the journal merely
+because a target is missing or present. The operator must keep both services
+fenced, preserve the archive, staging tree, journal and target, and investigate
+against an independent ownership authority. This helper does not implement that
+reconciliation, automatic cleanup, rollback, protection against a privileged
+external writer, or proof that a running service cannot create or mutate state.
+It also cannot prove that older Botsaz workers or local Bot API requests have
+drained. Restoring an old journal directory can lose history and is unsafe.
+
+The isolated CI fixture uses synthetic files and disposable service users. It
+does not contact Telegram, move customer state or prove real-version behavior.
