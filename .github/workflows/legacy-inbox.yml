@@ -1,0 +1,29 @@
+name: Offline legacy inbox import
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_legacy_inbox_*.py'
+      - 'scripts/t4panel_update_receipts.py'
+      - 'scripts/test-legacy-inbox-*.py'
+      - '.github/workflows/legacy-inbox.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_legacy_inbox_*.py'
+      - 'scripts/t4panel_update_receipts.py'
+      - 'scripts/test-legacy-inbox-*.py'
+      - '.github/workflows/legacy-inbox.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import a synthetic legacy inbox while fenced
+        run: sudo python3 scripts/test-legacy-inbox-import.py
+      - name: Reject invalid or changing legacy snapshots
+        run: sudo python3 scripts/test-legacy-inbox-guards.py

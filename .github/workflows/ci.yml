@@ -122,6 +122,10 @@ jobs:
         run: python3 scripts/test-update-config.py
       - name: Test durable Telegram update inbox
         run: python3 scripts/test-update-store.py
+      - name: Test conservative offline legacy inbox import
+        run: sudo python3 scripts/test-legacy-inbox-import.py
+      - name: Test legacy inbox source validation
+        run: sudo python3 scripts/test-legacy-inbox-guards.py
       - name: Test explicit update inbox provisioning
         run: sudo python3 scripts/test-update-provision.py
       - name: Test authenticated update ingress over loopback
@@ -375,6 +379,7 @@ jobs:
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_telegram_install_inspect.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_telegram_state_install.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_telegram_fenced_install.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_inbox_import.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_tls_transport.py'
           mkdir backup-extracted backup-tests
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted
@@ -409,6 +414,8 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-inspect.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-fenced.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-e2e.py" \
+             "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-import.py" \
+             "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-guards.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/
           python3 runtime-extracted/scripts/test-source-fence.py
@@ -419,6 +426,8 @@ jobs:
           sudo python3 runtime-extracted/scripts/test-telegram-state-install-inspect.py
           sudo python3 runtime-extracted/scripts/test-telegram-state-install-fenced.py
           sudo python3 runtime-extracted/scripts/test-telegram-state-install-e2e.py
+          sudo python3 runtime-extracted/scripts/test-legacy-inbox-import.py
+          sudo python3 runtime-extracted/scripts/test-legacy-inbox-guards.py
           python3 runtime-extracted/scripts/test-update-migration-e2e.py
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted

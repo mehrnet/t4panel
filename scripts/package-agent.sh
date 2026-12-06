@@ -60,6 +60,8 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_webhook_transition.py scripts/t4panel_webhook_journal.py scripts/t4panel_webhook_handoff.py \
   scripts/t4panel_webhook_lifecycle.py \
   scripts/t4panel_update_store.py scripts/t4panel_update_identity.py scripts/provision-update-inbox.py \
+  scripts/t4panel_legacy_inbox_scan.py scripts/t4panel_legacy_inbox_auth.py \
+  scripts/t4panel_legacy_inbox_apply.py scripts/t4panel_legacy_inbox_import.py docs/legacy-inbox-import.md \
   scripts/t4panel_update_attempts.py scripts/t4panel_update_receipts.py \
   scripts/t4panel_update_config.py \
   scripts/t4panel_update_ingress.py scripts/t4panel_update_intake.py scripts/t4panel_update_health.py \

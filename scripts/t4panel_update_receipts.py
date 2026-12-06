@@ -48,7 +48,10 @@ def known(db, update_id, content):
 
 
 def complete(db, lease, update_ids, now, retention):
-    db.execute('DELETE FROM receipts WHERE completed_at < ?', (now - retention,))
+    # Legacy completion markers have no payload hash. Keep them until a
+    # separately authorized reconciliation rather than silently accepting a
+    # potentially repeated update after ordinary receipt expiry.
+    db.execute('DELETE FROM receipts WHERE payload_hash IS NOT NULL AND completed_at < ?', (now - retention,))
     marks = ','.join('?' for _ in update_ids)
     rows = db.execute(f"SELECT update_id,payload FROM updates WHERE state='leased' AND lease_id=? "
                       f"AND update_id IN ({marks})", (lease, *update_ids)).fetchall()

@@ -1,0 +1,42 @@
+# Offline legacy webhook inbox import candidate
+
+This uninstalled candidate imports a **protected offline copy** of a Botsaz
+webhook inbox into a stopped t4panel test-bot inbox. It is not a live migration
+command or proof that the copied inbox contains every accepted update. The
+caller must independently identify the source bot, fence all source webhook and
+PHP dispatchers, account for outstanding work, obtain a complete immutable
+copy, and keep both zones fenced while using this helper. Source Bot API
+ownership, late deliveries and direct writers remain separate requirements.
+
+The root-owned snapshot root and its `pending` and `done` directories must be
+mode 0700, with protected ancestors; files must be root-owned mode 0600, regular
+and unlinked elsewhere. The snapshot contains only those two directories. The
+helper accepts canonical numeric update IDs and bounded valid Telegram JSON.
+It refuses unknown hashed filenames, malformed payloads, symlinks, extra entries,
+changes during scanning, updates larger than the target inbox limit and copies
+larger than its conservative offline limits. Refusal leaves the copy intact for
+separate review; no file is silently skipped or truncated.
+
+`sign_snapshot()` authenticates the snapshot digest together with the bot,
+operation and epoch using a separate key. This protects the copy in transit but
+does not attest its provenance or completeness. `import_fenced()` verifies that
+tag while holding the target scheduler, lifecycle, intake and dispatch locks;
+the target must be stopped, drained, paused and protected by the matching
+migration fence. Existing target Telegram journals or a nonempty inbox require
+separate reconciliation.
+
+Every imported pending update is marked **uncertain**, including one that also
+has a legacy completion marker: a FastCGI response can be lost after the PHP
+handler has already acted. A done-only numeric ID has no recoverable payload
+hash and is stored as an unverified receipt. A later delivery with that ID is
+rejected for reconciliation rather than silently acknowledged or executed.
+Unverified receipts do not expire through normal receipt cleanup. There is no
+automatic reconciliation or owner-facing workflow for them yet.
+
+The pending rows, unverified receipts and operation record are committed in one
+SQLite transaction after rechecking the copy. Repeating the same authenticated
+operation reports that it was already applied and does not replay work; a
+changed snapshot or conflicting operation is refused. Results never authorize
+activation. The existing update-resolution flow cannot resolve imported
+uncertainty while the migration fence is present, and release of that fence
+must be designed with a trusted ownership authority before live use.
