@@ -10,6 +10,7 @@ on:
       - 'scripts/t4panel_update_admin.py'
       - 'scripts/test-legacy-inbox-*.py'
       - 'scripts/test-update-control.py'
+      - 'scripts/test-update-status.py'
       - 'deploy/t4panel-updates-control.py'
       - 'web/src/update-control*.ts*'
       - 'web/test/session.test.cjs'
@@ -23,6 +24,7 @@ on:
       - 'scripts/t4panel_update_admin.py'
       - 'scripts/test-legacy-inbox-*.py'
       - 'scripts/test-update-control.py'
+      - 'scripts/test-update-status.py'
       - 'deploy/t4panel-updates-control.py'
       - 'web/src/update-control*.ts*'
       - 'web/test/session.test.cjs'
@@ -51,6 +53,7 @@ jobs:
         run: |
           sudo python3 scripts/test-legacy-inbox-visibility.py
           python3 scripts/test-update-control.py
+          python3 scripts/test-update-status.py
 
   web-contract:
     runs-on: ubuntu-latest
