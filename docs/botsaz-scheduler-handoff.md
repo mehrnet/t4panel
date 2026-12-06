@@ -59,6 +59,18 @@ and `executionDrained: unknown`: it does not cover alternate launchers,
 already-dispatched PHP workers or detached children. This candidate is not
 installed and is not a cutover authorization.
 
+A real, disposable PHP-FPM rehearsal passed in
+[Botsaz CI run 47615037108](https://github.com/mehrnet/botsaz-zone/actions/runs/47615037108)
+for `95539f3163eafbfd7f9382a75f03c416f5d93f29`. After client disconnect,
+a synthetic job continued executing with the committed cron pool's disabled
+PHP functions; a competing request was rejected by the actual cron bootstrap's
+lock (with its production include replaced by an isolated fixture). A separate
+fixture allowing process creation demonstrated a child surviving FastCGI
+completion. The disabled-functions pool did not demonstrate detached process
+creation. The candidate also interrupts a blocked FastCGI read on cancellation.
+None of these observations proves that the deployed worker or its descendants
+have drained. The candidate remains uninstalled, and the guard remains in place.
+
 ## Required behavior
 
 - A root-controlled, bot-scoped ownership record must have a durable generation

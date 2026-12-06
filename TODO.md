@@ -150,6 +150,14 @@ check. Verify actual services, versions, grants and ownership before acting.
   for `4898a5d07cdc46b02571425c068972fd1cbfd2e1`, including disposable systemd
   services, incorrect generation and unprivileged-peer rejection. It does not
   establish a complete dispatcher inventory or PHP drain and remains uninstalled.
+  A disposable real PHP-FPM rehearsal passed in
+  [Botsaz CI run 47615037108](https://github.com/mehrnet/botsaz-zone/actions/runs/47615037108)
+  for `95539f3163eafbfd7f9382a75f03c416f5d93f29`: a worker continued after
+  client disconnect while the actual cron bootstrap rejected a competing
+  request, and a separate process-enabled fixture retained a detached child
+  after response completion. Read cancellation is now prompt, but does not
+  establish execution drain. Production pool identity, descendant boundaries,
+  safe uncertainty recovery and cutover are still open.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
