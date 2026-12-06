@@ -154,6 +154,15 @@ passed for `b0cfc27`, including interrupted reservation and reuse tests. It
 still needs a recovery plan for older or restored policy directories before
 treating observations as acknowledgments.
 
+[Botsaz CI run 47649422004](https://github.com/mehrnet/botsaz-zone/actions/runs/47649422004)
+passed for draft head `48770a968ab1a6eb2ea9060c26cabe25341dbc79`, including
+the reservation checks and webhook state lookup by bot ID. The downloaded
+experimental archive passed its SHA-256 check:
+`93779ee6f7b43996d99e884df5541b515490f56cbbe675f3ea94335207258227`.
+Its recorded CI checkout `76064dc41fece3b6d27bfc6bf06c8be108407633` is the
+merge commit with that draft head as its second parent. This candidate is not
+installed and is not sufficient to authorize a live cutover.
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The
