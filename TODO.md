@@ -169,6 +169,16 @@ check. Verify actual services, versions, grants and ownership before acting.
   target-only drain and a responsive peer. It also kept an old-pool worker
   outside the new boundaries. This is a disposable rehearsal, not a deployed
   supervisor, and it cannot establish that historical production work drained.
+  The draft now includes an opt-in root-only shared FPM supervisor with fenced
+  config preparation, cgroup launches, boot-bound identity, conservative status,
+  response probes, explicit transition-only termination and empty-boundary
+  reset. [Botsaz CI run 47646002504](https://github.com/mehrnet/botsaz-zone/actions/runs/47646002504)
+  passed for `6e2ac910951e225996ed506b5731dd3611d5e913`, including real FPM,
+  unprivileged-peer rejection, restart and isolation. The supervisor is not
+  installed or connected to scheduler routing; existing shared-pool work remains
+  unknown. Read-only Pizza inspection on 2026-12-06 confirmed the matching live
+  PHP bootstrap hashes and the test-bot roster and timer observations documented
+  in the handoff contract. No production service was changed.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

@@ -93,6 +93,30 @@ synthetic service fixtures: no privileged production supervisor or socket
 handoff is implemented, and the old shared pool still has no verified recovery
 boundary. Neither the fence nor uncertainty is cleared by this rehearsal.
 
+An opt-in root-only shared FPM supervisor is now in the same draft. It can
+prepare a private config from one generated legacy cron pool, start its FPM
+master directly in a bot cgroup while holding the generation fence, and persist
+launch and boot-bound cgroup identities. It can observe a response, inspect a
+boundary, reset a verified empty boundary while Botsaz owns the bot, or explicitly
+terminate that boundary during a matching transition. None of those operations
+clears the historical uncertainty marker or authorizes a handoff. The isolated
+[Botsaz CI run 47646002504](https://github.com/mehrnet/botsaz-zone/actions/runs/47646002504)
+passed for `6e2ac910951e225996ed506b5731dd3611d5e913`, including real PHP-FPM,
+fence and peer checks, supervisor restart, identity and boot mismatch rejection,
+transition-only termination, prepared-config checks, and service-unit verify.
+It also exercised the legacy marker and execution lock in a shared-FPM fixture.
+The code remains uninstalled: scheduler socket routing, activation and a
+verified recovery for work from the old shared pool are still missing.
+
+A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
+FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
+Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The
+installed PHP bootstrap and cron-bootstrap hashes matched the draft templates.
+The generated cron pools for the two bots specify a 60-second FPM termination
+setting and disable process-launch functions; this does not prove which config
+was loaded or that workers and descendants have drained. Other live bots were
+not modified.
+
 ## Required behavior
 
 - A root-controlled, bot-scoped ownership record must have a durable generation
