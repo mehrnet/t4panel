@@ -14,6 +14,8 @@ from t4panel_legacy_inbox_capture import sign_captured
 BOT, OPERATION, GENERATION, EPOCH = '8863203143', 'c' * 32, 'b' * 32, 2
 KEY = b'k' * 32
 DIGEST = '97d285840ae7ee4d18ae42a1ad4b2411c4a82f536cf592d8ebfedc96875c0a98'
+# Produced independently by the CI-built Botsaz capture command in run 47708608241.
+CAPTURE_TAG = 'ca3699878ebf3904d4e91053f089191d63e62a4bdc6d4b50602e52c502bd4f8c'
 
 
 def rejects(callback, expected):
@@ -46,6 +48,7 @@ def fixture(root):
     values = ['botsaz-legacy-capture-v1', BOT, OPERATION, GENERATION, receipt['snapshot'], DIGEST,
               '1', '1', str(receipt['bytes']), 'false', 'unknown', '']
     receipt['captureTag'] = hmac.new(KEY, '\n'.join(values).encode('ascii'), hashlib.sha256).hexdigest()
+    assert receipt['captureTag'] == CAPTURE_TAG
     write(wrapper / 'capture.json', json.dumps(receipt).encode())
     return wrapper, receipt
 

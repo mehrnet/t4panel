@@ -848,13 +848,15 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   drain, unobserved receipt reconciliation and a safe ownership handoff remain open.
   The uninstalled Botsaz draft can copy numeric pending and done files while
   holding the selected transition fence; its receipt reports source completeness
-  as false and execution drain as unknown. [Botsaz CI run 47706085077](https://github.com/mehrnet/botsaz-zone/actions/runs/47706085077)
-  passed for `f26ba40`, including private output and a synthetic digest used by
-  the Python importer's contract fixture. This does not verify local Bot API
-  retries or exclude old/uncoordinated writers.
+  as false and execution drain as unknown. [Botsaz CI run 47708608241](https://github.com/mehrnet/botsaz-zone/actions/runs/47708608241)
+  passed for `6cd6a9e`, including private output and a shared-key authenticated
+  synthetic capture. Its digest and tag are checked by the Python importer's
+  contract fixture. This does not verify local Bot API retries, distinguish key
+  holders or exclude old/uncoordinated writers.
   The candidate update-status view also lists unverified completion IDs and
-  their exact count without exposing payloads. It has no automatic resolution
-  for those markers; the full packaged build remains under verification.
+  their exact count without exposing payloads. Authenticated redeliveries are
+  quarantined for owner review. Focused [CI run 47708506537](https://github.com/mehrnet/t4panel/actions/runs/47708506537)
+  passed for `1b961f7`; the full packaged build remains under verification.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain

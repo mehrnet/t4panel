@@ -61,8 +61,9 @@ before and immediately after SQLite commit, checks recovery on reopening, and
 verifies that a repeat of the committed operation does not insert work again.
 Those checks do not prove that the copied source was complete or that a live
 source cannot continue accepting updates.
-The synthetic capture digest in Botsaz CI run 47706085077 is also checked by
-the importer's independent fixture to detect format drift between languages.
+The synthetic capture digest and HMAC in Botsaz CI run 47708608241 are also
+checked by the importer's independent fixture to detect format drift between
+languages. The test key and content are synthetic; no production key is used.
 
 The offline rollback comparison retains the import and redelivery ledgers and rejects a
 snapshot that changes or drops an already-started uncertain attempt. It also
