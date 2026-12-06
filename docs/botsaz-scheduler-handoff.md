@@ -191,6 +191,18 @@ unaffected peer. The downloaded source archive passed its SHA-256 check:
 Its recorded CI checkout `dbdac93b0a0294d038af387ba227ebbfde768e77` has that
 draft head as its second parent. The candidate remains uninstalled.
 
+The newer [cross-runtime run 47711578980](https://github.com/mehrnet/botsaz-zone/actions/runs/47711578980)
+used the actual CI-built Botsaz capture at `d036570` and t4panel `3d6871d`.
+It also staged synthetic closed Telegram state over pinned mTLS, preserved
+opaque hashed and noncanonical numeric completion markers, and imported the
+inbox under the same target fence. Both synthetic runtimes remained stopped.
+The matching [full source run 47711578969](https://github.com/mehrnet/botsaz-zone/actions/runs/47711578969)
+passed; the downloaded archive checksum is
+`3e24521ed20e73629b26891740ddd3894e17d5f152be6ab00f0e5a3e7988db95`.
+Its recorded CI checkout `73518bb9460b02b6f29575e75fe4d5c08e266d4b` has the
+tested draft as its second parent. This rehearsal did not contact Telegram or
+establish that live source writers and workers have stopped.
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The

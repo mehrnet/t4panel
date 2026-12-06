@@ -24,7 +24,7 @@ separate review; no file is silently skipped or truncated.
 operation and epoch using a separate key. This protects the copy in transit but
 does not attest its provenance or completeness. For the candidate Botsaz
 capture format, `sign_captured()` additionally checks the private capture
-receipt, bot, operation, transition generation, contents and incomplete marker
+receipt, bot, operation, target epoch, transition generation, contents and incomplete marker
 before signing. It verifies the source's domain-separated HMAC using the shared
 capture key. This authenticates possession of that key but does not distinguish
 its holders or prove completeness or source drain. `import_fenced()` verifies the resulting tag while
@@ -68,9 +68,9 @@ before and immediately after SQLite commit, checks recovery on reopening, and
 verifies that a repeat of the committed operation does not insert work again.
 Those checks do not prove that the copied source was complete or that a live
 source cannot continue accepting updates.
-The synthetic capture digest and HMAC in Botsaz CI run 47708608241 are also
-checked by the importer's independent fixture to detect format drift between
-languages. The test key and content are synthetic; no production key is used.
+The synthetic capture digest in Botsaz CI run 47708608241 is also checked by
+the importer's independent fixture. Newer cross-runtime fixtures exercise the
+epoch-bound receipt format directly; their keys and content are synthetic.
 
 The offline rollback comparison retains the import and redelivery ledgers and rejects a
 snapshot that changes or drops an already-started uncertain attempt. It also

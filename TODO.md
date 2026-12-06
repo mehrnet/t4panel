@@ -850,8 +850,8 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   holding the selected transition fence; its receipt reports source completeness
   as false and execution drain as unknown. [Botsaz CI run 47708608241](https://github.com/mehrnet/botsaz-zone/actions/runs/47708608241)
   passed for `6cd6a9e`, including private output and a shared-key authenticated
-  synthetic capture. Its digest and tag are checked by the Python importer's
-  contract fixture. This does not verify local Bot API retries, distinguish key
+  synthetic capture. Its digest is checked by the Python importer's contract
+  fixture; that historical receipt format predates epoch binding. This does not verify local Bot API retries, distinguish key
   holders or exclude old/uncoordinated writers.
   The exact CI-built Botsaz capture was imported into a fenced t4panel target
   in [cross-runtime run 47709361950](https://github.com/mehrnet/botsaz-zone/actions/runs/47709361950),
@@ -866,7 +866,16 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   A read-only metadata check on 2026-12-06 found one legacy truncated-SHA256
   completion marker in test bot `8863203143`'s old inbox. A newer candidate
   preserves such opaque markers without inventing an update ID or treating
-  them as verified completions; its verification remains in progress.
+  them as verified completions. Focused [CI run 47711212299](https://github.com/mehrnet/t4panel/actions/runs/47711212299)
+  passed for `3d6871d`; the matching full packaged build is still running.
+  [Cross-runtime run 47711578980](https://github.com/mehrnet/botsaz-zone/actions/runs/47711578980)
+  used the CI-built Botsaz candidate `d036570` with that t4panel revision and
+  synthetic closed Telegram state, checking authenticated capture, both opaque
+  marker formats, encrypted state transfer, fenced import and peer isolation.
+  [Full Botsaz run 47711578969](https://github.com/mehrnet/botsaz-zone/actions/runs/47711578969)
+  passed; its downloaded archive SHA-256 is
+  `3e24521ed20e73629b26891740ddd3894e17d5f152be6ab00f0e5a3e7988db95`.
+  None of these synthetic checks establishes live ownership or source drain.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain

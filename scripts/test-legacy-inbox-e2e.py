@@ -36,7 +36,7 @@ def snapshot(root):
         path.write_bytes(content)
         path.chmod(0o600)
     summary = sign_snapshot(BOT, OPERATION, 2, KEY, root)
-    receipt = {'botId': BOT, 'operationId': OPERATION, 'generation': 'b' * 32,
+    receipt = {'botId': BOT, 'operationId': OPERATION, 'epoch': 2, 'generation': 'b' * 32,
                'snapshot': wrapper.name + '/snapshot', 'digest': summary['digest'],
                'pending': 1, 'done': 1, 'bytes': sum(path.stat().st_size for path in
                    (root / 'pending' / '1.json', root / 'done' / '2')),

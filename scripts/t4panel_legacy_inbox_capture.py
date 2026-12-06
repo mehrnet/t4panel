@@ -14,7 +14,7 @@ from t4panel_telegram_install_paths import DIR, private_root
 from t4panel_webhook_config import unique_fields
 
 
-def _receipt(root, bot, operation, generation, owner):
+def _receipt(root, bot, operation, epoch, generation, owner):
     if not isinstance(generation, str) or not OPERATION.fullmatch(generation):
         raise ValueError('invalid legacy capture generation')
     root = private_root(root, owner)
@@ -34,10 +34,11 @@ def _receipt(root, bot, operation, generation, owner):
             os.close(fd)
     finally:
         os.close(directory)
-    fields = {'botId', 'operationId', 'generation', 'snapshot', 'digest', 'pending', 'done', 'bytes',
+    fields = {'botId', 'operationId', 'epoch', 'generation', 'snapshot', 'digest', 'pending', 'done', 'bytes',
               'sourceComplete', 'executionDrained', 'captureTag'}
     if (not isinstance(record, dict) or set(record) != fields or record['botId'] != bot
-            or record['operationId'] != operation or record['generation'] != generation
+            or record['operationId'] != operation or type(record['epoch']) is not int or record['epoch'] != epoch
+            or record['generation'] != generation
             or record['snapshot'] != expected + '/snapshot' or not isinstance(record['digest'], str)
             or not HEX64.fullmatch(record['digest']) or record['sourceComplete'] is not False
             or record['executionDrained'] != 'unknown'
@@ -48,7 +49,7 @@ def _receipt(root, bot, operation, generation, owner):
 
 
 def _capture_mac(record, key):
-    values = ['botsaz-legacy-capture-v1', record['botId'], record['operationId'], record['generation'],
+    values = ['botsaz-legacy-capture-v2', record['botId'], record['operationId'], str(record['epoch']), record['generation'],
               record['snapshot'], record['digest'], str(record['pending']), str(record['done']),
               str(record['bytes']), 'false', 'unknown', '']
     return hmac.new(key, '\n'.join(values).encode('ascii'), hashlib.sha256).hexdigest()
@@ -57,7 +58,7 @@ def _capture_mac(record, key):
 def sign_captured(bot, operation, epoch, generation, key, wrapper, *, owner=0):
     """Authenticate a finalized local copy; source completeness remains unproven."""
     _validate(bot, operation, epoch, key)
-    root, record = _receipt(wrapper, bot, operation, generation, owner)
+    root, record = _receipt(wrapper, bot, operation, epoch, generation, owner)
     if not hmac.compare_digest(record['captureTag'], _capture_mac(record, key)):
         raise ValueError('legacy capture receipt authentication failed')
     snapshot = scan(root / 'snapshot', owner)
