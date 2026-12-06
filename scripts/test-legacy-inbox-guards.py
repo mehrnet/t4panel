@@ -85,6 +85,17 @@ def test_scope_and_mutation(snapshot):
         FILES.rejects(lambda: sign(snapshot), ValueError)
 
 
+def test_go_capture_digest(root):
+    snapshot = root / 'go-capture-fixture'
+    snapshot.mkdir(mode=0o700)
+    for directory in ('pending', 'done'):
+        (snapshot / directory).mkdir(mode=0o700)
+    FILES.write(snapshot / 'pending' / '42.json', b'{"update_id":42,"message":{"text":"synthetic"}}\n')
+    FILES.write(snapshot / 'done' / '41', b'2026-01-01T00:00:00Z\n')
+    # This digest was independently produced by the CI-built Botsaz capture.
+    assert sign(snapshot)['digest'] == '97d285840ae7ee4d18ae42a1ad4b2411c4a82f536cf592d8ebfedc96875c0a98'
+
+
 def run():
     if os.geteuid() != 0:
         raise RuntimeError('legacy inbox guards require a disposable root runner')
@@ -97,6 +108,7 @@ def run():
         test_invalid_files(snapshot)
         test_directory_and_size(snapshot)
         test_scope_and_mutation(snapshot)
+        test_go_capture_digest(root)
     print('legacy inbox snapshots reject unsafe files, inconsistent input and wrong scope')
 
 

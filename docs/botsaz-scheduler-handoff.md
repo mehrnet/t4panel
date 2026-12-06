@@ -169,6 +169,16 @@ coordinated webhook dispatch records the existing durable uncertainty marker
 before FastCGI execution. The marker is not cleared on a response or timeout;
 it is not a proof that a historical worker or child has stopped.
 
+[Botsaz CI run 47706085077](https://github.com/mehrnet/botsaz-zone/actions/runs/47706085077)
+passed for draft head `f26ba40ccd2f491689f82ceaefd33a1e9940b12e`. The
+uninstalled ingress takes the bot fence before changing its local spool and
+returns a retryable error for new deliveries during transition. A root-only
+test-bot capture copies bounded numeric pending and completion files under that
+fence, double-checks source state and writes private, marked output. Its
+synthetic digest is checked by the t4panel importer fixture. The result still
+reports `sourceComplete: false` and `executionDrained: unknown`; upstream retry
+retention, other writers and live service activation are not established.
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The

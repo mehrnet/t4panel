@@ -845,6 +845,15 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   target fencing, wrong-bot authentication, changed snapshots and peer
   independence. Source completeness, authenticated live capture, old-worker
   drain, receipt reconciliation and a safe ownership handoff remain open.
+  The uninstalled Botsaz draft can copy numeric pending and done files while
+  holding the selected transition fence; its receipt reports source completeness
+  as false and execution drain as unknown. [Botsaz CI run 47706085077](https://github.com/mehrnet/botsaz-zone/actions/runs/47706085077)
+  passed for `f26ba40`, including private output and a synthetic digest used by
+  the Python importer's contract fixture. This does not verify local Bot API
+  retries or exclude old/uncoordinated writers.
+  The candidate update-status view also lists unverified completion IDs and
+  their exact count without exposing payloads. It has no automatic resolution
+  for those markers; the full packaged build remains under verification.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain
