@@ -836,6 +836,15 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   target fencing, conflicts, interruption and peer independence. The packaged
   artifact, genuine Telegram state, central ownership and reconciliation still
   require verification; the candidate does not authorize activation.
+  An uninstalled legacy inbox importer can verify a protected, authenticated
+  offline copy and atomically import its numeric pending updates as uncertain.
+  Done-only IDs become unverified receipts that reject conflicting redelivery
+  rather than silently accepting it, and do not expire through normal cleanup.
+  Focused [CI run 47704224299](https://github.com/mehrnet/t4panel/actions/runs/47704224299)
+  passed for `ac83644`, including process exits before and after commit,
+  target fencing, wrong-bot authentication, changed snapshots and peer
+  independence. Source completeness, authenticated live capture, old-worker
+  drain, receipt reconciliation and a safe ownership handoff remain open.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain

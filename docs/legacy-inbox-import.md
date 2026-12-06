@@ -40,3 +40,9 @@ changed snapshot or conflicting operation is refused. Results never authorize
 activation. The existing update-resolution flow cannot resolve imported
 uncertainty while the migration fence is present, and release of that fence
 must be designed with a trusted ownership authority before live use.
+
+The focused GitHub Actions fixture also exits a disposable importer process
+before and immediately after SQLite commit, checks recovery on reopening, and
+verifies that a repeat of the committed operation does not insert work again.
+Those checks do not prove that the copied source was complete or that a live
+source cannot continue accepting updates.
