@@ -117,6 +117,14 @@ setting and disable process-launch functions; this does not prove which config
 was loaded or that workers and descendants have drained. Other live bots were
 not modified.
 
+For `8973044179`, a further read-only inspection found its legacy instance
+directory owned by `www-data` and mode 0755, and both its execution and cron
+lock files owned by `www-data` and mode 0660. The installed bootstrap uses
+those tenant-directory locks. A process with that identity can replace a lock
+or marker through the writable directory, so an exclusive lock on its own
+cannot serve as a tamper-resistant handoff proof. This observation is specific
+to that bot and point in time; it does not inspect or change other tenants.
+
 ## Required behavior
 
 - A root-controlled, bot-scoped ownership record must have a durable generation

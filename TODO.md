@@ -179,6 +179,9 @@ check. Verify actual services, versions, grants and ownership before acting.
   unknown. Read-only Pizza inspection on 2026-12-06 confirmed the matching live
   PHP bootstrap hashes and the test-bot roster and timer observations documented
   in the handoff contract. No production service was changed.
+  The inspected legacy instance and its execution and cron lock files for
+  `8973044179` are owned by `www-data`; the identity can replace those locks
+  via the writable parent. Do not treat them alone as a secure handoff proof.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
