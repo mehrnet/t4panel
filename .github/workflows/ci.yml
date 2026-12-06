@@ -128,6 +128,8 @@ jobs:
         run: sudo python3 scripts/test-legacy-inbox-guards.py
       - name: Test legacy inbox target lifecycle and ownership fences
         run: sudo python3 scripts/test-legacy-inbox-fences.py
+      - name: Test legacy import and uncertain attempt rollback preservation
+        run: sudo python3 scripts/test-legacy-inbox-rollback.py
       - name: Test explicit update inbox provisioning
         run: sudo python3 scripts/test-update-provision.py
       - name: Test authenticated update ingress over loopback
@@ -420,6 +422,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-crash-worker.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-guards.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-fences.py" \
+             "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-rollback.py" \
              "$GITHUB_WORKSPACE/scripts/test-source-fence.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-migration-e2e.py" runtime-extracted/scripts/
           python3 runtime-extracted/scripts/test-source-fence.py
@@ -433,6 +436,7 @@ jobs:
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-import.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-guards.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-fences.py
+          sudo python3 runtime-extracted/scripts/test-legacy-inbox-rollback.py
           python3 runtime-extracted/scripts/test-update-migration-e2e.py
           mkdir extracted
           tar -xzf ./t4panel-agent-source-*.tar.gz -C extracted

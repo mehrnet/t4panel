@@ -46,3 +46,9 @@ before and immediately after SQLite commit, checks recovery on reopening, and
 verifies that a repeat of the committed operation does not insert work again.
 Those checks do not prove that the copied source was complete or that a live
 source cannot continue accepting updates.
+
+The offline rollback comparison retains the import ledger and rejects a
+snapshot that changes or drops an already-started uncertain attempt. It also
+refuses automatic rollback while the original inbox contains unverified
+done-only IDs; their payloads cannot be compared. A separate reconciliation
+procedure is still needed for those cases.

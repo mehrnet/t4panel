@@ -6,7 +6,7 @@ import json
 from t4panel_update_receipts import canonical, digest
 
 REQUIRED = {'updates', 'receipts', 'update_attempts', 'inbox_usage', 'inbox_identity'}
-OPTIONAL = {'update_resolutions'}
+OPTIONAL = {'update_resolutions', 'legacy_inbox_imports'}
 
 
 def fingerprint(db):
@@ -25,8 +25,38 @@ def fingerprint(db):
     return hasher.hexdigest()
 
 
+def _preserves_imports(origin, target):
+    has_table = lambda db: db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                                      "AND name='legacy_inbox_imports'").fetchone() is not None
+    if not has_table(origin):
+        return True
+    if not has_table(target):
+        return False
+    fields = ('bot_id,operation_id,epoch,source_tag,source_digest,pending_count,done_count,overlap_count')
+    for row in origin.execute('SELECT ' + fields + ' FROM legacy_inbox_imports'):
+        current = target.execute('SELECT ' + fields + ' FROM legacy_inbox_imports WHERE operation_id=?',
+                                 (row[1],)).fetchone()
+        if current is None or tuple(current) != tuple(row):
+            return False
+    return True
+
+
+def _preserves_attempts(origin, target):
+    query = ('SELECT a.update_id,a.lease_id,a.started_at,u.state,u.lease_id,u.lease_until '
+             'FROM update_attempts AS a LEFT JOIN updates AS u ON u.update_id=a.update_id')
+    for row in origin.execute(query):
+        if row[3] != 'leased' or row[1] != row[4]:
+            return False
+        current = target.execute(query + ' WHERE a.update_id=?', (row[0],)).fetchone()
+        if current is None or tuple(current) != tuple(row):
+            return False
+    return True
+
+
 def preserves(origin, target):
     """Reject rollback snapshots that omit or change any original accepted update."""
+    if not _preserves_imports(origin, target) or not _preserves_attempts(origin, target):
+        return False
     for update_id, payload in origin.execute('SELECT update_id,payload FROM updates ORDER BY update_id'):
         original = canonical(json.loads(payload))
         current = target.execute('SELECT payload FROM updates WHERE update_id=?', (update_id,)).fetchone()
