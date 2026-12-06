@@ -22,8 +22,9 @@ operation and epoch using a separate key. This protects the copy in transit but
 does not attest its provenance or completeness. For the candidate Botsaz
 capture format, `sign_captured()` additionally checks the private capture
 receipt, bot, operation, transition generation, contents and incomplete marker
-before signing. This receipt is local evidence, not an independent authority
-or a source-drain proof. `import_fenced()` verifies the resulting tag while
+before signing. It verifies the source's domain-separated HMAC using the shared
+capture key. This authenticates possession of that key but does not distinguish
+its holders or prove completeness or source drain. `import_fenced()` verifies the resulting tag while
 holding the target scheduler, lifecycle, intake and dispatch locks;
 the target must be stopped, drained, paused and protected by the matching
 migration fence. Existing target Telegram journals or a nonempty inbox require

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bind a finalized candidate Botsaz capture to an offline import tag."""
 import hmac
+import hashlib
 import json
 import os
 import stat
@@ -34,21 +35,31 @@ def _receipt(root, bot, operation, generation, owner):
     finally:
         os.close(directory)
     fields = {'botId', 'operationId', 'generation', 'snapshot', 'digest', 'pending', 'done', 'bytes',
-              'sourceComplete', 'executionDrained'}
+              'sourceComplete', 'executionDrained', 'captureTag'}
     if (not isinstance(record, dict) or set(record) != fields or record['botId'] != bot
             or record['operationId'] != operation or record['generation'] != generation
             or record['snapshot'] != expected + '/snapshot' or not isinstance(record['digest'], str)
             or not HEX64.fullmatch(record['digest']) or record['sourceComplete'] is not False
             or record['executionDrained'] != 'unknown'
+            or not isinstance(record['captureTag'], str) or not HEX64.fullmatch(record['captureTag'])
             or any(type(record[name]) is not int or record[name] < 0 for name in ('pending', 'done', 'bytes'))):
         raise ValueError('legacy capture receipt does not match the requested operation')
     return root, record
+
+
+def _capture_mac(record, key):
+    values = ['botsaz-legacy-capture-v1', record['botId'], record['operationId'], record['generation'],
+              record['snapshot'], record['digest'], str(record['pending']), str(record['done']),
+              str(record['bytes']), 'false', 'unknown', '']
+    return hmac.new(key, '\n'.join(values).encode('ascii'), hashlib.sha256).hexdigest()
 
 
 def sign_captured(bot, operation, epoch, generation, key, wrapper, *, owner=0):
     """Authenticate a finalized local copy; source completeness remains unproven."""
     _validate(bot, operation, epoch, key)
     root, record = _receipt(wrapper, bot, operation, generation, owner)
+    if not hmac.compare_digest(record['captureTag'], _capture_mac(record, key)):
+        raise ValueError('legacy capture receipt authentication failed')
     snapshot = scan(root / 'snapshot', owner)
     if (not hmac.compare_digest(record['digest'], snapshot['digest'])
             or record['pending'] != len(snapshot['pending']) or record['done'] != len(snapshot['done'])

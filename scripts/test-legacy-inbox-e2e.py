@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer
 from threading import Thread
 
 from t4panel_legacy_inbox_auth import sign_snapshot
-from t4panel_legacy_inbox_capture import sign_captured
+from t4panel_legacy_inbox_capture import _capture_mac, sign_captured
 from t4panel_legacy_inbox_import import import_fenced
 from t4panel_telegram_close import close_fenced
 from t4panel_telegram_closed_capture import capture_closed
@@ -41,6 +41,7 @@ def snapshot(root):
                'pending': 1, 'done': 1, 'bytes': sum(path.stat().st_size for path in
                    (root / 'pending' / '1.json', root / 'done' / '2')),
                'sourceComplete': False, 'executionDrained': 'unknown'}
+    receipt['captureTag'] = _capture_mac(receipt, KEY)
     (wrapper / 'capture.json').write_text(json.dumps(receipt))
     (wrapper / 'capture.json').chmod(0o600)
     return wrapper, root

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Bind a synthetic Botsaz capture receipt to the offline importer contract."""
 import copy
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -41,6 +43,9 @@ def fixture(root):
     receipt = {'botId': BOT, 'operationId': OPERATION, 'generation': GENERATION,
                'snapshot': wrapper.name + '/snapshot', 'digest': DIGEST, 'pending': 1, 'done': 1,
                'bytes': len(pending) + len(done), 'sourceComplete': False, 'executionDrained': 'unknown'}
+    values = ['botsaz-legacy-capture-v1', BOT, OPERATION, GENERATION, receipt['snapshot'], DIGEST,
+              '1', '1', str(receipt['bytes']), 'false', 'unknown', '']
+    receipt['captureTag'] = hmac.new(KEY, '\n'.join(values).encode('ascii'), hashlib.sha256).hexdigest()
     write(wrapper / 'capture.json', json.dumps(receipt).encode())
     return wrapper, receipt
 
@@ -49,13 +54,15 @@ def test_invalid_receipts(wrapper, receipt):
     path = wrapper / 'capture.json'
     for field, value in (('botId', '8973044179'), ('operationId', 'd' * 32), ('generation', 'd' * 32),
                          ('snapshot', 'other/snapshot'), ('digest', '0' * 64), ('pending', 2),
-                         ('bytes', -1), ('sourceComplete', True), ('executionDrained', 'yes')):
+                         ('bytes', -1), ('sourceComplete', True), ('executionDrained', 'yes'),
+                         ('captureTag', '0' * 64)):
         changed = copy.copy(receipt)
         changed[field] = value
         write(path, json.dumps(changed).encode())
         rejects(lambda: sign_captured(BOT, OPERATION, EPOCH, GENERATION, KEY, wrapper), ValueError)
     write(path, json.dumps(receipt).encode())
     rejects(lambda: sign_captured(BOT, OPERATION, EPOCH, 'd' * 32, KEY, wrapper), ValueError)
+    rejects(lambda: sign_captured(BOT, OPERATION, EPOCH, GENERATION, b'x' * 32, wrapper), ValueError)
     incomplete = wrapper / 'INCOMPLETE'
     write(incomplete, b'partial')
     rejects(lambda: sign_captured(BOT, OPERATION, EPOCH, GENERATION, KEY, wrapper), ValueError)
