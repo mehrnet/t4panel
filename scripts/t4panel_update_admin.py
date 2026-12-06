@@ -16,6 +16,15 @@ INBOX = Path('/var/lib/t4panel-updates')
 STATUS = Path('/run/t4panel-updates')
 
 
+def _list(store):
+    uncertain = [{'updateId': str(item['updateId']), 'startedAt': item['startedAt']}
+                 for item in store.uncertain()]
+    rows = store.db.execute('SELECT update_id,completed_at FROM receipts WHERE payload_hash IS NULL '
+                            'ORDER BY update_id LIMIT ?', (100 - len(uncertain),)).fetchall()
+    unverified = [{'updateId': str(row[0]), 'completedAt': row[1]} for row in rows]
+    return {'botId': store.bot, 'uncertain': uncertain, 'unverifiedReceipts': unverified, 'limitedTo': 100}
+
+
 def execute(bot, action, manager, *, root=INBOX, status_root=STATUS, update_id=None):
     checked_bot(bot)
     store = UpdateStore(bot, root, owner=manager.root_uid)
@@ -23,12 +32,11 @@ def execute(bot, action, manager, *, root=INBOX, status_root=STATUS, update_id=N
         if action == 'status':
             count = store.db.execute("SELECT COUNT(*) FROM updates JOIN update_attempts USING(update_id) "
                                      "WHERE state='leased' AND lease_until<=?", (int(store.clock()),)).fetchone()[0]
-            return {'botId': bot, 'inbox': {**store.stats(), 'uncertain': count},
+            unverified = store.db.execute('SELECT COUNT(*) FROM receipts WHERE payload_hash IS NULL').fetchone()[0]
+            return {'botId': bot, 'inbox': {**store.stats(), 'uncertain': count, 'unverifiedReceipts': unverified},
                     'worker': observe(status_root, bot, owner=manager.root_uid, clock=store.clock)}
         if action == 'list':
-            items = [{'updateId': str(item['updateId']), 'startedAt': item['startedAt']}
-                     for item in store.uncertain()]
-            return {'botId': bot, 'uncertain': items, 'limitedTo': 100}
+            return _list(store)
         if action not in ('retry', 'acknowledge') or type(update_id) is not int:
             raise ValueError('invalid update resolution')
         return resolve(store, manager, update_id, action, timeout=0)

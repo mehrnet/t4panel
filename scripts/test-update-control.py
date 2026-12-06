@@ -50,6 +50,17 @@ def run():
               'worker': {'state': 'blocked_uncertain', 'updatedAt': 1}}
     response, calls = exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status)
     assert response == {'ok': True, 'data': status} and calls[0][-2:] == ['status', BOT]
+    status['inbox']['unverifiedReceipts'] = 1
+    response, _calls = exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status)
+    assert response['data']['inbox']['unverifiedReceipts'] == 1
+    status['inbox']['unverifiedReceipts'] = -1
+    rejected(lambda: exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status))
+    extended = {'botId': BOT, 'uncertain': [{'updateId': '1', 'startedAt': 1}],
+                'unverifiedReceipts': [{'updateId': '9223372036854775807', 'completedAt': 2}], 'limitedTo': 100}
+    response, _calls = exchange(json.dumps({'action': 'list', 'botId': BOT}).encode(), extended)
+    assert response['data']['unverifiedReceipts'][0]['updateId'] == '9223372036854775807'
+    extended['unverifiedReceipts'][0]['updateId'] = '1'
+    rejected(lambda: exchange(json.dumps({'action': 'list', 'botId': BOT}).encode(), extended))
     data = {'botId': BOT, 'decision': 'retry', 'updateId': 9223372036854775807}
     body = json.dumps({'action': 'retry', 'botId': BOT, 'updateId': '9223372036854775807'}).encode()
     response, calls = exchange(body, data)

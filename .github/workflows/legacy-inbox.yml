@@ -7,7 +7,12 @@ on:
       - 'scripts/t4panel_telegram_*.py'
       - 'scripts/t4panel_update_receipts.py'
       - 'scripts/t4panel_update_compare.py'
+      - 'scripts/t4panel_update_admin.py'
       - 'scripts/test-legacy-inbox-*.py'
+      - 'scripts/test-update-control.py'
+      - 'deploy/t4panel-updates-control.py'
+      - 'web/src/update-control*.ts*'
+      - 'web/test/session.test.cjs'
       - '.github/workflows/legacy-inbox.yml'
   pull_request:
     paths:
@@ -15,7 +20,12 @@ on:
       - 'scripts/t4panel_telegram_*.py'
       - 'scripts/t4panel_update_receipts.py'
       - 'scripts/t4panel_update_compare.py'
+      - 'scripts/t4panel_update_admin.py'
       - 'scripts/test-legacy-inbox-*.py'
+      - 'scripts/test-update-control.py'
+      - 'deploy/t4panel-updates-control.py'
+      - 'web/src/update-control*.ts*'
+      - 'web/test/session.test.cjs'
       - '.github/workflows/legacy-inbox.yml'
 
 permissions:
@@ -37,3 +47,18 @@ jobs:
         run: sudo python3 scripts/test-legacy-inbox-rollback.py
       - name: Rehearse the combined fenced target
         run: sudo python3 scripts/test-legacy-inbox-e2e.py
+      - name: Verify legacy receipt visibility and bridge validation
+        run: |
+          sudo python3 scripts/test-legacy-inbox-visibility.py
+          python3 scripts/test-update-control.py
+
+  web-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check --workspace t4panel-web

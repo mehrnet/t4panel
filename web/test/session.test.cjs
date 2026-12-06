@@ -130,4 +130,30 @@ test('uncertain update controls preserve exact IDs and reject mismatched bot res
     inbox: { total: 1, queued: 1, leased: 0, uncertain: 1 }, worker: { state: 'unknown', updatedAt: null } });
   assert.equal((await updates.getUpdateStatus(bot)).status, 502);
 });
+test('legacy completion visibility accepts older agents and rejects invalid records', async () => {
+  const updates = require(path.join(fixture, 'update-control-api.cjs'));
+  const bot = api.currentSession().botId;
+  api.currentSession().expiresAt = Date.now() + 3600000;
+  global.fetch = async () => Response.json({ botId: bot, uncertain: [],
+    unverifiedReceipts: [{ updateId: '9223372036854775807', completedAt: 1 }], limitedTo: 100 });
+  const list = await updates.listUncertainUpdates(bot);
+  assert.ok(list.ok);
+  assert.equal(list.data.unverifiedReceipts[0].updateId, '9223372036854775807');
+  global.fetch = async () => Response.json({ botId: bot, uncertain: [{ updateId: '3', startedAt: 1 }],
+    unverifiedReceipts: [{ updateId: '3', completedAt: 1 }], limitedTo: 100 });
+  assert.equal((await updates.listUncertainUpdates(bot)).status, 502);
+  global.fetch = async () => Response.json({ botId: bot, uncertain: [],
+    unverifiedReceipts: [{ updateId: '3', completedAt: 8_640_000_001 }], limitedTo: 100 });
+  assert.equal((await updates.listUncertainUpdates(bot)).status, 502);
+  global.fetch = async () => Response.json({ botId: bot,
+    inbox: { total: 0, queued: 0, leased: 0, uncertain: 0, unverifiedReceipts: 1 },
+    worker: { state: 'unknown', updatedAt: null } });
+  const status = await updates.getUpdateStatus(bot);
+  assert.ok(status.ok);
+  assert.equal(status.data.inbox.unverifiedReceipts, 1);
+  global.fetch = async () => Response.json({ botId: bot,
+    inbox: { total: 0, queued: 0, leased: 0, uncertain: 0, unverifiedReceipts: -1 },
+    worker: { state: 'unknown', updatedAt: null } });
+  assert.equal((await updates.getUpdateStatus(bot)).status, 502);
+});
 test.after(() => fs.rmSync(fixture, { recursive: true, force: true }));

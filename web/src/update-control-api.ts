@@ -2,13 +2,14 @@ import { freshSession, type Result } from "./api";
 import { request } from "./http";
 
 export type UncertainUpdate = { updateId: string; startedAt: number };
+export type UnverifiedReceipt = { updateId: string; completedAt: number };
 export type UpdateDecision = "retry" | "acknowledge";
 export type UpdateStatus = {
   botId: string;
-  inbox: { total: number; queued: number; leased: number; uncertain: number };
+  inbox: { total: number; queued: number; leased: number; uncertain: number; unverifiedReceipts?: number };
   worker: { state: string; updatedAt: number | null };
 };
-type UpdateList = { botId: string; uncertain: UncertainUpdate[]; limitedTo: 100 };
+type UpdateList = { botId: string; uncertain: UncertainUpdate[]; unverifiedReceipts?: UnverifiedReceipt[]; limitedTo: 100 };
 type Resolution = { botId: string; updateId: string; decision: UpdateDecision };
 
 const validBot = (value: string) => /^[1-9][0-9]{0,19}$/.test(value);
@@ -17,6 +18,8 @@ const validUpdate = (value: unknown): value is string => typeof value === "strin
   && (value.length < 19 || value <= "9223372036854775807");
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
+const timestamp = (value: unknown): value is number => typeof value === "number"
+  && Number.isSafeInteger(value) && value >= 0 && value <= 8_640_000_000;
 const workerStates = new Set(["starting", "running", "succeeded", "idle", "waiting", "stopped", "busy",
   "retryable", "configuration_error", "uncertain", "blocked_uncertain", "blocked_inflight", "lease_lost",
   "unavailable", "offline", "unknown"]);
@@ -25,10 +28,16 @@ function validList(value: unknown, botId: string): value is UpdateList {
   if (!record(value) || value.botId !== botId || value.limitedTo !== 100
       || !Array.isArray(value.uncertain) || value.uncertain.length > 100) return false;
   const ids = new Set<string>();
-  return value.uncertain.every((item: unknown) => {
+  if (!value.uncertain.every((item: unknown) => {
     if (!record(item) || !validUpdate(item.updateId) || ids.has(item.updateId)
-        || typeof item.startedAt !== "number" || !Number.isSafeInteger(item.startedAt)
-        || item.startedAt < 0 || item.startedAt > 8640000000000) return false;
+        || !timestamp(item.startedAt)) return false;
+    ids.add(item.updateId);
+    return true;
+  })) return false;
+  if (value.unverifiedReceipts === undefined) return true;
+  if (!Array.isArray(value.unverifiedReceipts) || value.unverifiedReceipts.length + ids.size > 100) return false;
+  return value.unverifiedReceipts.every((item: unknown) => {
+    if (!record(item) || !validUpdate(item.updateId) || ids.has(item.updateId) || !timestamp(item.completedAt)) return false;
     ids.add(item.updateId);
     return true;
   });
@@ -36,13 +45,14 @@ function validList(value: unknown, botId: string): value is UpdateList {
 
 function validStatus(value: unknown, botId: string): value is UpdateStatus {
   if (!record(value) || value.botId !== botId || !record(value.inbox) || !record(value.worker)) return false;
-  const { total, queued, leased, uncertain } = value.inbox;
+  const { total, queued, leased, uncertain, unverifiedReceipts } = value.inbox;
   const count = (item: unknown): item is number => typeof item === "number" && Number.isSafeInteger(item) && item >= 0;
   if (!count(total) || !count(queued) || !count(leased) || !count(uncertain)
-      || total !== queued + leased || uncertain > leased) return false;
+      || total !== queued + leased || uncertain > leased
+      || (unverifiedReceipts !== undefined && !count(unverifiedReceipts))) return false;
   const { state, updatedAt } = value.worker;
   return typeof state === "string" && workerStates.has(state)
-    && (state === "unknown" ? updatedAt === null : count(updatedAt) && updatedAt <= 8640000000000);
+    && (state === "unknown" ? updatedAt === null : timestamp(updatedAt));
 }
 
 async function updateRequest(botId: string, path: "uncertain" | "status", resolution?: { updateId: string; decision: UpdateDecision }) {

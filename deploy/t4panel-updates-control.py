@@ -29,6 +29,38 @@ def valid_id(value):
             and int(value) <= 9223372036854775807)
 
 
+def valid_status(data):
+    inbox, worker = data.get('inbox'), data.get('worker')
+    required = {'total', 'queued', 'leased', 'uncertain'}
+    if (set(data) != {'botId', 'inbox', 'worker'} or not isinstance(inbox, dict)
+            or set(inbox) not in (required, required | {'unverifiedReceipts'})
+            or any(type(value) is not int or value < 0 for value in inbox.values())
+            or inbox['total'] != inbox['queued'] + inbox['leased'] or inbox['uncertain'] > inbox['leased']
+            or not isinstance(worker, dict) or set(worker) != {'state', 'updatedAt'}
+            or not isinstance(worker['state'], str) or worker['state'] not in STATES | {'unknown'}):
+        return False
+    return (worker['updatedAt'] is None if worker['state'] == 'unknown'
+            else type(worker['updatedAt']) is int and worker['updatedAt'] >= 0)
+
+
+def valid_list(data):
+    required = {'botId', 'uncertain', 'limitedTo'}
+    if set(data) not in (required, required | {'unverifiedReceipts'}) or data.get('limitedTo') != 100:
+        return False
+    uncertain, unverified = data.get('uncertain'), data.get('unverifiedReceipts', [])
+    if not isinstance(uncertain, list) or not isinstance(unverified, list) or len(uncertain) + len(unverified) > 100:
+        return False
+    ids = set()
+    for items, timestamp in ((uncertain, 'startedAt'), (unverified, 'completedAt')):
+        for item in items:
+            if (not isinstance(item, dict) or set(item) != {'updateId', timestamp}
+                    or not valid_id(item['updateId']) or item['updateId'] in ids
+                    or type(item[timestamp]) is not int or item[timestamp] < 0):
+                return False
+            ids.add(item['updateId'])
+    return True
+
+
 def serve(sock):
     _, uid, _ = struct.unpack('3i', sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
     if uid != pwd.getpwnam('t4panel-agent').pw_uid:
@@ -61,23 +93,10 @@ def serve(sock):
     if not isinstance(data, dict) or data.get('botId') != bot:
         raise ValueError('invalid update control response')
     if action == 'status':
-        inbox, worker = data.get('inbox'), data.get('worker')
-        if (set(data) != {'botId', 'inbox', 'worker'} or not isinstance(inbox, dict)
-                or set(inbox) != {'total', 'queued', 'leased', 'uncertain'}
-                or any(type(value) is not int or value < 0 for value in inbox.values())
-                or inbox['total'] != inbox['queued'] + inbox['leased'] or inbox['uncertain'] > inbox['leased']
-                or not isinstance(worker, dict) or set(worker) != {'state', 'updatedAt'}
-                or not isinstance(worker['state'], str) or worker['state'] not in STATES | {'unknown'}
-                or (worker['state'] == 'unknown' and worker['updatedAt'] is not None)
-                or (worker['state'] != 'unknown' and (type(worker['updatedAt']) is not int or worker['updatedAt'] < 0))):
+        if not valid_status(data):
             raise ValueError('invalid update status response')
     elif action == 'list':
-        items = data.get('uncertain')
-        if (set(data) != {'botId', 'uncertain', 'limitedTo'} or data.get('limitedTo') != 100
-                or not isinstance(items, list) or len(items) > 100
-                or any(not isinstance(item, dict) or set(item) != {'updateId', 'startedAt'}
-                       or not valid_id(item['updateId']) or type(item['startedAt']) is not int
-                       or item['startedAt'] < 0 for item in items)):
+        if not valid_list(data):
             raise ValueError('invalid update control response')
     else:
         if (set(data) != {'botId', 'decision', 'updateId'} or data.get('decision') != action

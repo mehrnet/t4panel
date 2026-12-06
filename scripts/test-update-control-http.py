@@ -53,10 +53,10 @@ def bridge(listener, calls, done):
             calls.append(document)
             if document['action'] == 'list':
                 data = {'botId': document['botId'], 'uncertain': [{'updateId': '9223372036854775807',
-                        'startedAt': 1}], 'limitedTo': 100}
+                        'startedAt': 1}], 'unverifiedReceipts': [{'updateId': '42', 'completedAt': 2}], 'limitedTo': 100}
             elif document['action'] == 'status':
                 data = {'botId': document['botId'], 'inbox': {'total': 1, 'queued': 0, 'leased': 1,
-                        'uncertain': 1}, 'worker': {'state': 'unknown', 'updatedAt': None}}
+                        'uncertain': 1, 'unverifiedReceipts': 1}, 'worker': {'state': 'unknown', 'updatedAt': None}}
             else:
                 data = {'botId': document['botId'], 'updateId': document['updateId'], 'decision': document['action']}
             connection.sendall((json.dumps({'ok': True, 'data': data}) + '\n').encode())
@@ -98,6 +98,7 @@ def run(binary):
                 else:
                     raise RuntimeError('agent did not start')
                 assert status == 200 and json.loads(data)['uncertain'][0]['updateId'] == '9223372036854775807'
+                assert json.loads(data)['unverifiedReceipts'][0]['updateId'] == '42'
                 assert request(port, 'GET', path, grant(PEER))[0] == 401
                 assert request(port, 'GET', f'/v1/php/{BOT}/updates/status', grant(BOT))[0] == 200
                 payload = {'updateId': '9223372036854775807', 'decision': 'retry'}

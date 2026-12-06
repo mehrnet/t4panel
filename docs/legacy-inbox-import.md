@@ -30,8 +30,10 @@ has a legacy completion marker: a FastCGI response can be lost after the PHP
 handler has already acted. A done-only numeric ID has no recoverable payload
 hash and is stored as an unverified receipt. A later delivery with that ID is
 rejected for reconciliation rather than silently acknowledged or executed.
-Unverified receipts do not expire through normal receipt cleanup. There is no
-automatic reconciliation or owner-facing workflow for them yet.
+Unverified receipts do not expire through normal receipt cleanup. The candidate
+update-status view reports their count and lists up to the shared 100-item limit
+without revealing payloads. There is no automatic resolution for them yet; an
+older agent may not report these additional records.
 
 The pending rows, unverified receipts and operation record are committed in one
 SQLite transaction after rechecking the copy. Repeating the same authenticated

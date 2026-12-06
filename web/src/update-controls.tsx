@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { getUpdateStatus, listUncertainUpdates, resolveUncertainUpdate, type UncertainUpdate, type UpdateDecision, type UpdateStatus } from "./update-control-api";
+import { getUpdateStatus, listUncertainUpdates, resolveUncertainUpdate, type UncertainUpdate, type UnverifiedReceipt, type UpdateDecision, type UpdateStatus } from "./update-control-api";
 
 function listError(status: number) {
   return status === 404 || status === 405 || status === 501
@@ -40,6 +40,7 @@ function createUpdateStatus(props: { botId: string }) {
 function createUpdateState(props: { botId: string; state: string }) {
   const updateStatus = createUpdateStatus(props);
   const [updates, setUpdates] = createSignal<UncertainUpdate[]>();
+  const [unverified, setUnverified] = createSignal<UnverifiedReceipt[]>();
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
   const [error, setError] = createSignal("");
@@ -47,15 +48,16 @@ function createUpdateState(props: { botId: string; state: string }) {
   createEffect(() => {
     props.botId;
     generation += 1;
-    setUpdates(undefined); setBusy(false); setMessage(""); setError("");
+    setUpdates(undefined); setUnverified(undefined); setBusy(false); setMessage(""); setError("");
   });
   onCleanup(() => { generation += 1; });
 
   async function load(botId: string, current: number) {
     const result = await listUncertainUpdates(botId);
     if (generation !== current || props.botId !== botId) return;
-    if (!result.ok) { setUpdates(undefined); setError(listError(result.status)); return; }
+    if (!result.ok) { setUpdates(undefined); setUnverified(undefined); setError(listError(result.status)); return; }
     setUpdates(result.data.uncertain);
+    setUnverified(result.data.unverifiedReceipts);
   }
 
   async function check() {
@@ -74,6 +76,7 @@ function createUpdateState(props: { botId: string; state: string }) {
     if (generation !== current || props.botId !== botId) return;
     if (!result.ok) {
       setUpdates(undefined);
+      setUnverified(undefined);
       setError("The decision could not be confirmed and may have been applied. Check updates again before taking further action.");
       setBusy(false); return;
     }
@@ -81,7 +84,7 @@ function createUpdateState(props: { botId: string; state: string }) {
     await Promise.all([load(botId, current), updateStatus.load()]);
     if (generation === current && props.botId === botId) setBusy(false);
   }
-  return { updates, busy, message, error, check, resolve, updateStatus };
+  return { updates, unverified, busy, message, error, check, resolve, updateStatus };
 }
 
 function StatusDisplay(props: { status: UpdateStatus }) {
@@ -92,6 +95,9 @@ function StatusDisplay(props: { status: UpdateStatus }) {
       <div><dt>Queued</dt><dd>{props.status.inbox.queued}</dd></div>
       <div><dt>Leased</dt><dd>{props.status.inbox.leased}</dd></div>
       <div><dt>Uncertain</dt><dd>{props.status.inbox.uncertain}</dd></div>
+      <Show when={props.status.inbox.unverifiedReceipts !== undefined}>
+        <div><dt>Unverified legacy completions</dt><dd>{props.status.inbox.unverifiedReceipts}</dd></div>
+      </Show>
       <div><dt>Observed worker state</dt><dd>{props.status.worker.state.replaceAll("_", " ")}</dd></div>
       <div><dt>Worker observation time</dt><dd>
         <Show when={props.status.worker.updatedAt != null} fallback="Not available">
@@ -100,6 +106,17 @@ function StatusDisplay(props: { status: UpdateStatus }) {
       </dd></div>
     </dl>
     <p>Counts and the update list are separate snapshots and may differ. Worker state is an observation and may become stale; unknown means no current observation is available.</p>
+  </section>;
+}
+
+function LegacyReceipts(props: { items: UnverifiedReceipt[] }) {
+  return <section aria-label="Unverified legacy completions">
+    <h4>Unverified legacy completions</h4>
+    <p>These older completion records have no stored payload. A repeated delivery is rejected for review; automatic resolution is not available yet.</p>
+    <ul class="listing"><For each={props.items}>{(item) => <li>
+      <span class="mono">{item.updateId}</span>{" · "}
+      <time dateTime={new Date(item.completedAt * 1000).toISOString()}>{new Date(item.completedAt * 1000).toLocaleString()}</time>
+    </li>}</For></ul>
   </section>;
 }
 
@@ -133,5 +150,9 @@ export function UpdateControls(props: { botId: string; state: string }) {
         </ul>
       </Show>
     </>}</Show>
+    <Show when={controls.unverified()?.length}><LegacyReceipts items={controls.unverified()!} /></Show>
+    <Show when={(controls.updateStatus.status()?.inbox.unverifiedReceipts ?? 0) > (controls.unverified()?.length ?? 0)}>
+      <p>The 100-item list prioritizes uncertain updates; additional legacy completions may not be shown.</p>
+    </Show>
   </section>;
 }
