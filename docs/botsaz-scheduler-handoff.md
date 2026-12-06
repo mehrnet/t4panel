@@ -71,6 +71,16 @@ creation. The candidate also interrupts a blocked FastCGI read on cancellation.
 None of these observations proves that the deployed worker or its descendants
 have drained. The candidate remains uninstalled, and the guard remains in place.
 
+In [Botsaz CI run 47615336640](https://github.com/mehrnet/botsaz-zone/actions/runs/47615336640)
+for `15b163fa881c983adaf578c04a75ee0cc56b7ab3`, an isolated rehearsal used the
+actual bootstrap and a pool where process creation was enabled. The bootstrap
+lock was still unavailable after
+the PHP response while a detached child was outstanding, and became available
+after that child finished. This is an observation of that fixture, not a
+guarantee that all children inherit or retain the lock. The production-style
+disabled-functions fixture remains separate, and neither fixture establishes a
+boundary for historical work in the existing shared pool.
+
 ## Required behavior
 
 - A root-controlled, bot-scoped ownership record must have a durable generation

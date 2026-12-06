@@ -158,6 +158,11 @@ check. Verify actual services, versions, grants and ownership before acting.
   after response completion. Read cancellation is now prompt, but does not
   establish execution drain. Production pool identity, descendant boundaries,
   safe uncertainty recovery and cutover are still open.
+  In [Botsaz CI run 47615336640](https://github.com/mehrnet/botsaz-zone/actions/runs/47615336640),
+  a separate process-enabled fixture using the same bootstrap found the cron lock
+  remained unavailable while the detached child was outstanding and became
+  available after it finished. This observed behavior does not prove that every
+  child retains the lock or that historical production work has drained.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
