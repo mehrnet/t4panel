@@ -1,0 +1,40 @@
+name: Ownership placement
+
+on:
+  push:
+    paths:
+      - 'api/src/runtime-ownership-*.ts'
+      - 'api/src/runtime-target-placement.ts'
+      - 'api/test/runtime-ownership-*.mjs'
+      - 'api/migrations/*.sql'
+      - 'package-lock.json'
+      - '.github/workflows/placement.yml'
+  pull_request:
+    paths:
+      - 'api/src/runtime-ownership-*.ts'
+      - 'api/src/runtime-target-placement.ts'
+      - 'api/test/runtime-ownership-*.mjs'
+      - 'api/migrations/*.sql'
+      - 'package-lock.json'
+      - '.github/workflows/placement.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  placement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @t4panel/contracts
+      - run: npm run build --workspace t4panel-api
+      - name: Test proof-bound placement and rollback
+        run: node --test api/test/runtime-ownership-placement.test.mjs

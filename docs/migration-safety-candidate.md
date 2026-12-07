@@ -17,9 +17,13 @@ operation ID remains on the final record to help inspect an uncertain response.
 The table does not stop a bot or prove that either zone has acted. An isolated
 batch candidate changes placement together with ownership after a signed target
 claim; the separate ownership-only target activation path has been removed.
-It only updates the placement's zone: the inventory's domain and other
-zone-derived metadata still need an authoritative update and conflict policy
-before it can be used as a complete migration.
+The target-ready proof now binds a canonical target hostname, package identity
+and independent runtime-evidence digest. The batch rejects a hostname already
+used by another bot, atomically updates the zone and bound metadata, and clears
+the old source timestamp. Placement status remains `fenced`; a separate
+verified activation must establish that the target is actually running. The
+target metadata and runtime evidence still need trusted independent verification
+and a real zone-key registry before this can be used for a complete migration.
 The proof-bound helper selects the source key for a source-fence claim and the
 target key for target claims. Both proof paths require a separate evidence
 verifier and reject absent, negative or failed verification before mutation;
