@@ -34,17 +34,7 @@ def setup():
     RUN.mkdir(mode=0o755)
     for path in (SOURCE / 'scripts').glob('*.py'):
         shutil.copyfile(path, LIB / path.name)
-    # Print fixture-only tracebacks to the disposable runner's journal on failure.
-    bridge = (SOURCE / 'deploy/t4panel-git-history-control.py').read_text()
-    bridge = bridge.replace("print('t4panel Git history request failed', file=sys.stderr)",
-                            'import traceback; traceback.print_exc(file=sys.stderr)')
-    bridge = bridge.replace('serve(connection)',
-                            "print('fixture status:', *[line.strip() for line in open('/proc/self/status') "
-                            "if line.startswith(('Uid:', 'Gid:', 'Groups:', 'Cap', 'NoNewPrivs:', 'Seccomp:'))], "
-                            "'uidmap:', open('/proc/self/uid_map').read(), "
-                            "'gidmap:', open('/proc/self/gid_map').read(), "
-                            "'setgroups:', open('/proc/self/setgroups').read(), file=sys.stderr); serve(connection)")
-    (LIB / 't4panel-git-history-control.py').write_text(bridge)
+    shutil.copyfile(SOURCE / 'deploy/t4panel-git-history-control.py', LIB / 't4panel-git-history-control.py')
     for name in ('t4panel-git-history.socket', 't4panel-git-history@.service'):
         shutil.copyfile(SOURCE / 'deploy' / name, UNIT / name)
     (UNIT / 't4panel-agent.service').write_text('[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\n')
@@ -55,6 +45,11 @@ def setup():
     tree.mkdir(mode=0o700)
     user = pwd.getpwnam('t4b' + BOT)
     os.chown(tree, user.pw_uid, user.pw_gid)
+    peer = ROOT / '8973044179'
+    peer.mkdir(mode=0o700)
+    peer_user = pwd.getpwnam('t4b8973044179')
+    os.chown(peer, peer_user.pw_uid, peer_user.pw_gid)
+    (peer / 'secret').write_text('isolated fixture')
     env = {'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent', 'GIT_CONFIG_NOSYSTEM': '1',
            'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': 'Owner', 'GIT_AUTHOR_EMAIL': 'a@example.invalid',
            'GIT_COMMITTER_NAME': 'Owner', 'GIT_COMMITTER_EMAIL': 'a@example.invalid'}
@@ -97,7 +92,14 @@ if __name__ == '__main__':
         result = json.loads(response.stdout)
         assert result['ok'] and result['data']['commits'][0]['subject'] == 'socket fixture'
         assert query('t4b8973044179').returncode != 0
-        assert command('systemctl', 'show', '-p', 'PrivateNetwork', '--value', 't4panel-git-history@.service') == 'yes'
+        # A second request uses an instrumented Git executable to check the child's exact privileges.
+        wrapper = LIB / 'test-git-history-child.py'
+        wrapper.chmod(0o755)
+        module = LIB / 't4panel_git_exec.py'
+        content = module.read_text().replace("'/usr/bin/git'", repr(str(wrapper)))
+        module.write_text(content.replace('stderr=subprocess.DEVNULL', 'stderr=None'))
+        checked = json.loads(query('t4panel-agent').stdout)
+        assert checked['ok'] and checked['data']['commits'][0]['subject'] == 'socket fixture'
         print('systemd socket activation, agent access, peer denial and runtime identity passed')
     except Exception:
         subprocess.run(['journalctl', '-u', 't4panel-git-history@*', '-n', '80', '--no-pager'], check=False)
