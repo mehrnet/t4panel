@@ -56,7 +56,7 @@ function GitHistoryDialog(props: { botId: string; onExpired: () => void }) {
     <button class="explorer-action-button" type="button" ref={trigger} aria-label="Git history" title="Git history"
       aria-haspopup="dialog" onClick={open}><Icon name="history" /></button>
     <dialog class="file-action-dialog git-history-dialog" ref={dialog} aria-labelledby="git-history-title"
-      onClose={() => { state.reset(); trigger.focus(); }}>
+      onClose={() => { if (!dialog.open) { state.reset(); trigger.focus(); } }}>
       <header class="file-action-heading"><div><h2 id="git-history-title">Git history</h2>
         <p>Saved commits are shown here. File edits remain live without a commit.</p></div>
         <button type="button" class="file-action-close" aria-label="Close" onClick={() => dialog.close()}>×</button></header>
