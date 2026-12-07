@@ -130,7 +130,10 @@ fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Res
             "/v1/files/{bot}",
             get(crate::file_reads::list).post(crate::worktree_actions::handle),
         )
-        .route("/v1/files/{bot}/{*path}", get(crate::file_reads::preview).put(save_file))
+        .route(
+            "/v1/files/{bot}/{*path}",
+            get(crate::file_reads::preview).put(save_file),
+        )
         .route("/v1/download/{bot}/{*path}", crate::file_download::routes())
         .route("/v1/php/{bot}", crate::php_versions::routes())
         .route("/v1/php/{bot}/runtime", get(crate::runtime_status::read))

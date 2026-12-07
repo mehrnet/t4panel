@@ -41,7 +41,9 @@ def setup():
     bridge = bridge.replace('serve(connection)',
                             "print('fixture status:', *[line.strip() for line in open('/proc/self/status') "
                             "if line.startswith(('Uid:', 'Gid:', 'Groups:', 'Cap', 'NoNewPrivs:', 'Seccomp:'))], "
-                            "file=sys.stderr); serve(connection)")
+                            "'uidmap:', open('/proc/self/uid_map').read(), "
+                            "'gidmap:', open('/proc/self/gid_map').read(), "
+                            "'setgroups:', open('/proc/self/setgroups').read(), file=sys.stderr); serve(connection)")
     (LIB / 't4panel-git-history-control.py').write_text(bridge)
     for name in ('t4panel-git-history.socket', 't4panel-git-history@.service'):
         shutil.copyfile(SOURCE / 'deploy' / name, UNIT / name)
@@ -98,7 +100,7 @@ if __name__ == '__main__':
         assert command('systemctl', 'show', '-p', 'PrivateNetwork', '--value', 't4panel-git-history@.service') == 'yes'
         print('systemd socket activation, agent access, peer denial and runtime identity passed')
     except Exception:
-        subprocess.run(['journalctl', '-u', 't4panel-git-history@*', '-n', '30', '--no-pager'], check=False)
+        subprocess.run(['journalctl', '-u', 't4panel-git-history@*', '-n', '80', '--no-pager'], check=False)
         raise
     finally:
         cleanup()
