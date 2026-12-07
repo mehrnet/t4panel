@@ -89,6 +89,11 @@ def check_history(root):
     assert history(PEER, config=settings)['commits'][0]['subject'] == f'fixture {PEER} 0'
     fail(lambda: history(BOT, 'a' * 40 + ':100001', config=settings))
     fail(identity, '12345', settings['bots'])
+    check_identity_guards(settings)
+    check_git_directory_isolation(root, tree, peer, settings)
+
+
+def check_identity_guards(settings):
     group = str(pwd.getpwnam('t4b' + BOT).pw_gid)
     subprocess.run(['useradd', '--system', '--no-create-home', '--gid', group, 't4synthetic-group'], check=True)
     try:
@@ -100,6 +105,9 @@ def check_history(root):
         fail(identity, BOT, settings['bots'])
     finally:
         subprocess.run(['groupdel', '--force', 't4synthetic-alias'], check=True)
+
+
+def check_git_directory_isolation(root, tree, peer, settings):
     gitdir, saved = tree / '.git', tree / '.git-saved'
     gitdir.rename(saved)
     gitdir.symlink_to(peer / '.git')
