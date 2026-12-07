@@ -130,6 +130,7 @@ def exercise(base, root, client, first, peer):
     await_status(base, bad, first, "indeterminate")
     assert all("UPDATE" not in path.read_text() for path in (root / "journal").glob("*.json"))
     disconnected(base, first, client, sql)
+    capacity(base, first, client)
     os.chmod(root / "journal", 0o755)
     try:
         code, raw = submit(base, first, "e" * 32, sql)
@@ -151,6 +152,28 @@ def disconnected(base, token, client, sql):
         assert connection.recv(1), "server did not begin its response"
     await_status(base, operation, token, "completed")
     assert query_value(client) == "2"
+
+
+def capacity(base, token, client):
+    subprocess.run(client + ["-e", "DROP TRIGGER fence_test.slow_update; "
+                             "INSERT INTO fence_test.items VALUES (2,'0'),(3,'0'),(4,'0'),(5,'0'); "
+                             "CREATE TRIGGER fence_test.slow_update BEFORE UPDATE ON fence_test.items "
+                             "FOR EACH ROW SET @slow = SLEEP(8)"], check=True)
+    operations = [f"{index:032x}" for index in range(2, 6)]
+    def run(pair):
+        index, operation = pair
+        return submit(base, token, operation, f"UPDATE items SET value='1' WHERE id={index}")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(run, zip(range(2, 6), operations)))
+    assert all(code == 202 for code, _ in results), results
+    code, raw = submit(base, token, "f" * 32, "UPDATE items SET value='unexpected' WHERE id=2")
+    worktrees.expect(code, 503, raw)
+    read(base, FIRST, "f" * 32, token, 404)
+    assert read(base, FIRST, operations[0], token)["status"] == "unconfirmed"
+    for operation in operations:
+        await_status(base, operation, token, "completed")
+    values = subprocess.check_output(client + ["-N", "-e", "SELECT GROUP_CONCAT(value ORDER BY id) FROM fence_test.items WHERE id BETWEEN 2 AND 5"], text=True).strip()
+    assert values == "1,1,1,1"
 
 
 def interrupted(binary, root, socket_path, client, first, process, log, base):

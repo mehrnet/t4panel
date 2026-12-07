@@ -52,6 +52,11 @@ backup, zone migration and rollback; a restored or lost journal cannot prove
 that earlier IDs have not executed. This bounded file-based pilot has not been
 capacity-tested for production tenants.
 
+Write requests must acquire one of the shared database permits before queuing
+blocking work. Journal reads have a separate, bounded permit pool, so an owner
+can check results when the database write pool is full. A busy response does
+not by itself prove that an earlier request with the same ID did not start.
+
 The journal covers only this new SQL query-write endpoint. Existing query,
 inline-cell, row, batch-delete and table-import endpoints do not gain tracked
 outcomes from it. Existing database permissions, bot session checks and the

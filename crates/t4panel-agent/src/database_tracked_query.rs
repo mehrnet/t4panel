@@ -32,6 +32,15 @@ pub(crate) struct Request {
     confirm_write: bool,
 }
 
+struct Job {
+    bot: String,
+    operation: String,
+    sql: String,
+    settings: MySqlConnectOptions,
+    fence: Option<File>,
+    _permit: tokio::sync::OwnedSemaphorePermit,
+}
+
 pub(crate) async fn submit(
     State(state): State<Arc<Access>>,
     Path(bot): Path<String>,
@@ -59,18 +68,12 @@ pub(crate) async fn submit(
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     let fence = crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
+    let permit = Arc::clone(&state.permits)
+        .try_acquire_owned()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let (sender, receiver) = oneshot::channel();
-    tokio::task::spawn_blocking(move || {
-        run(
-            state,
-            bot,
-            request.operation_id,
-            sql,
-            settings,
-            fence,
-            sender,
-        )
-    });
+    let job = Job { bot, operation: request.operation_id, sql, settings, fence, _permit: permit };
+    tokio::task::spawn_blocking(move || run(state, job, sender));
     let result = tokio::time::timeout(Duration::from_secs(5), receiver)
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
@@ -80,15 +83,12 @@ pub(crate) async fn submit(
 
 fn run(
     state: Arc<Access>,
-    bot: String,
-    operation: String,
-    sql: String,
-    settings: MySqlConnectOptions,
-    fence: Option<File>,
+    job: Job,
     sender: oneshot::Sender<Result<Value, StatusCode>>,
 ) {
+    let Job { bot, operation, sql, settings, fence, _permit } = job;
     let result = reserve(&state, &bot, &operation, &sql);
-    let (record, permit) = match result {
+    let record = match result {
         Ok(value) => value,
         Err(status) => {
             let _ = sender.send(Err(status));
@@ -113,28 +113,20 @@ fn run(
             }
         }
     }
-    drop(permit);
     drop(fence);
 }
 
-fn reserve<'a>(
-    state: &'a Access,
+fn reserve(
+    state: &Access,
     bot: &str,
     operation: &str,
     sql: &str,
-) -> Result<(journal::Reservation, tokio::sync::SemaphorePermit<'a>), StatusCode> {
-    let permit = state
-        .permits
-        .try_acquire()
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+) -> Result<journal::Reservation, StatusCode> {
     let store = state
         .write_journal
         .as_ref()
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-    let record = store
-        .reserve(bot, operation, sql)
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    Ok((record, permit))
+    store.reserve(bot, operation, sql).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
 }
 
 fn execute(settings: &MySqlConnectOptions, sql: &str, fenced: bool) -> Option<u64> {
@@ -174,7 +166,11 @@ pub(crate) async fn status(
     if !state.connections.contains_key(&bot) {
         return Err(StatusCode::NOT_FOUND);
     }
+    let permit = Arc::clone(&state.journal_reads)
+        .try_acquire_owned()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     tokio::task::spawn_blocking(move || {
+        let _permit = permit;
         let store = state
             .write_journal
             .as_ref()

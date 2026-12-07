@@ -14,7 +14,8 @@ pub(crate) struct Access {
     pub(crate) zone: String,
     pub(crate) key: [u8; 32],
     pub(crate) connections: HashMap<String, MySqlConnectOptions>,
-    pub(crate) permits: tokio::sync::Semaphore,
+    pub(crate) permits: Arc<tokio::sync::Semaphore>,
+    pub(crate) journal_reads: Arc<tokio::sync::Semaphore>,
     pub(crate) write_journal: Option<crate::database_write_journal::Store>,
 }
 pub fn routes(
@@ -66,7 +67,8 @@ pub fn routes(
             zone,
             key,
             connections,
-            permits: tokio::sync::Semaphore::new(4),
+            permits: Arc::new(tokio::sync::Semaphore::new(4)),
+            journal_reads: Arc::new(tokio::sync::Semaphore::new(8)),
             write_journal,
         })))
 }
