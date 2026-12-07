@@ -92,6 +92,21 @@ def run():
             else:
                 raise AssertionError('tampered zone binding was accepted')
         FIXTURE.write(metadata, original)
+        altered = json.loads(original)
+        altered['inboxDigest'] = 'f' * 64
+        altered['tag'] = binding.tag(altered, SOURCE.KEY)
+        def change_during_verification(*_args, **_kwargs):
+            FIXTURE.write(metadata, json.dumps(altered).encode())
+            return signed, journal, document
+        with patch('t4panel_legacy_transfer_files.verified', side_effect=change_during_verification):
+            try:
+                verify_tree(final, SOURCE.BOT, SOURCE.OPERATION, SOURCE.EPOCH, SOURCE.GENERATION, SOURCE.KEY,
+                            source=SOURCE_ZONE, target=TARGET_ZONE)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('concurrently changed binding was accepted')
+        FIXTURE.write(metadata, original)
         assert (final / inbox.name / 'snapshot' / 'pending' / '42.json').read_bytes() == (
             inbox / 'snapshot' / 'pending' / '42.json').read_bytes()
         sent, received = transfer(server, client, pins, destination, inbox, evidence)

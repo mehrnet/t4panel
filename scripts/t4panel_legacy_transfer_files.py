@@ -51,6 +51,8 @@ def verify_tree(tree, bot, operation, epoch, generation, key, *, source, target,
     if (transfer['manifest'] != document or not hmac.compare_digest(transfer['inboxDigest'], signed['digest'])
             or not hmac.compare_digest(transfer['evidenceTag'], journal['evidenceTag'])):
         raise ValueError('legacy transfer binding does not match captured evidence')
+    if binding.read(tree, bot, operation, epoch, generation, source, target, key, owner) != transfer:
+        raise ValueError('legacy transfer binding changed during verification')
     return signed, journal, document
 
 
