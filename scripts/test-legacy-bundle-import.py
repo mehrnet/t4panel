@@ -12,8 +12,10 @@ from unittest.mock import patch
 
 import t4panel_legacy_bundle_command as command
 import t4panel_legacy_bundle_import as importer
+import t4panel_legacy_transfer_binding as binding
 from t4panel_legacy_journal_evidence import _tag
 from t4panel_legacy_transfer_files import names
+from t4panel_legacy_transfer_manifest import verified
 from t4panel_update_dispatch import _lock as dispatch_lock
 from t4panel_update_intake import lock as intake_lock
 from t4panel_update_store import UpdateStore
@@ -28,6 +30,7 @@ def module(filename):
 
 FIXTURE = module('test-legacy-journal-evidence.py')
 SOURCE, TARGET = FIXTURE.CAPTURE, FIXTURE.IMPORT
+SOURCE_ZONE, TARGET_ZONE = 'pizza', 'pasta'
 
 
 def rejects(callback, expected):
@@ -45,20 +48,27 @@ def bundle_fixture(root):
     bundle.mkdir(mode=0o700)
     shutil.copytree(inbox, bundle / inbox.name)
     shutil.copytree(evidence, bundle / evidence.name)
+    result = verified(inbox, evidence, SOURCE.BOT, SOURCE.OPERATION, SOURCE.EPOCH, SOURCE.GENERATION, SOURCE.KEY)
+    transfer = binding.build(SOURCE.BOT, SOURCE.OPERATION, SOURCE.EPOCH, SOURCE.GENERATION,
+                             SOURCE_ZONE, TARGET_ZONE, SOURCE.KEY, result)
+    FIXTURE.write(bundle / 'transfer.json', json.dumps(transfer).encode())
     return bundle
 
 
 def check_invalid_inputs(manager, store, bundle):
     call = lambda **kwargs: importer.import_bundle(store, manager, SOURCE.OPERATION, SOURCE.EPOCH,
-                                                   SOURCE.GENERATION, SOURCE.KEY, bundle, **kwargs)
+                                                   SOURCE.GENERATION, SOURCE.KEY, bundle,
+                                                   source=SOURCE_ZONE, target=TARGET_ZONE, **kwargs)
     rejects(call, RuntimeError)
     TARGET.fence(manager, store)
     rejects(lambda: call(offset=-1), ValueError)
     rejects(lambda: call(limit=101), ValueError)
     rejects(lambda: importer.import_bundle(store, manager, SOURCE.OPERATION, SOURCE.EPOCH,
-                                          'd' * 32, SOURCE.KEY, bundle), ValueError)
+                                          'd' * 32, SOURCE.KEY, bundle, source=SOURCE_ZONE, target=TARGET_ZONE), ValueError)
     rejects(lambda: importer.import_bundle(store, manager, SOURCE.OPERATION, SOURCE.EPOCH,
-                                          SOURCE.GENERATION, b'x' * 32, bundle), ValueError)
+                                          SOURCE.GENERATION, b'x' * 32, bundle, source=SOURCE_ZONE, target=TARGET_ZONE), ValueError)
+    rejects(lambda: importer.import_bundle(store, manager, SOURCE.OPERATION, SOURCE.EPOCH,
+                                          SOURCE.GENERATION, SOURCE.KEY, bundle, source=SOURCE_ZONE, target='sushi'), ValueError)
     evidence = bundle / names(SOURCE.BOT, SOURCE.OPERATION)[1] / 'evidence.json'
     original = evidence.read_bytes()
     changed = json.loads(original)
@@ -79,7 +89,7 @@ def check_invalid_inputs(manager, store, bundle):
 
 def check_retry_and_command(root, manager, store, bundle):
     call = lambda: importer.import_bundle(store, manager, SOURCE.OPERATION, SOURCE.EPOCH,
-                                         SOURCE.GENERATION, SOURCE.KEY, bundle)
+                                         SOURCE.GENERATION, SOURCE.KEY, bundle, source=SOURCE_ZONE, target=TARGET_ZONE)
     with patch.object(importer, 'compare', side_effect=OSError('synthetic review interruption')):
         rejects(call, importer.ReviewIncomplete)
     assert [row['updateId'] for row in store.uncertain()] == [42]
@@ -91,7 +101,8 @@ def check_retry_and_command(root, manager, store, bundle):
     key_path = root / 'capture.key'
     FIXTURE.write(key_path, SOURCE.KEY)
     args = ['--bot-id', SOURCE.BOT, '--operation', SOURCE.OPERATION, '--epoch', str(SOURCE.EPOCH),
-            '--source-generation', SOURCE.GENERATION, '--key-file', str(key_path), '--bundle-dir', str(bundle),
+            '--source-generation', SOURCE.GENERATION, '--source', SOURCE_ZONE, '--target', TARGET_ZONE,
+            '--key-file', str(key_path), '--bundle-dir', str(bundle),
             '--inbox-root', str(store.root), '--offset', '1', '--limit', '1']
     output = io.StringIO()
     with patch.object(command, '_manager', return_value=manager), contextlib.redirect_stdout(output):

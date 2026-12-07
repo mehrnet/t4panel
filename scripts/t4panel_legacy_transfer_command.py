@@ -25,7 +25,8 @@ def run_send(args, key, context):
         connection.connect((args.address, args.port))
         with context.wrap_socket(connection, server_hostname=args.server_name) as secure:
             return send_bundle(secure, args.inbox_capture_dir, args.evidence_dir, args.bot_id, args.operation,
-                               args.epoch, args.source_generation, key, args.peer_sha256, timeout=args.timeout)
+                               args.epoch, args.source_generation, key, args.peer_sha256,
+                               source=args.source, target=args.target, timeout=args.timeout)
 
 
 def run_receive(args, key, context):
@@ -41,12 +42,13 @@ def run_receive(args, key, context):
             connection.settimeout(min(args.timeout, 15))
             with context.wrap_socket(connection, server_side=True) as secure:
                 return receive_bundle(secure, args.destination_dir, args.bot_id, args.operation, args.epoch,
-                                      args.source_generation, key, args.peer_sha256, timeout=args.timeout)
+                                      args.source_generation, key, args.peer_sha256,
+                                      source=args.source, target=args.target, timeout=args.timeout)
 
 
 def argument_parser():
     common = argparse.ArgumentParser(add_help=False)
-    for name in ('bot-id', 'operation', 'source-generation', 'key-file', 'ca', 'certificate',
+    for name in ('bot-id', 'operation', 'source-generation', 'source', 'target', 'key-file', 'ca', 'certificate',
                  'private-key', 'peer-sha256', 'address'):
         common.add_argument('--' + name, required=True)
     common.add_argument('--epoch', type=int, required=True)

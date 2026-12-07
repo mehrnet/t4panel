@@ -25,7 +25,8 @@ COMMAND = Path(__file__).with_name('t4panel_legacy_transfer_command.py')
 
 def common(root, certs, role, pin):
     return ['--bot-id', SOURCE.BOT, '--operation', SOURCE.OPERATION, '--epoch', str(SOURCE.EPOCH),
-            '--source-generation', SOURCE.GENERATION, '--key-file', str(root / 'capture.key'),
+            '--source-generation', SOURCE.GENERATION, '--source', FIXTURE.SOURCE_ZONE,
+            '--target', FIXTURE.TARGET_ZONE, '--key-file', str(root / 'capture.key'),
             '--ca', str(certs / 'ca.pem'), '--certificate', str(certs / (role + '.pem')),
             '--private-key', str(certs / (role + '.key')), '--peer-sha256', pin,
             '--address', '127.0.0.1', '--timeout', '5']

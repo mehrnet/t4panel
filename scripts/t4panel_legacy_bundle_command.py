@@ -13,7 +13,7 @@ from t4panel_update_store import UpdateStore
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('bot-id', 'operation', 'source-generation', 'key-file', 'bundle-dir'):
+    for name in ('bot-id', 'operation', 'source-generation', 'source', 'target', 'key-file', 'bundle-dir'):
         parser.add_argument('--' + name, required=True)
     parser.add_argument('--epoch', type=int, required=True)
     parser.add_argument('--inbox-root', default=str(INBOX))
@@ -29,7 +29,7 @@ def main(argv=None):
         manager = _manager()
         store = UpdateStore(args.bot_id, args.inbox_root, owner=0)
         result = import_bundle(store, manager, args.operation, args.epoch, args.source_generation, key,
-                               args.bundle_dir, offset=args.offset, limit=args.limit)
+                               args.bundle_dir, source=args.source, target=args.target, offset=args.offset, limit=args.limit)
         print(json.dumps(result, separators=(',', ':')))
         return 0
     except Exception:

@@ -4,6 +4,7 @@ import hmac
 import os
 from pathlib import Path
 
+import t4panel_legacy_transfer_binding as binding
 from t4panel_legacy_transfer_manifest import verified
 from t4panel_telegram_install_paths import private_root
 from t4panel_update_snapshot import _sync
@@ -39,13 +40,17 @@ def sync_tree(tree, inbox, evidence):
         _sync(path)
 
 
-def verify_tree(tree, bot, operation, epoch, generation, key, *, owner=0):
+def verify_tree(tree, bot, operation, epoch, generation, key, *, source, target, owner=0):
     tree = private_root(Path(tree), owner)
     expected = names(bot, operation)
-    if sorted(os.listdir(tree)) != sorted(expected):
+    if sorted(os.listdir(tree)) != sorted((*expected, 'transfer.json')):
         raise ValueError('legacy transfer bundle is incomplete or has extra entries')
     inbox, evidence = (tree / name for name in expected)
+    transfer = binding.read(tree, bot, operation, epoch, generation, source, target, key, owner)
     signed, journal, document = verified(inbox, evidence, bot, operation, epoch, generation, key, owner=owner)
+    if (transfer['manifest'] != document or not hmac.compare_digest(transfer['inboxDigest'], signed['digest'])
+            or not hmac.compare_digest(transfer['evidenceTag'], journal['evidenceTag'])):
+        raise ValueError('legacy transfer binding does not match captured evidence')
     return signed, journal, document
 
 
