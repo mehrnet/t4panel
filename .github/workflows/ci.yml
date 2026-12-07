@@ -8,6 +8,16 @@ permissions:
   contents: read
 
 jobs:
+  backup-mount-boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Reject real same-device bind mounts and scan-time swaps
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-mounts.py
+
   git-history:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -476,6 +486,7 @@ jobs:
           mkdir backup-extracted backup-tests
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted
           cp "$GITHUB_WORKSPACE/scripts/test-backup-archive.py" "$GITHUB_WORKSPACE/scripts/test-backup-mariadb.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-mounts.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-snapshot.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-guards.py" \
@@ -483,6 +494,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-tls.py" \
              "$GITHUB_WORKSPACE/scripts/test-tls-fixture.py" backup-tests/
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-archive.py
+          sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mounts.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mariadb.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-snapshot.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-tls.py

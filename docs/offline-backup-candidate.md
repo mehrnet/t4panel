@@ -24,6 +24,11 @@ consistent filesystem/database snapshot, manage backup keys, preserve
 all metadata, apply SQL, or provide an agent endpoint. It must not be used for
 live recovery. The caller must stage immutable input in a trusted, isolated
 directory; concurrent mutation or hostile filesystem ownership is not covered.
+The source candidate also checks Linux mount IDs while walking and opening
+worktree entries. It rejects nested mounts, including bind mounts on the same
+device, and fails closed if mount identity is unavailable. This check is not a
+substitute for a fenced, immutable snapshot or a complete live backup.
+
 An authenticated offline bundle combines the dump and archive, and signs the
 archive and bot ID with a separately managed HMAC key. Restore verifies a
 private copy of the exact archive bytes before extraction. The manifest records

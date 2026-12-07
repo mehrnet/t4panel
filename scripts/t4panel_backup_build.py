@@ -70,8 +70,10 @@ def tree_entries(root):
     entries = []
     total = 0
     try:
+        expected_mount = paths.mount_id(root_fd)
         for current, dirs, files, parent in os.fwalk(
                 ".", dir_fd=root_fd, follow_symlinks=False, onerror=reject_walk_error):
+            paths.require_mount(parent, expected_mount)
             for name in sorted(dirs + files):
                 relative = os.path.join(current, name).removeprefix("./")
                 info = os.stat(name, dir_fd=parent, follow_symlinks=False)
