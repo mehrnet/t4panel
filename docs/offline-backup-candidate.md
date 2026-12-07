@@ -29,7 +29,8 @@ worktree entries. It rejects nested mounts, including bind mounts on the same
 device, and fails closed if `/proc/self/fdinfo` cannot provide a mount ID.
 The operator must also keep the snapshot and mount table stable throughout
 the operation. This check is not a substitute for a fenced, immutable snapshot
-or a complete live backup.
+or a complete live backup. The offline Telegram state capture shares the same
+archive walker and therefore also rejects nested mounts.
 
 An authenticated offline bundle combines the dump and archive, and signs the
 archive and bot ID with a separately managed HMAC key. Restore verifies a

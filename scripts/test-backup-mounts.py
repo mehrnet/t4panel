@@ -9,6 +9,7 @@ from unittest.mock import patch
 import t4panel_backup_build as build
 import t4panel_backup_paths as paths
 import t4panel_backup_restore as restore
+import t4panel_telegram_state_snapshot as telegram
 
 BOT = '8863203143'
 
@@ -117,6 +118,28 @@ def check_fail_closed(tree, sql, root):
     assert not list(root.glob('.t4panel-backup-*'))
 
 
+def check_telegram_mount(peer, root):
+    source, archives = root / 'telegram-source', root / 'telegram-archives'
+    source.mkdir(mode=0o700)
+    archives.mkdir(mode=0o700)
+    token = BOT + ':' + 'A' * 24
+    tree = source / token
+    tree.mkdir(mode=0o700)
+    target = tree / 'database'
+    target.mkdir(mode=0o700)
+    outside = peer / 'telegram-state'
+    outside.mkdir(mode=0o700)
+    (outside / 'fixture').write_bytes(b'synthetic peer state')
+    operation = 'a' * 32
+    archive = archives / f'telegram-state-{BOT}-{operation}.tar.gz'
+    def capture():
+        return telegram.capture(BOT, token, operation, b'k' * 32, source, archives,
+                                service_uid=0, service_gid=0, owner=0)
+    mounted(outside, target, lambda: rejected(capture, archive, 'Telegram state snapshot failed'))
+    assert not list(archives.iterdir())
+    assert capture()['botId'] == BOT and archive.is_file()
+
+
 def verify():
     with tempfile.TemporaryDirectory(prefix='t4panel-backup-mount-test-') as name:
         root = Path(name)
@@ -133,6 +156,7 @@ def verify():
         check_file_race(tree, peer, sql, root)
         check_file_open_race(tree, peer, sql, root)
         check_fail_closed(tree, sql, root)
+        check_telegram_mount(peer, root)
         archive = root / 'valid.tar.gz'
         build.build(BOT, tree, sql, archive)
         restore.restore(archive, root / 'restored', BOT)
