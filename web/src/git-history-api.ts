@@ -11,7 +11,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 function valid(value: unknown, botId: string): value is History {
-  if (!record(value) || value.botId !== botId || !["ready", "no_head", "not_repository"].includes(String(value.state))
+  if (!record(value) || value.botId !== botId || typeof value.state !== "string"
+      || !["ready", "no_head", "not_repository"].includes(value.state)
       || !Array.isArray(value.commits) || value.commits.length > 50
       || !(value.nextCursor === null || cursor(value.nextCursor)) || typeof value.truncated !== "boolean") return false;
   if (value.truncated && value.nextCursor !== null) return false;
@@ -20,8 +21,8 @@ function valid(value: unknown, botId: string): value is History {
   return value.commits.every((item: unknown) => record(item) && hash(item.id)
     && typeof item.committedAt === "number" && Number.isSafeInteger(item.committedAt)
     && item.committedAt >= 0 && item.committedAt <= 8_640_000_000
-    && typeof item.author === "string" && item.author.length <= 256
-    && typeof item.subject === "string" && item.subject.length <= 1024);
+    && typeof item.author === "string" && Array.from(item.author).length <= 256
+    && typeof item.subject === "string" && Array.from(item.subject).length <= 1024);
 }
 
 export async function getGitHistory(botId: string, next: string | null, signal: AbortSignal): Promise<Result<History>> {
