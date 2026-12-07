@@ -1,0 +1,54 @@
+name: Offline backup transfer
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_backup_*.py'
+      - 'scripts/t4panel_tls_transport.py'
+      - 'scripts/t4panel_legacy_transfer_credentials.py'
+      - 'scripts/test-backup-*.py'
+      - '.github/workflows/backup-transfer.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_backup_*.py'
+      - 'scripts/t4panel_tls_transport.py'
+      - 'scripts/t4panel_legacy_transfer_credentials.py'
+      - 'scripts/test-backup-*.py'
+      - '.github/workflows/backup-transfer.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Exercise private backup transfer and command
+        run: |
+          task_python="$(command -v python)"
+          task_python_lib="$(cd "$(dirname "$task_python")/../lib" && pwd)"
+          sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-backup-transfer.py
+          sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-backup-transfer-command.py
+
+  mariadb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install disposable MariaDB
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
+      - name: Transfer and recover Git, private files and database
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-transfer-mariadb.py

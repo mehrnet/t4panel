@@ -421,6 +421,11 @@ jobs:
         run: sudo python3 scripts/test-scheduler-handoff.py
       - name: Test isolated bot backup archive and restore
         run: python3 scripts/test-backup-archive.py
+      - name: Test encrypted backup transfer and operator commands
+        timeout-minutes: 3
+        run: |
+          sudo python3 scripts/test-backup-transfer.py
+          sudo python3 scripts/test-backup-transfer-command.py
       - name: Test isolated Telegram Bot API state snapshots
         run: python3 scripts/test-telegram-state-snapshot.py
       - name: Test Telegram state service identity isolation
@@ -498,6 +503,9 @@ jobs:
         run: python3 scripts/test-mariadb.py
       - name: Rehearse offline bot backup and MariaDB recovery
         run: python3 scripts/test-backup-mariadb.py
+      - name: Restore a transferred backup into an isolated MariaDB instance
+        timeout-minutes: 3
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-transfer-mariadb.py
       - name: Verify agent bundles
         env:
           T4PANEL_AGENT_TARGET: x86_64-unknown-linux-musl
@@ -604,6 +612,10 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-mutation-fence.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-scheduler-state.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_bundle.py'
+          tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_transfer.py'
+          tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_transfer_auth.py'
+          tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_transfer_command.py'
+          tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_legacy_transfer_credentials.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_restore.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_paths.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_sql.py'
@@ -630,6 +642,9 @@ jobs:
           mkdir backup-extracted backup-tests
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted
           cp "$GITHUB_WORKSPACE/scripts/test-backup-archive.py" "$GITHUB_WORKSPACE/scripts/test-backup-mariadb.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-transfer.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-transfer-command.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-transfer-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-mounts.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-sql-races.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-snapshot.py" \
@@ -642,6 +657,9 @@ jobs:
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-sql-races.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mounts.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mariadb.py
+          sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-transfer.py
+          sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-transfer-command.py
+          sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-transfer-mariadb.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-snapshot.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-tls.py
           sudo env PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-install.py

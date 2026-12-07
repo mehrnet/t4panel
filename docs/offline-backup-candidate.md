@@ -66,6 +66,22 @@ restore to a separately isolated instance with documented database identity,
 metadata and secret handling. It also needs interruption recovery, quotas,
 concurrent-mutation defenses and tests for the supported SQL object types.
 
+An uninstalled offline transfer candidate can send an existing authenticated
+backup to another zone over pinned mutual TLS. It binds the backup tag to the
+bot, source, target, ownership epoch and migration operation, and verifies the
+archive at the receiving side before publishing a private no-overwrite bundle.
+An identical retry after a lost receipt is accepted; a changed backup or
+handoff identity is rejected. The root-only
+`t4panel_backup_transfer_command.py` provides single-shot `send` and `receive`
+operations with explicit numeric addresses, a bounded network timeout, private
+CA and certificate files, peer certificate pins and a protected backup key.
+The receiver records authenticated transfer metadata alongside the original
+backup receipt. Existing offline restore code can read the stored bundle, but
+transfer does not restore SQL, start a bot or authorize a cutover. HMAC provides
+integrity; TLS protects the archive in transit, and the receiving directory
+must remain private. The caller must independently coordinate and prove writer
+fencing, snapshot consistency, key provisioning and target database isolation.
+
 An opt-in agent candidate recognizes `T4PANEL_AGENT_MUTATION_FENCE_ROOT` as a
 root-owned, non-writable directory containing one root-owned mode-0640 file
 named `<botId>.lock` per bot. When configured, owner file mutations and database

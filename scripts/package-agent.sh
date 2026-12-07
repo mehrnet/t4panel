@@ -117,6 +117,8 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_bundle.py scripts/t4panel_backup_manifest.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
   scripts/t4panel_backup_sql.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
+  scripts/t4panel_backup_transfer.py scripts/t4panel_backup_transfer_auth.py scripts/t4panel_backup_transfer_command.py \
+  scripts/t4panel_legacy_transfer_credentials.py \
   scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py scripts/t4panel_webhook_config.py \
   scripts/t4panel_telegram_state_install.py scripts/t4panel_telegram_install_journal.py scripts/t4panel_telegram_install_paths.py \
   scripts/t4panel_telegram_install_inspect.py \
