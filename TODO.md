@@ -503,6 +503,30 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   `51df45e290a7bf52954f1d5f892f8311646bcd828e11c659d2f0547516dbd237`.
   Different sockets may still reach the same server and paths can change;
   actual server identity and restricted grants must be verified separately.
+- [x] Allow an explicitly scoped list of writable bot databases while retaining
+  bot-scoped sessions and distinct database grants. Full
+  [CI run 47869484990](https://github.com/mehrnet/t4panel/actions/runs/47869484990)
+  passed for `516c4ce`, including two real restricted MariaDB users and the
+  packaged agent; all six downloaded artifacts passed their SHA-256 checks.
+  This candidate is not installed on a live zone.
+- [x] Add an opt-in protected database registry that updates without restarting
+  the shared agent. Full [CI run 47873616592](https://github.com/mehrnet/t4panel/actions/runs/47873616592)
+  passed for `b28d2a0`, including permission changes, concurrent writes,
+  peer isolation and the packaged agent; all six artifacts passed checksum
+  verification. This registry is not enabled on a live zone.
+- [x] Add a root-only compare-and-swap writer for the two approved pilot bots,
+  plus explicit fresh registry provisioning. Full
+  [CI run 47873730999](https://github.com/mehrnet/t4panel/actions/runs/47873730999)
+  passed for `8ad0a48` and full [run 47874413009](https://github.com/mehrnet/t4panel/actions/runs/47874413009)
+  passed for `f333c5d`; all six artifacts from each run passed checksum
+  verification. These candidates are not installed or tied to tenant creation.
+- [x] Pin a newly provisioned registry's serialization lock to its protected
+  device and inode. Focused [CI run 47878992458](https://github.com/mehrnet/t4panel/actions/runs/47878992458)
+  passed for `3304b46`, including replaced and unsafe lock state. This does
+  not pin the separate per-bot mutation fences or enable live provisioning.
+- [ ] Automate bot database provisioning, verify exact server identity and
+  schema-scoped grants, and coordinate mutation locks and recovery before
+  enabling the registry on an isolated zone or widening the pilot.
 - [ ] Complete the database-management contract and UI for supported schema,
   row and query operations. Address timeouts, large tables, constraints,
   triggers and engine limitations without misrepresenting unknown outcomes.
@@ -614,8 +638,24 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   packaged agent also passed the fenced slow-write rehearsal. All downloaded
   checksums verified; agent archive SHA-256:
   `c3df8cacb2eb8b60fa2a63bc580b0d6bec5bd6bc1bb20dc20544dcde4ad287c1`.
-- [ ] Restore a full backup into an isolated fresh instance and verify file,
-  Git, database and configuration integrity before offering live restore.
+- [x] Restore a full backup into an isolated fresh instance and verify file,
+  Git, database and configuration integrity. Full
+  [CI run 47868160285](https://github.com/mehrnet/t4panel/actions/runs/47868160285)
+  passed for `7afb05b`; all six downloaded artifacts passed their SHA-256
+  checks. The separate source and target containers used authenticated transfer
+  and independent MariaDB instances. A later focused
+  [rehearsal 47875397936](https://github.com/mehrnet/t4panel/actions/runs/47875397936)
+  for `13f4603` also ran a restored synthetic PHP-FPM webhook and PHP CLI job.
+  [Rehearsal 47877340846](https://github.com/mehrnet/t4panel/actions/runs/47877340846)
+  for `49f890d` ran the selected-PHP scheduler runner and managed bootstrap
+  under a dedicated synthetic tenant identity, and confirmed stopped lifecycle
+  state and legacy scheduler ownership block cron execution. Its container
+  disables cgroup tracking; cgroup recovery is exercised separately.
+  [Rehearsal 47878326663](https://github.com/mehrnet/t4panel/actions/runs/47878326663)
+  for `b148044` additionally checked the tenant's writable working tree and
+  denied another synthetic tenant's read and write attempts.
+  This does not establish real Telegram ownership, a scheduler handoff, or
+  coherent backup of an unfenced live bot; owner-facing live restore remains open.
 - [ ] Implement SQL-only owner import with size and content validation,
   isolated staging, preview, explicit confirmation and a restore report.
   Keep trusted whole-bot transfer separate from owner SQL uploads.

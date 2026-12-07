@@ -39,6 +39,15 @@ records to make room, or assume an indeterminate write rolled back. Preserve
 the journal during recovery and zone transfer. Other database mutation endpoints
 still have untracked outcomes. See `docs/tracked-sql-writes.md`.
 
+The opt-in dynamic database registry, root-only pilot writer and fresh-install
+provisioner are CI candidates and are not recorded as installed on Pizza.
+They require protected registry files and per-bot mutation fences; the writer
+is limited to the two approved test bots and pins its serialization lock to
+protected device/inode state. The separate per-bot fences are not pinned by
+that check. Do not initialize over existing or partial state, assume database
+grants are isolated, or restart a shared agent to enroll a customer. See
+`docs/agent-contract.md` and `TODO.md`.
+
 The intended runtime uses t4panel-wide management services and a shared
 scheduler, with bot-specific runtime identities, PHP version selection, and
 execution isolation. Do not introduce a permanent systemd service or timer per

@@ -161,3 +161,21 @@ passed for `7a7b2328b0a2576d5596cf556444c4a150cbc1ef`. It repeated archive and
 MariaDB recovery tests using the extracted offline backup package itself; all
 downloaded artifact checksums verified. Its backup package SHA-256 is
 `a9f19a71c937833bf6f636123a01ee95a12df672da95467eb055af86e5d6dbe4`.
+
+Run [47868160285](https://github.com/mehrnet/t4panel/actions/runs/47868160285)
+passed for `7afb05b`, including authenticated transfer between separate
+containers and recovery into a second MariaDB instance. All six downloaded
+agent and web artifacts passed their SHA-256 checks. The runtime-config
+archive SHA-256 is
+`51cdd51918adb4240c5e3e08a223e01155f7e927ba70b5cc6c1d6c0c1a098bbd`.
+A later focused [run 47875397936](https://github.com/mehrnet/t4panel/actions/runs/47875397936)
+for `13f4603` also executed a synthetic webhook through a disposable PHP-FPM
+pool and a PHP CLI job using the restored tree and restricted database account.
+It did not use real Telegram traffic or exercise the scheduler handoff.
+The focused [run 47877340846](https://github.com/mehrnet/t4panel/actions/runs/47877340846)
+for `49f890d` additionally ran the selected-PHP cron supervisor, lifecycle and
+ownership guards, and managed bootstrap as a dedicated synthetic tenant. The
+container disabled cgroup tracking and did not perform a scheduler handoff.
+Focused [run 47878326663](https://github.com/mehrnet/t4panel/actions/runs/47878326663)
+for `b148044` also checked tenant-owned file writes and denied read and write
+access by a separate synthetic tenant identity.

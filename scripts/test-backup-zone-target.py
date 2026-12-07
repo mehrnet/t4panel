@@ -21,6 +21,7 @@ def module(name, filename):
 
 DB = module('backup_database_fixture', 'test-backup-mariadb.py')
 TRANSFER = module('backup_transfer_fixture', 'test-backup-transfer.py')
+RUNTIME = module('backup_runtime_fixture', 'test-backup-zone-runtime.py')
 
 
 def receive(destination, pin):
@@ -54,7 +55,7 @@ def restore(root, bundle, socket):
     tree = restored / 'tree'
     assert DB.command(['git', '-C', str(tree), 'rev-parse', 'HEAD']).stdout == (tree / 'expected-head').read_bytes()
     DB.command(['git', '-C', str(tree), 'fsck', '--full'])
-    assert (tree / 'config.php').read_text() == 'modified private config\n'
+    assert (tree / 'config.php').read_text() == '<?php return "modified private config";\n'
     assert (tree / 'secret.txt').read_text() == 'untracked private file\n'
     client = ['mariadb', '--no-defaults', f'--socket={socket}', '-uroot']
     DB.command(client + ['-e', 'CREATE DATABASE source_db CHARACTER SET utf8mb4'])
@@ -66,6 +67,7 @@ def restore(root, bundle, socket):
     assert result.splitlines() == [b'3', b'3', b'3', b'00FF7F', b'3']
     rejected = subprocess.run(client + ['source_db', '-e', 'INSERT INTO children VALUES (11, 999)'], capture_output=True)
     assert rejected.returncode != 0
+    RUNTIME.exercise(root, restored, tree, socket, client)
 
 
 def main():
@@ -74,6 +76,7 @@ def main():
     private = Path('/tmp/zone-private')
     private.mkdir(mode=0o700)
     (private / 'target-only').write_text('target')
+    private.chmod(0o711)
     assert not (private / 'source-only').exists()
     with tempfile.TemporaryDirectory(prefix='target-', dir=private) as name:
         root = Path(name)
