@@ -13,6 +13,7 @@ import tempfile
 import time
 
 import importlib.util
+from t4panel_database_registry_writer import update as update_binding
 
 
 SPEC = importlib.util.spec_from_file_location("tracked", Path(__file__).with_name("test-tracked-write-http.py"))
@@ -92,7 +93,7 @@ def document(rows):
 
 def exercise_revocation(base, path, locks, client, first, peer, one, two):
     two["writable"] = True
-    update_locked(path, locks, [PEER], document([one, two]))
+    update_binding(PEER, {**two, "writable": False}, two, path=path, fences=locks)
     subprocess.run(client + ["-e", "CREATE TRIGGER fence_test.slow_update BEFORE UPDATE ON "
                              "fence_test.items FOR EACH ROW SET @slow = SLEEP(4)"], check=True)
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -107,6 +108,12 @@ def exercise_revocation(base, path, locks, client, first, peer, one, two):
                 time.sleep(.05)
             else:
                 raise AssertionError("the in-flight write did not hold its fence")
+            try:
+                update_binding(FIRST, one, {**one, "writable": False}, path=path, fences=locks)
+            except BlockingIOError:
+                pass
+            else:
+                raise AssertionError("revocation overlapped an in-flight write")
             save(base, PEER, peer, "second", "peer-unaffected")
             write.result(timeout=5)
             for _ in range(100):
@@ -117,8 +124,8 @@ def exercise_revocation(base, path, locks, client, first, peer, one, two):
                     time.sleep(.1)
             else:
                 raise AssertionError("completed write did not release its fence")
-            one["writable"] = False
-            replace(path, document([one, two]))
+            fcntl.flock(held, fcntl.LOCK_UN)
+    update_binding(FIRST, one, {**one, "writable": False}, path=path, fences=locks)
     save(base, FIRST, first, "slow", "revoked", expected=403)
     save(base, PEER, peer, "peer-unaffected", "peer-continues")
 
@@ -130,19 +137,19 @@ def exercise(base, path, locks, socket_path, client):
     request(base, PEER, peer, expected=404)
     request(base, FIRST, peer, expected=401)
     save(base, FIRST, first, "initial", "first")
-    update_locked(path, locks, [PEER], document([one, two]))
+    update_binding(PEER, None, two, path=path, fences=locks)
     request(base, PEER, peer)
     save(base, PEER, peer, "peer", "second")
     request(base, PEER, first, expected=401)
     code, raw = web.call(base, "POST", f"/v1/database/{FIRST}/query", first,
                          {"sql": "SELECT * FROM peer_test.items"})
     web.expect(code, 422, raw)
+    update_binding(PEER, two, {**two, "writable": False}, path=path, fences=locks)
     two["writable"] = False
-    update_locked(path, locks, [PEER], document([one, two]))
     request(base, PEER, peer)
     save(base, PEER, peer, "second", "forbidden", expected=403)
     save(base, FIRST, first, "first", "still-working")
-    update_locked(path, locks, [PEER], document([one]))
+    update_binding(PEER, two, None, path=path, fences=locks)
     request(base, PEER, peer, expected=404)
     for contents in ("invalid", document([one, {**two, "database": "fence_test"}])):
         update_locked(path, locks, [FIRST, PEER], contents)
@@ -180,6 +187,7 @@ def main():
         for directory in (locks, config):
             directory.mkdir(mode=0o750)
             os.chown(directory, 0, tracked.AGENT.pw_gid)
+        (config / ".databases.lock").touch(mode=0o600)
         for bot in (FIRST, PEER):
             lock = locks / f"{bot}.lock"
             lock.touch(mode=0o640)
