@@ -6,6 +6,7 @@ from pathlib import Path
 import pwd
 import shutil
 import subprocess
+import time
 
 SOURCE = Path(__file__).resolve().parents[1]
 BOT = '8863203143'
@@ -71,6 +72,37 @@ f=s.makefile('rb'); print(f.readline().decode())
                           capture_output=True, text=True, timeout=30)
 
 
+def verify_runtime_limit(module, original):
+    wrapper = LIB / 'test-git-history-hang.py'
+    wrapper.write_text('#!/usr/bin/python3\nimport subprocess,sys,time\n'
+                       "subprocess.Popen(['/usr/bin/sleep','60'],start_new_session=True)\n"
+                       "print('fixture Git child started',file=sys.stderr,flush=True)\ntime.sleep(60)\n")
+    wrapper.chmod(0o755)
+    module.write_text(original.replace("'/usr/bin/git'", repr(str(wrapper))).replace('stderr=subprocess.DEVNULL', 'stderr=None'))
+    unit = UNIT / 't4panel-git-history@.service'
+    content = unit.read_text()
+    assert 'RuntimeMaxSec=30' in content
+    unit.write_text(content.replace('RuntimeMaxSec=30', 'RuntimeMaxSec=3'))
+    command('systemctl', 'daemon-reload')
+    started = time.monotonic()
+    query('t4panel-agent')
+    assert 2 <= time.monotonic() - started < 12
+    journal = command('journalctl', '-u', 't4panel-git-history@*', '-n', '100', '--no-pager')
+    assert 'fixture Git child started' in journal
+    uid = str(pwd.getpwnam('t4b' + BOT).pw_uid)
+    for _ in range(50):
+        running = subprocess.run(['pgrep', '-u', uid, '-x', 'sleep'], capture_output=True)
+        if running.returncode == 1:
+            break
+        time.sleep(0.1)
+    else:
+        raise AssertionError('Git child survived the service time limit')
+    module.write_text(original)
+    unit.write_text(content)
+    command('systemctl', 'daemon-reload')
+    assert json.loads(query('t4panel-agent').stdout)['ok']
+
+
 def cleanup():
     subprocess.run(['systemctl', 'stop', 't4panel-git-history.socket', 't4panel-agent.service'],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -97,10 +129,12 @@ if __name__ == '__main__':
         wrapper = LIB / 'test-git-history-child.py'
         wrapper.chmod(0o755)
         module = LIB / 't4panel_git_exec.py'
-        content = module.read_text().replace("'/usr/bin/git'", repr(str(wrapper)))
+        original = module.read_text()
+        content = original.replace("'/usr/bin/git'", repr(str(wrapper)))
         module.write_text(content.replace('stderr=subprocess.DEVNULL', 'stderr=None'))
         checked = json.loads(query('t4panel-agent').stdout)
         assert checked['ok'] and checked['data']['commits'][0]['subject'] == 'socket fixture'
+        verify_runtime_limit(module, original)
         print('systemd socket activation, agent access, peer denial and runtime identity passed')
     except Exception:
         subprocess.run(['journalctl', '-u', 't4panel-git-history@*', '-n', '80', '--no-pager'], check=False)
