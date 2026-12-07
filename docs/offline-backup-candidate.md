@@ -172,3 +172,10 @@ A later focused [run 47875397936](https://github.com/mehrnet/t4panel/actions/run
 for `13f4603` also executed a synthetic webhook through a disposable PHP-FPM
 pool and a PHP CLI job using the restored tree and restricted database account.
 It did not use real Telegram traffic or exercise the scheduler handoff.
+The focused [run 47877340846](https://github.com/mehrnet/t4panel/actions/runs/47877340846)
+for `49f890d` additionally ran the selected-PHP cron supervisor, lifecycle and
+ownership guards, and managed bootstrap as a dedicated synthetic tenant. The
+container disabled cgroup tracking and did not perform a scheduler handoff.
+Focused [run 47878326663](https://github.com/mehrnet/t4panel/actions/runs/47878326663)
+for `b148044` also checked tenant-owned file writes and denied read and write
+access by a separate synthetic tenant identity.
