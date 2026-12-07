@@ -91,3 +91,13 @@ The root-only `t4panel_legacy_journal_inspect.py` command reads the raw
 32–64-byte capture key from a private file and emits a bounded JSON page.
 It requires the target to be stopped, drained, intake-paused and protected by
 the matching migration fence. The command does not install or activate a bot.
+
+An uninstalled pinned-mutual-TLS transport candidate moves the authenticated
+inbox capture and matching journal evidence together into a private destination
+directory. It validates bot, operation, epoch and generation on both sides,
+bounds files and total inbox bytes, verifies the source HMACs, and atomically
+publishes one bundle. A retry after a lost storage receipt is accepted only if
+the existing bundle authenticates as the same capture. It does not transfer the
+source journal itself, bot files, database or Telegram state, and it does not
+prove source drain or activate either bot. Callers must bound the TLS
+handshake and provision certificate pins and the capture key independently.

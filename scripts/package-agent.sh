@@ -68,6 +68,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_legacy_inbox_apply.py scripts/t4panel_legacy_inbox_import.py docs/legacy-inbox-import.md \
   scripts/t4panel_legacy_journal_evidence.py scripts/t4panel_legacy_journal_target.py scripts/t4panel_legacy_journal_compare.py \
   scripts/t4panel_legacy_journal_inspect.py \
+  scripts/t4panel_legacy_transfer_manifest.py scripts/t4panel_legacy_transfer_files.py scripts/t4panel_legacy_transfer_tls.py \
   scripts/t4panel_update_attempts.py scripts/t4panel_update_receipts.py \
   scripts/t4panel_update_config.py \
   scripts/t4panel_update_ingress.py scripts/t4panel_update_intake.py scripts/t4panel_update_health.py \

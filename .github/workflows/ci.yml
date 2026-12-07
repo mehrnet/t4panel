@@ -332,6 +332,9 @@ jobs:
         run: sudo python3 scripts/test-legacy-inbox-capture-contract.py
       - name: Test read-only protected journal reconciliation
         run: sudo python3 scripts/test-legacy-journal-evidence.py
+      - name: Test authenticated legacy evidence transfer
+        timeout-minutes: 3
+        run: sudo python3 scripts/test-legacy-transfer-tls.py
       - name: Test legacy inbox target lifecycle and ownership fences
         run: sudo python3 scripts/test-legacy-inbox-fences.py
       - name: Test legacy import and uncertain attempt rollback preservation
@@ -610,6 +613,9 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_journal_evidence.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_journal_target.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_journal_inspect.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_transfer_tls.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_transfer_files.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_transfer_manifest.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_tls_transport.py'
           mkdir backup-extracted backup-tests
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted
@@ -653,6 +659,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-guards.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-capture-contract.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-journal-evidence.py" \
+             "$GITHUB_WORKSPACE/scripts/test-legacy-transfer-tls.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-fences.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-rollback.py" \
              "$GITHUB_WORKSPACE/scripts/test-legacy-inbox-visibility.py" \
@@ -674,6 +681,7 @@ jobs:
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-guards.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-capture-contract.py
           sudo python3 runtime-extracted/scripts/test-legacy-journal-evidence.py
+          sudo python3 runtime-extracted/scripts/test-legacy-transfer-tls.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-fences.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-rollback.py
           sudo python3 runtime-extracted/scripts/test-legacy-inbox-visibility.py
