@@ -23,20 +23,23 @@ const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
   "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
 ], { detached: process.platform !== "win32", stdio: ["ignore", "ignore", "pipe"] });
 let errors = "";
+let launchError;
 chrome.stderr.on("data", (chunk) => { errors = (errors + chunk.toString()).slice(-8000); });
+chrome.once("error", (error) => { launchError = error; });
 
 async function until(read, label, timeout = 15000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     try { const result = await read(); if (result) return result; } catch { /* wait for startup */ }
-    if (chrome.exitCode !== null) throw new Error("Chrome exited: " + errors);
+    if (launchError) throw new Error("Chrome could not start: " + launchError.message);
+    if (chrome.exitCode !== null || chrome.signalCode !== null) throw new Error("Chrome exited: " + errors);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  throw new Error("Timed out waiting for " + label);
+  throw new Error("Timed out waiting for " + label + (label === "Chrome" ? ": " + errors : ""));
 }
 
 async function connect() {
-  const debugPort = await until(async () => Number((await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]), "Chrome");
+  const debugPort = await until(async () => Number((await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]), "Chrome", 45000);
   const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: "PUT" })).json();
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {

@@ -38,3 +38,4 @@ jobs:
           task_python_lib="$(cd "$(dirname "$task_python")/../lib" && pwd)"
           sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-legacy-journal-evidence.py
           sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-legacy-transfer-tls.py
+          sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-legacy-transfer-command.py

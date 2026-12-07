@@ -101,3 +101,18 @@ the existing bundle authenticates as the same capture. It does not transfer the
 source journal itself, bot files, database or Telegram state, and it does not
 prove source drain or activate either bot. Callers must bound the TLS
 handshake and provision certificate pins and the capture key independently.
+
+The root-only `t4panel_legacy_transfer_command.py` provides single-shot `send`
+and `receive` commands for this transport. Each side specifies the bot ID,
+operation, epoch, source generation, private capture-key file, private CA,
+local certificate and key, and the other certificate's SHA-256 pin. Credential
+files must be root-owned regular mode-0600 files in root-owned mode-0700
+directories with trusted ancestors. The receiver listens on an explicitly
+specified numeric IP address and port, accepts one connection, and then exits;
+its first JSON line reports the actual listen port. The sender connects to an
+explicit numeric IP and verifies both the configured TLS server name and
+certificate pin. The accept, connect, handshake and transfer are bounded. The
+second receiver JSON line and sender JSON report only storage confirmation;
+neither confirms a complete capture, ownership transfer or permission to start
+the bot. Keys, certificates and pins must be provisioned independently before
+the command is used. It is not a persistent service or migration coordinator.
