@@ -21,8 +21,14 @@ fn read_only_by_default_and_explicit_single_or_multiple_bots() {
 #[test]
 fn invalid_duplicate_unbound_and_ambiguous_configs_fail_closed() {
     let db = bindings();
-    for roster in ["", "{}", "[1]", r#"["8863203143","8863203143"]"#,
-        r#"["../8863203143"]"#, r#"["7654321098"]"#] {
+    for roster in [
+        "",
+        "{}",
+        "[1]",
+        r#"["8863203143","8863203143"]"#,
+        r#"["../8863203143"]"#,
+        r#"["7654321098"]"#,
+    ] {
         assert!(parse(None, Some(roster), &db).is_err());
     }
     assert!(parse(Some(""), None, &db).is_err());
