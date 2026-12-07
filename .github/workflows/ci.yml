@@ -8,6 +8,26 @@ permissions:
   contents: read
 
 jobs:
+  bookworm-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build a Debian 12 compatibility fixture
+        run: docker build -f scripts/t4panel-bookworm-compat.Dockerfile -t t4panel-bookworm-compat:ci .
+      - name: Test Git history and backup guards without networking
+        run: |
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/src:ro" t4panel-bookworm-compat:ci sh -ec '
+            python3 --version
+            git --version
+            python3 scripts/test-git-history.py
+            python3 scripts/test-git-history-control.py
+            python3 scripts/test-backup-archive.py
+            python3 scripts/test-backup-sql-races.py
+          '
+
   python-311-compat:
     runs-on: ubuntu-latest
     timeout-minutes: 5
