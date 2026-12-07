@@ -18,6 +18,7 @@ mod database_schema_relations;
 mod database_tables;
 mod file_download;
 mod file_edits;
+mod file_reads;
 mod files;
 mod git_history;
 mod lifecycle;

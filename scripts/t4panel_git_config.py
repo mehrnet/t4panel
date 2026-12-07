@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import grp
 import pwd
 import re
 import stat
@@ -63,13 +64,19 @@ def identity(bot, bindings):
         raise ValueError('Git history is not configured for this bot')
     account = pwd.getpwnam(name)
     agent = pwd.getpwnam('t4panel-agent')
-    if account.pw_uid == 0 or account.pw_gid == 0 or account.pw_uid == agent.pw_uid:
+    if (account.pw_uid == 0 or account.pw_gid == 0 or account.pw_uid == agent.pw_uid
+            or account.pw_gid == agent.pw_gid):
         raise ValueError('unsafe Git runtime identity')
-    if sum(entry.pw_uid == account.pw_uid for entry in pwd.getpwall()) != 1:
-        raise ValueError('Git runtime identity has an ambiguous UID')
+    accounts = pwd.getpwall()
+    if (sum(entry.pw_uid == account.pw_uid for entry in accounts) != 1
+            or sum(entry.pw_gid == account.pw_gid for entry in accounts) != 1):
+        raise ValueError('Git runtime identity does not have a dedicated UID and primary group')
+    if set(grp.getgrgid(account.pw_gid).gr_mem) - {name, 't4panel-agent'}:
+        raise ValueError('Git runtime group has unexpected members')
     for other, username in bindings.items():
-        if other != bot and pwd.getpwnam(username).pw_uid == account.pw_uid:
-            raise ValueError('Git runtime identities are not isolated')
+        peer = pwd.getpwnam(username)
+        if other != bot and (peer.pw_uid == account.pw_uid or peer.pw_gid == account.pw_gid):
+            raise ValueError('Git runtime identities and groups are not isolated')
     return account
 
 

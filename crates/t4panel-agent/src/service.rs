@@ -116,8 +116,8 @@ pub(crate) fn authorized(
 pub(crate) struct FileAccess {
     pub(crate) zone: String,
     pub(crate) key: [u8; 32],
-    root: std::fs::File,
-    edits: Option<crate::file_edits::Edits>,
+    pub(crate) root: std::fs::File,
+    pub(crate) edits: Option<crate::file_edits::Edits>,
     pub(crate) worktrees: crate::worktree_registry::Registry,
     pub(crate) router_policies: Option<crate::router_policy_store::Store>,
 }
@@ -128,9 +128,9 @@ fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Res
     Ok(Router::new()
         .route(
             "/v1/files/{bot}",
-            get(list_files).post(crate::worktree_actions::handle),
+            get(crate::file_reads::list).post(crate::worktree_actions::handle),
         )
-        .route("/v1/files/{bot}/{*path}", get(preview_file).put(save_file))
+        .route("/v1/files/{bot}/{*path}", get(crate::file_reads::preview).put(save_file))
         .route("/v1/download/{bot}/{*path}", crate::file_download::routes())
         .route("/v1/php/{bot}", crate::php_versions::routes())
         .route("/v1/php/{bot}/runtime", get(crate::runtime_status::read))
@@ -147,52 +147,6 @@ fn file_routes(zone: String, key: [u8; 32], root: std::fs::File) -> std::io::Res
             worktrees,
             router_policies: crate::router_policy::store_from_env()?,
         })))
-}
-async fn list_files(
-    State(state): State<Arc<FileAccess>>,
-    Path(bot): Path<String>,
-    headers: HeaderMap,
-) -> Result<Json<Value>, StatusCode> {
-    file_read(state, bot, None, headers).await
-}
-async fn preview_file(
-    State(state): State<Arc<FileAccess>>,
-    Path((bot, path)): Path<(String, String)>,
-    headers: HeaderMap,
-) -> Result<Json<Value>, StatusCode> {
-    file_read(state, bot, Some(path), headers).await
-}
-async fn file_read(
-    state: Arc<FileAccess>,
-    bot: String,
-    path: Option<String>,
-    headers: HeaderMap,
-) -> Result<Json<Value>, StatusCode> {
-    if !authorized(&headers, &state.zone, &state.key, &bot, "files") {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    tokio::task::spawn_blocking(move || {
-        if let Some(tree) = state.worktrees.open(&bot)? {
-            return crate::worktree::read(&tree, path.as_deref());
-        }
-        if state.worktrees.configured() {
-            return Err(std::io::ErrorKind::NotFound.into());
-        }
-        match path {
-            Some(path) => {
-                let mut preview = crate::files::preview(&state.root, &bot, &path)?;
-                if let Some(edits) = &state.edits {
-                    edits.apply(&bot, &path, &mut preview)?;
-                }
-                Ok(preview)
-            }
-            None => crate::files::listing(&state.root, &bot, state.edits.as_ref()),
-        }
-    })
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-    .map(Json)
-    .map_err(|_| StatusCode::NOT_FOUND)
 }
 async fn save_file(
     State(state): State<Arc<FileAccess>>,
