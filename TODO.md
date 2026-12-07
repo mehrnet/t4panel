@@ -460,6 +460,11 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   That historical agent artifact did not package the helper or expose it to owners.
   Live fencing, coordinated dump creation, authenticated storage, cleanup and restore
   orchestration remain open.
+- [x] Reject nested mount crossings in the offline backup candidate, including
+  same-device bind mounts and swaps during archive creation. The focused job in
+  [CI run 47760184831](https://github.com/mehrnet/t4panel/actions/runs/47760184831)
+  passed for `5028484`; packaged verification and a coordinated live backup
+  remain separate. The snapshot and mount table must remain stable.
 - [x] Add an offline bounded MariaDB dump helper and rehearse recovery into a
   separate disposable database server. Full run
   [46600271926](https://github.com/mehrnet/t4panel/actions/runs/46600271926)

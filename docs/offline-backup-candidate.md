@@ -26,8 +26,10 @@ live recovery. The caller must stage immutable input in a trusted, isolated
 directory; concurrent mutation or hostile filesystem ownership is not covered.
 The source candidate also checks Linux mount IDs while walking and opening
 worktree entries. It rejects nested mounts, including bind mounts on the same
-device, and fails closed if mount identity is unavailable. This check is not a
-substitute for a fenced, immutable snapshot or a complete live backup.
+device, and fails closed if `/proc/self/fdinfo` cannot provide a mount ID.
+The operator must also keep the snapshot and mount table stable throughout
+the operation. This check is not a substitute for a fenced, immutable snapshot
+or a complete live backup.
 
 An authenticated offline bundle combines the dump and archive, and signs the
 archive and bot ID with a separately managed HMAC key. Restore verifies a
