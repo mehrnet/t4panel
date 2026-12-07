@@ -89,6 +89,8 @@ jobs:
           docker exec "$task_container" python3 /src/scripts/test-git-history.py
           docker exec "$task_container" python3 /src/scripts/test-git-history-systemd.py
           docker exec "$task_container" python3 /src/scripts/test-backup-mounts.py
+          docker exec "$task_container" python3 /src/scripts/test-write-journal-provision.py
+          docker exec "$task_container" python3 /src/scripts/test-write-journal-systemd.py
 
   python-311-compat:
     runs-on: ubuntu-latest
@@ -113,6 +115,7 @@ jobs:
           task_python_lib="$(cd "$(dirname "$task_python")/../lib" && pwd)"
           sudo env GITHUB_ACTIONS=true LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-backup-mounts.py
           python scripts/test-backup-sql-races.py
+          sudo env GITHUB_ACTIONS=true LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-write-journal-provision.py
 
   backup-mount-boundary:
     runs-on: ubuntu-latest
