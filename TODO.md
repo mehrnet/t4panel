@@ -529,6 +529,14 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `0b68e3c`, including replaced lock rejection through the agent
   and writer while a peer remained writable. This does not fence direct
   database clients or establish a cross-zone ownership handoff.
+- [x] Add explicit, identity-checked adoption of an existing test-bot lock.
+  Focused [CI run 47886888800](https://github.com/mehrnet/t4panel/actions/runs/47886888800)
+  passed for `5ca74cb`: it rejected active lock holders, unsafe or replaced
+  locks and incomplete seals, then adopted a peer's lock while a synthetic
+  agent and MariaDB served the first bot. This is not a live rollout: the
+  expected identity requires independent verification and the agent's sealed
+  mode still applies to every bot it serves. Direct writers, PHP and cron are
+  not covered by this lock alone.
 - [ ] Automate bot database provisioning, verify exact server identity and
   schema-scoped grants, and coordinate mutation locks and recovery before
   enabling the registry on an isolated zone or widening the pilot.
