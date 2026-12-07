@@ -57,13 +57,14 @@ fn concurrent_reservations(store: Arc<Store>) {
         store.reserve(BOT, OPERATION, "DELETE FROM t").unwrap(),
         Reservation::Conflict
     ));
-    assert!(
-        store.read("8973044179", OPERATION).unwrap().is_none()
-    );
+    assert!(store.read("8973044179", OPERATION).unwrap().is_none());
 }
 
 fn completed_result(store: Store, root: &std::path::Path) {
-    assert_eq!(store.read(BOT, OPERATION).unwrap().unwrap().status, Outcome::Unconfirmed);
+    assert_eq!(
+        store.read(BOT, OPERATION).unwrap().unwrap().status,
+        Outcome::Unconfirmed
+    );
     store.finish(BOT, OPERATION, Some(7)).unwrap();
     let record = store.read(BOT, OPERATION).unwrap().unwrap();
     assert_eq!(record.status, Outcome::Completed);
@@ -83,7 +84,10 @@ fn duplicate_reservations_cannot_execute_twice_and_survive_restart() {
     drop(store);
     completed_result(Store::new(root.clone()).unwrap(), &root);
     let store = Store::new(root.clone()).unwrap();
-    assert_eq!(store.read(BOT, OPERATION).unwrap().unwrap().status, Outcome::Completed);
+    assert_eq!(
+        store.read(BOT, OPERATION).unwrap().unwrap().status,
+        Outcome::Completed
+    );
     drop(store);
     fs::remove_dir_all(root).unwrap();
 }
