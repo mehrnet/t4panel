@@ -81,6 +81,12 @@ transfer does not restore SQL, start a bot or authorize a cutover. HMAC provides
 integrity; TLS protects the archive in transit, and the receiving directory
 must remain private. The caller must independently coordinate and prove writer
 fencing, snapshot consistency, key provisioning and target database isolation.
+An isolated two-container rehearsal builds separate disposable source and
+target zones with local-only MariaDB servers, an internal Docker network and
+separate writable filesystems. It transfers a synthetic Git tree and database,
+then checks private and modified files, Git history, SQL data, views, triggers,
+foreign keys and a stored procedure after restore. The fixture does not include
+live bot files, Telegram state, real zone certificates or a cutover.
 
 An opt-in agent candidate recognizes `T4PANEL_AGENT_MUTATION_FENCE_ROOT` as a
 root-owned, non-writable directory containing one root-owned mode-0640 file

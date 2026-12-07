@@ -7,6 +7,7 @@ on:
       - 'scripts/t4panel_tls_transport.py'
       - 'scripts/t4panel_legacy_transfer_credentials.py'
       - 'scripts/test-backup-*.py'
+      - 'scripts/test-backup-two-zone.Dockerfile'
       - '.github/workflows/backup-transfer.yml'
   pull_request:
     paths:
@@ -14,6 +15,7 @@ on:
       - 'scripts/t4panel_tls_transport.py'
       - 'scripts/t4panel_legacy_transfer_credentials.py'
       - 'scripts/test-backup-*.py'
+      - 'scripts/test-backup-two-zone.Dockerfile'
       - '.github/workflows/backup-transfer.yml'
 
 permissions:
@@ -52,3 +54,13 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
       - name: Transfer and recover Git, private files and database
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-transfer-mariadb.py
+
+  two-zone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Transfer and restore across isolated source and target zones
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-two-containers.py
