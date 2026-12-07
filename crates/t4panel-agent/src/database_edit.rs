@@ -148,14 +148,16 @@ pub(crate) async fn save(
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    if !state.editable_bots.contains(&bot) {
+    let registry = state.registry.snapshot()?;
+    if !registry.editable_bots.contains(&bot) {
         return Err(StatusCode::FORBIDDEN);
     }
     let fence = crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
+    state.registry.ensure_write_snapshot(&registry, &fence)?;
     if !valid_edit(&edit) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let settings = state
+    let settings = registry
         .connections
         .get(&bot)
         .ok_or(StatusCode::NOT_FOUND)?

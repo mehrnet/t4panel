@@ -104,9 +104,31 @@ read-only by default and opt in through either the existing single-bot
 `T4PANEL_AGENT_DATABASE_EDIT_BOTS`. The list is limited to 2,048 unique valid
 bot IDs and each ID must have a configured database binding; specifying both
 settings or an invalid list prevents the candidate agent from starting. The
-configuration is read on startup and is not yet managed by provisioning. Each
-write still requires that bot's owner browser session, its mutation fence when
-enabled, and the relevant database grants. Inline edits require an account with
+environment configuration is read on startup and is not yet managed by
+provisioning. Alternatively, the uninstalled agent candidate supports
+`T4PANEL_AGENT_DATABASE_REGISTRY`, a path to a root-owned, mode-0640 file in a
+protected root-owned directory readable by the agent. Its JSON has `schema: 1`
+and a `bindings` array, each with `botId`, absolute `socket`, `database`,
+`username`, `password`, and Boolean `writable`. The file is limited to 2 MiB
+and 2,048 entries. Duplicate bots, accounts or schemas, symlinks, hardlinks,
+unsafe permissions, malformed documents, and conflicting environment settings
+are rejected. This option requires `T4PANEL_AGENT_MUTATION_FENCE_ROOT`.
+Replace the complete file atomically with a correctly owned and permissioned
+file in the same directory; the agent checks it on each request and caches
+unchanged snapshots. An invalid replacement fails closed, including for peers.
+Do not expose or log this file's credentials.
+
+A registry writer must acquire the affected bots' exclusive mutation fences
+before changing bindings or write permissions and hold them until the atomic
+replacement is complete. Agent writes take the corresponding shared fence and
+revalidate their snapshot after acquisition. This coordinates cooperating
+writers and in-flight agent writes only; it does not stop independent database
+clients, revoke their credentials, or establish a real ownership handoff.
+Provisioning must separately verify socket identity, database grants and
+recovery before registering a tenant; no automated registry writer or live
+rollout is implemented yet. Each write still requires that bot's owner browser
+session, its mutation fence when enabled, and the relevant database grants.
+Inline edits require an account with
 `UPDATE` on that bot’s permitted columns. The
 pilot supports short text cells in tables with a single integer primary key.
 The update compares the previous cell value atomically and returns HTTP 409

@@ -17,11 +17,12 @@ pub(crate) async fn capabilities(
     headers: HeaderMap,
 ) -> Result<Json<Value>, StatusCode> {
     database_query::authorize(&headers, &state, &bot)?;
-    if !state.connections.contains_key(&bot) {
+    let registry = state.registry.snapshot()?;
+    if !registry.connections.contains_key(&bot) {
         return Err(StatusCode::NOT_FOUND);
     }
     Ok(Json(serde_json::json!({"botId": bot, "available":
-        state.write_journal.is_some() && state.editable_bots.contains(&bot)})))
+        state.write_journal.is_some() && registry.editable_bots.contains(&bot)})))
 }
 
 #[derive(Deserialize)]
@@ -55,11 +56,12 @@ pub(crate) async fn submit(
         sql: request.sql,
         confirm_write: request.confirm_write,
     };
-    let (sql, write) = database_query::query_for(&query, state.editable_bots.contains(&bot))?;
+    let registry = state.registry.snapshot()?;
+    let (sql, write) = database_query::query_for(&query, registry.editable_bots.contains(&bot))?;
     if !write {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let settings = state
+    let settings = registry
         .connections
         .get(&bot)
         .ok_or(StatusCode::NOT_FOUND)?
@@ -68,6 +70,7 @@ pub(crate) async fn submit(
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     let fence = crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
+    state.registry.ensure_write_snapshot(&registry, &fence)?;
     let permit = Arc::clone(&state.permits)
         .try_acquire_owned()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -175,7 +178,7 @@ pub(crate) async fn status(
     if !journal::valid_operation(&operation) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    if !state.connections.contains_key(&bot) {
+    if !state.registry.snapshot()?.connections.contains_key(&bot) {
         return Err(StatusCode::NOT_FOUND);
     }
     let permit = Arc::clone(&state.journal_reads)

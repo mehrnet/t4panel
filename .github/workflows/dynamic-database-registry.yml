@@ -1,0 +1,23 @@
+name: Dynamic database registry
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check formatting and registry tests
+        run: cargo fmt --all --check && cargo test --locked -p t4panel-agent database_registry
+      - name: Build agent
+        run: cargo build --locked -p t4panel-agent
+      - name: Install disposable MariaDB
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
+      - name: Exercise changes and revocation without an agent restart
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py target/debug/t4panel-agent
