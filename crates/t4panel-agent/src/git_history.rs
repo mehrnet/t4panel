@@ -81,9 +81,9 @@ async fn list(
         let _permit = permit;
         exchange(&bot, parameters.cursor)
     })
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-        .map(Json)
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map(Json)
 }
 
 fn exchange(bot: &str, cursor: Option<String>) -> Result<Value, StatusCode> {
