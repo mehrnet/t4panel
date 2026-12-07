@@ -39,7 +39,7 @@ def rejected(payload, uid):
 if __name__ == '__main__':
     calls = []
     control.history = lambda bot, cursor: calls.append((bot, cursor)) or {
-        'botId': bot, 'state': 'no_head', 'commits': [], 'nextCursor': None}
+        'botId': bot, 'state': 'no_head', 'commits': [], 'nextCursor': None, 'truncated': False}
     valid = json.dumps({'botId': BOT, 'cursor': None}).encode() + b'\n'
     result = exchange(valid, os.geteuid())
     assert result['ok'] and result['data']['state'] == 'no_head' and calls == [(BOT, None)]

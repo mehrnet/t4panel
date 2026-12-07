@@ -3,7 +3,8 @@
 The file workspace can show commit summaries for a bot's live Git working tree.
 It does not create commits, change files, run hooks, pull updates or activate a
 revision. History pages are pinned to the first page's HEAD, so concurrent new
-commits do not move earlier entries between pages. A directory without Git and
+commits do not move earlier entries between pages. History is capped at 100,050
+commits and the workspace reports when that cap is reached. A directory without Git and
 an unborn HEAD are reported separately. An unavailable or older zone agent
 returns an unavailable message. The Pizza pilot was previously observed with
 an upstream ref but no HEAD; re-check the live tree before making assumptions.

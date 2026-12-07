@@ -24,7 +24,8 @@ function createHistoryState(props: { botId: string; onExpired: () => void }) {
       setError("Git history is unavailable on this zone. Try again later.");
       return;
     }
-    setData((previous) => next && previous ? { ...result.data, commits: [...previous.commits, ...result.data.commits] } : result.data);
+    setData((previous) => next && previous && result.data.state === "ready"
+      ? { ...result.data, commits: [...previous.commits, ...result.data.commits] } : result.data);
   }
   return { data, busy, error, reset, load };
 }
@@ -41,6 +42,7 @@ function HistoryContents(props: { history: History; busy: boolean; load: (cursor
     </li>}</For></ul>
     <Show when={props.history.nextCursor}><button type="button" disabled={props.busy}
       onClick={() => void props.load(props.history.nextCursor)}>Load more</button></Show>
+    <Show when={props.history.truncated}><p>History is limited to the most recent 100,050 commits.</p></Show>
   </>;
 }
 

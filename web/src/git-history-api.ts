@@ -2,7 +2,7 @@ import { freshSession, type Result } from "./api";
 import { request } from "./http";
 
 export type Commit = { id: string; committedAt: number; author: string; subject: string };
-export type History = { botId: string; state: "ready" | "no_head" | "not_repository"; commits: Commit[]; nextCursor: string | null };
+export type History = { botId: string; state: "ready" | "no_head" | "not_repository"; commits: Commit[]; nextCursor: string | null; truncated: boolean };
 const hash = (value: unknown): value is string => typeof value === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 const cursor = (value: unknown): value is string => typeof value === "string"
   && /^(?:[0-9a-f]{40}|[0-9a-f]{64}):(0|[1-9][0-9]{0,5})$/.test(value)
@@ -13,8 +13,9 @@ const record = (value: unknown): value is Record<string, unknown> =>
 function valid(value: unknown, botId: string): value is History {
   if (!record(value) || value.botId !== botId || !["ready", "no_head", "not_repository"].includes(String(value.state))
       || !Array.isArray(value.commits) || value.commits.length > 50
-      || !(value.nextCursor === null || cursor(value.nextCursor))) return false;
-  if (value.state !== "ready" && (value.commits.length !== 0 || value.nextCursor !== null)) return false;
+      || !(value.nextCursor === null || cursor(value.nextCursor)) || typeof value.truncated !== "boolean") return false;
+  if (value.truncated && value.nextCursor !== null) return false;
+  if (value.state !== "ready" && (value.commits.length !== 0 || value.nextCursor !== null || value.truncated)) return false;
   return value.commits.every((item: unknown) => record(item) && hash(item.id)
     && typeof item.committedAt === "number" && Number.isSafeInteger(item.committedAt)
     && item.committedAt >= 0 && item.committedAt <= 8_640_000_000

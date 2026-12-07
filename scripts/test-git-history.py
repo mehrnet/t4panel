@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 from t4panel_git_config import identity, load, open_git
-from t4panel_git_history import history
+from t4panel_git_history import _page, history
 from t4panel_git_exec import MAX_OUTPUT, _read
 
 BOT, PEER = '8863203143', '8973044179'
@@ -137,6 +137,8 @@ def check_config(root):
 
 
 def check_bounds():
+    limited = _page(BOT, 'a' * 40, 100000, [{}] * 51)
+    assert limited['truncated'] and limited['nextCursor'] is None and len(limited['commits']) == 50
     for code, timeout in [('import time; time.sleep(2)', 0.1),
                           (f'print("x" * {MAX_OUTPUT + 1})', 5)]:
         process = subprocess.Popen(['/usr/bin/python3', '-c', code], stdout=subprocess.PIPE)

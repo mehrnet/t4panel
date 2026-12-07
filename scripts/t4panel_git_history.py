@@ -48,6 +48,14 @@ def _entries(content):
     return result
 
 
+def _page(bot, snapshot, offset, entries):
+    has_more = len(entries) > LIMIT
+    truncated = has_more and offset + LIMIT > MAX_OFFSET
+    next_cursor = f'{snapshot}:{offset + LIMIT}' if has_more and not truncated else None
+    return {'botId': bot, 'state': 'ready', 'commits': entries[:LIMIT],
+            'nextCursor': next_cursor, 'truncated': truncated}
+
+
 def history(bot, cursor=None, *, config=None):
     if os.geteuid() != 0:
         raise PermissionError('Git history control requires root')
@@ -56,17 +64,16 @@ def history(bot, cursor=None, *, config=None):
     snapshot, offset = _cursor(cursor)
     git = open_git(settings['worktreeRoot'], bot)
     if git is None:
-        return {'botId': bot, 'state': 'not_repository', 'commits': [], 'nextCursor': None}
+        return {'botId': bot, 'state': 'not_repository', 'commits': [], 'nextCursor': None, 'truncated': False}
     try:
         snapshot = snapshot or _head(git, account)
         if snapshot is None:
-            return {'botId': bot, 'state': 'no_head', 'commits': [], 'nextCursor': None}
+            return {'botId': bot, 'state': 'no_head', 'commits': [], 'nextCursor': None, 'truncated': False}
         status, content = run(git, account, ['log', '-z', '--no-color', '--no-notes', '--no-show-signature',
             '--format=%H%x00%ct%x00%an%x00%s', f'--skip={offset}', f'--max-count={LIMIT + 1}', snapshot])
         if status != 0:
             raise ValueError('Git history is unavailable')
         entries = _entries(content)
-        next_cursor = f'{snapshot}:{offset + LIMIT}' if len(entries) > LIMIT and offset + LIMIT <= MAX_OFFSET else None
-        return {'botId': bot, 'state': 'ready', 'commits': entries[:LIMIT], 'nextCursor': next_cursor}
+        return _page(bot, snapshot, offset, entries)
     finally:
         os.close(git)

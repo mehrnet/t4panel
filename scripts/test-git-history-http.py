@@ -45,7 +45,7 @@ def bridge(listener, calls, done):
             with connection.makefile('rb') as source:
                 document = json.loads(source.readline(257))
             calls.append(document)
-            result = {'botId': document['botId'], 'state': 'ready', 'nextCursor': None,
+            result = {'botId': document['botId'], 'state': 'ready', 'nextCursor': None, 'truncated': False,
                       'commits': [{'id': 'a' * 40, 'committedAt': 1, 'author': 'owner', 'subject': 'fixture'}]}
             connection.sendall((json.dumps({'ok': True, 'data': result}) + '\n').encode())
 
