@@ -628,6 +628,11 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   and independent MariaDB instances. A later focused
   [rehearsal 47875397936](https://github.com/mehrnet/t4panel/actions/runs/47875397936)
   for `13f4603` also ran a restored synthetic PHP-FPM webhook and PHP CLI job.
+  [Rehearsal 47877340846](https://github.com/mehrnet/t4panel/actions/runs/47877340846)
+  for `49f890d` ran the selected-PHP scheduler runner and managed bootstrap
+  under a dedicated synthetic tenant identity, and confirmed stopped lifecycle
+  state and legacy scheduler ownership block cron execution. Its container
+  disables cgroup tracking; cgroup recovery is exercised separately.
   This does not establish real Telegram ownership, a scheduler handoff, or
   coherent backup of an unfenced live bot; owner-facing live restore remains open.
 - [ ] Implement SQL-only owner import with size and content validation,
