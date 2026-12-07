@@ -8,6 +8,7 @@ const paths = {
   table: "M3 5h18v14H3z M3 10h18m-12 0v9m6-9v9",
   chevron: "m9 6 6 6-6 6",
   refresh: "M20 7v5h-5M4 17v-5h5m-4-3a8 8 0 0 1 13-3l2 3M4 15l2 3a8 8 0 0 0 13-3",
+  history: "M4 5v4h4M5 9a8 8 0 1 1-1 6m8-7v4l3 2",
   search: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0m-2 4 6 6",
   more: "M12 5h.01M12 12h.01M12 19h.01",
   lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3m-4 5v2",

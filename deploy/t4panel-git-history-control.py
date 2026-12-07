@@ -1,0 +1,41 @@
+#!/usr/bin/python3
+"""Root socket bridge for bounded bot-scoped Git history reads."""
+import json
+import pwd
+import socket
+import struct
+import sys
+
+from t4panel_git_history import history
+from t4panel_webhook_config import unique_fields
+
+
+def serve(sock):
+    _, uid, _ = struct.unpack('3i', sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    if uid != pwd.getpwnam('t4panel-agent').pw_uid:
+        raise ValueError('unauthorized peer')
+    sock.settimeout(10)
+    with sock.makefile('rb') as stream:
+        line, trailing = stream.readline(257), stream.read(1)
+    if len(line) > 256 or not line.endswith(b'\n') or trailing:
+        raise ValueError('invalid request size')
+    request = json.loads(line, object_pairs_hook=unique_fields)
+    if not isinstance(request, dict) or set(request) != {'botId', 'cursor'}:
+        raise ValueError('invalid Git history request')
+    result = history(request['botId'], request['cursor'])
+    response = json.dumps({'ok': True, 'data': result}, ensure_ascii=False, separators=(',', ':')).encode() + b'\n'
+    if len(response) > 131072:
+        raise ValueError('Git history response exceeds limit')
+    sock.sendall(response)
+
+
+if __name__ == '__main__':
+    connection = socket.socket(fileno=0)
+    try:
+        serve(connection)
+    except Exception:
+        print('t4panel Git history request failed', file=sys.stderr)
+        try:
+            connection.sendall(b'{"ok":false,"error":"git_history_unavailable"}\n')
+        except OSError:
+            pass

@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Exercise the packaged HTTP route with a disposable agent and Unix bridge."""
+import hashlib
+import hmac
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+from threading import Event, Thread
+import time
+
+BOT, PEER, KEY = '8863203143', '8973044179', b'k' * 32
+DIRECTORY = Path('/run/t4panel-lifecycle')
+SOCKET = DIRECTORY / 'git-history.sock'
+
+
+def grant(bot, zone='pizza'):
+    now = int(time.time())
+    claims = f'zone:{bot}:{zone}:{now + 1800}:{now + 3600}'
+    return claims + '.' + hmac.new(KEY, claims.encode(), hashlib.sha256).hexdigest()
+
+
+def request(port, path, token):
+    connection = HTTPConnection('127.0.0.1', port, timeout=5)
+    try:
+        connection.request('GET', path, headers={'Authorization': 'Bearer ' + token})
+        response = connection.getresponse()
+        return response.status, response.read()
+    finally:
+        connection.close()
+
+
+def bridge(listener, calls, done):
+    listener.settimeout(0.2)
+    while not done.is_set():
+        try:
+            connection, _ = listener.accept()
+        except TimeoutError:
+            continue
+        with connection:
+            with connection.makefile('rb') as source:
+                document = json.loads(source.readline(257))
+            calls.append(document)
+            result = {'botId': document['botId'], 'state': 'ready', 'nextCursor': None,
+                      'commits': [{'id': 'a' * 40, 'committedAt': 1, 'author': 'owner', 'subject': 'fixture'}]}
+            connection.sendall((json.dumps({'ok': True, 'data': result}) + '\n').encode())
+
+
+def run(binary):
+    if os.geteuid() != 0:
+        raise RuntimeError('this disposable fixture requires root')
+    created = not DIRECTORY.exists()
+    DIRECTORY.mkdir(mode=0o755, exist_ok=True)
+    if os.path.lexists(SOCKET):
+        raise RuntimeError('refusing to replace an existing socket')
+    done, calls = Event(), []
+    try:
+        with tempfile.TemporaryDirectory(prefix='t4panel-git-http-') as name, \
+             socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+            listener.bind(str(SOCKET))
+            listener.listen(4)
+            worker = Thread(target=bridge, args=(listener, calls, done), daemon=True)
+            worker.start()
+            with socket.socket() as reservation:
+                reservation.bind(('127.0.0.1', 0))
+                port = reservation.getsockname()[1]
+            env = {key: value for key, value in os.environ.items() if not key.startswith('T4PANEL_AGENT_')}
+            env.update({'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}', 'T4PANEL_AGENT_TOKEN': 'a' * 64,
+                        'T4PANEL_AGENT_ZONE': 'pizza', 'T4PANEL_AGENT_GRANT_KEY': KEY.hex(),
+                        'T4PANEL_AGENT_FILE_ROOT': name})
+            process = subprocess.Popen([binary, 'serve'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            try:
+                verify(port, process, calls)
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=10)
+                if process.stderr:
+                    process.stderr.close()
+                done.set()
+                worker.join(timeout=5)
+    finally:
+        SOCKET.unlink(missing_ok=True)
+        if created:
+            DIRECTORY.rmdir()
+    print('packaged agent Git history route and owner isolation passed')
+
+
+def verify(port, process, calls):
+    path = f'/v1/git/{BOT}/history'
+    for _ in range(100):
+        try:
+            status, data = request(port, path, grant(BOT))
+            break
+        except OSError:
+            if process.poll() is not None:
+                raise RuntimeError('agent exited before startup')
+            time.sleep(0.05)
+    else:
+        raise RuntimeError('agent did not start')
+    assert status == 200 and json.loads(data)['commits'][0]['subject'] == 'fixture'
+    assert request(port, path, grant(PEER))[0] == 401
+    assert request(port, path, grant(BOT, 'other'))[0] == 401
+    assert request(port, path + '?cursor=../../other', grant(BOT))[0] == 400
+    assert request(port, path + '?unknown=true', grant(BOT))[0] == 400
+    cursor = 'a' * 40 + ':50'
+    assert request(port, path + '?cursor=' + cursor, grant(BOT))[0] == 200
+    assert calls == [{'botId': BOT, 'cursor': None}, {'botId': BOT, 'cursor': cursor}]
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        raise SystemExit('usage: test-git-history-http.py AGENT_BINARY')
+    run(str(Path(sys.argv[1]).resolve()))

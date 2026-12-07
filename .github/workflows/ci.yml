@@ -8,6 +8,18 @@ permissions:
   contents: read
 
 jobs:
+  git-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test bounded history and real bot UID isolation
+        run: sudo python3 scripts/test-git-history.py
+      - name: Test the Unix bridge protocol and peer credentials
+        run: python3 scripts/test-git-history-control.py
+
   cgroup-probe:
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -68,6 +80,8 @@ jobs:
           targets: x86_64-unknown-linux-musl
       - run: npm ci
       - run: npm run check
+      - name: Exercise Git history through the agent HTTP route
+        run: sudo python3 scripts/test-git-history-http.py target/debug/t4panel-agent
       - name: Package checked static web build
         run: |
           tar -czf "$RUNNER_TEMP/t4panel-web.tar.gz" -C web/dist .
@@ -368,6 +382,12 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/t4panel-8863203143-php-control.socket'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/pizza-pilot/php-control.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_lifecycle.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_git_config.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_git_exec.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_git_history.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-git-history-control.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-git-history.socket'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-git-history@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/enable-dynamic-worktrees.sh'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-worktree-acl.sh'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-agent.service'
@@ -469,6 +489,7 @@ jobs:
           ./binary/t4panel-agent --build-info | jq -e --arg rev "$GITHUB_SHA" '.name == "t4panel-agent" and .revision == $rev and .target == "x86_64-unknown-linux-musl"'
           ./binary/t4panel-agent capabilities
           python3 "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo python3 "$GITHUB_WORKSPACE/scripts/test-git-history-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           python3 "$GITHUB_WORKSPACE/scripts/test-router-policy-api.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo bash "$GITHUB_WORKSPACE/scripts/test-agent-worktrees-service.sh" "$RUNNER_TEMP/agent/binary/t4panel-agent"

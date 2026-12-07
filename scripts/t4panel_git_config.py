@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Load a root-owned, test-bot-only Git history identity mapping."""
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import stat
+
+from t4panel_lifecycle import checked_bot
+from t4panel_webhook_config import unique_fields
+
+CONFIG = Path('/etc/t4panel/git-history.json')
+USER = re.compile(r'[a-z_][a-z0-9_-]{0,31}\Z', re.ASCII)
+
+
+def load(path=CONFIG):
+    path = Path(path)
+    if not path.is_absolute() or os.path.realpath(path.parent) != str(path.parent):
+        raise ValueError('unsafe Git history configuration path')
+    for parent in (path.parent, *path.parent.parents):
+        info = parent.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+                or (info.st_mode & 0o022 and (parent == path.parent or not info.st_mode & stat.S_ISVTX))):
+            raise ValueError('unsafe Git history configuration directory')
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
+                             dir_fd=directory)
+    finally:
+        os.close(directory)
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 4096):
+            raise ValueError('unsafe Git history configuration')
+        data = json.loads(os.read(descriptor, 4097), object_pairs_hook=unique_fields)
+    finally:
+        os.close(descriptor)
+    if (not isinstance(data, dict) or set(data) != {'schema', 'worktreeRoot', 'bots'}
+            or type(data['schema']) is not int or data['schema'] != 1
+            or data['worktreeRoot'] != '/t4panel' or not isinstance(data['bots'], dict)
+            or not 1 <= len(data['bots']) <= 2):
+        raise ValueError('invalid Git history configuration')
+    for bot, user in data['bots'].items():
+        checked_bot(bot)
+        if not isinstance(user, str) or not USER.fullmatch(user):
+            raise ValueError('invalid Git runtime identity')
+        allowed = {'t4b' + bot}
+        if bot == '8863203143':
+            allowed.add('t4pilot886320')
+        if user not in allowed:
+            raise ValueError('Git identity is not dedicated to this bot')
+    if len(set(data['bots'].values())) != len(data['bots']):
+        raise ValueError('Git runtime identities must be distinct')
+    return data
+
+
+def identity(bot, bindings):
+    checked_bot(bot)
+    name = bindings.get(bot)
+    if name is None:
+        raise ValueError('Git history is not configured for this bot')
+    account = pwd.getpwnam(name)
+    agent = pwd.getpwnam('t4panel-agent')
+    if account.pw_uid == 0 or account.pw_gid == 0 or account.pw_uid == agent.pw_uid:
+        raise ValueError('unsafe Git runtime identity')
+    if sum(entry.pw_uid == account.pw_uid for entry in pwd.getpwall()) != 1:
+        raise ValueError('Git runtime identity has an ambiguous UID')
+    for other, username in bindings.items():
+        if other != bot and pwd.getpwnam(username).pw_uid == account.pw_uid:
+            raise ValueError('Git runtime identities are not isolated')
+    return account
+
+
+def open_git(root, bot):
+    checked_bot(bot)
+    root = Path(root)
+    if not root.is_absolute() or os.path.realpath(root) != str(root):
+        raise ValueError('invalid worktree parent')
+    parent = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        info = os.fstat(parent)
+        if info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError('unsafe worktree parent')
+        tree = os.open(bot, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
+        try:
+            tree_info = os.fstat(tree)
+            if tree_info.st_dev != info.st_dev or tree_info.st_mode & 0o002:
+                raise ValueError('unsafe bot worktree')
+            try:
+                git = os.open('.git', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=tree)
+            except FileNotFoundError:
+                return None
+            git_info = os.fstat(git)
+            if git_info.st_dev != info.st_dev or git_info.st_mode & 0o002:
+                os.close(git)
+                raise ValueError('unsafe Git directory')
+            return git
+        finally:
+            os.close(tree)
+    finally:
+        os.close(parent)

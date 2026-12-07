@@ -1,0 +1,68 @@
+import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { getGitHistory, type History } from "./git-history-api";
+import { Icon } from "./icon";
+
+function createHistoryState(props: { botId: string; onExpired: () => void }) {
+  const [data, setData] = createSignal<History>();
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal("");
+  let controller: AbortController | undefined;
+  let generation = 0;
+  function reset() { generation += 1; controller?.abort(); setBusy(false); setData(undefined); setError(""); }
+  onCleanup(reset);
+
+  async function load(next: string | null) {
+    if (busy()) return;
+    const bot = props.botId, current = ++generation;
+    controller?.abort(); controller = new AbortController();
+    setBusy(true); setError("");
+    const result = await getGitHistory(bot, next, controller.signal);
+    if (generation !== current || props.botId !== bot) return;
+    setBusy(false);
+    if (!result.ok) {
+      if (result.status === 401) props.onExpired();
+      setError("Git history is unavailable on this zone. Try again later.");
+      return;
+    }
+    setData((previous) => next && previous ? { ...result.data, commits: [...previous.commits, ...result.data.commits] } : result.data);
+  }
+  return { data, busy, error, reset, load };
+}
+
+function HistoryContents(props: { history: History; busy: boolean; load: (cursor: string | null) => Promise<void> }) {
+  return <>
+    <Show when={props.history.state === "not_repository"}><p>This bot does not have a Git repository.</p></Show>
+    <Show when={props.history.state === "no_head"}><p>No HEAD commit is available in this repository.</p></Show>
+    <Show when={props.history.state === "ready" && props.history.commits.length === 0}><p>No commits found.</p></Show>
+    <ul class="listing git-history-list"><For each={props.history.commits}>{(commit) => <li>
+      <strong>{commit.subject || "(no subject)"}</strong>
+      <span class="mono">{commit.id.slice(0, 12)}</span>{" · "}<span>{commit.author}</span>{" · "}
+      <time dateTime={new Date(commit.committedAt * 1000).toISOString()}>{new Date(commit.committedAt * 1000).toLocaleString()}</time>
+    </li>}</For></ul>
+    <Show when={props.history.nextCursor}><button type="button" disabled={props.busy}
+      onClick={() => void props.load(props.history.nextCursor)}>Load more</button></Show>
+  </>;
+}
+
+export function GitHistory(props: { botId: string; onExpired: () => void }) {
+  const state = createHistoryState(props);
+  let dialog!: HTMLDialogElement;
+  let trigger!: HTMLButtonElement;
+  createEffect(on(() => props.botId, () => { state.reset(); dialog?.close(); }, { defer: true }));
+  function open() { state.reset(); dialog.showModal(); void state.load(null); }
+  return <>
+    <button class="explorer-action-button" type="button" ref={trigger} aria-label="Git history" title="Git history"
+      aria-haspopup="dialog" onClick={open}><Icon name="history" /></button>
+    <dialog class="file-action-dialog git-history-dialog" ref={dialog} aria-labelledby="git-history-title"
+      onClose={() => { state.reset(); trigger.focus(); }}>
+      <header class="file-action-heading"><div><h2 id="git-history-title">Git history</h2>
+        <p>Saved commits are shown here. File edits remain live without a commit.</p></div>
+        <button type="button" class="file-action-close" aria-label="Close" onClick={() => dialog.close()}>×</button></header>
+      <div class="file-action-fields">
+        <Show when={state.error()}><p class="error" role="alert">{state.error()}</p></Show>
+        <Show when={state.data()}>{(history) => <HistoryContents history={history()} busy={state.busy()} load={state.load} />}</Show>
+        <Show when={state.busy()}><p role="status">Loading history…</p></Show>
+      </div>
+    </dialog>
+  </>;
+}

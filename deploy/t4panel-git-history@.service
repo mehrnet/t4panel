@@ -1,0 +1,22 @@
+[Unit]
+Description=t4panel Git history request
+After=systemd-tmpfiles-setup.service t4panel-agent.service
+Requires=t4panel-agent.service
+
+[Service]
+Type=exec
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /usr/local/libexec/t4panel/t4panel-git-history-control.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=128M
+TasksMax=32

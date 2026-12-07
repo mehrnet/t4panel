@@ -19,6 +19,7 @@ mod database_tables;
 mod file_download;
 mod file_edits;
 mod files;
+mod git_history;
 mod lifecycle;
 mod lifecycle_state;
 mod mutation_fence;

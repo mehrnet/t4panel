@@ -6,7 +6,7 @@ const ts = require('typescript');
 
 // Compile the real browser session module to a disposable CommonJS fixture.
 const fixture = fs.mkdtempSync(path.join(__dirname, '../../node_modules/.session-test-'));
-for (const name of ['api', 'http', 'table-search', 'database-write', 'update-control-api']) {
+for (const name of ['api', 'http', 'table-search', 'database-write', 'update-control-api', 'git-history-api']) {
   let source = fs.readFileSync(path.join(__dirname, '../src', name + '.ts'), 'utf8');
   source = source.replace('from "./http"', 'from "./http.cjs"');
   source = source.replace('from "./api"', 'from "./api.cjs"');
@@ -168,5 +168,29 @@ test('legacy completion visibility accepts older agents and rejects invalid reco
     inbox: { total: 0, queued: 0, leased: 0, uncertain: 0, unverifiedReceipts: -1 },
     worker: { state: 'unknown', updatedAt: null } });
   assert.equal((await updates.getUpdateStatus(bot)).status, 502);
+});
+test('Git history is bot-scoped and validates bounded responses and cursors', async () => {
+  const { getGitHistory } = require(path.join(fixture, 'git-history-api.cjs'));
+  const session = api.currentSession(), bot = session.botId;
+  session.expiresAt = Date.now() + 3600000;
+  const hash = 'a'.repeat(40), calls = [];
+  global.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ botId: bot, state: 'ready', commits: [{ id: hash, committedAt: 1,
+      author: 'Owner', subject: 'Initial commit' }], nextCursor: hash + ':50' });
+  };
+  const result = await getGitHistory(bot, null, new AbortController().signal);
+  assert.ok(result.ok);
+  assert.equal(result.data.commits[0].id, hash);
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer other');
+  assert.equal((await getGitHistory(bot, hash + ':100001', new AbortController().signal)).status, 400);
+  assert.equal((await getGitHistory('12345', null, new AbortController().signal)).status, 0);
+  assert.equal(calls.length, 1);
+  global.fetch = async () => Response.json({ botId: 'other', state: 'ready', commits: [], nextCursor: null });
+  assert.equal((await getGitHistory(bot, null, new AbortController().signal)).status, 502);
+  global.fetch = async () => Response.json({ botId: bot, state: 'no_head', commits: [], nextCursor: null });
+  assert.ok((await getGitHistory(bot, null, new AbortController().signal)).ok);
+  global.fetch = async () => new Response('{}', { status: 404 });
+  assert.equal((await getGitHistory(bot, null, new AbortController().signal)).status, 404);
 });
 test.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
