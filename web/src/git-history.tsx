@@ -44,7 +44,7 @@ function HistoryContents(props: { history: History; busy: boolean; load: (cursor
   </>;
 }
 
-export function GitHistory(props: { botId: string; onExpired: () => void }) {
+function GitHistoryDialog(props: { botId: string; onExpired: () => void }) {
   const state = createHistoryState(props);
   let dialog!: HTMLDialogElement;
   let trigger!: HTMLButtonElement;
@@ -65,4 +65,10 @@ export function GitHistory(props: { botId: string; onExpired: () => void }) {
       </div>
     </dialog>
   </>;
+}
+
+export function GitHistory(props: { botId: string; onExpired: () => void }) {
+  return <Show when={props.botId === "8863203143" || props.botId === "8973044179"}>
+    <GitHistoryDialog botId={props.botId} onExpired={props.onExpired} />
+  </Show>;
 }

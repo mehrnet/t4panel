@@ -8,9 +8,10 @@ an unborn HEAD are reported separately. An unavailable or older zone agent
 returns an unavailable message. The Pizza pilot was previously observed with
 an upstream ref but no HEAD; re-check the live tree before making assumptions.
 
-This is a candidate for the two designated test bots. It is not enabled on any
-zone and must not be used as evidence that the Git update, recovery, HTTPS push
-or general provisioning features are complete.
+This is a candidate for the two designated test bots; the workspace hides its
+control for other bots while the server is similarly restricted. It is not
+enabled on any zone and must not be used as evidence that the Git update,
+recovery, HTTPS push or general provisioning features are complete.
 
 ## Boundary
 
