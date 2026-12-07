@@ -8,6 +8,7 @@ use std::{
 };
 
 const MAX_RECORD: u64 = 4096;
+const MARKER: &[u8] = b"t4panel-write-journal-v1\n";
 
 pub(crate) struct Directory {
     pub(crate) path: PathBuf,
@@ -56,12 +57,14 @@ impl Directory {
             .open(path.join(".agent.lock"))?;
         safe_file(&lock, owner)?;
         flock(&lock, FlockOperation::NonBlockingLockExclusive).map_err(io::Error::from)?;
-        Ok(Self {
+        let result = Self {
             path,
             directory,
             owner,
             _lock: lock,
-        })
+        };
+        result.check()?;
+        Ok(result)
     }
 
     fn check(&self) -> io::Result<()> {
@@ -74,6 +77,20 @@ impl Directory {
             || info.ino() != opened.ino()
         {
             return Err(io::Error::other("write journal directory changed"));
+        }
+        self.marker()
+    }
+
+    fn marker(&self) -> io::Result<()> {
+        let file = OpenOptions::new()
+            .read(true)
+            .custom_flags(nofollow())
+            .open(self.path.join(".initialized"))?;
+        safe_file(&file, self.owner)?;
+        let mut bytes = Vec::new();
+        file.take(MARKER.len() as u64 + 1).read_to_end(&mut bytes)?;
+        if bytes != MARKER {
+            return Err(io::Error::other("invalid write journal marker"));
         }
         Ok(())
     }

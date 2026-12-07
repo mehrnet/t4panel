@@ -31,8 +31,16 @@ the existing untracked query endpoint remains available separately.
 ## Installation and boundaries
 
 The feature is off unless `T4PANEL_AGENT_WRITE_JOURNAL` names an existing,
-canonical, mode-0700 directory owned by the agent identity. The example
-systemd drop-in creates such a state directory; do not install it on a live
+canonical, mode-0700 directory owned by the agent identity. It must contain
+an agent-owned mode-0600 `.initialized` file whose exact content is
+`t4panel-write-journal-v1` followed by a newline. A missing, altered or unsafe
+marker prevents startup and journal access. The example systemd drop-in only
+creates the directory; it deliberately does not initialize a missing marker.
+Create the marker only during a verified first installation on an isolated,
+fresh zone. Never recreate it over a lost or restored journal: recover the
+original journal and investigate possible writes first. This marker cannot
+detect every partial loss of journal files. A complete provisioning and
+cross-zone recovery protocol remains necessary. Do not install it on a live
 zone until the exact artifact and rollback are rehearsed on isolated
 infrastructure. One agent process holds an exclusive journal lock. Each
 bot has a hard limit of 512 retained operations; reaching it rejects new tracked

@@ -181,6 +181,10 @@ def main():
         binary = copied_binary
         (root / "journal").mkdir(mode=0o700)
         os.chown(root / "journal", AGENT.pw_uid, AGENT.pw_gid)
+        marker = root / "journal" / ".initialized"
+        marker.write_bytes(b"t4panel-write-journal-v1\n")
+        marker.chmod(0o600)
+        os.chown(marker, AGENT.pw_uid, AGENT.pw_gid)
         database, socket_path, client = fixture.start_database(root)
         process = log = None
         try:

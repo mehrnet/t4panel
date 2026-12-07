@@ -39,6 +39,29 @@ jobs:
       - name: Test real database writes and interrupted agents
         run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent
 
+  tracked-write-packaged:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ github.sha }}
+          path: ${{ runner.temp }}/agent
+      - name: Verify the artifact and install disposable MariaDB
+        run: |
+          cd "$RUNNER_TEMP/agent"
+          sha256sum --check ./*.sha256
+          mkdir binary
+          tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mariadb-server
+      - name: Exercise the packaged agent with durable SQL writes
+        run: sudo python3 scripts/test-tracked-write-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
+
   bookworm-compat:
     runs-on: ubuntu-latest
     timeout-minutes: 8

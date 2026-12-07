@@ -17,6 +17,8 @@ fn root() -> PathBuf {
     ));
     fs::create_dir(&path).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(path.join(".initialized"), b"t4panel-write-journal-v1\n").unwrap();
+    fs::set_permissions(path.join(".initialized"), fs::Permissions::from_mode(0o600)).unwrap();
     path
 }
 
@@ -172,5 +174,23 @@ fn unsafe_roots_and_records_fail_closed_and_quota_does_not_remove_history() {
         Reservation::Fresh(_)
     ));
     drop(store);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn lost_or_unsafe_initialization_marker_blocks_restart_and_writes() {
+    let root = root();
+    let marker = root.join(".initialized");
+    let store = Store::new(root.clone()).unwrap();
+    fs::remove_file(&marker).unwrap();
+    assert!(store.reserve(BOT, OPERATION, "DELETE FROM t").is_err());
+    drop(store);
+    assert!(Store::new(root.clone()).is_err());
+    symlink("/etc/passwd", &marker).unwrap();
+    assert!(Store::new(root.clone()).is_err());
+    fs::remove_file(&marker).unwrap();
+    fs::write(&marker, b"wrong version\n").unwrap();
+    fs::set_permissions(&marker, fs::Permissions::from_mode(0o600)).unwrap();
+    assert!(Store::new(root.clone()).is_err());
     fs::remove_dir_all(root).unwrap();
 }
