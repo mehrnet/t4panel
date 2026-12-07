@@ -25,7 +25,9 @@ jobs:
       - name: Test real database writes and interrupted agents
         run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent
       - name: Test live database registry changes
-        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py target/debug/t4panel-agent
+        run: |
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-database-registry-writer.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py target/debug/t4panel-agent
 
   tracked-write-packaged:
     needs: check
@@ -53,7 +55,9 @@ jobs:
       - name: Exercise the packaged agent with durable SQL writes
         run: |
           cp scripts/test-write-journal-provision.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-database-registry-writer.py "$RUNNER_TEMP/agent/runtime/scripts/"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-provision.py"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-database-registry-writer.py"
           sudo python3 scripts/test-tracked-write-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
 

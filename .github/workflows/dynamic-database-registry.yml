@@ -20,4 +20,6 @@ jobs:
       - name: Install disposable MariaDB
         run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
       - name: Exercise changes and revocation without an agent restart
-        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py target/debug/t4panel-agent
+        run: |
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-database-registry-writer.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py target/debug/t4panel-agent

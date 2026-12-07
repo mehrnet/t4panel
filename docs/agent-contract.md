@@ -125,8 +125,15 @@ revalidate their snapshot after acquisition. This coordinates cooperating
 writers and in-flight agent writes only; it does not stop independent database
 clients, revoke their credentials, or establish a real ownership handoff.
 Provisioning must separately verify socket identity, database grants and
-recovery before registering a tenant; no automated registry writer or live
-rollout is implemented yet. Each write still requires that bot's owner browser
+recovery before registering a tenant. The uninstalled root-only
+`t4panel_database_registry_writer.py BOT_ID` candidate accepts an `expected`
+binding and a `replacement` binding as a JSON object on standard input, with
+null meaning absent or removed. It refuses stale edits, restricts the target to
+the two approved test bots, takes the bot fence and a pre-existing root-owned
+mode-0600 `.databases.lock`, validates the entire registry, and syncs an atomic
+replacement. It emits only the bot ID and whether the file changed. Protect
+the input and never pass credentials in command arguments. No production
+provisioning or live rollout is implemented yet. Each write still requires that bot's owner browser
 session, its mutation fence when enabled, and the relevant database grants.
 Inline edits require an account with
 `UPDATE` on that bot’s permitted columns. The
