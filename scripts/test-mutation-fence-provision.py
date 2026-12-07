@@ -45,6 +45,28 @@ def run():
             pass
         else:
             raise AssertionError("unapproved bot was accepted")
+        sealed_root = Path(temporary) / "sealed"
+        assert module.provision(BOT, sealed_root, "root", sealed=True)["created"] is True
+        assert module.provision(BOT, sealed_root, "root", sealed=True)["created"] is False
+        sealed_lock = sealed_root / f"{BOT}.lock"
+        old = sealed_root / "old.lock"
+        sealed_lock.rename(old)
+        sealed_lock.touch(mode=0o640)
+        try:
+            module.provision(BOT, sealed_root, "root", sealed=True)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("replacement lock was accepted")
+        sealed_lock.unlink()
+        old.rename(sealed_lock)
+        (sealed_root / f"{BOT}.seal").unlink()
+        try:
+            module.provision(BOT, sealed_root, "root", sealed=True)
+        except FileNotFoundError:
+            pass
+        else:
+            raise AssertionError("missing seal was recreated")
 
 
 if __name__ == "__main__":

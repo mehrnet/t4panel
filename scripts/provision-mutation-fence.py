@@ -6,12 +6,14 @@ import os
 from pathlib import Path
 import stat
 
+import t4panel_mutation_fence_seal as seal
+
 
 APPROVED = {"8863203143", "8973044179"}
 ROOT = Path("/var/lib/t4panel-mutation-fences")
 
 
-def provision(bot, root=ROOT, group="t4panel-agent"):
+def provision(bot, root=ROOT, group="t4panel-agent", *, sealed=False):
     if os.geteuid() != 0 or bot not in APPROVED:
         raise ValueError("mutation fence provisioning requires an approved test bot and root")
     gid = grp.getgrnam(group).gr_gid
@@ -47,6 +49,11 @@ def provision(bot, root=ROOT, group="t4panel-agent"):
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != gid
                     or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o640):
                 raise ValueError("unsafe mutation fence lock")
+            if sealed:
+                if created:
+                    seal.create(directory, bot, info, gid)
+                    os.fsync(directory)
+                seal.verify(directory, bot, info)
         finally:
             os.close(descriptor)
     finally:
@@ -57,5 +64,6 @@ def provision(bot, root=ROOT, group="t4panel-agent"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bot_id", choices=sorted(APPROVED))
+    parser.add_argument("--sealed", action="store_true", help="require a protected lock identity")
     args = parser.parse_args()
-    print(provision(args.bot_id))
+    print(provision(args.bot_id, sealed=args.sealed))

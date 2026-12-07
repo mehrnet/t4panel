@@ -14,6 +14,7 @@ import time
 
 import importlib.util
 from t4panel_database_registry_writer import update as update_binding
+import t4panel_mutation_fence_seal as fence_seal
 
 
 SPEC = importlib.util.spec_from_file_location("tracked", Path(__file__).with_name("test-tracked-write-http.py"))
@@ -49,7 +50,8 @@ def start(binary, registry, locks, extra=None):
                 "T4PANEL_AGENT_TOKEN": tracked.TOKEN, "T4PANEL_AGENT_ZONE": tracked.ZONE,
                 "T4PANEL_AGENT_GRANT_KEY": tracked.KEY.hex(),
                 "T4PANEL_AGENT_DATABASE_REGISTRY": str(registry),
-                "T4PANEL_AGENT_MUTATION_FENCE_ROOT": str(locks)})
+                "T4PANEL_AGENT_MUTATION_FENCE_ROOT": str(locks),
+                "T4PANEL_AGENT_MUTATION_FENCE_SEALS": "1"})
     if extra:
         for key, value in extra.items():
             if value is None:
@@ -88,6 +90,26 @@ def update_locked(path, locks, bots, contents):
 
 def document(rows):
     return json.dumps({"schema": 1, "bindings": rows})
+
+
+def replaced_fence(base, path, locks, first, peer, one):
+    lock, old = locks / f"{FIRST}.lock", locks / f"{FIRST}.old"
+    lock.rename(old)
+    lock.touch(mode=0o640)
+    os.chown(lock, 0, tracked.AGENT.pw_gid)
+    try:
+        save(base, FIRST, first, "first", "forbidden", expected=503)
+        try:
+            update_binding(FIRST, one, {**one, "writable": False}, path=path, fences=locks)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("registry writer accepted a replaced bot lock")
+        save(base, PEER, peer, "second", "peer-safe")
+        save(base, PEER, peer, "peer-safe", "second")
+    finally:
+        lock.unlink()
+        old.rename(lock)
 
 
 def exercise_revocation(base, path, locks, client, first, peer, one, two):
@@ -139,6 +161,7 @@ def exercise(base, path, locks, socket_path, client):
     update_binding(PEER, None, two, path=path, fences=locks)
     request(base, PEER, peer)
     save(base, PEER, peer, "peer", "second")
+    replaced_fence(base, path, locks, first, peer, one)
     request(base, PEER, first, expected=401)
     code, raw = web.call(base, "POST", f"/v1/database/{FIRST}/query", first,
                          {"sql": "SELECT * FROM peer_test.items"})
@@ -190,6 +213,11 @@ def main():
             lock = locks / f"{bot}.lock"
             lock.touch(mode=0o640)
             os.chown(lock, 0, tracked.AGENT.pw_gid)
+            directory = os.open(locks, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                fence_seal.create(directory, bot, lock.stat(), tracked.AGENT.pw_gid)
+            finally:
+                os.close(directory)
         database, socket_path, client = fixture.start_database(root)
         path = config / "databases.json"
         process = log = None
@@ -197,7 +225,8 @@ def main():
             update_binding(FIRST, None, binding(FIRST, socket_path), path=path, fences=locks)
             for extra in ({"T4PANEL_AGENT_DATABASES": "{}"},
                           {"T4PANEL_AGENT_DATABASE_EDIT_BOT": FIRST},
-                          {"T4PANEL_AGENT_MUTATION_FENCE_ROOT": None}):
+                          {"T4PANEL_AGENT_MUTATION_FENCE_ROOT": None},
+                          {"T4PANEL_AGENT_MUTATION_FENCE_SEALS": None}):
                 failed, failed_log, _ = start(copied, path, locks, extra)
                 assert failed.wait(timeout=5) != 0
                 failed_log.close()
