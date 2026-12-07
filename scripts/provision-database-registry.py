@@ -2,6 +2,7 @@
 """Explicitly create a new empty registry; never replace existing state."""
 import argparse
 import grp
+import json
 import os
 from pathlib import Path
 import sys
@@ -19,6 +20,7 @@ def create_file(parent, name, content, group, mode):
             target.write(content)
             target.flush()
             os.fsync(fd)
+        return os.fstat(fd)
     finally:
         os.close(fd)
 
@@ -37,7 +39,9 @@ def provision(path, group):
         try:
             os.fchown(child, 0, group)
             os.fchmod(child, 0o750)
-            create_file(child, ".databases.lock", b"", 0, 0o600)
+            lock = create_file(child, ".databases.lock", b"", 0, 0o600)
+            identity = {"schema": 1, "device": lock.st_dev, "inode": lock.st_ino}
+            create_file(child, ".databases.lock-identity", json.dumps(identity).encode(), 0, 0o600)
             create_file(child, "databases.json", b'{"schema":1,"bindings":[]}\n', group, 0o640)
             os.fsync(child)
         finally:

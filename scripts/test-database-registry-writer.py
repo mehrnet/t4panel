@@ -27,7 +27,12 @@ class RegistryWriter(unittest.TestCase):
         self.fences.mkdir(mode=0o700)
         for bot in (FIRST, PEER):
             (self.fences / f"{bot}.lock").touch(mode=0o640)
-        (self.config / ".databases.lock").touch(mode=0o600)
+        lock = self.config / ".databases.lock"
+        lock.touch(mode=0o600)
+        info = lock.stat()
+        identity = self.config / ".databases.lock-identity"
+        identity.write_text(json.dumps({"schema": 1, "device": info.st_dev, "inode": info.st_ino}))
+        identity.chmod(0o600)
         self.path = self.config / "databases.json"
         self.write({"schema": 1, "bindings": []})
 
@@ -98,6 +103,29 @@ class RegistryWriter(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.change(FIRST, None, binding(FIRST, "first"))
             self.assertEqual(self.path.read_text(), content)
+
+    def test_replaced_or_untrusted_lock_identity_fails_closed(self):
+        lock = self.config / ".databases.lock"
+        old = self.config / ".old-lock"
+        lock.rename(old)
+        lock.touch(mode=0o600)
+        with self.assertRaises(ValueError):
+            self.change(FIRST, None, binding(FIRST, "first"))
+        lock.unlink()
+        old.rename(lock)
+        identity = self.config / ".databases.lock-identity"
+        identity.chmod(0o644)
+        with self.assertRaises(ValueError):
+            self.change(FIRST, None, binding(FIRST, "first"))
+        identity.chmod(0o600)
+        saved = self.config / ".old-identity"
+        identity.rename(saved)
+        identity.symlink_to(saved.name)
+        with self.assertRaises(OSError):
+            self.change(FIRST, None, binding(FIRST, "first"))
+        identity.unlink()
+        saved.rename(identity)
+        self.assertTrue(self.change(FIRST, None, binding(FIRST, "first")))
 
 
 if __name__ == "__main__":

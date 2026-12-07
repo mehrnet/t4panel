@@ -66,6 +66,28 @@ def read_registry(directory_fd, name, owner):
         os.close(fd)
 
 
+def confirm_lock(directory_fd, lock_info, owner):
+    fd, before = open_file(directory_fd, ".databases.lock-identity", owner, 0o600)
+    try:
+        content = os.read(fd, 513)
+        after = os.fstat(fd)
+        current = os.stat(".databases.lock-identity", dir_fd=directory_fd, follow_symlinks=False)
+        if (len(content) != before.st_size or before.st_size > 512
+                or before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns
+                or (before.st_dev, before.st_ino) != (current.st_dev, current.st_ino)):
+            raise ValueError("database registry lock identity changed")
+        data = json.loads(content, object_pairs_hook=unique_fields)
+        if (not isinstance(data, dict) or set(data) != {"schema", "device", "inode"}
+                or any(type(data[key]) is not int for key in ("schema", "device", "inode"))
+                or data != {"schema": 1, "device": lock_info.st_dev, "inode": lock_info.st_ino}):
+            raise ValueError("database registry lock identity mismatch")
+    finally:
+        os.close(fd)
+    current = os.stat(".databases.lock", dir_fd=directory_fd, follow_symlinks=False)
+    if (current.st_dev, current.st_ino) != (lock_info.st_dev, lock_info.st_ino):
+        raise ValueError("database registry lock was replaced")
+
+
 def publish(directory_fd, name, value, owner, group):
     content = (json.dumps(value, separators=(",", ":"), ensure_ascii=False) + "\n").encode()
     document(content)
@@ -99,9 +121,10 @@ def update(bot, expected, replacement, *, path=REGISTRY, fences=FENCES, owner=0)
     path = Path(path)
     parent = directory(path.parent, owner)
     try:
-        lock, _ = open_file(parent, ".databases.lock", owner, 0o600)
+        lock, lock_info = open_file(parent, ".databases.lock", owner, 0o600)
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            confirm_lock(parent, lock_info, owner)
             fence = _mutation(bot, fences, owner)
             try:
                 registry, group = read_registry(parent, path.name, owner)
@@ -114,6 +137,7 @@ def update(bot, expected, replacement, *, path=REGISTRY, fences=FENCES, owner=0)
                 if replacement is not None:
                     registry["bindings"].append(replacement)
                 registry["bindings"].sort(key=lambda row: row["botId"])
+                confirm_lock(parent, lock_info, owner)
                 publish(parent, path.name, registry, owner, group)
                 return True
             finally:

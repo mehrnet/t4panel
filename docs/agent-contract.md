@@ -140,9 +140,14 @@ recovery before registering a tenant. The uninstalled root-only
 binding and a `replacement` binding as a JSON object on standard input, with
 null meaning absent or removed. It refuses stale edits, restricts the target to
 the two approved test bots, takes the bot fence and a pre-existing root-owned
-mode-0600 `.databases.lock`, validates the entire registry, and syncs an atomic
+mode-0600 `.databases.lock`, verifies its protected device/inode identity,
+validates the entire registry, and syncs an atomic
 replacement. It emits only the bot ID and whether the file changed. Protect
-the input and never pass credentials in command arguments. No production
+the lock and its `.databases.lock-identity` file from replacement; a missing
+or mismatched identity fails closed. Copying these files to another filesystem
+does not recreate their identity and requires a separately reviewed offline
+recovery. This check does not pin the separate per-bot mutation lock files.
+Protect the input and never pass credentials in command arguments. No production
 provisioning or live rollout is implemented yet. Each write still requires that bot's owner browser
 session, its mutation fence when enabled, and the relevant database grants.
 Inline edits require an account with

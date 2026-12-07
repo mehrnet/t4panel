@@ -29,6 +29,10 @@ class Provision(unittest.TestCase):
         self.assertEqual(json.loads(registry.read_text()), {"schema": 1, "bindings": []})
         self.assertEqual(stat.S_IMODE(registry.stat().st_mode), 0o640)
         self.assertEqual(stat.S_IMODE(lock.stat().st_mode), 0o600)
+        identity = self.path / ".databases.lock-identity"
+        self.assertEqual(stat.S_IMODE(identity.stat().st_mode), 0o600)
+        self.assertEqual(json.loads(identity.read_text()),
+                         {"schema": 1, "device": lock.stat().st_dev, "inode": lock.stat().st_ino})
         before = registry.read_bytes()
         with self.assertRaises(FileExistsError):
             module.provision(self.path, 0)
