@@ -1045,6 +1045,18 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   and [cross-runtime run 47712302028](https://github.com/mehrnet/botsaz-zone/actions/runs/47712302028)
   passed for `27efb3e`, including stale-epoch rejection. The downloaded source
   archive SHA-256 is `4b09d6d58bf0ecb157378358aa9af3bfbdfeb139bf970e47982b8b47fd5358ea`.
+- [x] Bind transferred legacy inbox and journal evidence to both zone names,
+  the bot, operation, epoch, source generation and captured content. Focused
+  [t4panel run 47883251032](https://github.com/mehrnet/t4panel/actions/runs/47883251032)
+  passed for `16f6c56`, including wrong-zone, tampering, retry and interrupted
+  transfer checks. [Botsaz cross-runtime run 47883503532](https://github.com/mehrnet/botsaz-zone/actions/runs/47883503532)
+  and [two-zone run 47883503538](https://github.com/mehrnet/botsaz-zone/actions/runs/47883503538)
+  passed for `bd36f4b`, with the exact t4panel candidate pinned. The full
+  [Botsaz run 47883503549](https://github.com/mehrnet/botsaz-zone/actions/runs/47883503549)
+  passed and its downloaded experimental archive checksum verified:
+  `9adf09ade9c382fdeb8ecc5a92a47e311330c442e3a70e09fc78a49a6acf8d72`.
+  The shared-key binding is not an independent zone signature, and neither
+  source drain nor live ownership transfer has been established.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain
