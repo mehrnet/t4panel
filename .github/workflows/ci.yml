@@ -31,7 +31,7 @@ jobs:
         run: |
           task_container="$(docker run -d --privileged --cgroupns=private --network none \
             --tmpfs /run --tmpfs /run/lock --tmpfs /tmp -e container=docker -e GITHUB_ACTIONS=true \
-            -v "$GITHUB_WORKSPACE:/src:ro" t4panel-bookworm-compat:ci /sbin/init)"
+            -v "$GITHUB_WORKSPACE:/src:ro" t4panel-bookworm-compat:ci /lib/systemd/systemd)"
           trap 'docker logs "$task_container" || true; docker rm -f "$task_container" >/dev/null' EXIT
           for attempt in $(seq 1 45); do
             task_state="$(docker exec "$task_container" systemctl is-system-running 2>/dev/null || true)"
