@@ -1,0 +1,4 @@
+# Install as a t4panel-agent.service drop-in only after an isolated rehearsal.
+[Service]
+StateDirectory=t4panel-agent/write-journal
+Environment=T4PANEL_AGENT_WRITE_JOURNAL=/var/lib/t4panel-agent/write-journal

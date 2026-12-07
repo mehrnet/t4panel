@@ -154,3 +154,7 @@
   font-size: .8rem;
   font-weight: 650;
 }
+.tracked-write { display: grid; gap: .5rem; padding: 1rem; border-top: 1px solid var(--border); }
+.tracked-write > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tracked-write input { min-width: 0; flex: 1 1 18rem; font-family: monospace; }
+.tracked-write p { margin: 0; }

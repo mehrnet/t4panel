@@ -1,17 +1,26 @@
 import { createSignal, For, Show } from "solid-js";
 import { queryDatabase } from "./api";
 import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
+import { trackedWriteState } from "./tracked-write-state";
+import { TrackedWriteControls } from "./tracked-write-controls";
 
 export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [sql, setSql] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
+  const [track, setTrack] = createSignal(true);
+  const tracked = trackedWriteState(() => props.botId, props.onExpired);
   const [result, setResult] = createSignal<{ columns: string[]; rows: (string | null)[][]; truncated: boolean; readOnly: boolean; affectedRows?: number }>();
   async function run(event: SubmitEvent) {
     event.preventDefault();
     const write = /^\s*(insert|update|delete)\s/i.test(sql());
     if (write && !window.confirm("Run this write? It can change or delete data and may activate triggers.")) return;
     setBusy(true); setError(""); setResult(undefined);
+    if (write && track()) {
+      await tracked.submit(sql());
+      setBusy(false);
+      return;
+    }
     const response = await queryDatabase(props.botId, sql(), write);
     setBusy(false);
     if (!response.ok) {
@@ -32,9 +41,12 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
       <label for="database-sql">SQL query</label>
       <textarea id="database-sql" value={sql()} required spellcheck={false}
         placeholder="SELECT * FROM your_table" onInput={(event) => setSql(event.currentTarget.value)} />
+      <label><input type="checkbox" checked={track()} onChange={(event) => setTrack(event.currentTarget.checked)} /> Track confirmed writes</label>
+      <Show when={!track()}><small>Untracked writes can have an unknown outcome after a lost response.</small></Show>
       <div><small>SELECT returns up to 100 rows. Writes require confirmation.</small><button type="submit" disabled={busy()}>{busy() ? "Running…" : "Run query"}</button></div>
       <Show when={error()}><p role="alert">{error()}</p></Show>
     </form>
+    <TrackedWriteControls state={tracked} />
     <Show when={result()}>{(data) => <div class="table-scroll" role="region" aria-label="Query results" tabindex="0">
       <Show when={!data().readOnly}><p class="empty">Affected rows: {data().affectedRows ?? 0}</p></Show>
       <Show when={data().readOnly}>

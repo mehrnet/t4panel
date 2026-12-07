@@ -16,9 +16,9 @@ use std::{
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Request {
-    sql: String,
+    pub(crate) sql: String,
     #[serde(default)]
-    confirm_write: bool,
+    pub(crate) confirm_write: bool,
 }
 
 fn single_query(sql: &str) -> Result<&str, StatusCode> {
@@ -56,7 +56,7 @@ fn bounded_query(sql: &str) -> Result<String, StatusCode> {
     Ok(format!("SELECT * FROM ({sql}) AS t4panel_query LIMIT 101"))
 }
 
-fn query_for(request: &Request, can_write: bool) -> Result<(String, bool), StatusCode> {
+pub(crate) fn query_for(request: &Request, can_write: bool) -> Result<(String, bool), StatusCode> {
     let input = single_query(&request.sql)?;
     let write = ["INSERT", "UPDATE", "DELETE"]
         .iter()
@@ -72,7 +72,7 @@ fn query_for(request: &Request, can_write: bool) -> Result<(String, bool), Statu
     Ok((sql, write))
 }
 
-fn authorize(headers: &HeaderMap, state: &Access, bot: &str) -> Result<(), StatusCode> {
+pub(crate) fn authorize(headers: &HeaderMap, state: &Access, bot: &str) -> Result<(), StatusCode> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -146,7 +146,7 @@ pub(crate) async fn execute(
     result.map(Json)
 }
 
-async fn write_query(db: &mut MySqlConnection, sql: &str) -> Result<Value, StatusCode> {
+pub(crate) async fn write_query(db: &mut MySqlConnection, sql: &str) -> Result<Value, StatusCode> {
     crate::database_edit::strict_writes(db).await?;
     let mut tx = db.begin().await.map_err(db_error)?;
     let result = sqlx::query(sql)

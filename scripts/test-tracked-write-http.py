@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Exercise durable SQL writes against an isolated agent and MariaDB."""
+from concurrent.futures import ThreadPoolExecutor
+import importlib.util
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def load(name, filename):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+fixture = load("write_fence_fixture", "test-mutation-fence-http.py")
+worktrees = fixture.worktrees
+FIRST, PEER = fixture.BOTS
+ZONE = "ci-fixture"
+KEY = bytes(range(32))
+TOKEN = "ab" * 32
+
+
+def start(binary, root, socket_path):
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    env = {key: value for key, value in os.environ.items() if not key.startswith("T4PANEL_AGENT_")}
+    env.update({"T4PANEL_AGENT_LISTEN": f"127.0.0.1:{port}", "T4PANEL_AGENT_TOKEN": TOKEN,
+                "T4PANEL_AGENT_ZONE": ZONE, "T4PANEL_AGENT_GRANT_KEY": KEY.hex(),
+                "T4PANEL_AGENT_WRITE_JOURNAL": str(root / "journal"),
+                "T4PANEL_AGENT_DATABASE_EDIT_BOT": FIRST,
+                "T4PANEL_AGENT_DATABASES": json.dumps({
+                    FIRST: [str(socket_path), "fence_test", "fence", "fixture"],
+                    PEER: [str(socket_path), "peer_test", "peer", "fixture"]})})
+    log = tempfile.TemporaryFile()
+    process = subprocess.Popen([str(binary), "serve"], env=env, stdout=log, stderr=subprocess.STDOUT)
+    base = f"http://127.0.0.1:{port}"
+    worktrees.wait_ready(process, base, TOKEN, log)
+    return process, log, base
+
+
+def grant(bot):
+    expiry = int(time.time()) + 600
+    return worktrees.token(f"zone:{bot}:{ZONE}:{expiry}:{expiry}", KEY)
+
+
+def call(base, method, bot, suffix, token, body=None):
+    return worktrees.call(base, method, f"/v1/database/{bot}/writes{suffix}", token, body)
+
+
+def read(base, bot, operation, token, expected=200):
+    code, raw = call(base, "GET", bot, f"/{operation}", token)
+    worktrees.expect(code, expected, raw)
+    return json.loads(raw) if expected == 200 else None
+
+
+def await_status(base, operation, token, status):
+    for _ in range(150):
+        record = read(base, FIRST, operation, token)
+        if record["status"] == status:
+            return record
+        time.sleep(.1)
+    raise AssertionError(f"write never reached {status}")
+
+
+def submit(base, token, operation, sql):
+    return call(base, "POST", FIRST, "", token,
+                {"operationId": operation, "sql": sql, "confirmWrite": True})
+
+
+def query_value(client):
+    return subprocess.check_output(client + ["-N", "-e", "SELECT value FROM fence_test.items WHERE id=1"], text=True).strip()
+
+
+def initial_checks(base, first, peer):
+    operation = "a" * 32
+    sql = "UPDATE items SET value=CAST(value AS UNSIGNED)+1 WHERE id=1"
+    read(base, FIRST, operation, peer, 401)
+    code, body = call(base, "POST", PEER, "", first, {"operationId": operation, "sql": sql, "confirmWrite": True})
+    worktrees.expect(code, 401, body)
+    code, body = call(base, "POST", PEER, "", peer, {"operationId": operation, "sql": sql, "confirmWrite": True})
+    worktrees.expect(code, 403, body)
+    for payload in ({"operationId": "../bad", "sql": sql, "confirmWrite": True},
+                    {"operationId": operation, "sql": "SELECT 1", "confirmWrite": True},
+                    {"operationId": operation, "sql": sql, "confirmWrite": False}):
+        code, body = call(base, "POST", FIRST, "", first, payload)
+        assert code in (400, 403), (code, body)
+    return operation, sql
+
+
+def exercise(base, root, client, first, peer):
+    operation, sql = initial_checks(base, first, peer)
+    subprocess.run(client + ["-e", "UPDATE fence_test.items SET value='0'; CREATE TRIGGER fence_test.slow_update BEFORE UPDATE ON fence_test.items FOR EACH ROW SET @slow = SLEEP(1)"], check=True)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda _: submit(base, first, operation, sql), range(8)))
+    assert all(code in (202, 503) for code, _ in results), results
+    record = await_status(base, operation, first, "completed")
+    assert record["affectedRows"] == 1 and query_value(client) == "1"
+    code, raw = submit(base, first, operation, "DELETE FROM items")
+    worktrees.expect(code, 409, raw)
+    assert query_value(client) == "1"
+    bad = "b" * 32
+    code, raw = submit(base, first, bad, "UPDATE missing_table SET value=1")
+    worktrees.expect(code, 202, raw)
+    await_status(base, bad, first, "indeterminate")
+    assert all("UPDATE" not in path.read_text() for path in (root / "journal").glob("*.json"))
+    return operation, sql
+
+
+def interrupted(binary, root, socket_path, client, first, process, log, base):
+    subprocess.run(client + ["-e", "DROP TRIGGER fence_test.slow_update; CREATE TRIGGER fence_test.slow_update BEFORE UPDATE ON fence_test.items FOR EACH ROW SET @slow = SLEEP(6)"], check=True)
+    operation = "c" * 32
+    sql = "UPDATE items SET value=CAST(value AS UNSIGNED)+1 WHERE id=1"
+    code, raw = submit(base, first, operation, sql)
+    worktrees.expect(code, 202, raw)
+    assert read(base, FIRST, operation, first)["status"] == "unconfirmed"
+    process.kill()
+    process.wait(timeout=10)
+    log.close()
+    process, log, base = start(binary, root, socket_path)
+    assert read(base, FIRST, operation, first)["status"] == "unconfirmed"
+    code, raw = submit(base, first, operation, sql)
+    worktrees.expect(code, 202, raw)
+    assert json.loads(raw)["status"] == "unconfirmed"
+    time.sleep(8)
+    value = query_value(client)
+    assert value in ("1", "2"), value
+    code, raw = submit(base, first, operation, sql)
+    worktrees.expect(code, 202, raw)
+    time.sleep(1)
+    assert query_value(client) == value, "a replay executed the interrupted statement"
+    return process, log, base
+
+
+def main():
+    binary = Path(sys.argv[1]).resolve()
+    with tempfile.TemporaryDirectory(prefix="t4panel-tracked-sql-") as temporary:
+        root = Path(temporary)
+        (root / "journal").mkdir(mode=0o700)
+        database, socket_path, client = fixture.start_database(root)
+        process = log = None
+        try:
+            first, peer = grant(FIRST), grant(PEER)
+            process, log, base = start(binary, root, socket_path)
+            operation, sql = exercise(base, root, client, first, peer)
+            process, log, base = interrupted(binary, root, socket_path, client, first, process, log, base)
+            assert read(base, FIRST, operation, first)["status"] == "completed"
+            code, raw = submit(base, first, operation, sql)
+            worktrees.expect(code, 202, raw)
+            assert json.loads(raw)["status"] == "completed"
+        finally:
+            if process and process.poll() is None:
+                process.kill()
+                process.wait(timeout=10)
+            if log and not log.closed:
+                log.close()
+            database.terminate()
+            database.wait(timeout=15)
+    print("tracked SQL writes: isolation, deduplication, durability and interrupted outcomes passed")
+
+
+if __name__ == "__main__":
+    main()

@@ -15,6 +15,7 @@ pub(crate) struct Access {
     pub(crate) key: [u8; 32],
     pub(crate) connections: HashMap<String, MySqlConnectOptions>,
     pub(crate) permits: tokio::sync::Semaphore,
+    pub(crate) write_journal: Option<crate::database_write_journal::Store>,
 }
 pub fn routes(
     zone: String,
@@ -22,6 +23,9 @@ pub fn routes(
     raw: &str,
 ) -> Result<Router, Box<dyn std::error::Error>> {
     let connections = crate::database_import::load_connections(raw)?;
+    let write_journal = std::env::var_os("T4PANEL_AGENT_WRITE_JOURNAL")
+        .map(|path| crate::database_write_journal::Store::new(path.into()))
+        .transpose()?;
     Ok(Router::new()
         .route(
             "/v1/database/{bot}",
@@ -30,6 +34,14 @@ pub fn routes(
         .route(
             "/v1/database/{bot}/query",
             axum::routing::post(crate::database_query::execute),
+        )
+        .route(
+            "/v1/database/{bot}/writes",
+            axum::routing::post(crate::database_tracked_query::submit),
+        )
+        .route(
+            "/v1/database/{bot}/writes/{operation}",
+            get(crate::database_tracked_query::status),
         )
         .route(
             "/v1/database/{bot}/table-import",
@@ -54,6 +66,7 @@ pub fn routes(
             key,
             connections,
             permits: tokio::sync::Semaphore::new(4),
+            write_journal,
         })))
 }
 async fn read(

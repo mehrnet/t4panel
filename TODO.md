@@ -441,6 +441,10 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   triggers and engine limitations without misrepresenting unknown outcomes.
   In particular, a timed-out write may still finish after its HTTP response;
   persist and expose its eventual outcome before offering automatic retries.
+  An opt-in tracked SQL query-write candidate reserves an operation ID and
+  records conservative outcomes; see [tracked writes](docs/tracked-sql-writes.md).
+  It does not yet cover the other mutation endpoints, journal migration,
+  retention or live activation.
 - [x] Warn that network, timeout and server failures can leave database writes
   with an unknown outcome across query, inline cell, row and import controls.
   Full CI run [46816292871](https://github.com/mehrnet/t4panel/actions/runs/46816292871)

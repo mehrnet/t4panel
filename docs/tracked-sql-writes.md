@@ -1,0 +1,51 @@
+# Tracked SQL query writes — candidate
+
+The opt-in agent candidate accepts confirmed `INSERT`, `UPDATE` and `DELETE`
+queries at `POST /v1/database/{botId}/writes`. The browser generates a random
+32-character lowercase hexadecimal operation ID before submitting. The agent
+reserves that ID durably in its private journal before executing the statement.
+It returns a bot-scoped record and accepts status requests at
+`GET /v1/database/{botId}/writes/{operationId}`. A duplicate with the same ID
+and statement returns the existing record without executing again. Reusing the
+ID with a different statement returns a conflict. The journal stores a SHA-256
+digest, not the statement or database credentials.
+
+`completed` means the database client received a successful commit response and
+the affected-row count was recorded. `unconfirmed` means the operation may
+still be running or its outcome may be unknown after an interruption;
+`indeterminate` means the attempt ended without a confirmed commit response.
+Neither state permits assuming a rollback or automatically re-executing the
+statement. Inspect the database and application side effects before choosing a
+new operation ID. A crash can happen after the database commits and before its
+result is recorded. A successful response also does not prove that external
+trigger side effects were reversible or successful.
+
+The workspace saves only the last operation ID per bot in local storage and
+keeps it visible for manual recovery. It does not store SQL or tokens there.
+If local storage is unavailable, copy the displayed ID before leaving the
+page. A missing record or unavailable zone does not prove that a write did not
+run. A different browser or zone needs the operation ID and access to the
+original journal to recover that record. Older zones do not provide this route;
+the existing untracked query endpoint remains available separately.
+
+## Installation and boundaries
+
+The feature is off unless `T4PANEL_AGENT_WRITE_JOURNAL` names an existing,
+canonical, mode-0700 directory owned by the agent identity. The example
+systemd drop-in creates such a state directory; do not install it on a live
+zone until the exact artifact and rollback are rehearsed on isolated
+infrastructure. One agent process holds an exclusive journal lock. Each
+bot has a hard limit of 512 retained operations; reaching it rejects new tracked
+writes instead of deleting evidence and making an old ID executable again.
+Automatic retention, archival, capacity administration and cross-zone journal
+transfer are not implemented. Keep the journal intact across agent restart,
+backup, zone migration and rollback; a restored or lost journal cannot prove
+that earlier IDs have not executed. This bounded file-based pilot has not been
+capacity-tested for production tenants.
+
+The journal covers only this new SQL query-write endpoint. Existing query,
+inline-cell, row, batch-delete and table-import endpoints do not gain tracked
+outcomes from it. Existing database permissions, bot session checks and the
+optional mutation fence still apply. The fence is held through execution when
+configured. Full bot-wide write fencing, durable operations for the other
+endpoints, data recovery and the consumer migration remain separate work.
