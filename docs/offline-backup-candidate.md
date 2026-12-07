@@ -176,3 +176,6 @@ The focused [run 47877340846](https://github.com/mehrnet/t4panel/actions/runs/47
 for `49f890d` additionally ran the selected-PHP cron supervisor, lifecycle and
 ownership guards, and managed bootstrap as a dedicated synthetic tenant. The
 container disabled cgroup tracking and did not perform a scheduler handoff.
+Focused [run 47878326663](https://github.com/mehrnet/t4panel/actions/runs/47878326663)
+for `b148044` also checked tenant-owned file writes and denied read and write
+access by a separate synthetic tenant identity.

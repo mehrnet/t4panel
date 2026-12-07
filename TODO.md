@@ -509,6 +509,20 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `516c4ce`, including two real restricted MariaDB users and the
   packaged agent; all six downloaded artifacts passed their SHA-256 checks.
   This candidate is not installed on a live zone.
+- [x] Add an opt-in protected database registry that updates without restarting
+  the shared agent. Full [CI run 47873616592](https://github.com/mehrnet/t4panel/actions/runs/47873616592)
+  passed for `b28d2a0`, including permission changes, concurrent writes,
+  peer isolation and the packaged agent; all six artifacts passed checksum
+  verification. This registry is not enabled on a live zone.
+- [x] Add a root-only compare-and-swap writer for the two approved pilot bots,
+  plus explicit fresh registry provisioning. Full
+  [CI run 47873730999](https://github.com/mehrnet/t4panel/actions/runs/47873730999)
+  passed for `8ad0a48` and full [run 47874413009](https://github.com/mehrnet/t4panel/actions/runs/47874413009)
+  passed for `f333c5d`; all six artifacts from each run passed checksum
+  verification. These candidates are not installed or tied to tenant creation.
+- [ ] Automate bot database provisioning, verify exact server identity and
+  schema-scoped grants, and coordinate mutation locks and recovery before
+  enabling the registry on an isolated zone or widening the pilot.
 - [ ] Complete the database-management contract and UI for supported schema,
   row and query operations. Address timeouts, large tables, constraints,
   triggers and engine limitations without misrepresenting unknown outcomes.
@@ -633,6 +647,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   under a dedicated synthetic tenant identity, and confirmed stopped lifecycle
   state and legacy scheduler ownership block cron execution. Its container
   disables cgroup tracking; cgroup recovery is exercised separately.
+  [Rehearsal 47878326663](https://github.com/mehrnet/t4panel/actions/runs/47878326663)
+  for `b148044` additionally checked the tenant's writable working tree and
+  denied another synthetic tenant's read and write attempts.
   This does not establish real Telegram ownership, a scheduler handoff, or
   coherent backup of an unfenced live bot; owner-facing live restore remains open.
 - [ ] Implement SQL-only owner import with size and content validation,
