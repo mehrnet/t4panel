@@ -862,12 +862,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   The candidate update-status view also lists unverified completion IDs and
   their exact count without exposing payloads. Authenticated redeliveries are
   quarantined for owner review. Focused [CI run 47708506537](https://github.com/mehrnet/t4panel/actions/runs/47708506537)
-  passed for `1b961f7`; the full packaged build remains under verification.
+  passed for `1b961f7`.
   A read-only metadata check on 2026-12-06 found one legacy truncated-SHA256
   completion marker in test bot `8863203143`'s old inbox. A newer candidate
   preserves such opaque markers without inventing an update ID or treating
   them as verified completions. Focused [CI run 47711212299](https://github.com/mehrnet/t4panel/actions/runs/47711212299)
-  passed for `3d6871d`; the matching full packaged build is still running.
+  passed for `3d6871d`.
   [Cross-runtime run 47711578980](https://github.com/mehrnet/botsaz-zone/actions/runs/47711578980)
   used the CI-built Botsaz candidate `d036570` with that t4panel revision and
   synthetic closed Telegram state, checking authenticated capture, both opaque
@@ -876,6 +876,15 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   passed; its downloaded archive SHA-256 is
   `3e24521ed20e73629b26891740ddd3894e17d5f152be6ab00f0e5a3e7988db95`.
   None of these synthetic checks establishes live ownership or source drain.
+  The latest receipt also binds the target ownership epoch. Full
+  [t4panel CI run 47712159050](https://github.com/mehrnet/t4panel/actions/runs/47712159050)
+  passed for `8c50e1f`; all six downloaded artifacts passed their SHA-256
+  checks, including runtime archive
+  `7ae9158b2eadc5b7cf7588745df6400486e0e697d40b2a47571f6a51f643c699`.
+  [Botsaz CI run 47712301978](https://github.com/mehrnet/botsaz-zone/actions/runs/47712301978)
+  and [cross-runtime run 47712302028](https://github.com/mehrnet/botsaz-zone/actions/runs/47712302028)
+  passed for `27efb3e`, including stale-epoch rejection. The downloaded source
+  archive SHA-256 is `4b09d6d58bf0ecb157378358aa9af3bfbdfeb139bf970e47982b8b47fd5358ea`.
 - [x] Rehearse a bot-scoped durable update inbox, authenticated loopback
   receiver, bounded supervisor and PHP-FPM dispatch on isolated infrastructure.
   The candidate retains completed IDs for a finite window, fences uncertain

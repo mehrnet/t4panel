@@ -203,6 +203,16 @@ Its recorded CI checkout `73518bb9460b02b6f29575e75fe4d5c08e266d4b` has the
 tested draft as its second parent. This rehearsal did not contact Telegram or
 establish that live source writers and workers have stopped.
 
+The latest [cross-runtime run 47712302028](https://github.com/mehrnet/botsaz-zone/actions/runs/47712302028)
+additionally verifies that the authenticated capture cannot be reused with a
+different ownership epoch. Its source draft `27efb3e` passed
+[full CI run 47712301978](https://github.com/mehrnet/botsaz-zone/actions/runs/47712301978);
+the downloaded archive checksum is
+`4b09d6d58bf0ecb157378358aa9af3bfbdfeb139bf970e47982b8b47fd5358ea`.
+CI checkout `1324c5734a1c0bd323fe751c9236a0f78c3a1e22` has that draft as its
+second parent. The target `8c50e1f` passed
+[full t4panel CI run 47712159050](https://github.com/mehrnet/t4panel/actions/runs/47712159050).
+
 A read-only Pizza check on 2026-12-06 found the Botsaz scheduler and shared
 FPM active, the shared t4panel scheduler absent, `8973044179` in the generated
 Botsaz scheduler roster, and `8863203143` on its t4panel cron timer. The
