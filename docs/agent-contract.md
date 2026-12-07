@@ -158,6 +158,10 @@ not silently sealed. The agent checks the same seal after taking its lock and
 fails closed if either file is missing, unsafe or replaced. Preserve both
 files and inspect interrupted or moved state offline. Other agent configurations
 retain the legacy unsealed behavior unless the seal option is enabled.
+The seal option applies to every bot mutation handled by that agent, not only
+database requests. Enabling it with an unsealed bot blocks that bot's writes;
+prepare and verify every affected bot before any shared-agent rollout. Reads
+do not take this mutation lock.
 Protect the input and never pass credentials in command arguments. No production
 provisioning or live rollout is implemented yet. Each write still requires that bot's owner browser
 session, its mutation fence when enabled, and the relevant database grants.
