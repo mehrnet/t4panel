@@ -5,6 +5,7 @@ from pathlib import Path
 import pwd
 import shutil
 import subprocess
+import sys
 import time
 
 from t4panel_update_fastcgi import post
@@ -81,6 +82,15 @@ def exercise(root, restored, tree, database_socket, client):
         rows = subprocess.check_output(client + ['--batch', '--skip-column-names', 'source_db', '-e',
                                                 'SELECT kind FROM runtime_events ORDER BY kind'])
         assert rows.splitlines() == [b'cron', b'webhook']
+    except Exception:
+        log = root / 'fpm.log'
+        if log.exists():
+            print(log.read_text(errors='replace'), file=sys.stderr)
+        raise
     finally:
         process.terminate()
-        process.wait(timeout=10)
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
