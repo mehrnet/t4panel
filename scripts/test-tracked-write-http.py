@@ -36,7 +36,7 @@ def drop_privileges():
     os.setuid(AGENT.pw_uid)
 
 
-def start(binary, root, socket_path):
+def start(binary, root, socket_path, editable=None):
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
@@ -44,10 +44,13 @@ def start(binary, root, socket_path):
     env.update({"T4PANEL_AGENT_LISTEN": f"127.0.0.1:{port}", "T4PANEL_AGENT_TOKEN": TOKEN,
                 "T4PANEL_AGENT_ZONE": ZONE, "T4PANEL_AGENT_GRANT_KEY": KEY.hex(),
                 "T4PANEL_AGENT_WRITE_JOURNAL": str(root / "journal"),
-                "T4PANEL_AGENT_DATABASE_EDIT_BOT": FIRST,
                 "T4PANEL_AGENT_DATABASES": json.dumps({
                     FIRST: [str(socket_path), "fence_test", "fence", "fixture"],
                     PEER: [str(socket_path), "peer_test", "peer", "fixture"]})})
+    if editable is None:
+        env["T4PANEL_AGENT_DATABASE_EDIT_BOT"] = FIRST
+    else:
+        env["T4PANEL_AGENT_DATABASE_EDIT_BOTS"] = json.dumps(editable)
     log = tempfile.TemporaryFile()
     process = subprocess.Popen([str(binary), "serve"], env=env, stdout=log, stderr=subprocess.STDOUT,
                                preexec_fn=drop_privileges)
@@ -201,6 +204,58 @@ def interrupted(binary, root, socket_path, client, first, process, log, base):
     return process, log, base
 
 
+def multi_bot_writes(base, client, first, peer):
+    subprocess.run(client + ["-e", "DROP TRIGGER fence_test.slow_update; "
+                             "UPDATE fence_test.items SET value='first' WHERE id=1; "
+                             "UPDATE peer_test.items SET value='peer' WHERE id=1"], check=True)
+    for bot, token, other, initial in ((FIRST, first, peer, 'first'), (PEER, peer, first, 'peer')):
+        path = f'/v1/database/{bot}'
+        code, raw = call(base, 'GET', bot, '', token)
+        worktrees.expect(code, 200, raw)
+        assert json.loads(raw) == {'botId': bot, 'available': True}
+        code, raw = call(base, 'GET', bot, '', other)
+        worktrees.expect(code, 401, raw)
+        code, raw = worktrees.call(base, 'PUT', path, other,
+                                   {'table': 'items', 'column': 'value', 'key': '1',
+                                    'expected': initial, 'value': 'unauthorized'})
+        worktrees.expect(code, 401, raw)
+        code, raw = worktrees.call(base, 'PUT', path, token,
+                                   {'table': 'items', 'column': 'value', 'key': '1',
+                                    'expected': initial, 'value': initial + '-edited'})
+        worktrees.expect(code, 200, raw)
+        row = {'id': '99', 'value': initial + '-row'}
+        code, raw = worktrees.call(base, 'POST', path + '/rows', token,
+                                   {'action': 'insert', 'table': 'items', 'values': row})
+        worktrees.expect(code, 200, raw)
+        code, raw = worktrees.call(base, 'POST', path + '/rows/batch-delete', token,
+                                   {'table': 'items', 'rows': [row]})
+        worktrees.expect(code, 200, raw)
+        code, raw = worktrees.call(base, 'POST', path + '/table-import', token,
+                                   {'table': 'items', 'sql': 'invalid', 'apply': False})
+        assert code in (400, 422), (code, raw)
+        operation = ('1' if bot == FIRST else '2') * 32
+        sql = "UPDATE items SET value='" + initial + "-tracked' WHERE id=1"
+        code, raw = call(base, 'POST', bot, '', token,
+                         {'operationId': operation, 'sql': sql, 'confirmWrite': True})
+        worktrees.expect(code, 202, raw)
+        for _attempt in range(100):
+            record = read(base, bot, operation, token)
+            if record['status'] == 'completed':
+                break
+            time.sleep(.1)
+        else:
+            raise AssertionError('multi-bot tracked write did not complete')
+        assert record['affectedRows'] == 1
+    values = subprocess.check_output(client + ['-N', '-e',
+        'SELECT value FROM fence_test.items WHERE id=1; SELECT value FROM peer_test.items WHERE id=1'], text=True)
+    assert values.splitlines() == ['first-tracked', 'peer-tracked']
+    code, raw = worktrees.call(base, 'POST', f'/v1/database/{FIRST}/query', first,
+                               {'sql': "UPDATE peer_test.items SET value='escaped'", 'confirm_write': True})
+    assert code in (403, 422, 503), (code, raw)
+    value = subprocess.check_output(client + ['-N', '-e', 'SELECT value FROM peer_test.items WHERE id=1'], text=True)
+    assert value.strip() == 'peer-tracked'
+
+
 def main():
     binary = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix="t4panel-tracked-sql-") as temporary:
@@ -227,6 +282,11 @@ def main():
             code, raw = submit(base, first, operation, sql)
             worktrees.expect(code, 202, raw)
             assert json.loads(raw)["status"] == "completed"
+            process.kill()
+            process.wait(timeout=10)
+            log.close()
+            process, log, base = start(binary, root, socket_path, [FIRST, PEER])
+            multi_bot_writes(base, client, first, peer)
         finally:
             if process and process.poll() is None:
                 process.kill()

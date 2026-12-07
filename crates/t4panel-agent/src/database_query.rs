@@ -97,7 +97,7 @@ pub(crate) async fn execute(
     Json(request): Json<Request>,
 ) -> Result<Json<Value>, StatusCode> {
     authorize(&headers, &state, &bot)?;
-    let (sql, write) = query_for(&request, crate::database_edit::enabled(&bot))?;
+    let (sql, write) = query_for(&request, state.editable_bots.contains(&bot))?;
     let fence = if write {
         crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?
     } else {

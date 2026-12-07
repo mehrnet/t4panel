@@ -21,7 +21,7 @@ pub(crate) async fn capabilities(
         return Err(StatusCode::NOT_FOUND);
     }
     Ok(Json(serde_json::json!({"botId": bot, "available":
-        state.write_journal.is_some() && crate::database_edit::enabled(&bot)})))
+        state.write_journal.is_some() && state.editable_bots.contains(&bot)})))
 }
 
 #[derive(Deserialize)]
@@ -55,7 +55,7 @@ pub(crate) async fn submit(
         sql: request.sql,
         confirm_write: request.confirm_write,
     };
-    let (sql, write) = database_query::query_for(&query, crate::database_edit::enabled(&bot))?;
+    let (sql, write) = database_query::query_for(&query, state.editable_bots.contains(&bot))?;
     if !write {
         return Err(StatusCode::BAD_REQUEST);
     }

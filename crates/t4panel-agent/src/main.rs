@@ -5,6 +5,7 @@ mod bot_id;
 mod browser_grant;
 mod database;
 mod database_edit;
+mod database_edit_config;
 mod database_export;
 mod database_import;
 mod database_import_preview;
