@@ -69,6 +69,6 @@ can overwrite the tenant's configuration, runtime files or working queue.
 A usable update flow needs an initial baseline, a separate record of local
 changes, a backup, and an explicit three-way merge preview. Handle Git hooks,
 filters, credentials and untrusted repository configuration before exposing
-Git operations through the agent. Tests should cover conflicts, interrupted
-updates and concurrent file edits. This documentation does not claim a Git
-management API or UI is implemented.
+write operations through the agent. Tests should cover conflicts, interrupted
+updates and concurrent file edits. A separate [read-only history candidate](git-history.md)
+does not implement updates and has not been installed on a live zone.

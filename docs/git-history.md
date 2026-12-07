@@ -1,0 +1,65 @@
+# Bot-scoped Git history candidate
+
+The file workspace can show commit summaries for a bot's live Git working tree.
+It does not create commits, change files, run hooks, pull updates or activate a
+revision. History pages are pinned to the first page's HEAD, so concurrent new
+commits do not move earlier entries between pages. A directory without Git and
+an unborn HEAD are reported separately. An unavailable or older zone agent
+returns an unavailable message. The Pizza pilot was previously observed with
+an upstream ref but no HEAD; re-check the live tree before making assumptions.
+
+This is a candidate for the two designated test bots. It is not enabled on any
+zone and must not be used as evidence that the Git update, recovery, HTTPS push
+or general provisioning features are complete.
+
+## Boundary
+
+The browser uses its existing zone session and `GET /v1/git/{botId}/history`.
+The agent verifies the zone, session and bot before contacting a Unix socket.
+Only the `t4panel-agent` Unix identity can request the root-owned bridge. The
+bridge accepts only a bot ID and a bounded cursor; it never accepts a shell
+command, repository path or Git arguments from the browser. Root-owned
+configuration binds each approved test bot to its dedicated runtime identity.
+The bridge checks that the identity and primary group are distinct, opens the
+bot's real `.git` directory without following directory symlinks, and starts a
+fixed read-only Git command as that bot's UID and primary GID without
+supplementary groups. Global and system Git configuration, prompts, pagers,
+hooks, signatures and replacement objects are disabled. The socket service has
+no network and uses time, memory, process and response limits.
+
+The agent is a trusted mediator, not a sandbox for a compromised agent: it is
+authorized to ask the bridge for either configured bot. A dedicated UID and
+group alone do not prove filesystem isolation. Before any activation, inspect
+the effective filesystem permissions and ACLs for every tenant and sensitive
+host path, including the pilot's legacy identity, and prove that a bot UID
+cannot read another bot's tree, database credentials or private keys. Retain
+the public router's mandatory `.git` and secret-path blocks. An identity or
+permissions failure must leave the feature unavailable; never repair it by
+running Git as root or opening another tenant's files.
+
+## Configuration and activation
+
+The candidate reads `/etc/t4panel/git-history.json` owned by root with mode
+`0600`, beneath root-owned protected directories. For example, an isolated
+fixture can map the first test bot to `t4b8863203143` and the second to
+`t4b8973044179`:
+
+```json
+{"schema":1,"worktreeRoot":"/t4panel","bots":{"8863203143":"t4b8863203143","8973044179":"t4b8973044179"}}
+```
+
+The historical `t4pilot886320` identity is also recognized for the first bot,
+but it must independently meet the isolation checks. Configuration only
+references existing identities; it does not provision users, change ACLs,
+create repositories or enable a service. Install the bridge and its Python
+dependencies and the socket/service units from the verified runtime artifact
+on an isolated zone first. The socket depends on the running t4panel agent and
+uses `/run/t4panel-lifecycle/git-history.sock`. Rehearse installation,
+authorization, denial, upgrades and removal there before any test-bot rollout.
+Do not restart shared production services for the rehearsal.
+
+The page and bridge are read-only, but `git log` consumes repository metadata
+which is controlled by the tenant. Keep Git and Python updated, keep the
+systemd sandbox active, enforce the per-bot filesystem boundary and retain the
+bounded output and timeout checks. Very large, invalid or unsupported metadata
+returns an error rather than partial history.
