@@ -1088,6 +1088,11 @@ end to end without concurrent writers or lost accepted updates.
 - [ ] Inventory current owner, operator and consumer workflows, command logs,
   package catalog, scheduled backup and installation gaps. Define the client
   migration and compatibility plan.
+  The local source comparison is recorded in
+  [Botsaz replacement inventory](docs/botsaz-replacement-inventory.md). It
+  identifies operator and zone workflows as well as candidate t4panel gaps;
+  actual deployed consumers, credentials, schedules and records remain to be
+  verified before a compatibility or retirement decision.
 - [ ] Record each bot's placement, working tree, backup recovery point,
   webhook and scheduler owner; reject stale controller reports.
 - [ ] Cut over only authorized test bots first. Verify the backup and handoff,
