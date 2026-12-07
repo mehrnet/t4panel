@@ -28,6 +28,7 @@ def rejected(callback, destination, expected='mount boundary'):
 
 
 def mounted(source, target, callback):
+    assert source.stat().st_dev == target.parent.stat().st_dev, 'fixture must use the same underlying device'
     command('mount', '--bind', str(source), str(target))
     try:
         callback()
@@ -98,10 +99,11 @@ def check_file_open_race(tree, peer, sql, root):
     destination = root / 'file-open-race.tar.gz'
     original = build.add_checked_file
 
-    def mount_before_open(archive, path, info, size, digest, *, root_fd=None):
+    def mount_before_open(archive, path, info, size, digest, *, root_fd=None, expected_mount=None):
         if path == 'ordinary' and root_fd is not None:
-            return mounted(outside, target, lambda: original(archive, path, info, size, digest, root_fd=root_fd))
-        return original(archive, path, info, size, digest, root_fd=root_fd)
+            return mounted(outside, target, lambda: original(archive, path, info, size, digest,
+                                                            root_fd=root_fd, expected_mount=expected_mount))
+        return original(archive, path, info, size, digest, root_fd=root_fd, expected_mount=expected_mount)
 
     with patch.object(build, 'add_checked_file', side_effect=mount_before_open):
         rejected(lambda: build.build(BOT, tree, sql, destination), destination)

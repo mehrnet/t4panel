@@ -52,8 +52,8 @@ def reject_walk_error(error):
     raise ValueError("cannot enumerate the complete snapshot tree") from error
 
 
-def add_checked_file(archive, path, info, size, expected_hash, *, root_fd=None):
-    descriptor = (paths.open_file(root_fd, path) if root_fd is not None else
+def add_checked_file(archive, path, info, size, expected_hash, *, root_fd=None, expected_mount=None):
+    descriptor = (paths.open_file(root_fd, path, expected_mount=expected_mount) if root_fd is not None else
                   os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK))
     with os.fdopen(descriptor, "rb") as source:
         metadata = os.fstat(source.fileno())
@@ -87,7 +87,8 @@ def tree_entries(root):
                     total += info.st_size
                     if total > spec.MAX_TOTAL:
                         raise ValueError("snapshot exceeds uncompressed size limit")
-                    record.update(type="file", size=info.st_size, sha256=digest_entry(root_fd, relative, info))
+                    record.update(type="file", size=info.st_size,
+                                  sha256=digest_entry(root_fd, relative, info, expected_mount=expected_mount))
                 else:
                     raise ValueError("unsupported snapshot file type or hard link")
                 entries.append(record)
@@ -98,10 +99,11 @@ def tree_entries(root):
     return sorted(entries, key=lambda item: item["path"])
 
 
-def digest_entry(root_fd, relative, expected):
+def digest_entry(root_fd, relative, expected, *, expected_mount=None):
     if expected.st_size > spec.MAX_FILE:
         raise ValueError("snapshot file exceeds size limit")
-    descriptor = paths.open_file(root_fd, relative)
+    descriptor = (paths.open_file(root_fd, relative) if expected_mount is None else
+                  paths.open_file(root_fd, relative, expected_mount=expected_mount))
     with os.fdopen(descriptor, "rb") as source:
         actual = os.fstat(source.fileno())
         if (not stat.S_ISREG(actual.st_mode) or actual.st_nlink != 1
@@ -122,8 +124,9 @@ def digest_entry(root_fd, relative, expected):
 def add_worktree(archive, root, entries):
     root_fd = paths.open_root(root)
     try:
+        expected_mount = paths.mount_id(root_fd)
         for item in entries:
-            info, target = paths.metadata(root_fd, item["path"])
+            info, target = paths.metadata(root_fd, item["path"], expected_mount=expected_mount)
             if (stat.S_IMODE(info.st_mode) & 0o777 != item["mode"]
                     or info.st_mtime_ns != item["mtimeNs"]):
                 raise ValueError("snapshot metadata changed while creating archive")
@@ -131,7 +134,8 @@ def add_worktree(archive, root, entries):
             member.mode = item["mode"]
             if item["type"] == "file" and stat.S_ISREG(info.st_mode):
                 member.size = item["size"]
-                add_checked_file(archive, item["path"], member, item["size"], item["sha256"], root_fd=root_fd)
+                add_checked_file(archive, item["path"], member, item["size"], item["sha256"],
+                                 root_fd=root_fd, expected_mount=expected_mount)
             elif item["type"] == "dir" and stat.S_ISDIR(info.st_mode):
                 member.type = tarfile.DIRTYPE
                 archive.addfile(member)

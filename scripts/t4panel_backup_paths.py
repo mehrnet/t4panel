@@ -32,9 +32,9 @@ def open_root(root):
     return os.open(root, DIR_FLAGS)
 
 
-def open_parent(root_fd, path):
+def open_parent(root_fd, path, *, expected_mount=None):
     parts = spec.safe_path(path).split("/")
-    expected_mount = mount_id(root_fd)
+    expected_mount = mount_id(root_fd) if expected_mount is None else expected_mount
     parent = os.dup(root_fd)
     try:
         for component in parts[:-1]:
@@ -52,8 +52,9 @@ def open_parent(root_fd, path):
         raise
 
 
-def metadata(root_fd, path):
-    parent, name = open_parent(root_fd, path)
+def metadata(root_fd, path, *, expected_mount=None):
+    expected_mount = mount_id(root_fd) if expected_mount is None else expected_mount
+    parent, name = open_parent(root_fd, path, expected_mount=expected_mount)
     try:
         info = os.stat(name, dir_fd=parent, follow_symlinks=False)
         descriptor = os.open(name, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
@@ -61,7 +62,7 @@ def metadata(root_fd, path):
             actual = os.fstat(descriptor)
             if (actual.st_dev, actual.st_ino) != (info.st_dev, info.st_ino):
                 raise ValueError('snapshot entry changed while checking mount identity')
-            require_mount(descriptor, mount_id(root_fd))
+            require_mount(descriptor, expected_mount)
         finally:
             os.close(descriptor)
         target = os.readlink(name, dir_fd=parent) if stat.S_ISLNK(info.st_mode) else None
@@ -70,13 +71,14 @@ def metadata(root_fd, path):
         os.close(parent)
 
 
-def open_file(root_fd, path):
-    parent, name = open_parent(root_fd, path)
+def open_file(root_fd, path, *, expected_mount=None):
+    expected_mount = mount_id(root_fd) if expected_mount is None else expected_mount
+    parent, name = open_parent(root_fd, path, expected_mount=expected_mount)
     try:
         descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
                              dir_fd=parent)
         try:
-            require_mount(descriptor, mount_id(root_fd))
+            require_mount(descriptor, expected_mount)
             return descriptor
         except BaseException:
             os.close(descriptor)
