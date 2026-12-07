@@ -1,0 +1,5 @@
+# Install only after isolated provisioning and database-grant verification.
+[Service]
+Environment=T4PANEL_AGENT_DATABASE_REGISTRY=/etc/t4panel-agent/database-registry/databases.json
+Environment=T4PANEL_AGENT_MUTATION_FENCE_ROOT=/var/lib/t4panel-mutation-fences
+Environment=T4PANEL_AGENT_MUTATION_FENCE_SEALS=1

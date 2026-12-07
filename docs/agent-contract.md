@@ -126,7 +126,10 @@ It requires the parent directory and group to exist, refuses an existing
 directory (including partial state), and does not change agent settings or
 start a service. Set the registry environment variable to that directory's
 `databases.json` only after independently preparing the bot fences and database
-grants. An interrupted or missing installation requires inspection and
+grants. An [example agent drop-in](../deploy/t4panel-agent-database-registry.conf.example)
+sets the required registry and sealed-fence paths; it is not installed by
+provisioning. Remove conflicting static database settings before enabling it.
+An interrupted or missing installation requires inspection and
 recovery; do not recreate it as an empty registry for an existing zone.
 
 A registry writer must acquire the affected bots' exclusive mutation fences
