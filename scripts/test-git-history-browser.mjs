@@ -81,6 +81,8 @@ const setup = `
     if (url.pathname.includes('/v1/git/')) {
       const botId=url.pathname.split('/')[3], hash='a'.repeat(40);
       if (window.__mode === 'no_head') return Response.json({botId,state:'no_head',commits:[],nextCursor:null,truncated:false});
+      if (window.__mode === 'long') return Response.json({botId,state:'ready',nextCursor:null,truncated:false,
+        commits:Array.from({length:50},(_,i)=>({id:hash,committedAt:1,author:'Fixture',subject:'Commit '+i}))});
       const more=url.searchParams.has('cursor');
       return Response.json({botId,state:'ready',commits:[{id:hash,committedAt:1,author:'Fixture',
         subject:more?'Second commit':'<img src=x onerror=alert(1)>'}],
@@ -111,7 +113,17 @@ try {
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/12345/filemanager` });
   await until(() => client.evaluate("!!document.querySelector('.explorer') && location.pathname.startsWith('/12345/')"), "non-pilot workspace");
   assert.equal(await client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), false);
-  console.log("browser history dialog, pagination, escaping, empty state and pilot scope passed");
+  await client.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager` });
+  await until(() => client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), "mobile history button");
+  await client.evaluate("window.__mode='long'; document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("document.querySelectorAll('.git-history-list strong').length === 50"), "mobile history");
+  assert.ok(await client.evaluate("document.querySelector('dialog').getBoundingClientRect().width <= innerWidth - 10"));
+  const top = await client.evaluate("document.querySelector('.git-history-dialog header').getBoundingClientRect().top");
+  await client.evaluate("document.querySelector('dialog').scrollTop = 500");
+  const scrolledTop = await client.evaluate("document.querySelector('.git-history-dialog header').getBoundingClientRect().top");
+  assert.ok(Math.abs(top - scrolledTop) < 2, "history header stays visible while scrolling");
+  console.log("browser history dialog, pagination, escaping, pilot scope and mobile scrolling passed");
 } finally {
   client?.socket.close();
   chrome.kill("SIGKILL");

@@ -152,6 +152,7 @@
 }
 .file-action-dialog::backdrop { background: #000a; }
 .git-history-dialog { width: min(42rem, calc(100% - 2rem)); }
+.git-history-dialog .file-action-heading { position: sticky; top: 0; z-index: 1; background: var(--panel); }
 .git-history-list { display: grid; gap: .75rem; margin: 0; padding: 0; }
 .git-history-list li { padding: .6rem 0; border-bottom: 1px solid var(--border); color: var(--muted); font-size: .82rem; }
 .git-history-list strong { display: block; color: var(--text); overflow-wrap: anywhere; }
