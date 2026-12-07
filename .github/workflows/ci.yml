@@ -19,6 +19,8 @@ jobs:
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-mounts.py
       - name: Preserve normal archive and restore behavior
         run: python3 scripts/test-backup-archive.py
+      - name: Reject SQL input swaps and concurrent changes
+        run: python3 scripts/test-backup-sql-races.py
 
   git-history:
     runs-on: ubuntu-latest
@@ -493,6 +495,7 @@ jobs:
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted
           cp "$GITHUB_WORKSPACE/scripts/test-backup-archive.py" "$GITHUB_WORKSPACE/scripts/test-backup-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-mounts.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-sql-races.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-snapshot.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-install-guards.py" \
@@ -500,6 +503,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-tls.py" \
              "$GITHUB_WORKSPACE/scripts/test-tls-fixture.py" backup-tests/
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-archive.py
+          PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-sql-races.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mounts.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mariadb.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-snapshot.py

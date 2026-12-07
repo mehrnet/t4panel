@@ -3,7 +3,6 @@
 import io
 import json
 import os
-import ctypes
 from pathlib import Path
 import tarfile
 import tempfile
@@ -114,46 +113,6 @@ def check_growing_file(tree):
             expect_rejected(lambda: build.digest_entry(root_fd, "config.php", expected))
     finally:
         os.close(root_fd)
-
-
-def check_sql_symlink_swap(tree, sql, root):
-    secret = root / 'unrelated-secret.sql'
-    secret.write_text('private fixture')
-    saved = root / 'original-snapshot.sql'
-    destination = root / 'sql-symlink-race.tar.gz'
-    libc = ctypes.CDLL(None, use_errno=True)
-    libc.inotify_init1.argtypes = (ctypes.c_int,)
-    libc.inotify_add_watch.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32)
-    watcher = libc.inotify_init1(os.O_CLOEXEC | os.O_NONBLOCK)
-    if watcher < 0:
-        raise OSError(ctypes.get_errno(), 'cannot watch synthetic secret')
-    if libc.inotify_add_watch(watcher, os.fsencode(secret), 0x20) < 0:
-        code = ctypes.get_errno()
-        os.close(watcher)
-        raise OSError(code, 'cannot watch synthetic secret')
-    original = build.tree_entries
-
-    def replace_after_scan(path):
-        result = original(path)
-        sql.rename(saved)
-        sql.symlink_to(secret)
-        return result
-
-    try:
-        with patch.object(build, 'tree_entries', side_effect=replace_after_scan):
-            expect_rejected(lambda: build.build(BOT, tree, sql, destination))
-        try:
-            events = os.read(watcher, 4096)
-        except BlockingIOError:
-            events = b''
-        assert not events, 'SQL symlink swap opened an unrelated file'
-        assert not destination.exists() and not list(root.glob('.t4panel-backup-*'))
-    finally:
-        os.close(watcher)
-        if sql.is_symlink():
-            sql.unlink()
-        if saved.exists():
-            saved.rename(sql)
 
 
 def check_restore_durability(archive, root):
@@ -304,7 +263,6 @@ def run():
         assert (restored / "database.sql").read_text() == sql.read_text()
         check_restore_durability(archive, root)
         check_symlink_race(tree, root)
-        check_sql_symlink_swap(tree, sql, root)
         check_unreadable_tree(tree, sql, root)
         check_growing_file(tree)
         check_snapshot_changes(tree, sql, root)
