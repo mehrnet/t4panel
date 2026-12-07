@@ -5,7 +5,9 @@ on:
     paths:
       - 'api/src/runtime-ownership-*.ts'
       - 'api/src/runtime-target-placement.ts'
+      - 'api/src/browser-worker.ts'
       - 'api/test/runtime-ownership-*.mjs'
+      - 'api/test/browser-worker.test.mjs'
       - 'api/migrations/*.sql'
       - 'package-lock.json'
       - '.github/workflows/placement.yml'
@@ -13,7 +15,9 @@ on:
     paths:
       - 'api/src/runtime-ownership-*.ts'
       - 'api/src/runtime-target-placement.ts'
+      - 'api/src/browser-worker.ts'
       - 'api/test/runtime-ownership-*.mjs'
+      - 'api/test/browser-worker.test.mjs'
       - 'api/migrations/*.sql'
       - 'package-lock.json'
       - '.github/workflows/placement.yml'
@@ -37,4 +41,7 @@ jobs:
       - run: npm run build --workspace @t4panel/contracts
       - run: npm run build --workspace t4panel-api
       - name: Test proof-bound placement and rollback
-        run: node --test api/test/runtime-ownership-placement.test.mjs
+        run: |
+          node --test api/test/runtime-ownership-candidate.test.mjs api/test/runtime-ownership-proof.test.mjs \
+            api/test/runtime-ownership-placement.test.mjs api/test/runtime-ownership-activation.test.mjs \
+            api/test/browser-worker.test.mjs

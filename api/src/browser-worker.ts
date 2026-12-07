@@ -95,15 +95,16 @@ export default {
       const useEpoch = env.ENFORCE_ACCESS_EPOCH === "1";
       const digest = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(password)));
       const account = await env.ACCESS.prepare(
-        useEpoch ? `SELECT p.zone, p.username, o.epoch, o.phase AS ownership_phase, o.owner_zone FROM bot_credentials c
+        useEpoch ? `SELECT p.zone, p.username, p.status AS placement_status, o.epoch, o.phase AS ownership_phase, o.owner_zone FROM bot_credentials c
           LEFT JOIN bot_placements p ON c.bot=p.bot LEFT JOIN runtime_ownership_candidate o ON o.bot=c.bot
           WHERE c.bot=? AND c.digest=?`
           : "SELECT p.zone, p.username FROM bot_credentials c LEFT JOIN bot_placements p ON c.bot = p.bot WHERE c.bot = ? AND c.digest = ?",
       ).bind(botId, digest).first<{ zone: string | null; username?: string | null; epoch?: number;
-        ownership_phase?: string | null; owner_zone?: string | null }>();
+        ownership_phase?: string | null; owner_zone?: string | null; placement_status?: string | null }>();
       if (!account) return error(401, "invalid_credentials");
       if (useEpoch && (!Number.isSafeInteger(account.epoch) || (account.epoch ?? 0) < 1
-          || account.ownership_phase !== "active" || !account.zone || account.owner_zone !== account.zone)) {
+          || account.ownership_phase !== "active" || !account.zone || account.owner_zone !== account.zone
+          || !["live", "running"].includes(account.placement_status ?? ""))) {
         return error(503, "zone_unavailable");
       }
       const username = account.username && /^[A-Za-z0-9_]{5,32}$/.test(account.username) ? account.username : undefined;

@@ -13,6 +13,7 @@ const bot = "8863203143", peer = "8973044179", id = "a".repeat(32);
 function fixture() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(new URL("../migrations/0004_runtime_ownership_candidate.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("../migrations/0006_runtime_ownership_source.sql", import.meta.url), "utf8"));
   const insert = sqlite.prepare("INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase) VALUES(?, 'pizza', 1, 'active')");
   insert.run(bot); insert.run(peer);
   const db = { prepare: (sql) => ({ bind: (...params) => ({ first: async () => sqlite.prepare(sql).get(...params) ?? null }) }) };
@@ -44,11 +45,13 @@ test("an aborted fenced handoff advances the epoch and cannot activate later", a
   try {
     await beginFence(db, bot, "pizza", "pasta", 1, id);
     await confirmFence(db, bot, "pizza", "pasta", 2, id);
+    sqlite.prepare("UPDATE runtime_ownership_candidate SET last_source_zone='sushi' WHERE bot=?").run(bot);
     const result = await abortFence(db, bot, "pizza", "pasta", 2, id);
     assert.equal(result.phase, "active");
     assert.equal(result.owner_zone, "pizza");
     assert.equal(result.epoch, 3);
     assert.equal(result.last_operation_id, id);
+    assert.equal(sqlite.prepare("SELECT last_source_zone FROM runtime_ownership_candidate WHERE bot=?").get(bot).last_source_zone, null);
     assert.equal(await abortFence(db, bot, "pizza", "pasta", 2, id), null);
   } finally { sqlite.close(); }
 });
@@ -102,6 +105,7 @@ test("concurrent independent database connections admit only one fence", { timeo
   let workers = [];
   try {
     sqlite.exec(readFileSync(new URL("../migrations/0004_runtime_ownership_candidate.sql", import.meta.url), "utf8"));
+    sqlite.exec(readFileSync(new URL("../migrations/0006_runtime_ownership_source.sql", import.meta.url), "utf8"));
     sqlite.prepare("INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase) VALUES(?, 'pizza', 1, 'active')").run(bot);
     const barrier = new SharedArrayBuffer(4);
     workers = ["pasta", "sushi"].map((target, index) => new Worker(new URL("../fixtures/ownership-worker.cjs", import.meta.url), {

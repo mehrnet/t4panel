@@ -2,6 +2,7 @@
 import { activatePlacement } from "../src/runtime-ownership-placement.js";
 import { signFenceProof } from "../src/runtime-ownership-proof.js";
 import { targetPlacementDigest } from "../src/runtime-target-placement.js";
+import { confirmTargetActive } from "../src/runtime-ownership-activation.js";
 
 const bot = "8863203143", peer = "8973044179", id = "a".repeat(32);
 const key = new Uint8Array(32).fill(7);
@@ -67,6 +68,20 @@ async function exercise(db: any, schema: string) {
   check(metadata.domain === placement.domain && metadata.status === "fenced" && metadata.package_key === placement.packageKey
     && metadata.package_version === placement.packageVersion && metadata.source_updated_at === null,
     "target metadata did not follow ownership");
+  const running = { ...proof, kind: "target_running" as const, epoch: 3, evidence: "c".repeat(64) };
+  const runningTag = await signFenceProof(running, key);
+  const wrongSource = { ...running, source: "sushi" };
+  check(await confirmTargetActive(db, wrongSource, await signFenceProof(wrongSource, key), async () => key, async () => true) === null,
+    "wrong source activated the target");
+  rejected = false;
+  try { await confirmTargetActive(db, running, runningTag, async () => key, async () => false); } catch { rejected = true; }
+  check(rejected, "unverified target activation was accepted");
+  check((await db.prepare("SELECT status FROM bot_placements WHERE bot=?").bind(bot).first()).status === "fenced",
+    "unverified target became live");
+  check((await confirmTargetActive(db, running, runningTag, async () => key, async () => true))?.status === "live",
+    "verified target activation failed");
+  check((await confirmTargetActive(db, running, runningTag, async () => key, async () => true))?.status === "live",
+    "repeated target activation was not idempotent");
   check((await db.prepare("SELECT zone FROM bot_placements WHERE bot=?").bind(peer).first()).zone === "pizza",
     "peer placement changed");
   rejected = false;
