@@ -176,8 +176,8 @@ test('Git history is bot-scoped and validates bounded responses and cursors', as
   const hash = 'a'.repeat(40), calls = [];
   global.fetch = async (url, init) => {
     calls.push({ url: String(url), init });
-    return Response.json({ botId: bot, state: 'ready', commits: [{ id: hash, committedAt: 1,
-      author: 'Owner', subject: 'Initial commit' }], nextCursor: hash + ':50', truncated: false });
+    return Response.json({ botId: bot, state: 'ready', commits: Array.from({ length: 50 }, () => ({ id: hash,
+      committedAt: 1, author: 'Owner', subject: 'Initial commit' })), nextCursor: hash + ':50', truncated: false });
   };
   const result = await getGitHistory(bot, null, new AbortController().signal);
   assert.ok(result.ok);
@@ -191,6 +191,8 @@ test('Git history is bot-scoped and validates bounded responses and cursors', as
   global.fetch = async () => Response.json({ botId: bot, state: 'no_head', commits: [], nextCursor: null, truncated: false });
   assert.ok((await getGitHistory(bot, null, new AbortController().signal)).ok);
   global.fetch = async () => Response.json({ botId: bot, state: 'ready', commits: [], nextCursor: hash + ':50', truncated: true });
+  assert.equal((await getGitHistory(bot, null, new AbortController().signal)).status, 502);
+  global.fetch = async () => Response.json({ botId: bot, state: 'ready', commits: [], nextCursor: hash + ':50', truncated: false });
   assert.equal((await getGitHistory(bot, null, new AbortController().signal)).status, 502);
   global.fetch = async () => new Response('{}', { status: 404 });
   assert.equal((await getGitHistory(bot, null, new AbortController().signal)).status, 404);

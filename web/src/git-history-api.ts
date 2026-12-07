@@ -15,6 +15,7 @@ function valid(value: unknown, botId: string): value is History {
       || !Array.isArray(value.commits) || value.commits.length > 50
       || !(value.nextCursor === null || cursor(value.nextCursor)) || typeof value.truncated !== "boolean") return false;
   if (value.truncated && value.nextCursor !== null) return false;
+  if ((value.truncated || value.nextCursor !== null) && value.commits.length !== 50) return false;
   if (value.state !== "ready" && (value.commits.length !== 0 || value.nextCursor !== null || value.truncated)) return false;
   return value.commits.every((item: unknown) => record(item) && hash(item.id)
     && typeof item.committedAt === "number" && Number.isSafeInteger(item.committedAt)

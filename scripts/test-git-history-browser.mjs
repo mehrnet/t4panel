@@ -92,8 +92,10 @@ const setup = `
       if (window.__mode === 'long') return Response.json({botId,state:'ready',nextCursor:null,truncated:false,
         commits:Array.from({length:50},(_,i)=>({id:hash,committedAt:1,author:'Fixture',subject:'Commit '+i}))});
       const more=url.searchParams.has('cursor');
-      return Response.json({botId,state:'ready',commits:[{id:hash,committedAt:1,author:'Fixture',
-        subject:more?'Second commit':'<img src=x onerror=alert(1)>'}],
+      const commits=more?[{id:hash,committedAt:1,author:'Fixture',subject:'Second commit'}]
+        :Array.from({length:50},(_,i)=>({id:hash,committedAt:1,author:'Fixture',
+          subject:i===0?'<img src=x onerror=alert(1)>':'Fixture '+i}));
+      return Response.json({botId,state:'ready',commits,
         nextCursor:more?null:hash+':50',truncated:false});
     }
     return Response.json({entries:[],writable:false});
@@ -112,8 +114,8 @@ try {
   assert.equal(await client.evaluate("document.querySelector('.git-history-list strong').textContent"), "<img src=x onerror=alert(1)>");
   assert.equal(await client.evaluate("document.querySelector('.git-history-list strong').children.length"), 0);
   await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Load more').click()");
-  await until(() => client.evaluate("document.querySelectorAll('.git-history-list strong').length === 2"), "next history page");
-  assert.equal(await client.evaluate("document.querySelectorAll('.git-history-list strong')[1].textContent"), "Second commit");
+  await until(() => client.evaluate("document.querySelectorAll('.git-history-list strong').length === 51"), "next history page");
+  assert.equal(await client.evaluate("document.querySelectorAll('.git-history-list strong')[50].textContent"), "Second commit");
   assert.equal(await client.evaluate("window.__calls.filter(x => x.includes('/v1/git/')).length"), 2);
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='no_head'");
   await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");

@@ -42,7 +42,7 @@ function HistoryContents(props: { history: History; busy: boolean; load: (cursor
     </li>}</For></ul>
     <Show when={props.history.nextCursor}><button type="button" disabled={props.busy}
       onClick={() => void props.load(props.history.nextCursor)}>Load more</button></Show>
-    <Show when={props.history.truncated}><p>History is limited to the most recent 100,050 commits.</p></Show>
+    <Show when={props.history.truncated}><p>History is limited to 100,050 commits.</p></Show>
   </>;
 }
 
