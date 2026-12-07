@@ -26,16 +26,34 @@ TRANSFER = module('backup_transfer_fixture', 'test-backup-transfer.py')
 def create_and_send(root, source_socket, address, pin):
     client = ['mariadb', '--no-defaults', f'--socket={source_socket}', '-uroot']
     DB.create_database(client)
+    DB.command(client + ['-e', 'CREATE TABLE source_db.runtime_events (kind VARCHAR(20) NOT NULL)'])
     tree = root / 'worktree'
     tree.mkdir(mode=0o700)
     DB.command(['git', 'init', '-q', str(tree)])
-    (tree / 'config.php').write_text('original private config\n')
-    DB.command(['git', '-C', str(tree), 'add', 'config.php'])
+    (tree / 'config.php').write_text('<?php return "original private config";\n')
+    runtime = '''<?php
+$config = require __DIR__ . '/config.php';
+if ($config !== 'modified private config' || trim(file_get_contents(__DIR__ . '/secret.txt')) !== 'untracked private file') {
+    http_response_code(500); exit('configuration missing');
+}
+$kind = PHP_SAPI === 'cli' ? ($argv[1] ?? '') : 'webhook';
+if ($kind === 'webhook' && ($_SERVER['REQUEST_METHOD'] !== 'POST'
+    || (json_decode(file_get_contents('php://input'), true)['update_id'] ?? null) !== 42)) {
+    http_response_code(400); exit('invalid update');
+}
+if (!in_array($kind, ['webhook', 'cron'], true)) { http_response_code(400); exit('invalid mode'); }
+$db = new mysqli('localhost', 'recovery', 'fixture', 'source_db', 0, getenv('FIXTURE_DB_SOCKET'));
+$statement = $db->prepare('INSERT INTO runtime_events(kind) VALUES (?)');
+$statement->bind_param('s', $kind); $statement->execute();
+echo 'restored runtime ok';
+'''
+    (tree / 'runtime.php').write_text(runtime)
+    DB.command(['git', '-C', str(tree), 'add', 'config.php', 'runtime.php'])
     DB.command(['git', '-C', str(tree), '-c', 'user.name=Fixture', '-c',
                 'user.email=fixture@example.invalid', 'commit', '-qm', 'initial'])
     head = DB.command(['git', '-C', str(tree), 'rev-parse', 'HEAD']).stdout
     (tree / 'expected-head').write_bytes(head)
-    (tree / 'config.php').write_text('modified private config\n')
+    (tree / 'config.php').write_text('<?php return "modified private config";\n')
     (tree / 'secret.txt').write_text('untracked private file\n')
     credentials = root / 'database.cnf'
     credentials.write_text(f'[client]\nuser=root\nsocket={source_socket}\n')
@@ -53,6 +71,8 @@ def create_and_send(root, source_socket, address, pin):
     assert receipt['stored'] and not receipt['safeToActivate']
     assert DB.command(client + ['--batch', '--skip-column-names', 'source_db', '-e',
                                 'SELECT COUNT(*) FROM items']).stdout.strip() == b'2'
+    assert DB.command(client + ['--batch', '--skip-column-names', 'source_db', '-e',
+                                'SELECT COUNT(*) FROM runtime_events']).stdout.strip() == b'0'
     assert (tree / 'secret.txt').read_text() == 'untracked private file\n'
 
 
