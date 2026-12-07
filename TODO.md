@@ -387,12 +387,13 @@ revocation and stale placement fail safely without affecting other bots.
   handle external concurrent writers and preserve file permissions safely.
 - [x] Add a read-only Git history candidate for the two test bots, with a
   bot-scoped agent route, a capability-limited socket service and a workspace
-  dialog. The history, agent HTTP and Chromium jobs in
-  [CI run 47758456680](https://github.com/mehrnet/t4panel/actions/runs/47758456680)
-  passed for `995864e`, including peer denial, dropped child capabilities,
-  bounded concurrency, pagination and mobile rendering. The exact packaged
-  artifact, isolated deployment and live activation remain separate checks.
-  See [Git history](docs/git-history.md).
+  dialog. Full [CI run 47759519779](https://github.com/mehrnet/t4panel/actions/runs/47759519779)
+  passed for `e87a4e2`, including peer denial, dropped child capabilities,
+  bounded concurrency, pagination, mobile rendering and a packaged socket
+  rehearsal. All six artifact checksums verified. Its runtime package SHA-256
+  is `5ab633e06a4fc6b516bb8c135994a8f7433500ce0f142f146feee0723dfc48bb`.
+  Isolated deployment and live activation remain open. See
+  [Git history](docs/git-history.md).
 - [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by
   authenticated Git Smart HTTPS. Define conflict handling, access controls and
   safe behavior for uncommitted edits before enabling pushes.
@@ -461,10 +462,17 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   Live fencing, coordinated dump creation, authenticated storage, cleanup and restore
   orchestration remain open.
 - [x] Reject nested mount crossings in the offline backup candidate, including
-  same-device bind mounts and swaps during archive creation. The focused job in
-  [CI run 47760184831](https://github.com/mehrnet/t4panel/actions/runs/47760184831)
-  passed for `5028484`; packaged verification and a coordinated live backup
-  remain separate. The snapshot and mount table must remain stable.
+  same-device bind mounts and swaps during archive creation. Full
+  [CI run 47759906345](https://github.com/mehrnet/t4panel/actions/runs/47759906345)
+  passed for `b9e33aa`, including the extracted offline backup package. Later
+  source also hardens SQL snapshot hashing. A coordinated live backup remains
+  open; the snapshot and mount table must remain stable.
+- [x] Open SQL snapshot inputs without following the final symlink and reject
+  hard links, non-regular files and observed changes during hashing. The
+  focused backup job in
+  [CI run 47762073630](https://github.com/mehrnet/t4panel/actions/runs/47762073630)
+  passed for `e1b66e1`; its tests include an inotify-observed symlink swap and
+  same-size rewrites. The snapshot parent must still be trusted and fenced.
 - [x] Add an offline bounded MariaDB dump helper and rehearse recovery into a
   separate disposable database server. Full run
   [46600271926](https://github.com/mehrnet/t4panel/actions/runs/46600271926)
