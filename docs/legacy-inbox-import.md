@@ -116,3 +116,14 @@ second receiver JSON line and sender JSON report only storage confirmation;
 neither confirms a complete capture, ownership transfer or permission to start
 the bot. Keys, certificates and pins must be provisioned independently before
 the command is used. It is not a persistent service or migration coordinator.
+
+The root-only `t4panel_legacy_bundle_command.py` can import a received bundle
+into a pre-existing, stopped and drained target inbox under the matching
+migration fence, with intake paused and its dispatcher idle. It authenticates
+the entire bundle first, imports pending work as uncertain, and then compares a
+bounded page of the captured journal with the imported records. It never starts
+the bot or resolves an update. A failed command reports that the import may
+already have committed: keep the target fenced and retry the same bundle. The
+import ledger accepts an identical repeat, so a failed review can be repeated
+without replaying updates. This procedure still does not establish historical
+worker drain, source completeness or authority to change bot ownership.
