@@ -274,7 +274,9 @@ check. Verify actual services, versions, grants and ownership before acting.
   `985bf976-ae53-434f-bd32-926d6e805507`; the live index and referenced assets
   matched that artifact. Durable result tracking remains open.
 - [ ] Reconcile older README and runbook descriptions with the actual live
-  pilot; several still describe a read-only or pre-cutover design.
+  pilot. Historical local-API, read-only snapshot and pre-cutover guidance is
+  now labeled in the principal runbooks, but other dated deployment and
+  credential instructions still need verification against the installed zone.
 
 ## 1. Authentication, placement and pilot isolation
 

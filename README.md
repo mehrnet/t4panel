@@ -79,7 +79,7 @@ copy of `web/wrangler.jsonc` whose assets directory points to that extraction:
 sha256sum --check t4panel-web.tar.gz.sha256
 mkdir -p dist
 tar -xzf t4panel-web.tar.gz -C dist
-wrangler deploy --config wrangler.json
+wrangler deploy --no-bundle --config wrangler.json
 ```
 
 The web Worker serves static assets. The central login Worker and zone
