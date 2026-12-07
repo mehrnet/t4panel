@@ -37,8 +37,12 @@ an agent-owned mode-0600 `.initialized` file whose exact content is
 `t4panel-write-journal-v1` followed by a newline. A missing, altered or unsafe
 marker prevents startup and journal access. The example systemd drop-in only
 creates the directory; it deliberately does not initialize a missing marker.
-Create the marker only during a verified first installation on an isolated,
-fresh zone. Never recreate it over a lost or restored journal: recover the
+On a verified fresh isolated zone, with the agent stopped and an existing empty
+mode-0700 directory owned by the `t4panel-agent` identity, root can run
+`provision-write-journal.py --fresh-offline-zone`. The helper checks systemd,
+refuses any existing directory content, and syncs a protected lock and marker.
+It is a first-install operation, not a recovery command. Never recreate the
+marker over a lost or restored journal: recover the
 original journal and investigate possible writes first. This marker cannot
 detect every partial loss of journal files. A complete provisioning and
 cross-zone recovery protocol remains necessary. Do not install it on a live
