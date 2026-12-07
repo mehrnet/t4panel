@@ -67,16 +67,21 @@ const setup = `
     accessToken:'fixture', expiresAt:Date.now()+3600000});
   sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
     accounts:[fixtureSession('8863203143'), fixtureSession('8973044179')], activeBot:'8863203143'}));
-  window.confirm=()=>true; window.__mode='ready'; window.__calls=[];
+  window.confirm=()=>true; window.__mode=sessionStorage.getItem('fixture.trackingMode') || 'ready'; window.__calls=[];
   const normalFetch = window.fetch.bind(window);
   window.fetch = async (input, init={}) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
     if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
     window.__calls.push({path:url.pathname,method:init.method || 'GET',body:init.body || ''});
     const bot=url.pathname.split('/')[3];
+    if (url.pathname.endsWith('/writes') && !init.method) {
+      if (window.__mode === 'old') return new Response('{}', {status:404});
+      if (window.__mode === 'offline') throw new TypeError('simulated unavailable zone');
+      return Response.json({botId:bot,available:true});
+    }
     if (url.pathname.endsWith('/writes') && init.method === 'POST') {
       if (window.__mode === 'old') return new Response('{}', {status:404});
-      if (window.__mode === 'lost') throw new TypeError('simulated lost response');
+      if (window.__mode === 'lost' || window.__mode === 'offline') throw new TypeError('simulated lost response');
       const body=JSON.parse(init.body);
       return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
     }
@@ -102,6 +107,7 @@ try {
     await client.evaluate(`{const el=document.querySelector('#database-sql'); el.value=${JSON.stringify(sql)}; el.dispatchEvent(new Event('input',{bubbles:true})); el.form.requestSubmit()}`);
   };
   await open("8863203143");
+  await until(() => client.evaluate("document.querySelector('.database-query input[type=checkbox]')?.checked"), "tracking capability");
   await write("UPDATE items SET value='sensitive-fixture'");
   await until(() => client.evaluate("document.querySelector('.tracked-write [role=status]')?.textContent.includes('not confirmed')"), "pending result");
   const operation = await client.evaluate("document.querySelector('#tracked-write-id').value");
@@ -125,6 +131,22 @@ try {
   await client.evaluate("document.querySelector('.database-query input[type=checkbox]').click()");
   await write("DELETE FROM items");
   await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/query') && x.method==='POST')"), "explicit untracked fallback");
+  await client.evaluate("sessionStorage.setItem('fixture.trackingMode','old')");
+  await open("8863203143");
+  await until(() => client.evaluate("!document.querySelector('.database-query input[type=checkbox]') && document.querySelector('.database-query')?.textContent.includes('Untracked writes')"), "older agent capability fallback");
+  await write("UPDATE items SET value='legacy'");
+  await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/query') && x.method==='POST')"), "older agent write");
+  assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/writes') && x.method==='POST').length"), 0);
+  await client.evaluate("sessionStorage.setItem('fixture.trackingMode','offline')");
+  await open("8863203143");
+  await until(() => client.evaluate("document.querySelector('.database-query')?.textContent.includes('Could not check tracking')"), "unknown capability warning");
+  await write("DELETE FROM items");
+  await until(() => client.evaluate("document.querySelector('.tracked-write [role=alert]')?.textContent.includes('may have started')"), "unavailable tracked write");
+  assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/query') && x.method==='POST').length"), 0);
+  await client.evaluate("document.querySelector('.database-query input[type=checkbox]').click()");
+  await write("DELETE FROM items");
+  await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/query') && x.method==='POST')"), "explicit fallback after failed capability check");
+  await client.evaluate("sessionStorage.removeItem('fixture.trackingMode')");
   await open("8973044179");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");
   console.log("tracked SQL UI: recovery, lost responses, older zones and bot isolation passed");

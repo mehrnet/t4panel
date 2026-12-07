@@ -92,6 +92,14 @@ def query_value(client):
 def initial_checks(base, first, peer):
     operation = "a" * 32
     sql = "UPDATE items SET value=CAST(value AS UNSIGNED)+1 WHERE id=1"
+    code, body = call(base, "GET", FIRST, "", first)
+    worktrees.expect(code, 200, body)
+    assert json.loads(body) == {"botId": FIRST, "available": True}
+    code, body = call(base, "GET", FIRST, "", peer)
+    worktrees.expect(code, 401, body)
+    code, body = call(base, "GET", PEER, "", peer)
+    worktrees.expect(code, 200, body)
+    assert json.loads(body) == {"botId": PEER, "available": False}
     read(base, FIRST, operation, peer, 401)
     code, body = call(base, "POST", PEER, "", first, {"operationId": operation, "sql": sql, "confirmWrite": True})
     worktrees.expect(code, 401, body)

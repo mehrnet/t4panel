@@ -4,6 +4,7 @@ import { DatabaseQueryResult, type QueryResult } from "./database-query-result";
 import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
 import { trackedWriteState } from "./tracked-write-state";
 import { TrackedWriteControls } from "./tracked-write-controls";
+import { trackedWriteAvailability } from "./tracked-write-availability";
 
 export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [sql, setSql] = createSignal("");
@@ -11,13 +12,16 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [error, setError] = createSignal("");
   const [track, setTrack] = createSignal(true);
   const tracked = trackedWriteState(() => props.botId, props.onExpired);
+  const availability = trackedWriteAvailability(() => props.botId);
+  const isWrite = () => /^\s*(insert|update|delete)\s/i.test(sql());
   const [result, setResult] = createSignal<QueryResult>();
   async function run(event: SubmitEvent) {
     event.preventDefault();
-    const write = /^\s*(insert|update|delete)\s/i.test(sql());
+    const write = isWrite();
+    if (write && availability() === "loading") return;
     if (write && !window.confirm("Run this write? It can change or delete data and may activate triggers.")) return;
     setBusy(true); setError(""); setResult(undefined);
-    if (write && track()) {
+    if (write && track() && availability() !== "unsupported") {
       await tracked.submit(sql());
       setBusy(false);
       return;
@@ -42,12 +46,13 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
       <label for="database-sql">SQL query</label>
       <textarea id="database-sql" value={sql()} required spellcheck={false}
         placeholder="SELECT * FROM your_table" onInput={(event) => setSql(event.currentTarget.value)} />
-      <label><input type="checkbox" checked={track()} onChange={(event) => setTrack(event.currentTarget.checked)} /> Track confirmed writes</label>
-      <Show when={!track()}><small>Untracked writes can have an unknown outcome after a lost response.</small></Show>
-      <div><small>SELECT returns up to 100 rows. Writes require confirmation.</small><button type="submit" disabled={busy()}>{busy() ? "Running…" : "Run query"}</button></div>
+      <Show when={availability() !== "unsupported"}><label><input type="checkbox" checked={track()} onChange={(event) => setTrack(event.currentTarget.checked)} /> Track confirmed writes</label></Show>
+      <Show when={availability() === "unknown"}><small>Could not check tracking. Uncheck tracking to explicitly use an untracked write.</small></Show>
+      <Show when={!track() || availability() === "unsupported"}><small>Untracked writes can have an unknown outcome after a lost response.</small></Show>
+      <div><small>SELECT returns up to 100 rows. Writes require confirmation.</small><button type="submit" disabled={busy() || (isWrite() && availability() === "loading")}>{busy() ? "Running…" : "Run query"}</button></div>
       <Show when={error()}><p role="alert">{error()}</p></Show>
     </form>
-    <TrackedWriteControls state={tracked} />
+    <Show when={availability() !== "unsupported" || tracked.history().length > 0}><TrackedWriteControls state={tracked} /></Show>
     <Show when={result()}>{(data) => <DatabaseQueryResult data={data()} />}</Show>
   </div>;
 }

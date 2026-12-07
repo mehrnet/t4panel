@@ -25,8 +25,9 @@ keeps them available for manual recovery. It does not store SQL or tokens there.
 If local storage is unavailable, copy the displayed ID before leaving the
 page. A missing record or unavailable zone does not prove that a write did not
 run. A different browser or zone needs the operation ID and access to the
-original journal to recover that record. Older zones do not provide this route;
-the existing untracked query endpoint remains available separately.
+original journal to recover that record. The workspace checks capabilities
+before writes: older agents use the existing untracked query endpoint, while
+an unavailable capability check requires an explicit untracked selection.
 
 ## Installation and boundaries
 

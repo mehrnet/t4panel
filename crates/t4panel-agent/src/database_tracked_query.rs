@@ -11,6 +11,19 @@ use sqlx::{Connection, MySqlConnection, mysql::MySqlConnectOptions};
 use std::{fs::File, sync::Arc, time::Duration};
 use tokio::sync::oneshot;
 
+pub(crate) async fn capabilities(
+    State(state): State<Arc<Access>>,
+    Path(bot): Path<String>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, StatusCode> {
+    database_query::authorize(&headers, &state, &bot)?;
+    if !state.connections.contains_key(&bot) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(Json(serde_json::json!({"botId": bot, "available":
+        state.write_journal.is_some() && crate::database_edit::enabled(&bot)})))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(crate) struct Request {
