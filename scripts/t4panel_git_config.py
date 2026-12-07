@@ -71,7 +71,10 @@ def identity(bot, bindings):
     if (sum(entry.pw_uid == account.pw_uid for entry in accounts) != 1
             or sum(entry.pw_gid == account.pw_gid for entry in accounts) != 1):
         raise ValueError('Git runtime identity does not have a dedicated UID and primary group')
-    if set(grp.getgrgid(account.pw_gid).gr_mem) - {name, 't4panel-agent'}:
+    groups = [entry for entry in grp.getgrall() if entry.gr_gid == account.pw_gid]
+    if len(groups) != 1:
+        raise ValueError('Git runtime group has an ambiguous GID')
+    if set(groups[0].gr_mem) - {name, 't4panel-agent'}:
         raise ValueError('Git runtime group has unexpected members')
     for other, username in bindings.items():
         peer = pwd.getpwnam(username)

@@ -95,6 +95,11 @@ def check_history(root):
         fail(identity, BOT, settings['bots'])
     finally:
         subprocess.run(['userdel', 't4synthetic-group'], check=True)
+    subprocess.run(['groupadd', '--system', '--non-unique', '--gid', group, 't4synthetic-alias'], check=True)
+    try:
+        fail(identity, BOT, settings['bots'])
+    finally:
+        subprocess.run(['groupdel', '--force', 't4synthetic-alias'], check=True)
     gitdir, saved = tree / '.git', tree / '.git-saved'
     gitdir.rename(saved)
     gitdir.symlink_to(peer / '.git')
