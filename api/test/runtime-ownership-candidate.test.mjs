@@ -13,6 +13,7 @@ const bot = "8863203143", peer = "8973044179", id = "a".repeat(32);
 function fixture() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(new URL("../migrations/0004_runtime_ownership_candidate.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("../migrations/0006_runtime_ownership_source.sql", import.meta.url), "utf8"));
   const insert = sqlite.prepare("INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase) VALUES(?, 'pizza', 1, 'active')");
   insert.run(bot); insert.run(peer);
   const db = { prepare: (sql) => ({ bind: (...params) => ({ first: async () => sqlite.prepare(sql).get(...params) ?? null }) }) };
@@ -102,6 +103,7 @@ test("concurrent independent database connections admit only one fence", { timeo
   let workers = [];
   try {
     sqlite.exec(readFileSync(new URL("../migrations/0004_runtime_ownership_candidate.sql", import.meta.url), "utf8"));
+    sqlite.exec(readFileSync(new URL("../migrations/0006_runtime_ownership_source.sql", import.meta.url), "utf8"));
     sqlite.prepare("INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase) VALUES(?, 'pizza', 1, 'active')").run(bot);
     const barrier = new SharedArrayBuffer(4);
     workers = ["pasta", "sushi"].map((target, index) => new Worker(new URL("../fixtures/ownership-worker.cjs", import.meta.url), {

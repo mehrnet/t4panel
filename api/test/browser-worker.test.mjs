@@ -51,11 +51,12 @@ test("optional epoch sessions require an active matching authoritative owner", a
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(readFileSync(new URL("../migrations/0001_browser_access.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0002_zone_inventory.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../migrations/0003_bot_username.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../migrations/0004_runtime_ownership_candidate.sql", import.meta.url), "utf8"));
   db.prepare("INSERT INTO bot_credentials(bot,digest) VALUES(?,?)")
     .run(bot, createHash("sha256").update(password).digest("hex"));
-  db.prepare("INSERT INTO bot_placements(bot,zone) VALUES(?,?)").run(bot, "pizza");
+  db.prepare("INSERT INTO bot_placements(bot,zone,status) VALUES(?,?,'live')").run(bot, "pizza");
   db.prepare("INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase) VALUES(?, 'pizza', 5, 'active')").run(bot);
   const env = { ENFORCE_ACCESS_EPOCH: "1", ZONE_ROUTES: JSON.stringify({ pizza: { endpoint: "https://zone.example", key } }),
     ACCESS: { prepare: (sql) => ({ bind: (...args) => ({ first: async () => db.prepare(sql).get(...args) ?? null }) }) } };
@@ -67,6 +68,11 @@ test("optional epoch sessions require an active matching authoritative owner", a
     method: "POST", headers: { Origin: "https://t4panel.mehrnet.com", Authorization: "Basic " + Buffer.from(bot + ":" + password).toString("base64") },
   }), env);
   assert.equal((await login()).status, 200);
+  db.prepare("UPDATE bot_placements SET status='fenced' WHERE bot=?").run(bot);
+  assert.equal((await login()).status, 503);
+  db.prepare("UPDATE bot_placements SET status='' WHERE bot=?").run(bot);
+  assert.equal((await login()).status, 503);
+  db.prepare("UPDATE bot_placements SET status='live' WHERE bot=?").run(bot);
   db.prepare("UPDATE runtime_ownership_candidate SET phase='fencing',target_zone='pasta',operation_id=? WHERE bot=?").run("a".repeat(32), bot);
   assert.equal((await login()).status, 503);
   db.prepare("UPDATE runtime_ownership_candidate SET phase='active',owner_zone='pasta',target_zone=NULL,operation_id=NULL WHERE bot=?").run(bot);

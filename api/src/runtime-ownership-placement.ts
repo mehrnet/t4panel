@@ -36,7 +36,7 @@ export async function activatePlacement(db: BatchDatabase, candidate: FenceProof
        AND epoch=? AND operation_id=? AND phase='fenced')`)
       .bind(target, placement.domain, placement.packageKey, placement.packageVersion,
         bot, source, bot, placement.domain, ...match),
-    db.prepare(`UPDATE runtime_ownership_candidate SET owner_zone=target_zone, phase='active',
+    db.prepare(`UPDATE runtime_ownership_candidate SET last_source_zone=owner_zone, owner_zone=target_zone, phase='active',
       target_zone=NULL, last_operation_id=operation_id, operation_id=NULL, epoch=epoch+1
       WHERE changes()=1 AND bot=? AND owner_zone=? AND target_zone=? AND epoch=?
       AND operation_id=? AND phase='fenced'`).bind(...match),

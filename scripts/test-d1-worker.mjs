@@ -19,7 +19,7 @@ try {
   await new Promise((resolveClose, reject) => reservation.close((error) => error ? reject(error) : resolveClose()));
   const config = join(root, "wrangler.json");
   const files = ["0001_browser_access.sql", "0002_zone_inventory.sql", "0003_bot_username.sql",
-    "0004_runtime_ownership_candidate.sql", "0005_runtime_ownership_guard.sql"];
+    "0004_runtime_ownership_candidate.sql", "0005_runtime_ownership_guard.sql", "0006_runtime_ownership_source.sql"];
   const migrations = await Promise.all(files.map((file) => readFile(resolve("api/migrations", file), "utf8")));
   const schema = migrations.flatMap((sql) => sql.replace(/^--.*$/gm, "").split(";").map((part) => part.trim()).filter(Boolean));
   await writeFile(config, JSON.stringify({

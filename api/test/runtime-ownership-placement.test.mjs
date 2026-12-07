@@ -15,7 +15,7 @@ const proof = { bot, source: "pizza", target: "pasta", epoch: 2, operation: id,
 function fixture() {
   const sqlite = new DatabaseSync(":memory:");
   for (const migration of ["0001_browser_access.sql", "0002_zone_inventory.sql", "0003_bot_username.sql",
-    "0004_runtime_ownership_candidate.sql", "0005_runtime_ownership_guard.sql"]) {
+    "0004_runtime_ownership_candidate.sql", "0005_runtime_ownership_guard.sql", "0006_runtime_ownership_source.sql"]) {
     sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
   }
   sqlite.prepare(`INSERT INTO bot_placements(bot,zone,domain,status,package_key,package_version,source_updated_at)

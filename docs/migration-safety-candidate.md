@@ -24,6 +24,16 @@ the old source timestamp. Placement status remains `fenced`; a separate
 verified activation must establish that the target is actually running. The
 target metadata and runtime evidence still need trusted independent verification
 and a real zone-key registry before this can be used for a complete migration.
+With optional epoch enforcement enabled, the browser Worker now also refuses
+sessions while placement status is fenced or unknown. A separate unconnected
+target-running proof can mark that placement live only after a trusted zone key
+and independent evidence verifier confirm the same bot, source, target,
+operation and new ownership epoch. Repeating the same verified confirmation is
+idempotent. This is a point-in-time claim, not continuous health or a complete
+ownership fence. Legacy session mode does not enforce this barrier; migration
+must not be enabled until epoch enforcement and its agent-side fence are active
+and verified for every participating zone, and existing placement statuses are
+independently validated. No production endpoint invokes the candidate.
 The proof-bound helper selects the source key for a source-fence claim and the
 target key for target claims. Both proof paths require a separate evidence
 verifier and reject absent, negative or failed verification before mutation;
