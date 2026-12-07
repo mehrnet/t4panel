@@ -90,6 +90,21 @@ pub(crate) fn authorize(headers: &HeaderMap, state: &Access, bot: &str) -> Resul
     Ok(())
 }
 
+fn write_fence(
+    write: bool,
+    bot: &str,
+    headers: &HeaderMap,
+    state: &Access,
+    snapshot: &Arc<crate::database_registry::Snapshot>,
+) -> Result<Option<std::fs::File>, StatusCode> {
+    if !write {
+        return Ok(None);
+    }
+    let fence = crate::mutation_fence::acquire_authorized(bot, headers, &state.key, &state.zone)?;
+    state.registry.ensure_write_snapshot(snapshot, &fence)?;
+    Ok(fence)
+}
+
 pub(crate) async fn execute(
     State(state): State<Arc<Access>>,
     Path(bot): Path<String>,
@@ -97,14 +112,11 @@ pub(crate) async fn execute(
     Json(request): Json<Request>,
 ) -> Result<Json<Value>, StatusCode> {
     authorize(&headers, &state, &bot)?;
-    let (sql, write) = query_for(&request, state.editable_bots.contains(&bot))?;
-    let fence = if write {
-        crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?
-    } else {
-        None
-    };
+    let registry = state.registry.snapshot()?;
+    let (sql, write) = query_for(&request, registry.editable_bots.contains(&bot))?;
+    let fence = write_fence(write, &bot, &headers, &state, &registry)?;
     let fenced = fence.is_some();
-    let settings = state
+    let settings = registry
         .connections
         .get(&bot)
         .ok_or(StatusCode::NOT_FOUND)?

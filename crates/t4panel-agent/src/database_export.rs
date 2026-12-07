@@ -32,7 +32,11 @@ pub(crate) async fn download(
     if !crate::service::authorized(&headers, &state.zone, &state.key, &bot, "database") {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    let settings = state.connections.get(&bot).ok_or(StatusCode::NOT_FOUND)?;
+    let registry = state.registry.snapshot()?;
+    let settings = registry
+        .connections
+        .get(&bot)
+        .ok_or(StatusCode::NOT_FOUND)?;
     let _permit = state
         .permits
         .try_acquire()

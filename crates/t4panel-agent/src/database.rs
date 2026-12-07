@@ -6,19 +6,13 @@ use axum::{
     routing::get,
 };
 use serde_json::{Value, json};
-use sqlx::mysql::MySqlConnectOptions;
 use sqlx::{Connection, MySqlConnection, Row};
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::HashMap, path::Path as FilePath, sync::Arc, time::Duration};
 
 pub(crate) struct Access {
     pub(crate) zone: String,
     pub(crate) key: [u8; 32],
-    pub(crate) connections: HashMap<String, MySqlConnectOptions>,
-    pub(crate) editable_bots: HashSet<String>,
+    pub(crate) registry: crate::database_registry::Registry,
     pub(crate) permits: Arc<tokio::sync::Semaphore>,
     pub(crate) journal_reads: Arc<tokio::sync::Semaphore>,
     pub(crate) write_journal: Option<crate::database_write_journal::Store>,
@@ -26,10 +20,10 @@ pub(crate) struct Access {
 pub fn routes(
     zone: String,
     key: [u8; 32],
-    raw: &str,
+    raw: Option<&str>,
+    path: Option<&FilePath>,
 ) -> Result<Router, Box<dyn std::error::Error>> {
-    let connections = crate::database_import::load_connections(raw)?;
-    let editable_bots = crate::database_edit_config::from_env(&connections)?;
+    let registry = crate::database_registry::Registry::from_env(raw, path)?;
     let write_journal = std::env::var_os("T4PANEL_AGENT_WRITE_JOURNAL")
         .map(|path| crate::database_write_journal::Store::new(path.into()))
         .transpose()?;
@@ -72,8 +66,7 @@ pub fn routes(
         .with_state(Arc::new(Access {
             zone,
             key,
-            connections,
-            editable_bots,
+            registry,
             permits: Arc::new(tokio::sync::Semaphore::new(4)),
             journal_reads: Arc::new(tokio::sync::Semaphore::new(8)),
             write_journal,
@@ -88,7 +81,11 @@ async fn read(
     if !crate::service::authorized(&headers, &state.zone, &state.key, &bot, "database") {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    let settings = state.connections.get(&bot).ok_or(StatusCode::NOT_FOUND)?;
+    let registry = state.registry.snapshot()?;
+    let settings = registry
+        .connections
+        .get(&bot)
+        .ok_or(StatusCode::NOT_FOUND)?;
     let page = page_params(&query).ok_or(StatusCode::BAD_REQUEST)?;
     let _permit = state
         .permits
@@ -106,7 +103,7 @@ async fn read(
                     &mut connection,
                     table,
                     page,
-                    state.editable_bots.contains(&bot),
+                    registry.editable_bots.contains(&bot),
                 )
                 .await
             }

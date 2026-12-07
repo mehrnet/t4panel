@@ -40,9 +40,6 @@ fn authorized(headers: &HeaderMap, state: &Access, bot: &str) -> Result<(), Stat
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    if !state.editable_bots.contains(bot) {
-        return Err(StatusCode::FORBIDDEN);
-    }
     Ok(())
 }
 
@@ -53,11 +50,18 @@ pub(crate) async fn handle(
     Json(request): Json<Import>,
 ) -> Result<Json<Value>, StatusCode> {
     authorized(&headers, &state, &bot)?;
+    let registry = state.registry.snapshot()?;
+    if !registry.editable_bots.contains(&bot) {
+        return Err(StatusCode::FORBIDDEN);
+    }
     let fence = if request.apply {
         crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?
     } else {
         None
     };
+    if request.apply {
+        state.registry.ensure_write_snapshot(&registry, &fence)?;
+    }
     if request.sql.len() > MAX_SQL
         || request.table.is_empty()
         || request.table.len() > 256
@@ -65,7 +69,7 @@ pub(crate) async fn handle(
     {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let settings = state
+    let settings = registry
         .connections
         .get(&bot)
         .ok_or(StatusCode::NOT_FOUND)?
@@ -177,6 +181,12 @@ pub(crate) fn load_connections(
     raw: &str,
 ) -> Result<HashMap<String, MySqlConnectOptions>, Box<dyn std::error::Error>> {
     let settings: HashMap<String, Vec<String>> = serde_json::from_str(raw)?;
+    build_connections(settings)
+}
+
+pub(crate) fn build_connections(
+    settings: HashMap<String, Vec<String>>,
+) -> Result<HashMap<String, MySqlConnectOptions>, Box<dyn std::error::Error>> {
     let mut connections = HashMap::new();
     let mut schemas = HashSet::new();
     let mut users = HashSet::new();

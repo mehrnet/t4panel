@@ -42,11 +42,16 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
                     .route("/v1/session/refresh", post(crate::browser_grant::refresh))
                     .with_state(Arc::new((zone.clone(), key))),
             );
-            if let Some(raw) = std::env::var_os("T4PANEL_AGENT_DATABASES") {
+            let raw = std::env::var_os("T4PANEL_AGENT_DATABASES");
+            let registry = std::env::var_os("T4PANEL_AGENT_DATABASE_REGISTRY");
+            if raw.is_some() || registry.is_some() {
                 app = app.merge(crate::database::routes(
                     zone.clone(),
                     key,
-                    raw.to_str().ok_or("Invalid database settings")?,
+                    raw.as_deref()
+                        .map(|value| value.to_str().ok_or("Invalid database settings"))
+                        .transpose()?,
+                    registry.as_deref().map(std::path::Path::new),
                 )?);
             }
             if let Some(root) = std::env::var_os("T4PANEL_AGENT_FILE_ROOT") {
