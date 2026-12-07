@@ -1,0 +1,40 @@
+name: Multi-bot database writes
+
+on:
+  push:
+    paths:
+      - 'crates/t4panel-agent/src/database*.rs'
+      - 'crates/t4panel-agent/src/main.rs'
+      - 'scripts/test-tracked-write-http.py'
+      - '.github/workflows/database-edit-roster.yml'
+  pull_request:
+    paths:
+      - 'crates/t4panel-agent/src/database*.rs'
+      - 'crates/t4panel-agent/src/main.rs'
+      - 'scripts/test-tracked-write-http.py'
+      - '.github/workflows/database-edit-roster.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  roster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --all --check
+      - name: Test write roster validation
+        run: cargo test --locked -p t4panel-agent database_edit_config
+      - name: Build isolated agent
+        run: cargo build --locked -p t4panel-agent
+      - name: Install disposable MariaDB
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
+      - name: Exercise two restricted databases and owner sessions
+        run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent

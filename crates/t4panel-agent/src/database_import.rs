@@ -40,7 +40,7 @@ fn authorized(headers: &HeaderMap, state: &Access, bot: &str) -> Result<(), Stat
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    if !crate::database_edit::enabled(bot) {
+    if !state.editable_bots.contains(bot) {
         return Err(StatusCode::FORBIDDEN);
     }
     Ok(())

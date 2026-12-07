@@ -98,9 +98,16 @@ SQL NULL stays JSON null. Use `limit` (1–25) and `offset` (0–10000).
 The agent runs structured reads with a two-second deadline and at most four
 concurrent database requests. Live account provisioning is tracked separately.
 
-The database agent reports exact table and row totals. Inline edits are opt-in
-through `T4PANEL_AGENT_DATABASE_EDIT_BOT` and require an owner browser session
-and a database account with `UPDATE` on that bot’s permitted columns. The
+The database agent reports exact table and row totals. Database writes are
+read-only by default and opt in through either the existing single-bot
+`T4PANEL_AGENT_DATABASE_EDIT_BOT` setting or a JSON array in
+`T4PANEL_AGENT_DATABASE_EDIT_BOTS`. The list is limited to 2,048 unique valid
+bot IDs and each ID must have a configured database binding; specifying both
+settings or an invalid list prevents the candidate agent from starting. The
+configuration is read on startup and is not yet managed by provisioning. Each
+write still requires that bot's owner browser session, its mutation fence when
+enabled, and the relevant database grants. Inline edits require an account with
+`UPDATE` on that bot’s permitted columns. The
 pilot supports short text cells in tables with a single integer primary key.
 The update compares the previous cell value atomically and returns HTTP 409
 when it has changed.

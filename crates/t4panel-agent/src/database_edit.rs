@@ -32,10 +32,6 @@ pub(crate) struct Edit {
     value: Option<String>,
 }
 
-pub(crate) fn enabled(bot: &str) -> bool {
-    std::env::var("T4PANEL_AGENT_DATABASE_EDIT_BOT").is_ok_and(|value| value == bot)
-}
-
 pub(crate) async fn strict_writes(db: &mut MySqlConnection) -> Result<(), StatusCode> {
     sqlx::query("SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',STRICT_ALL_TABLES')")
         .execute(db)
@@ -152,7 +148,7 @@ pub(crate) async fn save(
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    if !enabled(&bot) {
+    if !state.editable_bots.contains(&bot) {
         return Err(StatusCode::FORBIDDEN);
     }
     let fence = crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;

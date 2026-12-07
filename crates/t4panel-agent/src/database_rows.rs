@@ -53,7 +53,7 @@ pub(crate) async fn handle(
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    if !crate::database_edit::enabled(&bot) {
+    if !state.editable_bots.contains(&bot) {
         return Err(StatusCode::FORBIDDEN);
     }
     let fence = crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;

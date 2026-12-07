@@ -8,12 +8,17 @@ use axum::{
 use serde_json::{Value, json};
 use sqlx::mysql::MySqlConnectOptions;
 use sqlx::{Connection, MySqlConnection, Row};
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+    time::Duration,
+};
 
 pub(crate) struct Access {
     pub(crate) zone: String,
     pub(crate) key: [u8; 32],
     pub(crate) connections: HashMap<String, MySqlConnectOptions>,
+    pub(crate) editable_bots: HashSet<String>,
     pub(crate) permits: Arc<tokio::sync::Semaphore>,
     pub(crate) journal_reads: Arc<tokio::sync::Semaphore>,
     pub(crate) write_journal: Option<crate::database_write_journal::Store>,
@@ -24,6 +29,7 @@ pub fn routes(
     raw: &str,
 ) -> Result<Router, Box<dyn std::error::Error>> {
     let connections = crate::database_import::load_connections(raw)?;
+    let editable_bots = crate::database_edit_config::from_env(&connections)?;
     let write_journal = std::env::var_os("T4PANEL_AGENT_WRITE_JOURNAL")
         .map(|path| crate::database_write_journal::Store::new(path.into()))
         .transpose()?;
@@ -67,6 +73,7 @@ pub fn routes(
             zone,
             key,
             connections,
+            editable_bots,
             permits: Arc::new(tokio::sync::Semaphore::new(4)),
             journal_reads: Arc::new(tokio::sync::Semaphore::new(8)),
             write_journal,
@@ -99,7 +106,7 @@ async fn read(
                     &mut connection,
                     table,
                     page,
-                    crate::database_edit::enabled(&bot),
+                    state.editable_bots.contains(&bot),
                 )
                 .await
             }
