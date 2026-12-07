@@ -1,0 +1,41 @@
+name: Legacy evidence transfer
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_legacy_*.py'
+      - 'scripts/test-legacy-*.py'
+      - 'scripts/t4panel_tls_transport.py'
+      - '.github/workflows/legacy-evidence.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_legacy_*.py'
+      - 'scripts/test-legacy-*.py'
+      - 'scripts/t4panel_tls_transport.py'
+      - '.github/workflows/legacy-evidence.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Exercise fenced reconciliation and pinned TLS
+        run: |
+          task_python="$(command -v python)"
+          task_python_lib="$(cd "$(dirname "$task_python")/../lib" && pwd)"
+          sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-legacy-journal-evidence.py
+          sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-legacy-transfer-tls.py
+          sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-legacy-transfer-command.py
