@@ -60,6 +60,22 @@ jobs:
       - name: Test HTTP authorization and bounded concurrency
         run: sudo python3 scripts/test-git-history-http.py target/debug/t4panel-agent
 
+  git-history-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run check --workspace t4panel-web
+      - name: Test the built UI in Chromium
+        run: CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)" node scripts/test-git-history-browser.mjs
+
   cgroup-probe:
     runs-on: ubuntu-latest
     timeout-minutes: 3

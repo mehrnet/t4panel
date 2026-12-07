@@ -23,7 +23,7 @@ def command(*args):
 def ensure_clean():
     for path in (LIB, ROOT, CONFIG, RUN, UNIT / 't4panel-agent.service',
                  UNIT / 't4panel-git-history.socket', UNIT / 't4panel-git-history@.service'):
-        if path.exists():
+        if os.path.lexists(path):
             raise RuntimeError(f'refusing to overwrite {path}')
 
 

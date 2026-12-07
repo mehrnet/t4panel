@@ -1,0 +1,121 @@
+// Exercise the built workspace in a real, network-isolated Chromium fixture.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join } from "node:path";
+
+const dist = join(process.cwd(), "web/dist");
+const profile = await mkdtemp(join(tmpdir(), "t4panel-history-browser-"));
+const server = http.createServer(async (request, response) => {
+  const path = new URL(request.url, "http://127.0.0.1").pathname;
+  const name = path.startsWith("/assets/") && !path.includes("..") ? path.slice(1) : "index.html";
+  const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" }[extname(name)] ?? "application/octet-stream";
+  try { response.writeHead(200, { "Content-Type": type }); response.end(await readFile(join(dist, name))); }
+  catch { response.writeHead(404); response.end(); }
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const port = server.address().port;
+const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
+  "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-background-networking",
+  "--no-first-run", "--no-default-browser-check", "--remote-debugging-address=127.0.0.1",
+  "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
+], { stdio: ["ignore", "ignore", "pipe"] });
+let errors = "";
+chrome.stderr.on("data", (chunk) => { errors = (errors + chunk.toString()).slice(-8000); });
+
+async function until(read, label, timeout = 15000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    try { const result = await read(); if (result) return result; } catch { /* wait for startup */ }
+    if (chrome.exitCode !== null) throw new Error("Chrome exited: " + errors);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("Timed out waiting for " + label);
+}
+
+async function connect() {
+  const debugPort = await until(async () => Number((await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]), "Chrome");
+  const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: "PUT" })).json();
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener("open", resolve, { once: true });
+    socket.addEventListener("error", reject, { once: true });
+  });
+  let sequence = 0;
+  const pending = new Map();
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data);
+    const task = pending.get(message.id);
+    if (!task) return;
+    pending.delete(message.id);
+    if (message.error) task.reject(new Error(message.error.message)); else task.resolve(message.result);
+  });
+  function send(method, params = {}) {
+    const id = ++sequence;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const result = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+    return result.result.value;
+  }
+  return { socket, send, evaluate };
+}
+
+const setup = `
+  const fixtureSession = (botId) => ({botId, zoneId:'pizza', zoneEndpoint:'https://zone.invalid',
+    accessToken:'fixture', expiresAt:Date.now()+3600000});
+  sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
+    accounts:[fixtureSession('8863203143'), fixtureSession('12345')], activeBot:'8863203143'}));
+  window.__mode='ready'; window.__calls=[];
+  const normalFetch = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
+    window.__calls.push(url.pathname + url.search);
+    if (url.pathname.includes('/v1/git/')) {
+      const botId=url.pathname.split('/')[3], hash='a'.repeat(40);
+      if (window.__mode === 'no_head') return Response.json({botId,state:'no_head',commits:[],nextCursor:null,truncated:false});
+      const more=url.searchParams.has('cursor');
+      return Response.json({botId,state:'ready',commits:[{id:hash,committedAt:1,author:'Fixture',
+        subject:more?'Second commit':'<img src=x onerror=alert(1)>'}],
+        nextCursor:more?null:hash+':50',truncated:false});
+    }
+    return Response.json({entries:[],writable:false});
+  };
+`;
+
+let client;
+try {
+  client = await connect();
+  await client.send("Page.enable");
+  await client.send("Page.addScriptToEvaluateOnNewDocument", { source: setup });
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager` });
+  await until(() => client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), "history button");
+  await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("document.querySelector('.git-history-list strong')?.textContent"), "first commit");
+  assert.equal(await client.evaluate("document.querySelector('.git-history-list strong').textContent"), "<img src=x onerror=alert(1)>");
+  assert.equal(await client.evaluate("document.querySelector('.git-history-list strong').children.length"), 0);
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Load more').click()");
+  await until(() => client.evaluate("document.querySelectorAll('.git-history-list strong').length === 2"), "next history page");
+  assert.equal(await client.evaluate("document.querySelectorAll('.git-history-list strong')[1].textContent"), "Second commit");
+  assert.equal(await client.evaluate("window.__calls.filter(x => x.includes('/v1/git/')).length"), 2);
+  await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='no_head'");
+  await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('No HEAD commit')"), "unborn HEAD state");
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/12345/filemanager` });
+  await until(() => client.evaluate("!!document.querySelector('.explorer') && location.pathname.startsWith('/12345/')"), "non-pilot workspace");
+  assert.equal(await client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), false);
+  console.log("browser history dialog, pagination, escaping, empty state and pilot scope passed");
+} finally {
+  client?.socket.close();
+  chrome.kill("SIGKILL");
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  await rm(profile, { recursive: true, force: true });
+}
