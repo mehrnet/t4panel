@@ -45,7 +45,7 @@ def base(network, credential_dir):
             '--tmpfs', '/opt/t4panel:rw,mode=755', '--tmpfs', '/etc/t4panel:rw,mode=755',
             '--tmpfs', '/etc/t4panel-scheduler:rw,mode=755',
             '--tmpfs', '/var/lib/t4panel-lifecycle:rw,mode=755',
-            '--tmpfs', '/usr/local/libexec/t4panel:rw,mode=755',
+            '--tmpfs', '/usr/local/libexec/t4panel:rw,exec,mode=755',
             '--memory=1g', '--cpus=1', '--pids-limit=128', '--cap-drop', 'ALL',
             '--cap-add', 'SETUID', '--cap-add', 'SETGID', '--cap-add', 'KILL', '--cap-add', 'CHOWN',
             '--cap-add', 'DAC_OVERRIDE',
