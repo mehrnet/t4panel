@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Exercise the shipped socket service on an isolated systemd CI runner."""
 import json
+import hashlib
+import hmac
+from http.client import HTTPConnection
 import os
 from pathlib import Path
 import pwd
 import shutil
 import subprocess
+import socket
+import sys
 import time
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -103,6 +108,58 @@ def verify_runtime_limit(module, original):
     assert json.loads(query('t4panel-agent').stdout)['ok']
 
 
+def verify_agent(binary):
+    agent_path = LIB / 'fixture-agent'
+    shutil.copyfile(binary, agent_path)
+    agent_path.chmod(0o755)
+    with socket.socket() as reservation:
+        reservation.bind(('127.0.0.1', 0))
+        port = reservation.getsockname()[1]
+    key = b'k' * 32
+    env = {'PATH': '/usr/bin:/bin', 'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}',
+           'T4PANEL_AGENT_TOKEN': 'a' * 64, 'T4PANEL_AGENT_ZONE': 'pizza',
+           'T4PANEL_AGENT_GRANT_KEY': key.hex(), 'T4PANEL_AGENT_FILE_ROOT': str(ROOT)}
+    user = pwd.getpwnam('t4panel-agent')
+    process = subprocess.Popen([str(agent_path), 'serve'], env=env, cwd='/', user=user.pw_uid,
+                               group=user.pw_gid, extra_groups=(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        for _ in range(100):
+            try:
+                status, body = agent_request(port, BOT, key)
+                break
+            except OSError:
+                if process.poll() is not None:
+                    raise RuntimeError('fixture agent exited before startup')
+                time.sleep(0.05)
+        else:
+            raise RuntimeError('fixture agent did not start')
+        result = json.loads(body)
+        assert status == 200 and result['botId'] == BOT and result['commits'][0]['subject'] == 'socket fixture'
+        assert result['truncated'] is False
+        assert agent_request(port, '8973044179', key)[0] == 401
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=10)
+        process.stderr.close()
+
+
+def agent_request(port, bot, key):
+    now = int(time.time())
+    claims = f'zone:{bot}:pizza:{now + 1800}:{now + 3600}'
+    token = claims + '.' + hmac.new(key, claims.encode(), hashlib.sha256).hexdigest()
+    connection = HTTPConnection('127.0.0.1', port, timeout=25)
+    try:
+        connection.request('GET', f'/v1/git/{BOT}/history', headers={'Authorization': 'Bearer ' + token})
+        response = connection.getresponse()
+        return response.status, response.read()
+    finally:
+        connection.close()
+
+
 def cleanup():
     subprocess.run(['systemctl', 'stop', 't4panel-git-history.socket', 't4panel-agent.service'],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -125,6 +182,10 @@ if __name__ == '__main__':
         result = json.loads(response.stdout)
         assert result['ok'] and result['data']['commits'][0]['subject'] == 'socket fixture'
         assert query('t4b8973044179').returncode != 0
+        if len(sys.argv) == 2:
+            verify_agent(str(Path(sys.argv[1]).resolve()))
+        elif len(sys.argv) != 1:
+            raise ValueError('usage: test-git-history-systemd.py [AGENT_BINARY]')
         # A second request uses an instrumented Git executable to check the child's exact privileges.
         wrapper = LIB / 'test-git-history-child.py'
         wrapper.chmod(0o755)

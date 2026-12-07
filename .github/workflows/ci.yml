@@ -56,7 +56,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/scripts/test-git-history"*.py runtime/scripts/
           sudo python3 runtime/scripts/test-git-history.py
           python3 runtime/scripts/test-git-history-control.py
-          sudo python3 runtime/scripts/test-git-history-systemd.py
+          sudo python3 runtime/scripts/test-git-history-systemd.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 runtime/scripts/test-git-history-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
 
   git-history-agent:
@@ -71,6 +71,10 @@ jobs:
         run: cargo build --locked --package t4panel-agent
       - name: Test HTTP authorization and bounded concurrency
         run: sudo python3 scripts/test-git-history-http.py target/debug/t4panel-agent
+      - name: Test agent and systemd bridge together as separate identities
+        run: |
+          sudo python3 scripts/test-git-history.py
+          sudo python3 scripts/test-git-history-systemd.py target/debug/t4panel-agent
 
   git-history-web:
     runs-on: ubuntu-latest
