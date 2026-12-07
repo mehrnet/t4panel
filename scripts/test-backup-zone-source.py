@@ -46,6 +46,9 @@ $socket = getenv('FIXTURE_DB_SOCKET') ?: '/run/mysqld/mysqld.sock';
 $db = new mysqli('localhost', 'recovery', 'fixture', 'source_db', 0, $socket);
 $statement = $db->prepare('INSERT INTO runtime_events(kind) VALUES (?)');
 $statement->bind_param('s', $kind); $statement->execute();
+if (file_put_contents(__DIR__ . '/runtime-output.log', $kind . "\\n", FILE_APPEND | LOCK_EX) === false) {
+    http_response_code(500); exit('working tree is not writable');
+}
 echo 'restored runtime ok';
 '''
     (tree / 'runtime.php').write_text(runtime)

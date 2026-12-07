@@ -74,6 +74,10 @@ def exercise(root, restored, tree, database_socket, client):
         os.chown(path, account.pw_uid, account.pw_gid)
     target_tree.chmod(0o770)
     os.chown(target_tree, account.pw_uid, account.pw_gid)
+    for action, path in (('cat', target_tree / 'secret.txt'), ('touch', target_tree / 'peer-write')):
+        denied = subprocess.run(['/usr/sbin/runuser', '--user', 't4b8973044179', '--', action, str(path)],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        assert denied.returncode != 0, 'another tenant could access the restored tree'
     cron.prepare_runtime(database_socket)
     cron.prepare_version()
     cron.prepare_guards()
@@ -88,6 +92,7 @@ def exercise(root, restored, tree, database_socket, client):
         cron.lifecycle('stopped')
         assert post(BOT, trees, sockets, 'runtime.php', {'update_id': 43}, timeout=10) == 503
         cron.exercise()
+        assert (target_tree / 'runtime-output.log').read_text() == 'webhook\ncron\n'
         rows = subprocess.check_output(client + ['--batch', '--skip-column-names', 'source_db', '-e',
                                                 'SELECT kind FROM runtime_events ORDER BY kind'])
         assert rows.splitlines() == [b'cron', b'webhook']
