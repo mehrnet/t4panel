@@ -105,8 +105,31 @@ passed for `6e2ac910951e225996ed506b5731dd3611d5e913`, including real PHP-FPM,
 fence and peer checks, supervisor restart, identity and boot mismatch rejection,
 transition-only termination, prepared-config checks, and service-unit verify.
 It also exercised the legacy marker and execution lock in a shared-FPM fixture.
-The code remains uninstalled: scheduler socket routing, activation and a
-verified recovery for work from the old shared pool are still missing.
+That revision remained uninstalled and did not connect scheduler socket routing;
+activation and verified recovery for old shared-pool work were also missing.
+
+The later [isolated cron route draft](https://github.com/mehrnet/botsaz-zone/pull/2)
+adds an opt-in route for the two designated test bots. The dispatcher retains
+its generation fence and passes its descriptor to a root supervisor, which
+checks the current policy and the FPM process, cgroup and prepared pool before
+returning a connected descriptor. The client sends FastCGI only after those
+checks; a missing or rejected route does not use the shared socket. Unenrolled
+bots retain their existing route. The scheduler identity remains trusted to hold
+the fence throughout the request, and received descriptors are atomically
+close-on-exec.
+
+[Full Botsaz CI run 47814963535](https://github.com/mehrnet/botsaz-zone/actions/runs/47814963535)
+passed for draft head `6b5cd2a50d6db67e0b60370902b4186b95aaaa7c`, including
+restricted systemd services, automatic and manual cron, pinned Mirzabot and
+Faoxima entrypoints, malformed and untrusted requests, stale generations,
+replaced sockets, disconnect, restart and a responsive peer. The downloaded
+experimental archive passed its SHA-256 check:
+`179153ab3bad08ca01b9da0907714247c36daaaba0b973ea116ba09b99636689`.
+Its CI checkout `0d635a623fc97b8a518a38b98f13093b5d968b0e` has the same tree
+as that draft head. The route is not installed. PHP work surviving disconnect
+remains uncertain; the new cron boundary does not include historical shared-pool
+work, webhook/public traffic or every local Bot API caller. It cannot authorize
+a live cutover or establish a consistent backup.
 
 [Botsaz CI run 47647366837](https://github.com/mehrnet/botsaz-zone/actions/runs/47647366837)
 passed for `4927ec23019134cc129dfc3dcee2b3e870bba0a2`. It combined the

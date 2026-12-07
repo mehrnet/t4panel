@@ -185,7 +185,7 @@ check. Verify actual services, versions, grants and ownership before acting.
   response probes, explicit transition-only termination and empty-boundary
   reset. [Botsaz CI run 47646002504](https://github.com/mehrnet/botsaz-zone/actions/runs/47646002504)
   passed for `6e2ac910951e225996ed506b5731dd3611d5e913`, including real FPM,
-  unprivileged-peer rejection, restart and isolation. The supervisor is not
+  unprivileged-peer rejection, restart and isolation. That revision was not
   installed or connected to scheduler routing; existing shared-pool work remains
   unknown. Read-only Pizza inspection on 2026-12-06 confirmed the matching live
   PHP bootstrap hashes and the test-bot roster and timer observations documented
@@ -200,13 +200,30 @@ check. Verify actual services, versions, grants and ownership before acting.
   The fixtures have no customer database and do not establish full package or
   Telegram behavior. Read-only inspection found the current shared FPM master
   uses `/usr/sbin/php-fpm8.2`; the binary hash is recorded in the handoff
-  contract and must be rechecked. Scheduler routing and historical recovery
-  remain unimplemented; no candidate has been activated on Pizza.
+  contract and must be rechecked. At that revision scheduler routing and
+  historical recovery remained unimplemented; no candidate was activated on Pizza.
   [Botsaz CI run 47647868205](https://github.com/mehrnet/botsaz-zone/actions/runs/47647868205)
   passed for `c51af6c75f897f040b941f1b16ddbc1fb0aed069`, including rollback
   to a new generation and exact candidate packaging. The downloaded archive
   verified as `d9376873d3ac5ec5b698cc29c178def4361af7db24d87de4394062dfdaccf3a9`.
   The archive is experimental and has not been installed or activated.
+- [x] Add an opt-in, fenced legacy cron route to a verified per-bot FPM
+  connection in [Botsaz draft PR 2](https://github.com/mehrnet/botsaz-zone/pull/2).
+  Full [Botsaz CI run 47814963535](https://github.com/mehrnet/botsaz-zone/actions/runs/47814963535)
+  passed for `6b5cd2a50d6db67e0b60370902b4186b95aaaa7c`; the matching
+  [cross-runtime run](https://github.com/mehrnet/botsaz-zone/actions/runs/47814963531)
+  also passed. The runner exercised an unprivileged, restricted systemd scheduler,
+  automatic and manual jobs, pinned Mirzabot and Faoxima cron entrypoints,
+  wrong identities and generations, a substituted socket, disconnect, restart,
+  and an unaffected peer. The package checksum verified as
+  `179153ab3bad08ca01b9da0907714247c36daaaba0b973ea116ba09b99636689`;
+  its CI merge checkout `0d635a623fc97b8a518a38b98f13093b5d968b0e` has the
+  same source tree as the draft head. The route and supervisor remain uninstalled.
+  They do not account for old shared-FPM work, public requests, all local Bot API
+  callers, or complete ownership transfer. A read-only check at 11:57 UTC on
+  2026-12-07 found the `8863203143` t4panel PHP and webhook units active, its
+  cron timer waiting and its cron service inactive at that instant. This is not
+  a health or drain proof; no service was changed.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
