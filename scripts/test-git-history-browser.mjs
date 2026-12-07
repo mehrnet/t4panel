@@ -81,6 +81,14 @@ const setup = `
     if (url.pathname.includes('/v1/git/')) {
       const botId=url.pathname.split('/')[3], hash='a'.repeat(40);
       if (window.__mode === 'no_head') return Response.json({botId,state:'no_head',commits:[],nextCursor:null,truncated:false});
+      if (window.__mode === 'not_repository') return Response.json({botId,state:'not_repository',commits:[],nextCursor:null,truncated:false});
+      if (window.__mode === 'old') return new Response('{}', {status:404});
+      if (window.__mode === 'slow') {
+        window.__pending=true;
+        await new Promise((_, reject) => init.signal.addEventListener('abort', () => {
+          window.__aborted=true; reject(new DOMException('Aborted', 'AbortError'));
+        }, {once:true}));
+      }
       if (window.__mode === 'long') return Response.json({botId,state:'ready',nextCursor:null,truncated:false,
         commits:Array.from({length:50},(_,i)=>({id:hash,committedAt:1,author:'Fixture',subject:'Commit '+i}))});
       const more=url.searchParams.has('cursor');
@@ -110,6 +118,17 @@ try {
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='no_head'");
   await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
   await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('No HEAD commit')"), "unborn HEAD state");
+  await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='not_repository'");
+  await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('does not have a Git repository')"), "missing repository state");
+  await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='old'");
+  await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('unavailable on this zone')"), "older agent fallback");
+  await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='slow'");
+  await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("window.__pending"), "pending request");
+  await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click()");
+  await until(() => client.evaluate("window.__aborted"), "closed-dialog cancellation");
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/12345/filemanager` });
   await until(() => client.evaluate("!!document.querySelector('.explorer') && location.pathname.startsWith('/12345/')"), "non-pilot workspace");
   assert.equal(await client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), false);
