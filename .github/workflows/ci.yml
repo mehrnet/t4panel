@@ -27,6 +27,22 @@ jobs:
             python3 scripts/test-backup-archive.py
             python3 scripts/test-backup-sql-races.py
           '
+      - name: Test the actual socket service on systemd 252
+        run: |
+          task_container="$(docker run -d --privileged --cgroupns=private --network none \
+            --tmpfs /run --tmpfs /run/lock --tmpfs /tmp -e container=docker -e GITHUB_ACTIONS=true \
+            -v "$GITHUB_WORKSPACE:/src:ro" t4panel-bookworm-compat:ci /sbin/init)"
+          trap 'docker logs "$task_container" || true; docker rm -f "$task_container" >/dev/null' EXIT
+          for attempt in $(seq 1 45); do
+            task_state="$(docker exec "$task_container" systemctl is-system-running 2>/dev/null || true)"
+            if [ "$task_state" = running ] || [ "$task_state" = degraded ]; then break; fi
+            sleep 1
+          done
+          [ "$task_state" = running ] || [ "$task_state" = degraded ]
+          docker exec "$task_container" systemctl --version | head -1
+          docker exec "$task_container" python3 /src/scripts/test-git-history.py
+          docker exec "$task_container" python3 /src/scripts/test-git-history-systemd.py
+          docker exec "$task_container" python3 /src/scripts/test-backup-mounts.py
 
   python-311-compat:
     runs-on: ubuntu-latest
