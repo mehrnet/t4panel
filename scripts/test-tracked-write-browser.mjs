@@ -106,7 +106,7 @@ try {
   await until(() => client.evaluate("document.querySelector('.tracked-write [role=status]')?.textContent.includes('not confirmed')"), "pending result");
   const operation = await client.evaluate("document.querySelector('#tracked-write-id').value");
   assert.match(operation, /^[0-9a-f]{32}$/);
-  assert.equal(await client.evaluate("localStorage.getItem('t4panel.last-write.8863203143')"), operation);
+  assert.equal(await client.evaluate("JSON.parse(localStorage.getItem('t4panel.last-write.8863203143'))[0]"), operation);
   assert.equal(await client.evaluate("JSON.stringify(localStorage).includes('sensitive-fixture')"), false);
   await open("8863203143");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), operation);
@@ -118,6 +118,9 @@ try {
   await client.evaluate("window.__mode='old'");
   await write("DELETE FROM items");
   await until(() => client.evaluate("document.querySelector('.tracked-write [role=alert]')?.textContent.includes('does not support')"), "older agent fallback");
+  assert.equal(await client.evaluate("document.querySelectorAll('[aria-label=\"Recent write operations\"] option').length"), 3);
+  await client.evaluate(`{const el=document.querySelector('[aria-label="Recent write operations"]'); el.value=${JSON.stringify(operation)}; el.dispatchEvent(new Event('change',{bubbles:true}))}`);
+  assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), operation);
   assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/query') && x.method==='POST').length"), 0);
   await client.evaluate("document.querySelector('.database-query input[type=checkbox]').click()");
   await write("DELETE FROM items");

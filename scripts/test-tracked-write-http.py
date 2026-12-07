@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import shutil
 import socket
 import subprocess
 import sys
@@ -174,6 +175,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="t4panel-tracked-sql-") as temporary:
         root = Path(temporary)
         root.chmod(0o755)
+        copied_binary = root / "t4panel-agent"
+        shutil.copyfile(binary, copied_binary)
+        copied_binary.chmod(0o755)
+        binary = copied_binary
         (root / "journal").mkdir(mode=0o700)
         os.chown(root / "journal", AGENT.pw_uid, AGENT.pw_gid)
         database, socket_path, client = fixture.start_database(root)

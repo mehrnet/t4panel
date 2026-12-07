@@ -20,8 +20,8 @@ new operation ID. A crash can happen after the database commits and before its
 result is recorded. A successful response also does not prove that external
 trigger side effects were reversible or successful.
 
-The workspace saves only the last operation ID per bot in local storage and
-keeps it visible for manual recovery. It does not store SQL or tokens there.
+The workspace saves up to 512 operation IDs per bot in local storage and
+keeps them available for manual recovery. It does not store SQL or tokens there.
 If local storage is unavailable, copy the displayed ID before leaving the
 page. A missing record or unavailable zone does not prove that a write did not
 run. A different browser or zone needs the operation ID and access to the

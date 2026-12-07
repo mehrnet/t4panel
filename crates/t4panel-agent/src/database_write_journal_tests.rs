@@ -20,11 +20,10 @@ fn root() -> PathBuf {
     path
 }
 
-#[test]
-fn duplicate_reservations_cannot_execute_twice_and_survive_restart() {
-    let root = root();
-    let store = Arc::new(Store::new(root.clone()).unwrap());
-    assert!(Store::new(root.clone()).is_err());
+const BOT: &str = "8863203143";
+const OPERATION: &str = "0123456789abcdef0123456789abcdef";
+
+fn concurrent_reservations(store: Arc<Store>) {
     let barrier = Arc::new(Barrier::new(8));
     let handles: Vec<_> = (0..8)
         .map(|_| {
@@ -32,13 +31,7 @@ fn duplicate_reservations_cannot_execute_twice_and_survive_restart() {
             let barrier = barrier.clone();
             std::thread::spawn(move || {
                 barrier.wait();
-                store
-                    .reserve(
-                        "8863203143",
-                        "0123456789abcdef0123456789abcdef",
-                        "UPDATE t SET a=1",
-                    )
-                    .unwrap()
+                store.reserve(BOT, OPERATION, "UPDATE t SET a=1").unwrap()
             })
         })
         .collect();
@@ -61,58 +54,36 @@ fn duplicate_reservations_cannot_execute_twice_and_survive_restart() {
         7
     );
     assert!(matches!(
-        store
-            .reserve(
-                "8863203143",
-                "0123456789abcdef0123456789abcdef",
-                "DELETE FROM t"
-            )
-            .unwrap(),
+        store.reserve(BOT, OPERATION, "DELETE FROM t").unwrap(),
         Reservation::Conflict
     ));
     assert!(
-        store
-            .read("8973044179", "0123456789abcdef0123456789abcdef")
-            .unwrap()
-            .is_none()
+        store.read("8973044179", OPERATION).unwrap().is_none()
     );
-    drop(store);
-    let store = Store::new(root.clone()).unwrap();
-    assert_eq!(
-        store
-            .read("8863203143", "0123456789abcdef0123456789abcdef")
-            .unwrap()
-            .unwrap()
-            .status,
-        Outcome::Unconfirmed
-    );
-    store
-        .finish("8863203143", "0123456789abcdef0123456789abcdef", Some(7))
-        .unwrap();
-    let record = store
-        .read("8863203143", "0123456789abcdef0123456789abcdef")
-        .unwrap()
-        .unwrap();
+}
+
+fn completed_result(store: Store, root: &std::path::Path) {
+    assert_eq!(store.read(BOT, OPERATION).unwrap().unwrap().status, Outcome::Unconfirmed);
+    store.finish(BOT, OPERATION, Some(7)).unwrap();
+    let record = store.read(BOT, OPERATION).unwrap().unwrap();
     assert_eq!(record.status, Outcome::Completed);
     assert_eq!(record.public()["affectedRows"], 7);
-    assert!(
-        store
-            .finish("8863203143", "0123456789abcdef0123456789abcdef", Some(7))
-            .is_err()
-    );
+    assert!(store.finish(BOT, OPERATION, Some(7)).is_err());
     let raw =
         fs::read_to_string(root.join("8863203143.0123456789abcdef0123456789abcdef.json")).unwrap();
     assert!(!raw.contains("UPDATE"));
+}
+
+#[test]
+fn duplicate_reservations_cannot_execute_twice_and_survive_restart() {
+    let root = root();
+    let store = Arc::new(Store::new(root.clone()).unwrap());
+    assert!(Store::new(root.clone()).is_err());
+    concurrent_reservations(store.clone());
     drop(store);
+    completed_result(Store::new(root.clone()).unwrap(), &root);
     let store = Store::new(root.clone()).unwrap();
-    assert_eq!(
-        store
-            .read("8863203143", "0123456789abcdef0123456789abcdef")
-            .unwrap()
-            .unwrap()
-            .status,
-        Outcome::Completed
-    );
+    assert_eq!(store.read(BOT, OPERATION).unwrap().unwrap().status, Outcome::Completed);
     drop(store);
     fs::remove_dir_all(root).unwrap();
 }
