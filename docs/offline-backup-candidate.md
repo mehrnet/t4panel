@@ -32,8 +32,8 @@ the operation. This check is not a substitute for a fenced, immutable snapshot
 or a complete live backup. The offline Telegram state capture shares the same
 archive walker and therefore also rejects nested mounts.
 SQL snapshot hashing opens the final file without following symlinks, verifies
-that it is a bounded regular file with one link, and rejects growth or
-truncation during hashing. Its parent directory must still be trusted.
+that it is a bounded regular file with one link, and rejects observed size or
+metadata changes during hashing. Its parent directory must still be trusted.
 
 An authenticated offline bundle combines the dump and archive, and signs the
 archive and bot ID with a separately managed HMAC key. Restore verifies a

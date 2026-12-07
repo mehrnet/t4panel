@@ -105,6 +105,8 @@ def digest(path):
             if count > info.st_size:
                 raise ValueError("SQL snapshot grew while scanning")
             hasher.update(chunk)
-        if count != info.st_size:
+        after = os.fstat(source.fileno())
+        if (count != info.st_size or (after.st_size, after.st_mtime_ns, after.st_ctime_ns, after.st_nlink)
+                != (info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_nlink)):
             raise ValueError("SQL snapshot changed while scanning")
     return hasher.hexdigest()

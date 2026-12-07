@@ -67,8 +67,8 @@ def check_symlink_swap(tree, sql, root):
 
 
 class ChangedReader:
-    def __init__(self, source, path, *, grow):
-        self.source, self.path, self.grow, self.changed = source, path, grow, False
+    def __init__(self, source, path, *, change):
+        self.source, self.path, self.change, self.changed = source, path, change, False
 
     def __enter__(self):
         return self
@@ -83,20 +83,22 @@ class ChangedReader:
         data = os.read(self.source.fileno(), 2)
         if not self.changed:
             self.changed = True
-            with self.path.open('ab' if self.grow else 'r+b') as output:
-                if self.grow:
+            with self.path.open('ab' if self.change == 'grow' else 'r+b') as output:
+                if self.change == 'grow':
                     output.write(b'extra')
-                else:
+                elif self.change == 'shrink':
                     output.truncate(2)
+                else:
+                    output.write(b'ZZ')
         return data
 
 
 def check_changed_sql(sql):
     original = os.fdopen
-    for grow in (True, False):
+    for change in ('grow', 'shrink', 'rewrite'):
         sql.write_bytes(b'12345678')
         def changed(descriptor, mode):
-            return ChangedReader(original(descriptor, mode), sql, grow=grow)
+            return ChangedReader(original(descriptor, mode), sql, change=change)
         with patch.object(spec.os, 'fdopen', side_effect=changed):
             rejected(lambda: spec.digest(sql))
 
