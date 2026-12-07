@@ -8,22 +8,6 @@ permissions:
   contents: read
 
 jobs:
-  format-write-tracking:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - run: cargo fmt --all && git diff --binary > "$RUNNER_TEMP/format.patch"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rustfmt-${{ github.sha }}
-          path: ${{ runner.temp }}/format.patch
-
   tracked-write-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 12
