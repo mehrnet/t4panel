@@ -68,12 +68,12 @@ def exercise(root, restored, tree, database_socket, client):
     target_tree = trees / BOT
     shutil.copytree(tree, target_tree, symlinks=True)
     account = pwd.getpwnam(cron.ACCOUNT)
-    os.chown(target_tree, account.pw_uid, account.pw_gid)
-    target_tree.chmod(0o770)
     for name in ('config.php', 'secret.txt', 'runtime.php'):
         path = target_tree / name
-        os.chown(path, account.pw_uid, account.pw_gid)
         path.chmod(0o600 if name != 'runtime.php' else 0o640)
+        os.chown(path, account.pw_uid, account.pw_gid)
+    target_tree.chmod(0o770)
+    os.chown(target_tree, account.pw_uid, account.pw_gid)
     cron.prepare_runtime(database_socket)
     cron.prepare_version()
     cron.prepare_guards()
