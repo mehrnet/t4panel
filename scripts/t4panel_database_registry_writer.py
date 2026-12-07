@@ -14,7 +14,7 @@ from t4panel_lifecycle import checked_bot
 from t4panel_source_fence import _mutation
 from t4panel_webhook_config import unique_fields
 
-REGISTRY = Path("/etc/t4panel-agent/databases.json")
+REGISTRY = Path("/etc/t4panel-agent/database-registry/databases.json")
 FENCES = Path("/var/lib/t4panel-mutation-fences")
 
 
