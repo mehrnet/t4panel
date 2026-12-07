@@ -39,7 +39,9 @@ fn valid_cursor(cursor: &str) -> bool {
         return false;
     };
     matches!(hash.len(), 40 | 64)
-        && hash.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        && hash
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
         && !offset.is_empty()
         && (offset == "0" || !offset.starts_with('0'))
         && offset.bytes().all(|byte| byte.is_ascii_digit())
@@ -64,7 +66,11 @@ async fn list(
     if !authorized(token, &bot, &state.zone, &state.key, now) {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    if parameters.cursor.as_deref().is_some_and(|cursor| !valid_cursor(cursor)) {
+    if parameters
+        .cursor
+        .as_deref()
+        .is_some_and(|cursor| !valid_cursor(cursor))
+    {
         return Err(StatusCode::BAD_REQUEST);
     }
     tokio::task::spawn_blocking(move || exchange(&bot, parameters.cursor))
@@ -75,14 +81,23 @@ async fn list(
 
 fn exchange(bot: &str, cursor: Option<String>) -> Result<Value, StatusCode> {
     let mut socket = UnixStream::connect(SOCKET).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    socket.set_read_timeout(Some(Duration::from_secs(20))).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    socket
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let mut request = serde_json::to_vec(&json!({"botId":bot,"cursor":cursor}))
         .map_err(|_| StatusCode::BAD_REQUEST)?;
     request.push(b'\n');
-    socket.write_all(&request).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    socket.shutdown(std::net::Shutdown::Write).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    socket
+        .write_all(&request)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    socket
+        .shutdown(std::net::Shutdown::Write)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let mut response = Vec::new();
-    socket.take(MAX_RESPONSE + 1).read_to_end(&mut response).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    socket
+        .take(MAX_RESPONSE + 1)
+        .read_to_end(&mut response)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     if response.len() as u64 > MAX_RESPONSE {
         return Err(StatusCode::BAD_GATEWAY);
     }

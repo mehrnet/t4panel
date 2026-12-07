@@ -15,7 +15,8 @@ BOT = '8863203143'
 
 
 def exchange(payload, uid):
-    with socket.socketpair() as (client, server):
+    client, server = socket.socketpair()
+    with client, server:
         client.sendall(payload)
         client.shutdown(socket.SHUT_WR)
         original = control.pwd.getpwnam

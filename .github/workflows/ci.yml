@@ -19,6 +19,8 @@ jobs:
         run: sudo python3 scripts/test-git-history.py
       - name: Test the Unix bridge protocol and peer credentials
         run: python3 scripts/test-git-history-control.py
+      - name: Test actual socket activation and isolated Git execution
+        run: sudo python3 scripts/test-git-history-systemd.py
 
   cgroup-probe:
     runs-on: ubuntu-latest
