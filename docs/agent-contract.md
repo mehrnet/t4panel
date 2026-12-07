@@ -112,7 +112,8 @@ and a `bindings` array, each with `botId`, absolute `socket`, `database`,
 `username`, `password`, and Boolean `writable`. The file is limited to 2 MiB
 and 2,048 entries. Duplicate bots, accounts or schemas, symlinks, hardlinks,
 unsafe permissions, malformed documents, and conflicting environment settings
-are rejected. This option requires `T4PANEL_AGENT_MUTATION_FENCE_ROOT`.
+are rejected. This option requires `T4PANEL_AGENT_MUTATION_FENCE_ROOT` and
+`T4PANEL_AGENT_MUTATION_FENCE_SEALS=1`.
 Replace the complete file atomically with a correctly owned and permissioned
 file in the same directory; the agent checks it on each request and caches
 unchanged snapshots. An invalid replacement fails closed, including for peers.
@@ -125,7 +126,10 @@ It requires the parent directory and group to exist, refuses an existing
 directory (including partial state), and does not change agent settings or
 start a service. Set the registry environment variable to that directory's
 `databases.json` only after independently preparing the bot fences and database
-grants. An interrupted or missing installation requires inspection and
+grants. An [example agent drop-in](../deploy/t4panel-agent-database-registry.conf.example)
+sets the required registry and sealed-fence paths; it is not installed by
+provisioning. Remove conflicting static database settings before enabling it.
+An interrupted or missing installation requires inspection and
 recovery; do not recreate it as an empty registry for an existing zone.
 
 A registry writer must acquire the affected bots' exclusive mutation fences
@@ -147,6 +151,17 @@ the lock and its `.databases.lock-identity` file from replacement; a missing
 or mismatched identity fails closed. Copying these files to another filesystem
 does not recreate their identity and requires a separately reviewed offline
 recovery. This check does not pin the separate per-bot mutation lock files.
+The registry writer also requires a protected per-bot `.seal` matching the
+mutation lock's device and inode. For a fresh pilot lock, root may use
+`provision-mutation-fence.py BOT_ID --sealed`; an existing unsealed lock is
+not silently sealed. The agent checks the same seal after taking its lock and
+fails closed if either file is missing, unsafe or replaced. Preserve both
+files and inspect interrupted or moved state offline. Other agent configurations
+retain the legacy unsealed behavior unless the seal option is enabled.
+The seal option applies to every bot mutation handled by that agent, not only
+database requests. Enabling it with an unsealed bot blocks that bot's writes;
+prepare and verify every affected bot before any shared-agent rollout. Reads
+do not take this mutation lock.
 Protect the input and never pass credentials in command arguments. No production
 provisioning or live rollout is implemented yet. Each write still requires that bot's owner browser
 session, its mutation fence when enabled, and the relevant database grants.

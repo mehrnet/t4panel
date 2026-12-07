@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from t4panel_database_registry_writer import update
+import t4panel_mutation_fence_seal as fence_seal
 
 FIRST, PEER = "8863203143", "8973044179"
 
@@ -26,7 +27,13 @@ class RegistryWriter(unittest.TestCase):
         self.fences = self.root / "fences"
         self.fences.mkdir(mode=0o700)
         for bot in (FIRST, PEER):
-            (self.fences / f"{bot}.lock").touch(mode=0o640)
+            lock = self.fences / f"{bot}.lock"
+            lock.touch(mode=0o640)
+            directory = os.open(self.fences, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                fence_seal.create(directory, bot, lock.stat(), 0)
+            finally:
+                os.close(directory)
         lock = self.config / ".databases.lock"
         lock.touch(mode=0o600)
         info = lock.stat()

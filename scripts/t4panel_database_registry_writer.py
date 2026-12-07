@@ -12,6 +12,7 @@ import sys
 from t4panel_database_registry_validate import MAX_BYTES, binding, document
 from t4panel_lifecycle import checked_bot
 from t4panel_source_fence import _mutation
+from t4panel_mutation_fence_seal import verify as verify_bot_seal
 from t4panel_webhook_config import unique_fields
 
 REGISTRY = Path("/etc/t4panel-agent/database-registry/databases.json")
@@ -127,6 +128,11 @@ def update(bot, expected, replacement, *, path=REGISTRY, fences=FENCES, owner=0)
             confirm_lock(parent, lock_info, owner)
             fence = _mutation(bot, fences, owner)
             try:
+                directory_fd = directory(fences, owner)
+                try:
+                    verify_bot_seal(directory_fd, bot, os.fstat(fence), owner)
+                finally:
+                    os.close(directory_fd)
                 registry, group = read_registry(parent, path.name, owner)
                 current = next((row for row in registry["bindings"] if row["botId"] == bot), None)
                 if current != expected:

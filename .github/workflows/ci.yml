@@ -50,6 +50,7 @@ jobs:
           tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
           tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime
           test -f runtime/deploy/t4panel-agent-write-journal.conf.example
+          test -f runtime/deploy/t4panel-agent-database-registry.conf.example
           test -f runtime/docs/tracked-sql-writes.md
           sudo apt-get update -qq
           sudo apt-get install -y -qq mariadb-server

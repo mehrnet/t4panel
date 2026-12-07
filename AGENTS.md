@@ -43,10 +43,11 @@ The opt-in dynamic database registry, root-only pilot writer and fresh-install
 provisioner are CI candidates and are not recorded as installed on Pizza.
 They require protected registry files and per-bot mutation fences; the writer
 is limited to the two approved test bots and pins its serialization lock to
-protected device/inode state. The separate per-bot fences are not pinned by
-that check. Do not initialize over existing or partial state, assume database
-grants are isolated, or restart a shared agent to enroll a customer. See
-`docs/agent-contract.md` and `TODO.md`.
+protected device/inode state. The newer candidate also requires sealed per-bot
+mutation locks for the registry; the seal option applies to all bot writes
+served by that agent. Do not initialize over existing or partial
+state, assume database grants are isolated, or restart a shared agent to enroll
+a customer. See `docs/agent-contract.md` and `TODO.md`.
 
 The intended runtime uses t4panel-wide management services and a shared
 scheduler, with bot-specific runtime identities, PHP version selection, and

@@ -31,6 +31,7 @@ mod git_history;
 mod lifecycle;
 mod lifecycle_state;
 mod mutation_fence;
+mod mutation_fence_seal;
 mod php_versions;
 mod scheduler;
 mod scheduler_capacity;

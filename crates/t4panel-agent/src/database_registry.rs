@@ -42,6 +42,9 @@ impl Registry {
                 if std::env::var_os("T4PANEL_AGENT_MUTATION_FENCE_ROOT").is_none() {
                     return Err("dynamic database registry requires mutation fences".into());
                 }
+                if !crate::mutation_fence_seal::required()? {
+                    return Err("dynamic database registry requires sealed mutation fences".into());
+                }
                 let registry = DynamicRegistry::new(path)?;
                 registry.snapshot()?;
                 Ok(Self::Dynamic(registry))
