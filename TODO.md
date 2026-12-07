@@ -523,7 +523,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [x] Pin a newly provisioned registry's serialization lock to its protected
   device and inode. Focused [CI run 47878992458](https://github.com/mehrnet/t4panel/actions/runs/47878992458)
   passed for `3304b46`, including replaced and unsafe lock state. This does
-  not pin the separate per-bot mutation fences or enable live provisioning.
+  not enable live provisioning.
+- [x] Add opt-in per-bot mutation-lock seals and require them for the dynamic
+  registry and pilot writer. Focused [CI run 47880344936](https://github.com/mehrnet/t4panel/actions/runs/47880344936)
+  passed for `0b68e3c`, including replaced lock rejection through the agent
+  and writer while a peer remained writable. This does not fence direct
+  database clients or establish a cross-zone ownership handoff.
 - [ ] Automate bot database provisioning, verify exact server identity and
   schema-scoped grants, and coordinate mutation locks and recovery before
   enabling the registry on an isolated zone or widening the pilot.

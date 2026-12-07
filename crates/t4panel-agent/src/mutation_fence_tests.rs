@@ -87,18 +87,16 @@ fn cancelled_caller_does_not_release_inflight_lock() {
         .build()
         .unwrap()
         .block_on(async {
-            let path =
-                std::env::temp_dir().join(format!("t4-fence-cancel-{}", std::process::id()));
+            let path = std::env::temp_dir().join(format!("t4-fence-cancel-{}", std::process::id()));
             fs::write(&path, "").unwrap();
             let held = File::open(&path).unwrap();
             flock(&held, FlockOperation::NonBlockingLockShared).unwrap();
             let (started_tx, started_rx) = tokio::sync::oneshot::channel();
             let (release_tx, release_rx) = tokio::sync::oneshot::channel();
-            let caller =
-                tokio::spawn(finish(Some(held), Duration::from_secs(60), async move {
-                    started_tx.send(()).unwrap();
-                    let _ = release_rx.await;
-                }));
+            let caller = tokio::spawn(finish(Some(held), Duration::from_secs(60), async move {
+                started_tx.send(()).unwrap();
+                let _ = release_rx.await;
+            }));
             started_rx.await.unwrap();
             caller.abort();
             let probe = File::open(&path).unwrap();

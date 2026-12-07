@@ -13,15 +13,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-      - name: Prepare formatting patch on the runner
-        run: cargo fmt --all && git diff --binary > "$RUNNER_TEMP/rustfmt.patch"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rustfmt-${{ github.sha }}
-          path: ${{ runner.temp }}/rustfmt.patch
       - name: Run registry and mutation fence tests
         run: |
-          if [ -s "$RUNNER_TEMP/rustfmt.patch" ]; then git apply -R "$RUNNER_TEMP/rustfmt.patch"; fi
+          cargo fmt --all --check
           cargo test --locked -p t4panel-agent database_registry
           cargo test --locked -p t4panel-agent mutation_fence
       - name: Build agent
