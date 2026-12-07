@@ -67,6 +67,8 @@ A read-only Pizza check on 2026-12-07 found `t8panel-agent.service` active as
 `t8panel-agent`; the candidate `t4panel-agent.service` and Unix identity were
 absent. The pilot UID and primary group were unique at that moment. This is
 not proof that its ACLs prevent access to every peer or sensitive host path.
+The pilot identity could traverse its own tree and `.git` directory and read
+`.git/HEAD`; that limited check did not inspect the rest of the repository.
 Recheck all of these facts before a rollout; this feature's socket explicitly
 requires the newer agent service and identity.
 
