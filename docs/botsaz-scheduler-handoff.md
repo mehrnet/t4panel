@@ -313,6 +313,18 @@ snapshot. Full [run 47838437787](https://github.com/mehrnet/botsaz-zone/actions/
 and [cross-runtime run 47838437851](https://github.com/mehrnet/botsaz-zone/actions/runs/47838437851)
 passed for `4434199`; the package checksum is
 `6e86848c2afb1a76f98bae95180640477888504ec3013f4f072774c58deb4da4`.
+The [offline journal restore draft](https://github.com/mehrnet/botsaz-zone/pull/7)
+installs a verified pair into a fresh zone while holding the selected bot
+stopped. It preserves the previous and interrupted directories and reports
+their presence without authorizing activation. Its hold is enforced at the
+candidate scheduler, manual path and isolated FPM broker; older binaries do
+not understand it. Full [run 47842309571](https://github.com/mehrnet/botsaz-zone/actions/runs/47842309571)
+and [cross-runtime run 47842309213](https://github.com/mehrnet/botsaz-zone/actions/runs/47842309213)
+passed for `e64e457`; its package checksum is
+`16a03c23353f04969771bfb0c7cf3cc6f149c205536135b8840ffcdf453323d1`.
+The real FPM fixture observed PHP continuing after a successful response, so a
+completed response does not establish execution drain. This restore remains
+uninstalled and cannot release its hold or establish Telegram ownership.
 The 100,000-record journal bound, uncertain-result resolution, historical
 dispatcher and PHP drain, direct writers, Telegram ownership and source
 completeness remain open. No candidate was installed on a live zone.

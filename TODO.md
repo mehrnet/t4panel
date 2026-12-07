@@ -259,6 +259,19 @@ check. Verify actual services, versions, grants and ownership before acting.
   CI checkout `4cb8ddf258d78dcf5042ed8fd2dcc1a45b6d2b24` has the same tree
   as the draft head. The copy deliberately omits ephemeral locks and is not
   an authorization to start a bot or evidence of source drain.
+- [x] Rehearse restoring a paired journal into a fresh offline zone in
+  [Botsaz draft PR 7](https://github.com/mehrnet/botsaz-zone/pull/7). Full
+  [CI run 47842309571](https://github.com/mehrnet/botsaz-zone/actions/runs/47842309571)
+  and [cross-runtime run 47842309213](https://github.com/mehrnet/botsaz-zone/actions/runs/47842309213)
+  passed for `e64e457`, including the exact built binary, an interrupted
+  publication, retained prior state, a peer bot, and a hold enforced by
+  automatic and manual scheduling and the isolated FPM broker. The rehearsal
+  also observed PHP continuing after a successful FastCGI response; that
+  response does not establish drain. The experimental package checksum is
+  `16a03c23353f04969771bfb0c7cf3cc6f149c205536135b8840ffcdf453323d1`;
+  CI checkout `83bfc4aa521efd6ba7f37ec99bdc5eb80bddfd80` has the same tree
+  as the draft head. The candidate is uninstalled, never removes its hold,
+  and does not authorize cutover; older binaries cannot enforce that hold.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)
