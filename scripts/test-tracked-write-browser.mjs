@@ -89,9 +89,14 @@ const setup = `
       const body=JSON.parse(init.body);
       return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
     }
+    if (url.pathname.endsWith('/writes/cell') && init.method === 'POST') {
+      if (window.__mode === 'cellLost') throw new TypeError('simulated lost cell response');
+      const body=JSON.parse(init.body);
+      return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
+    }
     if (url.pathname.includes('/writes/')) return Response.json({botId:bot,operationId:url.pathname.split('/').pop(),status:'completed',affectedRows:1});
     if (url.pathname.endsWith('/query')) return Response.json({columns:[],rows:[],truncated:false,readOnly:false,affectedRows:1});
-    if (url.searchParams.has('table')) return Response.json({columns:['id'],rows:[['1']],total:1,nextOffset:null,editing:null});
+    if (url.searchParams.has('table')) return Response.json({columns:['id','value'],rows:[['1','old']],total:1,nextOffset:null,editing:{key:'id',columns:['value'],nullable:['value']}});
     return Response.json({tables:['items'],rowCounts:{items:1},total:1,nextOffset:null});
   };
 `;
@@ -106,6 +111,10 @@ try {
     await until(() => client.evaluate("[...document.querySelectorAll('.database-modes button')].some(x => x.textContent === 'Query')"), "query tab");
     await client.evaluate("[...document.querySelectorAll('.database-modes button')].find(x => x.textContent === 'Query').click()");
     await until(() => client.evaluate("!!document.querySelector('#database-sql')"), "query editor");
+  };
+  const openData = async (bot) => {
+    await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/${bot}/database?table=items` });
+    await until(() => client.evaluate("document.querySelector('table tbody td')?.textContent.includes('old')"), "database rows");
   };
   const write = async (sql) => {
     await client.evaluate(`{const el=document.querySelector('#database-sql'); el.value=${JSON.stringify(sql)}; el.dispatchEvent(new Event('input',{bubbles:true})); el.form.requestSubmit()}`);
@@ -151,6 +160,17 @@ try {
   await client.evaluate("document.querySelector('.database-query input[type=checkbox]').click()");
   await write("DELETE FROM items");
   await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/query') && x.method==='POST')"), "explicit fallback after failed capability check");
+  await client.evaluate("window.__mode='ready'");
+  await openData("8863203143");
+  await client.evaluate("window.__mode='cellLost'; [...document.querySelectorAll('tbody td')].find(x=>x.textContent.trim()==='old').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
+  await until(() => client.evaluate("!!document.querySelector('.database-cell-input')"), "inline cell editor");
+  await client.evaluate("{const input=document.querySelector('.database-cell-input'); input.value='lost'; input.dispatchEvent(new Event('input',{bubbles:true})); input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}");
+  await until(() => client.evaluate("document.querySelector('.database-cell')?.textContent.includes('Check save result') || [...document.querySelectorAll('button')].some(x=>x.textContent.includes('Check save result'))"), "cell recovery control");
+  const cellOperation = await client.evaluate("JSON.parse(localStorage.getItem('t4panel.last-write.8863203143'))[0]");
+  assert.match(cellOperation, /^[0-9a-f]{32}$/);
+  assert.equal(await client.evaluate("JSON.stringify(localStorage).includes('lost')"), false);
+  await client.evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Check save result')).click()");
+  await until(() => client.evaluate("window.__calls.some(x=>x.path.includes('/writes/') && x.method==='GET')"), "cell outcome recovery");
   await client.evaluate("sessionStorage.removeItem('fixture.trackingMode')");
   await open("8973044179");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");

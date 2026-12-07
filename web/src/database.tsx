@@ -8,6 +8,7 @@ import { deleteDatabaseRows } from "./api";
 import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
 import { DatabaseRecovery } from "./database-recovery";
 import { confirmedCellSave, DatabaseCell, pendingCellSaves, type CellEdit } from "./database-cell";
+import { trackedWriteAvailability } from "./tracked-write-availability";
 import "./database.css";
 import { Icon } from "./icon";
 import { Link, navigate, useLocation, workspaceUrl } from "./navigation";
@@ -18,7 +19,7 @@ type RowPage = { editing?: { key: string; columns: string[]; nullable?: string[]
 type FocusTarget = { row: number; column: number; scope: string };
 type Selection = { rows: () => Map<string, (string | null)[]>; set: (key: string, row?: (string | null)[]) => void; clear: () => void };
 type RowsProps = RowPage & { selection: Selection; botId: string; table: string; onExpired: () => void; refresh: () => void;
-  focus: { target?: FocusTarget }; scope: string };
+  focus: { target?: FocusTarget }; scope: string; tracking: ReturnType<typeof trackedWriteAvailability> };
 
 function rememberFocus(table: HTMLTableElement, props: RowsProps) {
   const cell = document.activeElement?.closest("td");
@@ -104,7 +105,7 @@ function Rows(props: RowsProps) {
               checked={key(row) !== null && selected().has(key(row) ?? "")} disabled={deleting() || stale() || key(row) === null || row.some((value) => value !== null && Array.from(value).length >= 1024)} onChange={(event) => props.selection.set(key(row) ?? "", event.currentTarget.checked ? [...row] : undefined)} /></label></td></Show>
           <For each={row}>{(value, index) => <DatabaseCell value={value} edit={edit(row, props.columns[index()] ?? "")} onExpired={props.onExpired} active={active() === rowIndex() + ":" + index()}
             activate={() => setActive(rowIndex() + ":" + index())} blocked={deleting() || stale()}
-            onEditing={(editing) => trackEdit(rowIndex() + ":" + index(), editing)} />}</For>
+            onEditing={(editing) => trackEdit(rowIndex() + ":" + index(), editing)} tracking={props.tracking} />}</For>
         </tr>}</For></tbody>
       </table>
     </div>
@@ -139,6 +140,7 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
   const selection: Selection = { rows: chosen, set: (key, row) => setChosen((previous) => { const next = new Map(previous); if (row) next.set(key, row); else next.delete(key); return next; }), clear: () => setChosen(new Map()) };
   createEffect(on(() => [props.botId, props.table], () => selection.clear(), { defer: true }));
   const [mode, setMode] = createSignal<"data" | "schema" | "query">("data");
+  const tracking = trackedWriteAvailability(() => props.botId, "cell");
   const rows = createRead<RowPage>("database",
     () => props.table === null || mode() !== "data" ? false : databaseQuery(props.offset, props.table), props.onExpired);
   return <Show when={props.table !== null} fallback={
@@ -165,7 +167,7 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
     <ReadResult read={rows} label="rows" valid={(data) => Array.isArray(data.rows) && Array.isArray(data.columns)}>
       {(data) => <>
         <Rows {...data} selection={selection} botId={props.botId} table={props.table ?? ""} onExpired={props.onExpired} focus={focus}
-          scope={`${props.table}:${props.offset}`} refresh={() => { rows.retry(); props.refreshTables(); }} />
+          scope={`${props.table}:${props.offset}`} tracking={tracking} refresh={() => { rows.retry(); props.refreshTables(); }} />
         <PageLinks label="Row pagination" offset={props.offset}
           total={data.total} nextOffset={data.nextOffset} size={pageSize}
           href={(offset) => selectedUrl(props.botId, props.table ?? "", offset, props.tablesOffset)} />

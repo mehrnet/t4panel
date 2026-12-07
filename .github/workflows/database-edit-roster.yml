@@ -6,12 +6,14 @@ on:
       - 'crates/t4panel-agent/src/database*.rs'
       - 'crates/t4panel-agent/src/main.rs'
       - 'scripts/test-tracked-write-http.py'
+      - 'scripts/test-tracked-cell-http.py'
       - '.github/workflows/database-edit-roster.yml'
   pull_request:
     paths:
       - 'crates/t4panel-agent/src/database*.rs'
       - 'crates/t4panel-agent/src/main.rs'
       - 'scripts/test-tracked-write-http.py'
+      - 'scripts/test-tracked-cell-http.py'
       - '.github/workflows/database-edit-roster.yml'
 
 permissions:
@@ -38,3 +40,5 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
       - name: Exercise two restricted databases and owner sessions
         run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent
+      - name: Exercise durable inline cell writes
+        run: sudo python3 scripts/test-tracked-cell-http.py target/debug/t4panel-agent

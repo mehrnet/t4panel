@@ -42,6 +42,10 @@ pub fn routes(
                 .post(crate::database_tracked_query::submit),
         )
         .route(
+            "/v1/database/{bot}/writes/cell",
+            axum::routing::post(crate::database_tracked_cell::submit),
+        )
+        .route(
             "/v1/database/{bot}/writes/{operation}",
             get(crate::database_tracked_query::status),
         )

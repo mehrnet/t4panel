@@ -14,10 +14,14 @@ function stored(botId: string): string[] {
   } catch { return []; }
 }
 
-function remember(botId: string, id: string, current: string[]) {
+export function rememberTrackedOperation(botId: string, id: string, current: string[] = []) {
   const history = [...new Set([id, ...stored(botId), ...current])].slice(0, 512);
   try { localStorage.setItem(storageKey(botId), JSON.stringify(history)); } catch { /* IDs remain visible in this tab. */ }
   return history;
+}
+
+export function newTrackedOperation() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, "0")).join("");
 }
 
 export function trackedWriteState(bot: () => string, onExpired: () => void) {
@@ -32,9 +36,9 @@ export function trackedWriteState(bot: () => string, onExpired: () => void) {
   async function submit(sql: string) {
     const botId = bot();
     let operationId: string;
-    try { operationId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, "0")).join(""); }
+    try { operationId = newTrackedOperation(); }
     catch { setMessage("Could not generate an operation ID. The write was not sent."); return; }
-    setId(operationId); setHistory(remember(botId, operationId, history())); setRecord(undefined); setMessage("");
+    setId(operationId); setHistory(rememberTrackedOperation(botId, operationId, history())); setRecord(undefined); setMessage("");
     const response = await submitTrackedWrite(botId, operationId, sql);
     if (bot() !== botId || id() !== operationId) return;
     if (response.ok) setRecord(response.data);
@@ -50,7 +54,7 @@ export function trackedWriteState(bot: () => string, onExpired: () => void) {
   async function check() {
     const botId = bot(), operationId = id().trim();
     if (!validId(operationId)) { setMessage("Enter a 32-character lowercase operation ID."); return; }
-    setChecking(true); setMessage(""); setRecord(undefined); setHistory(remember(botId, operationId, history()));
+    setChecking(true); setMessage(""); setRecord(undefined); setHistory(rememberTrackedOperation(botId, operationId, history()));
     const response = await readTrackedWrite(botId, operationId);
     if (bot() === botId && id() === operationId) {
       if (response.ok) setRecord(response.data);

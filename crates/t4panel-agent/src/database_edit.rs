@@ -21,15 +21,15 @@ pub(crate) struct Editing {
     nullable: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Edit {
-    table: String,
-    column: String,
-    key: String,
-    expected: Option<String>,
+    pub(crate) table: String,
+    pub(crate) column: String,
+    pub(crate) key: String,
+    pub(crate) expected: Option<String>,
     #[serde(deserialize_with = "Option::deserialize")]
-    value: Option<String>,
+    pub(crate) value: Option<String>,
 }
 
 pub(crate) async fn strict_writes(db: &mut MySqlConnection) -> Result<(), StatusCode> {
@@ -114,7 +114,7 @@ fn editable_type(kind: &str) -> bool {
     )
 }
 
-fn valid_edit(edit: &Edit) -> bool {
+pub(crate) fn valid_edit(edit: &Edit) -> bool {
     !edit.table.is_empty()
         && edit.table.len() <= 256
         && edit
@@ -177,6 +177,13 @@ pub(crate) async fn save(
 }
 
 async fn update(db: &mut MySqlConnection, edit: Edit) -> Result<(), StatusCode> {
+    if apply(db, &edit).await? != 1 {
+        return Err(StatusCode::CONFLICT);
+    }
+    Ok(())
+}
+
+pub(crate) async fn apply(db: &mut MySqlConnection, edit: &Edit) -> Result<u64, StatusCode> {
     strict_writes(db).await?;
     let editing = layout(db, &edit.table)
         .await?
@@ -191,16 +198,13 @@ async fn update(db: &mut MySqlConnection, edit: Edit) -> Result<(), StatusCode> 
         "UPDATE {table} SET {column} = ? WHERE BINARY CONVERT({key} USING utf8mb4) = BINARY ? \
          AND BINARY CONVERT({column} USING utf8mb4) <=> BINARY ?"
     ))
-    .bind(edit.value)
-    .bind(edit.key)
-    .bind(edit.expected)
+    .bind(edit.value.as_deref())
+    .bind(&edit.key)
+    .bind(edit.expected.as_deref())
     .execute(db)
     .await
     .map_err(db_error)?;
-    if result.rows_affected() != 1 {
-        return Err(StatusCode::CONFLICT);
-    }
-    Ok(())
+    Ok(result.rows_affected())
 }
 
 #[cfg(test)]

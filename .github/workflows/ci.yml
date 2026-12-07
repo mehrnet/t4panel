@@ -24,6 +24,8 @@ jobs:
         run: cargo build --locked -p t4panel-agent && cargo test --locked -p t4panel-agent database_write_journal
       - name: Test real database writes and interrupted agents
         run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent
+      - name: Test durable inline cell writes
+        run: sudo python3 scripts/test-tracked-cell-http.py target/debug/t4panel-agent
       - name: Test live database registry changes
         run: |
           sudo env GITHUB_ACTIONS=true python3 scripts/test-database-registry-writer.py
@@ -66,6 +68,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-provision-database-registry.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-adopt-mutation-fence.py"
           sudo python3 scripts/test-tracked-write-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo python3 scripts/test-tracked-cell-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
 
   bookworm-compat:
