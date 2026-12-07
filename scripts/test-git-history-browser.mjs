@@ -1,10 +1,11 @@
 // Exercise the built workspace in a real, network-isolated Chromium fixture.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
+import { cleanupBrowser } from "./browser-test-cleanup.mjs";
 
 const dist = join(process.cwd(), "web/dist");
 const profile = await mkdtemp(join(tmpdir(), "t4panel-history-browser-"));
@@ -21,7 +22,7 @@ const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
   "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-background-networking",
   "--no-first-run", "--no-default-browser-check", "--remote-debugging-address=127.0.0.1",
   "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
-], { stdio: ["ignore", "ignore", "pipe"] });
+], { detached: process.platform !== "win32", stdio: ["ignore", "ignore", "pipe"] });
 let errors = "";
 chrome.stderr.on("data", (chunk) => { errors = (errors + chunk.toString()).slice(-8000); });
 
@@ -147,8 +148,5 @@ try {
   console.log("browser history dialog, pagination, escaping, pilot scope and mobile scrolling passed");
 } finally {
   client?.socket.close();
-  chrome.kill("SIGKILL");
-  server.closeAllConnections();
-  await new Promise((resolve) => server.close(resolve));
-  await rm(profile, { recursive: true, force: true });
+  await cleanupBrowser(chrome, server, profile);
 }

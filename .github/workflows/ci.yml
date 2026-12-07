@@ -202,8 +202,11 @@ jobs:
       - run: npm run check --workspace t4panel-web
       - name: Test the built UI in Chromium
         run: CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)" node scripts/test-git-history-browser.mjs
-      - name: Test tracked SQL writes in Chromium
-        run: CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)" node scripts/test-tracked-write-browser.mjs
+      - name: Test tracked SQL writes and browser cleanup in Chromium
+        run: |
+          set -eu
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)"
+          for attempt in 1 2 3; do node scripts/test-tracked-write-browser.mjs; done
 
   cgroup-probe:
     runs-on: ubuntu-latest
