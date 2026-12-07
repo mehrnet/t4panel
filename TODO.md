@@ -224,6 +224,30 @@ check. Verify actual services, versions, grants and ownership before acting.
   2026-12-07 found the `8863203143` t4panel PHP and webhook units active, its
   cron timer waiting and its cron service inactive at that instant. This is not
   a health or drain proof; no service was changed.
+- [x] Rehearse a protected, ordered webhook journal in
+  [Botsaz draft PR 4](https://github.com/mehrnet/botsaz-zone/pull/4). Full
+  [CI run 47831746462](https://github.com/mehrnet/botsaz-zone/actions/runs/47831746462)
+  and [cross-runtime run 47831746336](https://github.com/mehrnet/botsaz-zone/actions/runs/47831746336)
+  passed for `03dfb17`: synthetic ingress and replay used real FPM, preserved
+  sequence across a broker outage, rejected a tenant spool symlink, held later
+  updates behind an uncertain execution and left the peer responsive. New
+  journals start unreviewed; read-only status does not expose payloads. The
+  downloaded experimental package checksum is
+  `5919da5a691bf946ea2501ea8a433d7ea4aa58a5f31f7a727779d9e5e8fe6b14`;
+  CI checkout `1bfb0bd8fc252f1d4e41951ecfff78fbbe0ba9c2` has the same tree
+  as the draft head. The candidate is not installed or active.
+- [x] Rehearse a fenced combined capture of historical and protected webhook
+  inboxes in [Botsaz draft PR 5](https://github.com/mehrnet/botsaz-zone/pull/5).
+  Full [CI run 47834808044](https://github.com/mehrnet/botsaz-zone/actions/runs/47834808044)
+  and [cross-runtime run 47834808050](https://github.com/mehrnet/botsaz-zone/actions/runs/47834808050)
+  passed for `b9ee72d`, including conflicting or missing entries, changing
+  sources, sequence gaps, and import into the pinned t4panel candidate. The
+  checksum of the experimental package is
+  `978b0d2fc16cf85f492eaa25800c0fcf109eaab88f660bfb00e6ec745c892153`;
+  CI checkout `3515de063586e4debe80005b18f666ab1b7df9ea` has the same source
+  tree as the draft head. The capture leaves the source journal in place; it
+  does not establish historical drain, Telegram ownership, complete source
+  capture or a portable journal rollback. Neither draft is deployed.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

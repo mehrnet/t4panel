@@ -287,6 +287,30 @@ to that bot and point in time; it does not inspect or change other tenants.
   service restart, production bot failure injection, or assumptions about
   another tenant's process are allowed for a live test.
 
+## Protected webhook journal and combined capture
+
+The uninstalled [webhook routing draft](https://github.com/mehrnet/botsaz-zone/pull/3)
+and [journal draft](https://github.com/mehrnet/botsaz-zone/pull/4) route the
+selected bot's webhook through its verified FPM pool and a root-owned spool.
+The journal orders admitted updates, holds later updates after an uncertain
+result and starts unreviewed until an explicit fresh-offline-zone activation.
+Status is bot- and generation-scoped and does not return payloads. Full
+[Botsaz CI run 47831746462](https://github.com/mehrnet/botsaz-zone/actions/runs/47831746462)
+passed for `03dfb17`; its downloaded package verified as
+`5919da5a691bf946ea2501ea8a433d7ea4aa58a5f31f7a727779d9e5e8fe6b14`.
+
+The [combined-capture draft](https://github.com/mehrnet/botsaz-zone/pull/5)
+copies the protected and historical pending/done files into a single
+authenticated snapshot, refusing conflicts, missing records and changed
+sources. Full [run 47834808044](https://github.com/mehrnet/botsaz-zone/actions/runs/47834808044)
+and [cross-runtime run 47834808050](https://github.com/mehrnet/botsaz-zone/actions/runs/47834808050)
+passed for `b9ee72d`; the package checksum is
+`978b0d2fc16cf85f492eaa25800c0fcf109eaab88f660bfb00e6ec745c892153`.
+It leaves the source journal intact but does not package it for recovery. The
+100,000-record journal bound, uncertain-result resolution, historical
+dispatcher and PHP drain, direct writers, Telegram ownership and source
+completeness remain open. No candidate was installed on a live zone.
+
 ## Verification still needed
 
 The existing Botsaz FastCGI workers are not children of the t4panel scheduler's
