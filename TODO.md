@@ -392,6 +392,9 @@ revocation and stale placement fail safely without affecting other bots.
   bounded concurrency, pagination, mobile rendering and a packaged socket
   rehearsal. All six artifact checksums verified. Its runtime package SHA-256
   is `5ab633e06a4fc6b516bb8c135994a8f7433500ce0f142f146feee0723dfc48bb`.
+  The Debian 12 compatibility job in
+  [CI run 47764608409](https://github.com/mehrnet/t4panel/actions/runs/47764608409)
+  passed with Pizza's reported Python, Git and systemd versions.
   Isolated deployment and live activation remain open. See
   [Git history](docs/git-history.md).
 - [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by

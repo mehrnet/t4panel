@@ -73,6 +73,12 @@ The host reported Python 3.11, Git 2.39 and systemd 252 on the same date.
 Recheck all of these facts before a rollout; this feature's socket explicitly
 requires the newer agent service and identity.
 
+The Debian 12 fixture in [CI run 47764608409](https://github.com/mehrnet/t4panel/actions/runs/47764608409)
+passed with Python 3.11.2, Git 2.39.5 and systemd 252.39. It exercised the
+socket service, bot UID isolation, child cleanup with a shortened fixture
+timeout, and backup mount checks in a disposable container. It did not install
+or activate anything on Pizza.
+
 The page and bridge are read-only, but `git log` consumes repository metadata
 which is controlled by the tenant. Keep Git and Python updated, keep the
 systemd sandbox active, enforce the per-bot filesystem boundary and retain the

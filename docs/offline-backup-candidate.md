@@ -34,6 +34,9 @@ archive walker and therefore also rejects nested mounts.
 SQL snapshot hashing opens the final file without following symlinks, verifies
 that it is a bounded regular file with one link, and rejects observed size or
 metadata changes during hashing. Its parent directory must still be trusted.
+The Debian 12 fixture in [CI run 47764608409](https://github.com/mehrnet/t4panel/actions/runs/47764608409)
+passed these checks with Python 3.11.2, Git 2.39.5 and systemd 252.39; it did
+not inspect or restore a live bot.
 
 An authenticated offline bundle combines the dump and archive, and signs the
 archive and bot ID with a separately managed HMAC key. Restore verifies a
