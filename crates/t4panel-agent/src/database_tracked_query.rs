@@ -72,7 +72,14 @@ pub(crate) async fn submit(
         .try_acquire_owned()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let (sender, receiver) = oneshot::channel();
-    let job = Job { bot, operation: request.operation_id, sql, settings, fence, _permit: permit };
+    let job = Job {
+        bot,
+        operation: request.operation_id,
+        sql,
+        settings,
+        fence,
+        _permit: permit,
+    };
     tokio::task::spawn_blocking(move || run(state, job, sender));
     let result = tokio::time::timeout(Duration::from_secs(5), receiver)
         .await
@@ -81,12 +88,15 @@ pub(crate) async fn submit(
     Ok((StatusCode::ACCEPTED, Json(result)))
 }
 
-fn run(
-    state: Arc<Access>,
-    job: Job,
-    sender: oneshot::Sender<Result<Value, StatusCode>>,
-) {
-    let Job { bot, operation, sql, settings, fence, _permit } = job;
+fn run(state: Arc<Access>, job: Job, sender: oneshot::Sender<Result<Value, StatusCode>>) {
+    let Job {
+        bot,
+        operation,
+        sql,
+        settings,
+        fence,
+        _permit,
+    } = job;
     let result = reserve(&state, &bot, &operation, &sql);
     let record = match result {
         Ok(value) => value,
@@ -126,7 +136,9 @@ fn reserve(
         .write_journal
         .as_ref()
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-    store.reserve(bot, operation, sql).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
+    store
+        .reserve(bot, operation, sql)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
 }
 
 fn execute(settings: &MySqlConnectOptions, sql: &str, fenced: bool) -> Option<u64> {
