@@ -20,5 +20,7 @@ PrivateNetwork=yes
 RestrictAddressFamilies=AF_UNIX
 ProtectSystem=strict
 ProtectHome=yes
+CPUQuota=25%
+Nice=10
 MemoryMax=128M
 TasksMax=32

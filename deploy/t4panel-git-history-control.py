@@ -33,8 +33,8 @@ if __name__ == '__main__':
     connection = socket.socket(fileno=0)
     try:
         serve(connection)
-    except Exception:
-        print('t4panel Git history request failed', file=sys.stderr)
+    except Exception as error:
+        print(f't4panel Git history request failed ({type(error).__name__})', file=sys.stderr)
         try:
             connection.sendall(b'{"ok":false,"error":"git_history_unavailable"}\n')
         except OSError:

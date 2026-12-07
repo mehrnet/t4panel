@@ -27,7 +27,9 @@ bot's real `.git` directory without following directory symlinks, and starts a
 fixed read-only Git command as that bot's UID and primary GID without
 supplementary groups. Global and system Git configuration, prompts, pagers,
 hooks, signatures and replacement objects are disabled. The socket service has
-no network and uses time, memory, process and response limits.
+no network and uses CPU, time, memory, process and response limits. The agent
+allows at most two concurrent history requests, with excess requests rejected
+instead of filling the server's blocking worker pool.
 
 The agent is a trusted mediator, not a sandbox for a compromised agent: it is
 authorized to ask the bridge for either configured bot. A dedicated UID and
@@ -59,6 +61,13 @@ on an isolated zone first. The socket depends on the running t4panel agent and
 uses `/run/t4panel-lifecycle/git-history.sock`. Rehearse installation,
 authorization, denial, upgrades and removal there before any test-bot rollout.
 Do not restart shared production services for the rehearsal.
+
+A read-only Pizza check on 2026-12-07 found `t8panel-agent.service` active as
+`t8panel-agent`; the candidate `t4panel-agent.service` and Unix identity were
+absent. The pilot UID and primary group were unique at that moment. This is
+not proof that its ACLs prevent access to every peer or sensitive host path.
+Recheck all of these facts before a rollout; this feature's socket explicitly
+requires the newer agent service and identity.
 
 The page and bridge are read-only, but `git log` consumes repository metadata
 which is controlled by the tenant. Keep Git and Python updated, keep the

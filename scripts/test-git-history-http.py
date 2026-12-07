@@ -34,7 +34,7 @@ def request(port, path, token):
         connection.close()
 
 
-def bridge(listener, calls, done):
+def bridge(listener, calls, done, held, release):
     listener.settimeout(0.2)
     while not done.is_set():
         try:
@@ -45,6 +45,9 @@ def bridge(listener, calls, done):
             with connection.makefile('rb') as source:
                 document = json.loads(source.readline(257))
             calls.append(document)
+            if document['cursor'] == 'a' * 40 + ':100':
+                held.set()
+                release.wait(5)
             result = {'botId': document['botId'], 'state': 'ready', 'nextCursor': None, 'truncated': False,
                       'commits': [{'id': 'a' * 40, 'committedAt': 1, 'author': 'owner', 'subject': 'fixture'}]}
             connection.sendall((json.dumps({'ok': True, 'data': result}) + '\n').encode())
@@ -57,13 +60,13 @@ def run(binary):
     DIRECTORY.mkdir(mode=0o755, exist_ok=True)
     if os.path.lexists(SOCKET):
         raise RuntimeError('refusing to replace an existing socket')
-    done, calls = Event(), []
+    done, held, release, calls = Event(), Event(), Event(), []
     try:
         with tempfile.TemporaryDirectory(prefix='t4panel-git-http-') as name, \
              socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
             listener.bind(str(SOCKET))
             listener.listen(4)
-            worker = Thread(target=bridge, args=(listener, calls, done), daemon=True)
+            worker = Thread(target=bridge, args=(listener, calls, done, held, release), daemon=True)
             worker.start()
             with socket.socket() as reservation:
                 reservation.bind(('127.0.0.1', 0))
@@ -74,7 +77,7 @@ def run(binary):
                         'T4PANEL_AGENT_FILE_ROOT': name})
             process = subprocess.Popen([binary, 'serve'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             try:
-                verify(port, process, calls)
+                verify(port, process, calls, held, release)
             finally:
                 process.terminate()
                 try:
@@ -93,7 +96,7 @@ def run(binary):
     print('packaged agent Git history route and owner isolation passed')
 
 
-def verify(port, process, calls):
+def verify(port, process, calls, held, release):
     path = f'/v1/git/{BOT}/history'
     for _ in range(100):
         try:
@@ -113,6 +116,24 @@ def verify(port, process, calls):
     cursor = 'a' * 40 + ':50'
     assert request(port, path + '?cursor=' + cursor, grant(BOT))[0] == 200
     assert calls == [{'botId': BOT, 'cursor': None}, {'botId': BOT, 'cursor': cursor}]
+    responses = []
+    def blocked_request():
+        responses.append(request(port, path + '?cursor=' + 'a' * 40 + ':100', grant(BOT))[0])
+    workers = [Thread(target=blocked_request) for _ in range(3)]
+    try:
+        for worker in workers:
+            worker.start()
+        assert held.wait(3)
+        for _ in range(100):
+            if 429 in responses:
+                break
+            time.sleep(0.02)
+        assert 429 in responses, 'excess concurrent request must be rejected'
+    finally:
+        release.set()
+        for worker in workers:
+            worker.join(timeout=6)
+    assert sorted(responses) == [200, 200, 429]
 
 
 if __name__ == '__main__':

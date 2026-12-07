@@ -17,6 +17,7 @@ use std::{
 
 const SOCKET: &str = "/run/t4panel-lifecycle/git-history.sock";
 const MAX_RESPONSE: u64 = 131_072;
+static PERMITS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -73,7 +74,13 @@ async fn list(
     {
         return Err(StatusCode::BAD_REQUEST);
     }
-    tokio::task::spawn_blocking(move || exchange(&bot, parameters.cursor))
+    let permit = PERMITS
+        .try_acquire()
+        .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        exchange(&bot, parameters.cursor)
+    })
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map(Json)
