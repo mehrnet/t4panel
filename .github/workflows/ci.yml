@@ -8,6 +8,30 @@ permissions:
   contents: read
 
 jobs:
+  python-311-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test bot identity and socket service under Python 3.11
+        run: |
+          task_python="$(command -v python)"
+          task_python_lib="$(cd "$(dirname "$task_python")/../lib" && pwd)"
+          sudo env LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-git-history.py
+          sudo env LD_LIBRARY_PATH="$task_python_lib" T4PANEL_TEST_PYTHON="$task_python" \
+            T4PANEL_TEST_PYTHON_LIB="$task_python_lib" "$task_python" scripts/test-git-history-systemd.py
+      - name: Test backup mount and SQL guards under Python 3.11
+        run: |
+          task_python="$(command -v python)"
+          task_python_lib="$(cd "$(dirname "$task_python")/../lib" && pwd)"
+          sudo env GITHUB_ACTIONS=true LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-backup-mounts.py
+          python scripts/test-backup-sql-races.py
+
   backup-mount-boundary:
     runs-on: ubuntu-latest
     timeout-minutes: 5

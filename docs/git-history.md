@@ -69,6 +69,7 @@ absent. The pilot UID and primary group were unique at that moment. This is
 not proof that its ACLs prevent access to every peer or sensitive host path.
 The pilot identity could traverse its own tree and `.git` directory and read
 `.git/HEAD`; that limited check did not inspect the rest of the repository.
+The host reported Python 3.11, Git 2.39 and systemd 252 on the same date.
 Recheck all of these facts before a rollout; this feature's socket explicitly
 requires the newer agent service and identity.
 

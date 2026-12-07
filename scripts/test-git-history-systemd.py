@@ -44,6 +44,15 @@ def setup():
     shutil.copyfile(SOURCE / 'deploy/t4panel-git-history-control.py', LIB / 't4panel-git-history-control.py')
     for name in ('t4panel-git-history.socket', 't4panel-git-history@.service'):
         shutil.copyfile(SOURCE / 'deploy' / name, UNIT / name)
+    python = os.environ.get('T4PANEL_TEST_PYTHON')
+    if python:
+        library = os.environ.get('T4PANEL_TEST_PYTHON_LIB', '')
+        if (not Path(python).is_absolute() or not Path(library).is_absolute()
+                or any(char.isspace() for char in python + library)):
+            raise ValueError('invalid fixture Python path')
+        unit = UNIT / 't4panel-git-history@.service'
+        content = unit.read_text().replace('ExecStart=/usr/bin/python3 ', f'ExecStart={python} ')
+        unit.write_text(content.replace('[Service]\n', f'[Service]\nEnvironment=LD_LIBRARY_PATH={library}\n'))
     (UNIT / 't4panel-agent.service').write_text('[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\n')
     path = CONFIG / 'git-history.json'
     path.write_text(json.dumps({'schema': 1, 'worktreeRoot': '/t4panel', 'bots': {BOT: 't4b' + BOT}}))
