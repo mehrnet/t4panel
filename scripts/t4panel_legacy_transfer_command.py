@@ -8,6 +8,7 @@ import socket
 import sys
 
 from t4panel_legacy_journal_inspect import read_capture_key
+from t4panel_legacy_transfer_binding import identity
 from t4panel_legacy_transfer_credentials import tls_context
 from t4panel_legacy_transfer_tls import receive_bundle, send_bundle
 
@@ -25,7 +26,8 @@ def run_send(args, key, context):
         connection.connect((args.address, args.port))
         with context.wrap_socket(connection, server_hostname=args.server_name) as secure:
             return send_bundle(secure, args.inbox_capture_dir, args.evidence_dir, args.bot_id, args.operation,
-                               args.epoch, args.source_generation, key, args.peer_sha256, timeout=args.timeout)
+                               args.epoch, args.source_generation, key, args.peer_sha256,
+                               source=args.source, target=args.target, timeout=args.timeout)
 
 
 def run_receive(args, key, context):
@@ -41,12 +43,13 @@ def run_receive(args, key, context):
             connection.settimeout(min(args.timeout, 15))
             with context.wrap_socket(connection, server_side=True) as secure:
                 return receive_bundle(secure, args.destination_dir, args.bot_id, args.operation, args.epoch,
-                                      args.source_generation, key, args.peer_sha256, timeout=args.timeout)
+                                      args.source_generation, key, args.peer_sha256,
+                                      source=args.source, target=args.target, timeout=args.timeout)
 
 
 def argument_parser():
     common = argparse.ArgumentParser(add_help=False)
-    for name in ('bot-id', 'operation', 'source-generation', 'key-file', 'ca', 'certificate',
+    for name in ('bot-id', 'operation', 'source-generation', 'source', 'target', 'key-file', 'ca', 'certificate',
                  'private-key', 'peer-sha256', 'address'):
         common.add_argument('--' + name, required=True)
     common.add_argument('--epoch', type=int, required=True)
@@ -72,6 +75,7 @@ def main(argv=None):
         if not 1 <= args.timeout <= 900:
             raise ValueError('invalid timeout')
         key = read_capture_key(args.key_file)
+        identity(args.bot_id, args.operation, args.epoch, args.source_generation, args.source, args.target, key)
         context = tls_context(args.ca, args.certificate, args.private_key, server=args.command == 'receive')
         result = run_receive(args, key, context) if args.command == 'receive' else run_send(args, key, context)
         print(json.dumps(result, separators=(',', ':')), flush=True)

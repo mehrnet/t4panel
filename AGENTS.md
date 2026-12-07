@@ -78,6 +78,11 @@ Preserve Telegram pending updates by default and avoid two active webhook or
 scheduler owners. Do not put credentials or bot data into logs, fixtures,
 documentation, commits, or tool output.
 
+The legacy inbox and journal transfer candidate binds both zone names and the
+operation in a shared-key authenticated bundle. It remains uninstalled, and
+the binding is not an independent zone signature or proof that historical PHP
+work, Telegram delivery, or external database writers have drained.
+
 ## Development and verification
 
 Do not build t4panel on this machine. Use GitHub Actions for builds, checks,

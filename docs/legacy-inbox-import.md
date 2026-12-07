@@ -94,18 +94,24 @@ the matching migration fence. The command does not install or activate a bot.
 
 An uninstalled pinned-mutual-TLS transport candidate moves the authenticated
 inbox capture and matching journal evidence together into a private destination
-directory. It validates bot, operation, epoch and generation on both sides,
+directory. It authenticates and persists the source and target zones, bot,
+operation, epoch, generation, manifest and captured evidence on both sides,
 bounds files and total inbox bytes, verifies the source HMACs, and atomically
 publishes one bundle. A retry after a lost storage receipt is accepted only if
 the existing bundle authenticates as the same capture. It does not transfer the
 source journal itself, bot files, database or Telegram state, and it does not
 prove source drain or activate either bot. Callers must bound the TLS
 handshake and provision certificate pins and the capture key independently.
+The root-owned mode-0600 `transfer.json` in each stored bundle contains the
+authenticated zone binding. The sender, receiver and importer must agree on
+both zone names. Older bundles without this binding are rejected and must be
+retransferred; no unbound import fallback is provided.
 
 The root-only `t4panel_legacy_transfer_command.py` provides single-shot `send`
 and `receive` commands for this transport. Each side specifies the bot ID,
-operation, epoch, source generation, private capture-key file, private CA,
-local certificate and key, and the other certificate's SHA-256 pin. Credential
+operation, epoch, source generation, source and target zone names, private
+capture-key file, private CA, local certificate and key, and the other
+certificate's SHA-256 pin. Credential
 files must be root-owned regular mode-0600 files in root-owned mode-0700
 directories with trusted ancestors. The receiver listens on an explicitly
 specified numeric IP address and port, accepts one connection, and then exits;
@@ -120,10 +126,13 @@ the command is used. It is not a persistent service or migration coordinator.
 The root-only `t4panel_legacy_bundle_command.py` can import a received bundle
 into a pre-existing, stopped and drained target inbox under the matching
 migration fence, with intake paused and its dispatcher idle. It authenticates
-the entire bundle first, imports pending work as uncertain, and then compares a
+the entire bundle and the expected source and target zones first, imports
+pending work as uncertain, and then compares a
 bounded page of the captured journal with the imported records. It never starts
 the bot or resolves an update. A failed command reports that the import may
 already have committed: keep the target fenced and retry the same bundle. The
 import ledger accepts an identical repeat, so a failed review can be repeated
 without replaying updates. This procedure still does not establish historical
-worker drain, source completeness or authority to change bot ownership.
+worker drain, source completeness or authority to change bot ownership. The
+transfer HMAC uses a shared key, so either key holder can construct the binding;
+it is not independent proof of which zone generated it.

@@ -25,7 +25,8 @@ COMMAND = Path(__file__).with_name('t4panel_legacy_transfer_command.py')
 
 def common(root, certs, role, pin):
     return ['--bot-id', SOURCE.BOT, '--operation', SOURCE.OPERATION, '--epoch', str(SOURCE.EPOCH),
-            '--source-generation', SOURCE.GENERATION, '--key-file', str(root / 'capture.key'),
+            '--source-generation', SOURCE.GENERATION, '--source', FIXTURE.SOURCE_ZONE,
+            '--target', FIXTURE.TARGET_ZONE, '--key-file', str(root / 'capture.key'),
             '--ca', str(certs / 'ca.pem'), '--certificate', str(certs / (role + '.pem')),
             '--private-key', str(certs / (role + '.key')), '--peer-sha256', pin,
             '--address', '127.0.0.1', '--timeout', '5']
@@ -95,6 +96,10 @@ def run():
             assert sent.returncode != 0 and status != 0
         invalid = root / 'bad-target'
         invalid.mkdir(mode=0o700)
+        invalid_identity = subprocess.run([sys.executable, str(COMMAND), 'receive',
+            *common(root, certs, 'server', pins[1]), '--port', '0', '--destination-dir', str(invalid),
+            '--target', FIXTURE.SOURCE_ZONE], text=True, capture_output=True, timeout=10)
+        assert invalid_identity.returncode != 0 and not invalid_identity.stdout and not list(invalid.iterdir())
         (certs / 'client.key').chmod(0o644)
         process, port = receiver(root, certs, pins, invalid)
         sent = sender(root, certs, pins, port, inbox, evidence)
