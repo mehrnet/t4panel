@@ -19,6 +19,9 @@ from t4panel_database_registry_writer import update as update_binding
 SPEC = importlib.util.spec_from_file_location("tracked", Path(__file__).with_name("test-tracked-write-http.py"))
 tracked = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(tracked)
+PROVISION = importlib.util.spec_from_file_location("provision", Path(__file__).with_name("provision-database-registry.py"))
+provision = importlib.util.module_from_spec(PROVISION)
+PROVISION.loader.exec_module(provision)
 fixture, web = tracked.fixture, tracked.worktrees
 FIRST, PEER = tracked.FIRST, tracked.PEER
 
@@ -35,10 +38,6 @@ def replace(path, contents, mode=0o640):
     os.chown(temporary, 0, tracked.AGENT.pw_gid)
     temporary.chmod(mode)
     temporary.replace(path)
-
-
-def put_registry(path, rows):
-    replace(path, json.dumps({"schema": 1, "bindings": rows}))
 
 
 def start(binary, registry, locks, extra=None):
@@ -184,10 +183,9 @@ def main():
         shutil.copyfile(binary, copied)
         copied.chmod(0o755)
         locks, config = root / "locks", root / "config"
-        for directory in (locks, config):
-            directory.mkdir(mode=0o750)
-            os.chown(directory, 0, tracked.AGENT.pw_gid)
-        (config / ".databases.lock").touch(mode=0o600)
+        locks.mkdir(mode=0o750)
+        os.chown(locks, 0, tracked.AGENT.pw_gid)
+        provision.provision(config, tracked.AGENT.pw_gid)
         for bot in (FIRST, PEER):
             lock = locks / f"{bot}.lock"
             lock.touch(mode=0o640)
@@ -196,7 +194,7 @@ def main():
         path = config / "databases.json"
         process = log = None
         try:
-            put_registry(path, [binding(FIRST, socket_path)])
+            update_binding(FIRST, None, binding(FIRST, socket_path), path=path, fences=locks)
             for extra in ({"T4PANEL_AGENT_DATABASES": "{}"},
                           {"T4PANEL_AGENT_DATABASE_EDIT_BOT": FIRST},
                           {"T4PANEL_AGENT_MUTATION_FENCE_ROOT": None}):

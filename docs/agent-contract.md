@@ -118,6 +118,16 @@ file in the same directory; the agent checks it on each request and caches
 unchanged snapshots. An invalid replacement fails closed, including for peers.
 Do not expose or log this file's credentials.
 
+For a new isolated installation, root may run
+`provision-database-registry.py --group t4panel-agent` to create the dedicated
+`/etc/t4panel-agent/database-registry/` directory, empty registry and lock.
+It requires the parent directory and group to exist, refuses an existing
+directory (including partial state), and does not change agent settings or
+start a service. Set the registry environment variable to that directory's
+`databases.json` only after independently preparing the bot fences and database
+grants. An interrupted or missing installation requires inspection and
+recovery; do not recreate it as an empty registry for an existing zone.
+
 A registry writer must acquire the affected bots' exclusive mutation fences
 before changing bindings or write permissions and hold them until the atomic
 replacement is complete. Agent writes take the corresponding shared fence and
