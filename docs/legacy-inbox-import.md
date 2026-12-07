@@ -77,3 +77,13 @@ snapshot that changes or drops an already-started uncertain attempt. It also
 refuses automatic rollback while the original inbox contains unverified
 done-only IDs; their payloads cannot be compared. A separate reconciliation
 procedure is still needed for those cases.
+
+An uninstalled read-only reconciliation candidate can authenticate a protected
+Botsaz journal evidence file against the same captured inbox and compare a
+bounded page of its source states with the fenced target inbox. It reports
+entries absent from the source journal as `legacy_unknown`, checks payload
+identity when a captured payload exists, and does not retry, resolve or alter
+updates. Source states cover only the protected journal; they do not prove
+historical workers drained or that an update did not also reach an older path.
+The result always reports source completeness and drain as unknown and never
+authorizes activation. Evidence and snapshots remain private operator data.
