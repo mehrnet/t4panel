@@ -102,11 +102,16 @@ the existing bundle authenticates as the same capture. It does not transfer the
 source journal itself, bot files, database or Telegram state, and it does not
 prove source drain or activate either bot. Callers must bound the TLS
 handshake and provision certificate pins and the capture key independently.
+The root-owned mode-0600 `transfer.json` in each stored bundle contains the
+authenticated zone binding. The sender, receiver and importer must agree on
+both zone names. Older bundles without this binding are rejected and must be
+retransferred; no unbound import fallback is provided.
 
 The root-only `t4panel_legacy_transfer_command.py` provides single-shot `send`
 and `receive` commands for this transport. Each side specifies the bot ID,
-operation, epoch, source generation, source and target zone names, private capture-key file, private CA,
-local certificate and key, and the other certificate's SHA-256 pin. Credential
+operation, epoch, source generation, source and target zone names, private
+capture-key file, private CA, local certificate and key, and the other
+certificate's SHA-256 pin. Credential
 files must be root-owned regular mode-0600 files in root-owned mode-0700
 directories with trusted ancestors. The receiver listens on an explicitly
 specified numeric IP address and port, accepts one connection, and then exits;
