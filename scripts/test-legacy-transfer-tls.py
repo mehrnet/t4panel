@@ -107,6 +107,18 @@ def run():
             else:
                 raise AssertionError('concurrently changed binding was accepted')
         FIXTURE.write(metadata, original)
+        saved = root / 'saved-transfer.json'
+        metadata.rename(saved)
+        try:
+            try:
+                verify_tree(final, SOURCE.BOT, SOURCE.OPERATION, SOURCE.EPOCH, SOURCE.GENERATION, SOURCE.KEY,
+                            source=SOURCE_ZONE, target=TARGET_ZONE)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('unbound legacy bundle was accepted')
+        finally:
+            saved.rename(metadata)
         assert (final / inbox.name / 'snapshot' / 'pending' / '42.json').read_bytes() == (
             inbox / 'snapshot' / 'pending' / '42.json').read_bytes()
         sent, received = transfer(server, client, pins, destination, inbox, evidence)
