@@ -57,6 +57,8 @@ def create_files(directory, uid, gid):
         os.fchmod(lock, 0o600)
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         os.fsync(lock)
+        if os.listdir(directory) != [".agent.lock"]:
+            raise RuntimeError("write journal gained content during initialization")
         marker = os.open(".initialized", flags, 0o600, dir_fd=directory)
         try:
             os.fchown(marker, uid, gid)

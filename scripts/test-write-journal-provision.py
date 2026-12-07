@@ -54,6 +54,20 @@ def test_directories(parent):
     refuses(lambda: provision.initialize(unsafe, 0, 0))
 
 
+def test_concurrent_state_appearing(parent):
+    path = directory(parent, "raced")
+    original = provision.fcntl.flock
+    try:
+        def inject(fd, action):
+            original(fd, action)
+            (path / "prior-record.json").write_text("{}")
+        provision.fcntl.flock = inject
+        refuses(lambda: provision.initialize(path, ACCOUNT.pw_uid, ACCOUNT.pw_gid))
+    finally:
+        provision.fcntl.flock = original
+    assert not (path / ".initialized").exists()
+
+
 def test_service_status():
     original = provision.subprocess.run
     try:
@@ -76,6 +90,7 @@ def main():
         raise RuntimeError("only run this fixture as root on a disposable GitHub runner")
     with tempfile.TemporaryDirectory(prefix="t4panel-journal-provision-") as temporary:
         test_directories(Path(temporary))
+        test_concurrent_state_appearing(Path(temporary))
     test_service_status()
     print("fresh journal initialization and refusal after state loss passed")
 
