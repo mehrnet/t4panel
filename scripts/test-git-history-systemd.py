@@ -38,6 +38,10 @@ def setup():
     bridge = (SOURCE / 'deploy/t4panel-git-history-control.py').read_text()
     bridge = bridge.replace("print('t4panel Git history request failed', file=sys.stderr)",
                             'import traceback; traceback.print_exc(file=sys.stderr)')
+    bridge = bridge.replace('serve(connection)',
+                            "print('fixture status:', *[line.strip() for line in open('/proc/self/status') "
+                            "if line.startswith(('Uid:', 'Gid:', 'Groups:', 'Cap', 'NoNewPrivs:', 'Seccomp:'))], "
+                            "file=sys.stderr); serve(connection)")
     (LIB / 't4panel-git-history-control.py').write_text(bridge)
     for name in ('t4panel-git-history.socket', 't4panel-git-history@.service'):
         shutil.copyfile(SOURCE / 'deploy' / name, UNIT / name)
