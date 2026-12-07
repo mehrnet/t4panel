@@ -82,7 +82,10 @@ async fn read(
         return Err(StatusCode::UNAUTHORIZED);
     }
     let registry = state.registry.snapshot()?;
-    let settings = registry.connections.get(&bot).ok_or(StatusCode::NOT_FOUND)?;
+    let settings = registry
+        .connections
+        .get(&bot)
+        .ok_or(StatusCode::NOT_FOUND)?;
     let page = page_params(&query).ok_or(StatusCode::BAD_REQUEST)?;
     let _permit = state
         .permits

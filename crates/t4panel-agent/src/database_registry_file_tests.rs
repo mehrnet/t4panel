@@ -23,10 +23,16 @@ fn registry_reloads_atomic_updates_and_rejects_unsafe_or_invalid_files() {
     let fence = Some(File::open(&path).unwrap());
     assert!(registry.ensure_write_snapshot(&first, &fence).is_ok());
     assert!(registry.ensure_write_snapshot(&first, &None).is_err());
-    write_atomic(&root, r#"{"schema":1,"bindings":[{"botId":"8863203143","socket":"/run/mysql.sock","database":"one","username":"u","password":"secret","writable":true}]}"#);
+    write_atomic(
+        &root,
+        r#"{"schema":1,"bindings":[{"botId":"8863203143","socket":"/run/mysql.sock","database":"one","username":"u","password":"secret","writable":true}]}"#,
+    );
     let next = registry.snapshot().unwrap();
     assert!(!Arc::ptr_eq(&first, &next));
-    assert_eq!(registry.ensure_write_snapshot(&first, &fence), Err(axum::http::StatusCode::CONFLICT));
+    assert_eq!(
+        registry.ensure_write_snapshot(&first, &fence),
+        Err(axum::http::StatusCode::CONFLICT)
+    );
     assert!(next.editable_bots.contains("8863203143"));
     write_atomic(&root, "invalid");
     assert!(registry.snapshot().is_err());

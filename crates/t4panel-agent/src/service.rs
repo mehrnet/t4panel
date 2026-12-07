@@ -48,7 +48,9 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
                 app = app.merge(crate::database::routes(
                     zone.clone(),
                     key,
-                    raw.as_deref().map(|value| value.to_str().ok_or("Invalid database settings")).transpose()?,
+                    raw.as_deref()
+                        .map(|value| value.to_str().ok_or("Invalid database settings"))
+                        .transpose()?,
                     registry.as_deref().map(std::path::Path::new),
                 )?);
             }

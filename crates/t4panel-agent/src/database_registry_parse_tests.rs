@@ -19,10 +19,12 @@ fn roster_accepts_independent_scoped_databases_and_write_flags() {
 #[test]
 fn roster_rejects_duplicate_bindings_invalid_values_and_unknown_fields() {
     let first = binding("8863203143", "first", "one", true);
-    for other in [binding("8863203143", "second", "two", false),
-                  binding("8973044179", "first", "two", false),
-                  binding("8973044179", "second", "one", false),
-                  binding("../bad", "second", "two", false)] {
+    for other in [
+        binding("8863203143", "second", "two", false),
+        binding("8973044179", "first", "two", false),
+        binding("8973044179", "second", "one", false),
+        binding("../bad", "second", "two", false),
+    ] {
         let document = serde_json::json!({"schema": 1, "bindings": [first, other]});
         assert!(parse(document.to_string().as_bytes()).is_err());
     }

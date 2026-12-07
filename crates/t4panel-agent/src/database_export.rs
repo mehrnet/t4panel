@@ -33,7 +33,10 @@ pub(crate) async fn download(
         return Err(StatusCode::UNAUTHORIZED);
     }
     let registry = state.registry.snapshot()?;
-    let settings = registry.connections.get(&bot).ok_or(StatusCode::NOT_FOUND)?;
+    let settings = registry
+        .connections
+        .get(&bot)
+        .ok_or(StatusCode::NOT_FOUND)?;
     let _permit = state
         .permits
         .try_acquire()

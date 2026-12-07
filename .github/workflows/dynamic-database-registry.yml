@@ -13,16 +13,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-      - name: Prepare formatting patch on the runner
-        run: cargo fmt --all && git diff --binary > "$RUNNER_TEMP/rustfmt.patch"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rustfmt-${{ github.sha }}
-          path: ${{ runner.temp }}/rustfmt.patch
-      - name: Run registry tests
-        run: |
-          if [ -s "$RUNNER_TEMP/rustfmt.patch" ]; then git apply -R "$RUNNER_TEMP/rustfmt.patch"; fi
-          cargo test --locked -p t4panel-agent database_registry
+      - name: Check formatting and registry tests
+        run: cargo fmt --all --check && cargo test --locked -p t4panel-agent database_registry
       - name: Build agent
         run: cargo build --locked -p t4panel-agent
       - name: Install disposable MariaDB

@@ -1,7 +1,10 @@
 //! Parse complete database snapshots without logging or exposing credentials.
 use crate::database_registry::Snapshot;
 use serde::Deserialize;
-use std::{collections::{HashMap, HashSet}, io};
+use std::{
+    collections::{HashMap, HashSet},
+    io,
+};
 
 const MAX_BOTS: usize = 2048;
 
@@ -24,19 +27,28 @@ struct Binding {
 }
 
 pub(crate) fn parse(bytes: &[u8]) -> io::Result<Snapshot> {
-    let document: Document = serde_json::from_slice(bytes)
-        .map_err(|_| io::Error::other("invalid database registry"))?;
+    let document: Document =
+        serde_json::from_slice(bytes).map_err(|_| io::Error::other("invalid database registry"))?;
     if document.schema != 1 || document.bindings.len() > MAX_BOTS {
         return Err(io::Error::other("invalid database registry"));
     }
     let mut raw = HashMap::new();
     let mut editable_bots = HashSet::new();
     for row in document.bindings {
-        if !crate::bot_id::valid(&row.bot_id) || row.password.len() > 4096
-            || row.username.len() > 256 || row.socket.len() > 4096
-            || raw.insert(row.bot_id.clone(), vec![row.socket, row.database, row.username, row.password]).is_some()
+        if !crate::bot_id::valid(&row.bot_id)
+            || row.password.len() > 4096
+            || row.username.len() > 256
+            || row.socket.len() > 4096
+            || raw
+                .insert(
+                    row.bot_id.clone(),
+                    vec![row.socket, row.database, row.username, row.password],
+                )
+                .is_some()
         {
-            return Err(io::Error::other("invalid or duplicate database registry binding"));
+            return Err(io::Error::other(
+                "invalid or duplicate database registry binding",
+            ));
         }
         if row.writable {
             editable_bots.insert(row.bot_id);
@@ -44,7 +56,10 @@ pub(crate) fn parse(bytes: &[u8]) -> io::Result<Snapshot> {
     }
     let connections = crate::database_import::build_connections(raw)
         .map_err(|_| io::Error::other("invalid database registry binding"))?;
-    Ok(Snapshot { connections, editable_bots })
+    Ok(Snapshot {
+        connections,
+        editable_bots,
+    })
 }
 
 #[cfg(test)]

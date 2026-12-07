@@ -57,8 +57,12 @@ impl DynamicRegistry {
         if !path.is_absolute() {
             return Err(io::Error::other("invalid database registry path"));
         }
-        let parent = path.parent().ok_or_else(|| io::Error::other("missing registry parent"))?;
-        let name = path.file_name().ok_or_else(|| io::Error::other("missing registry name"))?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| io::Error::other("missing registry parent"))?;
+        let name = path
+            .file_name()
+            .ok_or_else(|| io::Error::other("missing registry name"))?;
         if parent == Path::new("/") || fs::canonicalize(parent)? != parent {
             return Err(io::Error::other("unsafe database registry path"));
         }
@@ -73,7 +77,10 @@ impl DynamicRegistry {
     pub(crate) fn snapshot(&self) -> io::Result<Arc<Snapshot>> {
         let parent = open_parent(&self.parent, self.owner)?;
         let (mut file, before) = open_file(&parent, &self.name, self.owner)?;
-        let mut cache = self.cache.lock().map_err(|_| io::Error::other("database registry lock"))?;
+        let mut cache = self
+            .cache
+            .lock()
+            .map_err(|_| io::Error::other("database registry lock"))?;
         if let Some((fingerprint, value)) = cache.as_ref() {
             if *fingerprint == before {
                 return Ok(Arc::clone(value));
@@ -101,7 +108,8 @@ fn open_parent(path: &Path, owner: u32) -> io::Result<File> {
     for ancestor in path.ancestors() {
         let info = fs::symlink_metadata(ancestor)?;
         let sticky_root = info.uid() == 0 && info.mode() & 0o1000 != 0;
-        if !info.is_dir() || (info.uid() != 0 && info.uid() != owner)
+        if !info.is_dir()
+            || (info.uid() != 0 && info.uid() != owner)
             || (info.mode() & 0o022 != 0 && !sticky_root)
         {
             return Err(io::Error::other("unsafe database registry ancestor"));
@@ -109,12 +117,19 @@ fn open_parent(path: &Path, owner: u32) -> io::Result<File> {
     }
     let root = File::open("/")?;
     let relative = path.strip_prefix("/").map_err(io::Error::other)?;
-    let fd = openat2(&root, relative, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
-                     Mode::empty(), ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS)?;
+    let fd = openat2(
+        &root,
+        relative,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS,
+    )?;
     let parent = File::from(fd);
     let current = fs::symlink_metadata(path)?;
     let info = parent.metadata()?;
-    if !info.is_dir() || info.uid() != owner || info.mode() & 0o022 != 0
+    if !info.is_dir()
+        || info.uid() != owner
+        || info.mode() & 0o022 != 0
         || (info.dev(), info.ino()) != (current.dev(), current.ino())
     {
         return Err(io::Error::other("unsafe database registry parent"));
@@ -123,12 +138,22 @@ fn open_parent(path: &Path, owner: u32) -> io::Result<File> {
 }
 
 fn open_file(parent: &File, name: &OsString, owner: u32) -> io::Result<(File, Fingerprint)> {
-    let fd = openat2(parent, name, OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
-                     Mode::empty(), ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV)?;
+    let fd = openat2(
+        parent,
+        name,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+    )?;
     let file = File::from(fd);
     let info = file.metadata()?;
-    if !info.is_file() || info.uid() != owner || info.nlink() != 1 || info.mode() & 0o7777 != 0o640
-        || info.len() == 0 || info.len() > MAX_BYTES || info.dev() != parent.metadata()?.dev()
+    if !info.is_file()
+        || info.uid() != owner
+        || info.nlink() != 1
+        || info.mode() & 0o7777 != 0o640
+        || info.len() == 0
+        || info.len() > MAX_BYTES
+        || info.dev() != parent.metadata()?.dev()
     {
         return Err(io::Error::other("unsafe database registry file"));
     }
