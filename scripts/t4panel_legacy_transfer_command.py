@@ -8,6 +8,7 @@ import socket
 import sys
 
 from t4panel_legacy_journal_inspect import read_capture_key
+from t4panel_legacy_transfer_binding import identity
 from t4panel_legacy_transfer_credentials import tls_context
 from t4panel_legacy_transfer_tls import receive_bundle, send_bundle
 
@@ -74,6 +75,7 @@ def main(argv=None):
         if not 1 <= args.timeout <= 900:
             raise ValueError('invalid timeout')
         key = read_capture_key(args.key_file)
+        identity(args.bot_id, args.operation, args.epoch, args.source_generation, args.source, args.target, key)
         context = tls_context(args.ca, args.certificate, args.private_key, server=args.command == 'receive')
         result = run_receive(args, key, context) if args.command == 'receive' else run_send(args, key, context)
         print(json.dumps(result, separators=(',', ':')), flush=True)
