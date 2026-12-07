@@ -17,11 +17,11 @@ def command(*args):
     subprocess.run(args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
-def rejected(callback, destination):
+def rejected(callback, destination, expected='mount boundary'):
     try:
         callback()
-    except (ValueError, OSError):
-        pass
+    except ValueError as error:
+        assert expected in str(error), f'unexpected rejection: {error}'
     else:
         raise AssertionError('snapshot accepted a mount crossing')
     assert not destination.exists() and not destination.is_symlink()
@@ -73,10 +73,45 @@ def check_race(tree, peer, sql, root):
     assert not list(root.glob('.t4panel-backup-*'))
 
 
+def check_file_race(tree, peer, sql, root):
+    outside = peer / 'race-file'
+    outside.write_text('same bytes')
+    target = tree / 'race-file'
+    target.write_text('same bytes')
+    os.utime(outside, ns=(target.stat().st_atime_ns, target.stat().st_mtime_ns))
+    destination = root / 'file-race.tar.gz'
+    original = build.add_worktree
+
+    def mount_after_scan(archive, path, entries):
+        mounted(outside, target, lambda: original(archive, path, entries))
+
+    with patch.object(build, 'add_worktree', side_effect=mount_after_scan):
+        rejected(lambda: build.build(BOT, tree, sql, destination), destination)
+    assert not list(root.glob('.t4panel-backup-*'))
+
+
+def check_file_open_race(tree, peer, sql, root):
+    target = tree / 'ordinary'
+    outside = peer / 'same-content'
+    outside.write_bytes(target.read_bytes())
+    os.utime(outside, ns=(target.stat().st_atime_ns, target.stat().st_mtime_ns))
+    destination = root / 'file-open-race.tar.gz'
+    original = build.add_checked_file
+
+    def mount_before_open(archive, path, info, size, digest, *, root_fd=None):
+        if path == 'ordinary' and root_fd is not None:
+            return mounted(outside, target, lambda: original(archive, path, info, size, digest, root_fd=root_fd))
+        return original(archive, path, info, size, digest, root_fd=root_fd)
+
+    with patch.object(build, 'add_checked_file', side_effect=mount_before_open):
+        rejected(lambda: build.build(BOT, tree, sql, destination), destination)
+    assert not list(root.glob('.t4panel-backup-*'))
+
+
 def check_fail_closed(tree, sql, root):
     destination = root / 'unknown-mount.tar.gz'
     with patch.object(paths, 'mount_id', side_effect=ValueError('mount identity unavailable')):
-        rejected(lambda: build.build(BOT, tree, sql, destination), destination)
+        rejected(lambda: build.build(BOT, tree, sql, destination), destination, 'mount identity unavailable')
     assert not list(root.glob('.t4panel-backup-*'))
 
 
@@ -93,6 +128,8 @@ def verify():
         check_directory(tree, peer, sql, root)
         check_file(tree, peer, sql, root)
         check_race(tree, peer, sql, root)
+        check_file_race(tree, peer, sql, root)
+        check_file_open_race(tree, peer, sql, root)
         check_fail_closed(tree, sql, root)
         archive = root / 'valid.tar.gz'
         build.build(BOT, tree, sql, archive)
