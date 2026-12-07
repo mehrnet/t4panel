@@ -248,6 +248,17 @@ check. Verify actual services, versions, grants and ownership before acting.
   tree as the draft head. The capture leaves the source journal in place; it
   does not establish historical drain, Telegram ownership, complete source
   capture or a portable journal rollback. Neither draft is deployed.
+- [x] Capture and verify a portable protected webhook journal paired with its
+  authenticated inbox in [Botsaz draft PR 6](https://github.com/mehrnet/botsaz-zone/pull/6).
+  Full [CI run 47838437787](https://github.com/mehrnet/botsaz-zone/actions/runs/47838437787)
+  and [cross-runtime run 47838437851](https://github.com/mehrnet/botsaz-zone/actions/runs/47838437851)
+  passed for `4434199`, including the exact CI-built binary, portable copies,
+  altered or mismatched snapshots, private permissions and an uncertain
+  execution. The package checksum is
+  `6e86848c2afb1a76f98bae95180640477888504ec3013f4f072774c58deb4da4`;
+  CI checkout `4cb8ddf258d78dcf5042ed8fd2dcc1a45b6d2b24` has the same tree
+  as the draft head. The copy deliberately omits ephemeral locks and is not
+  an authorization to start a bot or evidence of source drain.
 - [x] Rehearse delegated per-bot cron descendant tracking with the installed
   shared systemd unit on a disposable GitHub runner. Full CI run
   [47566950623](https://github.com/mehrnet/t4panel/actions/runs/47566950623)

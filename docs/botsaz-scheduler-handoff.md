@@ -306,8 +306,14 @@ sources. Full [run 47834808044](https://github.com/mehrnet/botsaz-zone/actions/r
 and [cross-runtime run 47834808050](https://github.com/mehrnet/botsaz-zone/actions/runs/47834808050)
 passed for `b9ee72d`; the package checksum is
 `978b0d2fc16cf85f492eaa25800c0fcf109eaab88f660bfb00e6ec745c892153`.
-It leaves the source journal intact but does not package it for recovery. The
-100,000-record journal bound, uncertain-result resolution, historical
+That capture leaves the source journal intact. The separate
+[portable-journal draft](https://github.com/mehrnet/botsaz-zone/pull/6) copies
+and verifies the journal with an authenticated proof binding it to the inbox
+snapshot. Full [run 47838437787](https://github.com/mehrnet/botsaz-zone/actions/runs/47838437787)
+and [cross-runtime run 47838437851](https://github.com/mehrnet/botsaz-zone/actions/runs/47838437851)
+passed for `4434199`; the package checksum is
+`6e86848c2afb1a76f98bae95180640477888504ec3013f4f072774c58deb4da4`.
+The 100,000-record journal bound, uncertain-result resolution, historical
 dispatcher and PHP drain, direct writers, Telegram ownership and source
 completeness remain open. No candidate was installed on a live zone.
 
