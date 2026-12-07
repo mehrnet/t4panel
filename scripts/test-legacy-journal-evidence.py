@@ -102,6 +102,13 @@ def test_comparison(root):
         write(evidence / 'evidence.json', json.dumps(broken).encode())
         IMPORT.rejects(lambda: checked(store, manager, evidence, wrapper), ValueError)
         write(evidence / 'evidence.json', json.dumps(data).encode())
+        broken = copy.deepcopy(data)
+        broken['records'].append({'sequence': 2, 'key': '50', 'status': 'completed', 'payloadSha256': 'e' * 64})
+        broken['evidenceTag'] = _tag(broken, CAPTURE.KEY)
+        write(evidence / 'evidence.json', json.dumps(broken).encode())
+        IMPORT.rejects(lambda: checked(store, manager, evidence, wrapper, limit=1), ValueError)
+        assert not store.db.in_transaction and store.stats() == before
+        write(evidence / 'evidence.json', json.dumps(data).encode())
         IMPORT.rejects(lambda: verify(evidence, CAPTURE.BOT, CAPTURE.OPERATION, CAPTURE.EPOCH,
                                       CAPTURE.GENERATION, b'x' * 32), ValueError)
         peer_manager, peer_store, _ = IMPORT.setup(root / 'peer', IMPORT.PEER)

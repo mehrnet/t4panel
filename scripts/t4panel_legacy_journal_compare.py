@@ -42,7 +42,14 @@ def _catalog(snapshot, evidence):
     pending = {str(item[0]) for item in snapshot['pending']}
     done = {str(item[0]) for item in snapshot['done']}
     fallback = {item[0] for item in snapshot['fallbackDone']}
-    known = {item['key'] for item in evidence['records']}
+    known = set()
+    for item in evidence['records']:
+        key = item['key']
+        if key not in pending and key not in done and key not in fallback:
+            raise ValueError('source evidence has no corresponding captured update')
+        if item['status'] in ('accepted', 'executing') and key not in pending:
+            raise ValueError('source evidence has no corresponding pending update')
+        known.add(key)
     extras = sorted((pending | done | fallback) - known)
     return pending, done, fallback, extras
 
