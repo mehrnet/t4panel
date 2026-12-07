@@ -45,11 +45,13 @@ test("an aborted fenced handoff advances the epoch and cannot activate later", a
   try {
     await beginFence(db, bot, "pizza", "pasta", 1, id);
     await confirmFence(db, bot, "pizza", "pasta", 2, id);
+    sqlite.prepare("UPDATE runtime_ownership_candidate SET last_source_zone='sushi' WHERE bot=?").run(bot);
     const result = await abortFence(db, bot, "pizza", "pasta", 2, id);
     assert.equal(result.phase, "active");
     assert.equal(result.owner_zone, "pizza");
     assert.equal(result.epoch, 3);
     assert.equal(result.last_operation_id, id);
+    assert.equal(sqlite.prepare("SELECT last_source_zone FROM runtime_ownership_candidate WHERE bot=?").get(bot).last_source_zone, null);
     assert.equal(await abortFence(db, bot, "pizza", "pasta", 2, id), null);
   } finally { sqlite.close(); }
 });

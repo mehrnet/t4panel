@@ -40,6 +40,20 @@ function fixture() {
   return { sqlite, db };
 }
 
+test("the source-zone migration preserves existing active and fenced ownership rows", () => {
+  const sqlite = new DatabaseSync(":memory:");
+  try {
+    sqlite.exec(readFileSync(new URL("../migrations/0004_runtime_ownership_candidate.sql", import.meta.url), "utf8"));
+    sqlite.prepare(`INSERT INTO runtime_ownership_candidate(bot,owner_zone,epoch,phase,target_zone,operation_id)
+      VALUES(?, 'pizza', 2, 'fenced', 'pasta', ?), (?, 'pizza', 1, 'active', NULL, NULL)`).run(bot, id, peer);
+    sqlite.exec(readFileSync(new URL("../migrations/0006_runtime_ownership_source.sql", import.meta.url), "utf8"));
+    const rows = sqlite.prepare("SELECT bot,phase,last_source_zone FROM runtime_ownership_candidate ORDER BY bot").all();
+    assert.deepEqual(rows.map((row) => ({ ...row })), [
+      { bot, phase: "fenced", last_source_zone: null }, { bot: peer, phase: "active", last_source_zone: null },
+    ]);
+  } finally { sqlite.close(); }
+});
+
 test("epoch sessions wait for the signed, independently verified target activation", async (t) => {
   const { sqlite, db } = fixture();
   t.after(() => sqlite.close());

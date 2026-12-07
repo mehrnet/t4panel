@@ -41,4 +41,7 @@ jobs:
       - run: npm run build --workspace @t4panel/contracts
       - run: npm run build --workspace t4panel-api
       - name: Test proof-bound placement and rollback
-        run: node --test api/test/runtime-ownership-placement.test.mjs api/test/runtime-ownership-activation.test.mjs api/test/browser-worker.test.mjs
+        run: |
+          node --test api/test/runtime-ownership-candidate.test.mjs api/test/runtime-ownership-proof.test.mjs \
+            api/test/runtime-ownership-placement.test.mjs api/test/runtime-ownership-activation.test.mjs \
+            api/test/browser-worker.test.mjs

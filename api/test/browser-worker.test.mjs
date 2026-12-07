@@ -82,6 +82,22 @@ test("optional epoch sessions require an active matching authoritative owner", a
   assert.equal(exchange.mock.callCount(), 1);
 });
 
+test("legacy session mode remains unchanged for existing installations", async (t) => {
+  const bot = "8863203143", password = "a".repeat(64);
+  const env = { ACCESS: { prepare: () => ({ bind: () => ({ first: async () => ({ zone: "pizza", status: "fenced" }) }) }) },
+    ZONE_ROUTES: JSON.stringify({ pizza: { endpoint: "https://zone.example", key: "b".repeat(64) } }) };
+  const exchange = t.mock.method(globalThis, "fetch", async (_url, init) => {
+    assert.match(init.headers.Authorization, /^Bearer exchange:8863203143:pizza:/);
+    return Response.json({ accessToken: "fixture", expiresAt: Date.now() + 30000 });
+  });
+  const response = await worker.fetch(new Request("https://t4panel-api.mehrnet.com/v1/bot-session", {
+    method: "POST", headers: { Origin: "https://t4panel.mehrnet.com",
+      Authorization: "Basic " + Buffer.from(bot + ":" + password).toString("base64") },
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal(exchange.mock.callCount(), 1);
+});
+
 test("rejects oversized, malformed, expired and excessively long zone sessions", async (t) => {
   const env = {
     ACCESS: { prepare: () => ({ bind: () => ({ first: async () => ({ zone: "pizza" }) }) }) },
