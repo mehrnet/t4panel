@@ -77,6 +77,16 @@ fn sealed_lock_rejects_replacement_and_unsafe_identity() {
     assert!(acquire_from(&root, bot, owner, true).is_err());
     fs::remove_file(&seal).unwrap();
     assert!(acquire_from(&root, bot, owner, true).is_err());
+    let peer = "8973044179";
+    let peer_lock = root.join(format!("{peer}.lock"));
+    let peer_seal = root.join(format!("{peer}.seal"));
+    fs::write(&peer_lock, "").unwrap();
+    fs::set_permissions(&peer_lock, fs::Permissions::from_mode(0o640)).unwrap();
+    let info = fs::metadata(&peer_lock).unwrap();
+    let value = serde_json::json!({"schema":1,"botId":peer,"device":info.dev(),"inode":info.ino()});
+    fs::write(&peer_seal, value.to_string()).unwrap();
+    fs::set_permissions(&peer_seal, fs::Permissions::from_mode(0o640)).unwrap();
+    assert!(acquire_from(&root, peer, owner, true).is_ok());
     fs::remove_dir_all(root).unwrap();
 }
 
