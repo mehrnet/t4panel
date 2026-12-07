@@ -503,6 +503,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   `51df45e290a7bf52954f1d5f892f8311646bcd828e11c659d2f0547516dbd237`.
   Different sockets may still reach the same server and paths can change;
   actual server identity and restricted grants must be verified separately.
+- [x] Allow an explicitly scoped list of writable bot databases while retaining
+  bot-scoped sessions and distinct database grants. Full
+  [CI run 47869484990](https://github.com/mehrnet/t4panel/actions/runs/47869484990)
+  passed for `516c4ce`, including two real restricted MariaDB users and the
+  packaged agent; all six downloaded artifacts passed their SHA-256 checks.
+  This candidate is not installed on a live zone.
 - [ ] Complete the database-management contract and UI for supported schema,
   row and query operations. Address timeouts, large tables, constraints,
   triggers and engine limitations without misrepresenting unknown outcomes.
@@ -614,8 +620,16 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   packaged agent also passed the fenced slow-write rehearsal. All downloaded
   checksums verified; agent archive SHA-256:
   `c3df8cacb2eb8b60fa2a63bc580b0d6bec5bd6bc1bb20dc20544dcde4ad287c1`.
-- [ ] Restore a full backup into an isolated fresh instance and verify file,
-  Git, database and configuration integrity before offering live restore.
+- [x] Restore a full backup into an isolated fresh instance and verify file,
+  Git, database and configuration integrity. Full
+  [CI run 47868160285](https://github.com/mehrnet/t4panel/actions/runs/47868160285)
+  passed for `7afb05b`; all six downloaded artifacts passed their SHA-256
+  checks. The separate source and target containers used authenticated transfer
+  and independent MariaDB instances. A later focused
+  [rehearsal 47875397936](https://github.com/mehrnet/t4panel/actions/runs/47875397936)
+  for `13f4603` also ran a restored synthetic PHP-FPM webhook and PHP CLI job.
+  This does not establish real Telegram ownership, a scheduler handoff, or
+  coherent backup of an unfenced live bot; owner-facing live restore remains open.
 - [ ] Implement SQL-only owner import with size and content validation,
   isolated staging, preview, explicit confirmation and a restore report.
   Keep trusted whole-bot transfer separate from owner SQL uploads.

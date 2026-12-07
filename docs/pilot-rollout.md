@@ -2,6 +2,13 @@
 
 ## Latest read-only Pizza state
 
+At 16:14 UTC on 2026-12-07, a scoped read-only check found the
+`8863203143` PHP and webhook units and cron timer active. Its cron service
+and the shared t4panel scheduler were inactive at that moment. The test bot's
+working-tree directory was present with mode 0770 and root ownership. This
+does not verify its ACLs, database, Telegram delivery, current ownership, or
+backup recovery. No service or bot was changed.
+
 On 2026-12-07, a scoped agent and test-bot identity check found the older
 `t8panel-agent.service` active as `t8panel-agent`. The newer
 `t4panel-agent.service` and Unix identity were absent. `t4pilot886320` had a
