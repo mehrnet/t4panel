@@ -392,6 +392,10 @@ revocation and stale placement fail safely without affecting other bots.
   bounded concurrency, pagination, mobile rendering and a packaged socket
   rehearsal. All six artifact checksums verified. Its runtime package SHA-256
   is `5ab633e06a4fc6b516bb8c135994a8f7433500ce0f142f146feee0723dfc48bb`.
+  Full [CI run 47762756094](https://github.com/mehrnet/t4panel/actions/runs/47762756094)
+  passed for `4b4d286` with the later identity and response checks; all six
+  artifact checksums verified. Its runtime package SHA-256 is
+  `61d32a8d50987840ab87472218b81ae5a4c73d5a275bd36a35fbbf97f6081547`.
   The Debian 12 compatibility job in
   [CI run 47764608409](https://github.com/mehrnet/t4panel/actions/runs/47764608409)
   passed with Pizza's reported Python, Git and systemd versions.
@@ -466,15 +470,18 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   orchestration remain open.
 - [x] Reject nested mount crossings in the offline backup candidate, including
   same-device bind mounts and swaps during archive creation. Full
-  [CI run 47759906345](https://github.com/mehrnet/t4panel/actions/runs/47759906345)
-  passed for `b9e33aa`, including the extracted offline backup package. Later
-  source also hardens SQL snapshot hashing. A coordinated live backup remains
-  open; the snapshot and mount table must remain stable.
+  [CI run 47762756094](https://github.com/mehrnet/t4panel/actions/runs/47762756094)
+  passed for `4b4d286`, including the extracted offline backup package. All six
+  artifact checksums verified; the backup package SHA-256 is
+  `df497edbc7c7339c7714c072594b1ffd2461d5c160c167c8dbc3b56e07fe6a0f`.
+  A coordinated live backup remains open; the snapshot and mount table must
+  remain stable.
 - [x] Open SQL snapshot inputs without following the final symlink and reject
   hard links, non-regular files and observed changes during hashing. The
   focused backup job in
   [CI run 47762073630](https://github.com/mehrnet/t4panel/actions/runs/47762073630)
-  passed for `e1b66e1`; its tests include an inotify-observed symlink swap and
+  passed for `e1b66e1`; full run 47762756094 repeated the tests from the
+  packaged backup. The tests include an inotify-observed symlink swap and
   same-size rewrites. The snapshot parent must still be trusted and fenced.
 - [x] Add an offline bounded MariaDB dump helper and rehearse recovery into a
   separate disposable database server. Full run
