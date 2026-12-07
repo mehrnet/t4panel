@@ -22,6 +22,31 @@ jobs:
       - name: Test actual socket activation and isolated Git execution
         run: sudo python3 scripts/test-git-history-systemd.py
 
+  git-history-packaged:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ github.sha }}
+          path: ${{ runner.temp }}/agent
+      - name: Verify and exercise the exact runtime and agent artifacts
+        run: |
+          cd "$RUNNER_TEMP/agent"
+          sha256sum --check ./*.sha256
+          mkdir runtime binary
+          tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime
+          tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
+          cp "$GITHUB_WORKSPACE/scripts/test-git-history"*.py runtime/scripts/
+          sudo python3 runtime/scripts/test-git-history.py
+          python3 runtime/scripts/test-git-history-control.py
+          sudo python3 runtime/scripts/test-git-history-systemd.py
+          sudo python3 runtime/scripts/test-git-history-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
+
   cgroup-probe:
     runs-on: ubuntu-latest
     timeout-minutes: 3
