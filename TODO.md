@@ -383,7 +383,15 @@ revocation and stale placement fail safely without affecting other bots.
   substitute for provisioning integration.
 - [ ] Verify live edits and OPcache revalidation without per-edit restarts;
   handle external concurrent writers and preserve file permissions safely.
-- [ ] Add owner-visible Git history and recoverable snapshots, followed by
+- [x] Add a read-only Git history candidate for the two test bots, with a
+  bot-scoped agent route, a capability-limited socket service and a workspace
+  dialog. The history, agent HTTP and Chromium jobs in
+  [CI run 47758456680](https://github.com/mehrnet/t4panel/actions/runs/47758456680)
+  passed for `995864e`, including peer denial, dropped child capabilities,
+  bounded concurrency, pagination and mobile rendering. The exact packaged
+  artifact, isolated deployment and live activation remain separate checks.
+  See [Git history](docs/git-history.md).
+- [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by
   authenticated Git Smart HTTPS. Define conflict handling, access controls and
   safe behavior for uncommitted edits before enabling pushes.
 - [ ] Implement pinned upstream package imports and a reviewed three-way

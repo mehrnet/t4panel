@@ -58,7 +58,8 @@ references existing identities; it does not provision users, change ACLs,
 create repositories or enable a service. Install the bridge and its Python
 dependencies and the socket/service units from the verified runtime artifact
 on an isolated zone first. The socket depends on the running t4panel agent and
-uses `/run/t4panel-lifecycle/git-history.sock`. Rehearse installation,
+uses `/run/t4panel-lifecycle/git-history.sock` under the protected lifecycle
+tmpfiles directory. Rehearse installation,
 authorization, denial, upgrades and removal there before any test-bot rollout.
 Do not restart shared production services for the rehearsal.
 

@@ -31,7 +31,8 @@ def setup():
     LIB.mkdir(parents=True)
     ROOT.mkdir(mode=0o755)
     CONFIG.mkdir(mode=0o755)
-    RUN.mkdir(mode=0o755)
+    RUN.mkdir(mode=0o750)
+    os.chown(RUN, 0, pwd.getpwnam('t4panel-agent').pw_gid)
     for path in (SOURCE / 'scripts').glob('*.py'):
         shutil.copyfile(path, LIB / path.name)
     shutil.copyfile(SOURCE / 'deploy/t4panel-git-history-control.py', LIB / 't4panel-git-history-control.py')
