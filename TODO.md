@@ -881,6 +881,10 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   passed for `8c50e1f`; all six downloaded artifacts passed their SHA-256
   checks, including runtime archive
   `7ae9158b2eadc5b7cf7588745df6400486e0e697d40b2a47571f6a51f643c699`.
+  Its static web artifact was deployed as Worker version
+  `13ebf67d-aacb-4208-9a59-a4699934e25f`; the live index, all nine assets and
+  the `8863203143` file-manager route matched the downloaded artifact. The
+  prior Worker version was `d5971ded-d49f-4a08-9c4e-a3053f9d42d6`.
   [Botsaz CI run 47712301978](https://github.com/mehrnet/botsaz-zone/actions/runs/47712301978)
   and [cross-runtime run 47712302028](https://github.com/mehrnet/botsaz-zone/actions/runs/47712302028)
   passed for `27efb3e`, including stale-epoch rejection. The downloaded source
