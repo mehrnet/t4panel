@@ -22,7 +22,8 @@ fn nofollow() -> i32 {
 
 fn safe_file(file: &File, owner: u32) -> io::Result<()> {
     let info = file.metadata()?;
-    if !info.is_file() || info.uid() != owner || info.nlink() != 1 || info.mode() & 0o7777 != 0o600 {
+    if !info.is_file() || info.uid() != owner || info.nlink() != 1 || info.mode() & 0o7777 != 0o600
+    {
         return Err(io::Error::other("unsafe write journal file"));
     }
     Ok(())
@@ -32,8 +33,11 @@ impl Directory {
     pub(crate) fn new(path: PathBuf) -> io::Result<Self> {
         let owner = fs::metadata("/proc/self")?.uid();
         let info = fs::symlink_metadata(&path)?;
-        if !path.is_absolute() || !info.is_dir() || info.uid() != owner
-            || info.mode() & 0o7777 != 0o700 || fs::canonicalize(&path)? != path
+        if !path.is_absolute()
+            || !info.is_dir()
+            || info.uid() != owner
+            || info.mode() & 0o7777 != 0o700
+            || fs::canonicalize(&path)? != path
         {
             return Err(io::Error::other("unsafe write journal directory"));
         }
@@ -42,18 +46,32 @@ impl Directory {
         if opened.dev() != info.dev() || opened.ino() != info.ino() {
             return Err(io::Error::other("write journal directory changed"));
         }
-        let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).mode(0o600)
-            .custom_flags(nofollow()).open(path.join(".agent.lock"))?;
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .custom_flags(nofollow())
+            .open(path.join(".agent.lock"))?;
         safe_file(&lock, owner)?;
         flock(&lock, FlockOperation::NonBlockingLockExclusive).map_err(io::Error::from)?;
-        Ok(Self { path, directory, owner, _lock: lock })
+        Ok(Self {
+            path,
+            directory,
+            owner,
+            _lock: lock,
+        })
     }
 
     fn check(&self) -> io::Result<()> {
         let info = fs::symlink_metadata(&self.path)?;
         let opened = self.directory.metadata()?;
-        if !info.is_dir() || info.uid() != self.owner || info.mode() & 0o7777 != 0o700
-            || info.dev() != opened.dev() || info.ino() != opened.ino()
+        if !info.is_dir()
+            || info.uid() != self.owner
+            || info.mode() & 0o7777 != 0o700
+            || info.dev() != opened.dev()
+            || info.ino() != opened.ino()
         {
             return Err(io::Error::other("write journal directory changed"));
         }
@@ -62,23 +80,35 @@ impl Directory {
 
     pub(crate) fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
         self.check()?;
-        let file = match OpenOptions::new().read(true).custom_flags(nofollow()).open(self.path.join(name)) {
+        let file = match OpenOptions::new()
+            .read(true)
+            .custom_flags(nofollow())
+            .open(self.path.join(name))
+        {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
         safe_file(&file, self.owner)?;
-        if file.metadata()?.len() > MAX_RECORD { return Err(io::ErrorKind::InvalidData.into()); }
+        if file.metadata()?.len() > MAX_RECORD {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
         let mut bytes = Vec::new();
         file.take(MAX_RECORD + 1).read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > MAX_RECORD { return Err(io::ErrorKind::InvalidData.into()); }
+        if bytes.len() as u64 > MAX_RECORD {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
         Ok(Some(bytes))
     }
 
     pub(crate) fn create(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
         self.check()?;
-        let mut file = OpenOptions::new().write(true).create_new(true).mode(0o600)
-            .custom_flags(nofollow()).open(self.path.join(name))?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .custom_flags(nofollow())
+            .open(self.path.join(name))?;
         safe_file(&file, self.owner)?;
         file.write_all(bytes)?;
         file.sync_all()?;
@@ -97,7 +127,10 @@ impl Directory {
         let mut count = 0;
         for entry in fs::read_dir(&self.path)? {
             let name = entry?.file_name();
-            if name.to_str().is_some_and(|name| name.starts_with(prefix) && name.ends_with(".json")) {
+            if name
+                .to_str()
+                .is_some_and(|name| name.starts_with(prefix) && name.ends_with(".json"))
+            {
                 count += 1;
             }
         }

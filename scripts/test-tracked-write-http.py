@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import pwd
 import socket
 import subprocess
 import sys
@@ -25,6 +26,13 @@ FIRST, PEER = fixture.BOTS
 ZONE = "ci-fixture"
 KEY = bytes(range(32))
 TOKEN = "ab" * 32
+AGENT = pwd.getpwnam("nobody")
+
+
+def drop_privileges():
+    os.setgroups([])
+    os.setgid(AGENT.pw_gid)
+    os.setuid(AGENT.pw_uid)
 
 
 def start(binary, root, socket_path):
@@ -40,7 +48,8 @@ def start(binary, root, socket_path):
                     FIRST: [str(socket_path), "fence_test", "fence", "fixture"],
                     PEER: [str(socket_path), "peer_test", "peer", "fixture"]})})
     log = tempfile.TemporaryFile()
-    process = subprocess.Popen([str(binary), "serve"], env=env, stdout=log, stderr=subprocess.STDOUT)
+    process = subprocess.Popen([str(binary), "serve"], env=env, stdout=log, stderr=subprocess.STDOUT,
+                               preexec_fn=drop_privileges)
     base = f"http://127.0.0.1:{port}"
     worktrees.wait_ready(process, base, TOKEN, log)
     return process, log, base
@@ -111,7 +120,28 @@ def exercise(base, root, client, first, peer):
     worktrees.expect(code, 202, raw)
     await_status(base, bad, first, "indeterminate")
     assert all("UPDATE" not in path.read_text() for path in (root / "journal").glob("*.json"))
+    disconnected(base, first, client, sql)
+    os.chmod(root / "journal", 0o755)
+    try:
+        code, raw = submit(base, first, "e" * 32, sql)
+        worktrees.expect(code, 503, raw)
+    finally:
+        os.chmod(root / "journal", 0o700)
     return operation, sql
+
+
+def disconnected(base, token, client, sql):
+    operation = "d" * 32
+    payload = json.dumps({"operationId": operation, "sql": sql, "confirmWrite": True}).encode()
+    address = base.removeprefix("http://").split(":")
+    with socket.create_connection((address[0], int(address[1])), timeout=3) as connection:
+        header = (f"POST /v1/database/{FIRST}/writes HTTP/1.1\r\nHost: fixture\r\n"
+                  f"Authorization: Bearer {token}\r\nContent-Type: application/json\r\n"
+                  f"Content-Length: {len(payload)}\r\nConnection: close\r\n\r\n").encode()
+        connection.sendall(header + payload)
+        assert connection.recv(1), "server did not begin its response"
+    await_status(base, operation, token, "completed")
+    assert query_value(client) == "2"
 
 
 def interrupted(binary, root, socket_path, client, first, process, log, base):
@@ -131,7 +161,7 @@ def interrupted(binary, root, socket_path, client, first, process, log, base):
     assert json.loads(raw)["status"] == "unconfirmed"
     time.sleep(8)
     value = query_value(client)
-    assert value in ("1", "2"), value
+    assert value in ("2", "3"), value
     code, raw = submit(base, first, operation, sql)
     worktrees.expect(code, 202, raw)
     time.sleep(1)
@@ -143,7 +173,9 @@ def main():
     binary = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix="t4panel-tracked-sql-") as temporary:
         root = Path(temporary)
+        root.chmod(0o755)
         (root / "journal").mkdir(mode=0o700)
+        os.chown(root / "journal", AGENT.pw_uid, AGENT.pw_gid)
         database, socket_path, client = fixture.start_database(root)
         process = log = None
         try:

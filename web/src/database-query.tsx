@@ -1,5 +1,6 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { queryDatabase } from "./api";
+import { DatabaseQueryResult, type QueryResult } from "./database-query-result";
 import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
 import { trackedWriteState } from "./tracked-write-state";
 import { TrackedWriteControls } from "./tracked-write-controls";
@@ -10,7 +11,7 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [error, setError] = createSignal("");
   const [track, setTrack] = createSignal(true);
   const tracked = trackedWriteState(() => props.botId, props.onExpired);
-  const [result, setResult] = createSignal<{ columns: string[]; rows: (string | null)[][]; truncated: boolean; readOnly: boolean; affectedRows?: number }>();
+  const [result, setResult] = createSignal<QueryResult>();
   async function run(event: SubmitEvent) {
     event.preventDefault();
     const write = /^\s*(insert|update|delete)\s/i.test(sql());
@@ -47,14 +48,6 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
       <Show when={error()}><p role="alert">{error()}</p></Show>
     </form>
     <TrackedWriteControls state={tracked} />
-    <Show when={result()}>{(data) => <div class="table-scroll" role="region" aria-label="Query results" tabindex="0">
-      <Show when={!data().readOnly}><p class="empty">Affected rows: {data().affectedRows ?? 0}</p></Show>
-      <Show when={data().readOnly}>
-      <Show when={data().rows.length} fallback={<p class="empty">No rows returned.</p>}>
-        <table><thead><tr><For each={data().columns}>{(column) => <th>{column}</th>}</For></tr></thead>
-          <tbody><For each={data().rows}>{(row) => <tr><For each={row}>{(value) => <td>{value ?? "NULL"}</td>}</For></tr>}</For></tbody></table>
-      </Show><Show when={data().truncated}><p class="empty">Results limited to 100 rows.</p></Show>
-      </Show>
-    </div>}</Show>
+    <Show when={result()}>{(data) => <DatabaseQueryResult data={data()} />}</Show>
   </div>;
 }

@@ -1,0 +1,134 @@
+// Test the built query workspace in a network-isolated Chromium fixture.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join } from "node:path";
+
+const profile = await mkdtemp(join(tmpdir(), "t4panel-tracked-browser-"));
+const server = http.createServer(async (request, response) => {
+  const path = new URL(request.url, "http://127.0.0.1").pathname;
+  const name = path.startsWith("/assets/") && !path.includes("..") ? path.slice(1) : "index.html";
+  const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" }[extname(name)] ?? "application/octet-stream";
+  try { response.writeHead(200, { "Content-Type": type }); response.end(await readFile(join(process.cwd(), "web/dist", name))); }
+  catch { response.writeHead(404); response.end(); }
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const port = server.address().port;
+const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
+  "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-background-networking",
+  "--no-first-run", "--no-default-browser-check", "--remote-debugging-address=127.0.0.1",
+  "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
+], { stdio: ["ignore", "ignore", "pipe"] });
+let errors = "";
+chrome.stderr.on("data", (chunk) => { errors = (errors + chunk.toString()).slice(-8000); });
+
+async function until(read, label, timeout = 15000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    try { const result = await read(); if (result) return result; } catch { /* wait for startup */ }
+    if (chrome.exitCode !== null) throw new Error("Chrome exited: " + errors);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("Timed out waiting for " + label);
+}
+
+async function connect() {
+  const debugPort = await until(async () => Number((await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]), "Chrome");
+  const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: "PUT" })).json();
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener("open", resolve, { once: true });
+    socket.addEventListener("error", reject, { once: true });
+  });
+  let sequence = 0;
+  const pending = new Map();
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data), task = pending.get(message.id);
+    if (!task) return;
+    pending.delete(message.id);
+    if (message.error) task.reject(new Error(message.error.message)); else task.resolve(message.result);
+  });
+  function send(method, params = {}) {
+    const id = ++sequence;
+    return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
+  }
+  async function evaluate(expression) {
+    const result = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+    return result.result.value;
+  }
+  return { socket, send, evaluate };
+}
+
+const setup = `
+  const fixtureSession = (botId) => ({botId, zoneId:'pizza', zoneEndpoint:'https://zone.invalid',
+    accessToken:'fixture', expiresAt:Date.now()+3600000});
+  sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
+    accounts:[fixtureSession('8863203143'), fixtureSession('8973044179')], activeBot:'8863203143'}));
+  window.confirm=()=>true; window.__mode='ready'; window.__calls=[];
+  const normalFetch = window.fetch.bind(window);
+  window.fetch = async (input, init={}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
+    window.__calls.push({path:url.pathname,method:init.method || 'GET',body:init.body || ''});
+    const bot=url.pathname.split('/')[3];
+    if (url.pathname.endsWith('/writes') && init.method === 'POST') {
+      if (window.__mode === 'old') return new Response('{}', {status:404});
+      if (window.__mode === 'lost') throw new TypeError('simulated lost response');
+      const body=JSON.parse(init.body);
+      return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
+    }
+    if (url.pathname.includes('/writes/')) return Response.json({botId:bot,operationId:url.pathname.split('/').pop(),status:'completed',affectedRows:1});
+    if (url.pathname.endsWith('/query')) return Response.json({columns:[],rows:[],truncated:false,readOnly:false,affectedRows:1});
+    if (url.searchParams.has('table')) return Response.json({columns:['id'],rows:[['1']],total:1,nextOffset:null,editing:null});
+    return Response.json({tables:['items'],rowCounts:{items:1},total:1,nextOffset:null});
+  };
+`;
+
+let client;
+try {
+  client = await connect();
+  await client.send("Page.enable");
+  await client.send("Page.addScriptToEvaluateOnNewDocument", { source: setup });
+  const open = async (bot) => {
+    await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/${bot}/database?table=items` });
+    await until(() => client.evaluate("[...document.querySelectorAll('.database-modes button')].some(x => x.textContent === 'Query')"), "query tab");
+    await client.evaluate("[...document.querySelectorAll('.database-modes button')].find(x => x.textContent === 'Query').click()");
+    await until(() => client.evaluate("!!document.querySelector('#database-sql')"), "query editor");
+  };
+  const write = async (sql) => {
+    await client.evaluate(`{const el=document.querySelector('#database-sql'); el.value=${JSON.stringify(sql)}; el.dispatchEvent(new Event('input',{bubbles:true})); el.form.requestSubmit()}`);
+  };
+  await open("8863203143");
+  await write("UPDATE items SET value='sensitive-fixture'");
+  await until(() => client.evaluate("document.querySelector('.tracked-write [role=status]')?.textContent.includes('not confirmed')"), "pending result");
+  const operation = await client.evaluate("document.querySelector('#tracked-write-id').value");
+  assert.match(operation, /^[0-9a-f]{32}$/);
+  assert.equal(await client.evaluate("localStorage.getItem('t4panel.last-write.8863203143')"), operation);
+  assert.equal(await client.evaluate("JSON.stringify(localStorage).includes('sensitive-fixture')"), false);
+  await open("8863203143");
+  assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), operation);
+  await client.evaluate("[...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Check result')).click()");
+  await until(() => client.evaluate("document.querySelector('.tracked-write [role=status]')?.textContent.includes('Affected rows: 1')"), "recovered result");
+  await client.evaluate("window.__mode='lost'");
+  await write("DELETE FROM items");
+  await until(() => client.evaluate("document.querySelector('.tracked-write [role=alert]')?.textContent.includes('may have started')"), "lost response warning");
+  await client.evaluate("window.__mode='old'");
+  await write("DELETE FROM items");
+  await until(() => client.evaluate("document.querySelector('.tracked-write [role=alert]')?.textContent.includes('does not support')"), "older agent fallback");
+  assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/query') && x.method==='POST').length"), 0);
+  await client.evaluate("document.querySelector('.database-query input[type=checkbox]').click()");
+  await write("DELETE FROM items");
+  await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/query') && x.method==='POST')"), "explicit untracked fallback");
+  await open("8973044179");
+  assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");
+  console.log("tracked SQL UI: recovery, lost responses, older zones and bot isolation passed");
+} finally {
+  client?.socket.close();
+  chrome.kill("SIGKILL");
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  await rm(profile, { recursive: true, force: true });
+}
