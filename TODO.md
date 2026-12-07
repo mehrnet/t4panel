@@ -398,7 +398,9 @@ revocation and stale placement fail safely without affecting other bots.
   `61d32a8d50987840ab87472218b81ae5a4c73d5a275bd36a35fbbf97f6081547`.
   The Debian 12 compatibility job in
   [CI run 47764608409](https://github.com/mehrnet/t4panel/actions/runs/47764608409)
-  passed with Pizza's reported Python, Git and systemd versions.
+  passed with Pizza's reported Python, Git and systemd versions. That full run
+  completed successfully for `c878339`, including the packaged-agent rehearsal;
+  all six downloaded artifacts passed their SHA-256 checks.
   Isolated deployment and live activation remain open. See
   [Git history](docs/git-history.md).
 - [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by
@@ -445,6 +447,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   records conservative outcomes; see [tracked writes](docs/tracked-sql-writes.md).
   It does not yet cover the other mutation endpoints, journal migration,
   retention or live activation.
+- [x] Verify the opt-in tracked query-write candidate against disposable MariaDB,
+  a real browser, Debian 12/systemd and the extracted CI package. Full
+  [CI run 47805512999](https://github.com/mehrnet/t4panel/actions/runs/47805512999)
+  passed for `05c0c2f`; all six downloaded artifacts passed SHA-256 checks.
+  The agent archive SHA-256 is
+  `915313a807f9ba91377f9d50d4914d05c8287fce9fdd013baafd0d6db90cb95d`.
+  This does not activate the feature or complete database-wide outcome tracking.
 - [x] Warn that network, timeout and server failures can leave database writes
   with an unknown outcome across query, inline cell, row and import controls.
   Full CI run [46816292871](https://github.com/mehrnet/t4panel/actions/runs/46816292871)

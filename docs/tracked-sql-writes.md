@@ -67,3 +67,11 @@ outcomes from it. Existing database permissions, bot session checks and the
 optional mutation fence still apply. The fence is held through execution when
 configured. Full bot-wide write fencing, durable operations for the other
 endpoints, data recovery and the consumer migration remain separate work.
+
+Full [CI run 47805512999](https://github.com/mehrnet/t4panel/actions/runs/47805512999)
+passed for `05c0c2fc36c5aab03edf221ffe0d8b9ecfc85a7e`. It tested the
+packaged agent against disposable MariaDB, duplicate submissions, disconnects,
+agent interruption, capacity limits, bot authorization and browser recovery.
+The first-install helper also passed a disposable Debian 12/systemd 252 test.
+All six downloaded artifacts passed their SHA-256 checks; this is not a live
+installation or a production rollout.

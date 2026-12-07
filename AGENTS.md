@@ -32,6 +32,13 @@ Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and
 `docs/workspace-operations.md` for scope and limits. Do not present a single
 table export as a complete database or bot backup.
 
+The opt-in tracked SQL write journal is a CI candidate, not an installed
+production service. Its operation records are outside the bot worktree. Never
+reinitialize missing or restored journal state as a fresh journal, discard
+records to make room, or assume an indeterminate write rolled back. Preserve
+the journal during recovery and zone transfer. Other database mutation endpoints
+still have untracked outcomes. See `docs/tracked-sql-writes.md`.
+
 The intended runtime uses t4panel-wide management services and a shared
 scheduler, with bot-specific runtime identities, PHP version selection, and
 execution isolation. Do not introduce a permanent systemd service or timer per
