@@ -174,9 +174,12 @@ def start_server(root, name):
     data, socket = root / f"{name}-data", root / f"{name}.sock"
     command(["mariadb-install-db", "--no-defaults", f"--datadir={data}",
              "--auth-root-authentication-method=normal", "--skip-test-db"])
-    server = subprocess.Popen(["mariadbd", "--no-defaults", f"--datadir={data}",
-                               f"--socket={socket}", f"--pid-file={root / (name + '.pid')}",
-                               "--skip-networking", f"--log-error={root / (name + '.log')}"])
+    arguments = ["mariadbd", "--no-defaults"]
+    if os.geteuid() == 0:
+        arguments.append("--user=root")
+    server = subprocess.Popen([*arguments, f"--datadir={data}", f"--socket={socket}",
+                               f"--pid-file={root / (name + '.pid')}", "--skip-networking",
+                               f"--log-error={root / (name + '.log')}"])
     try:
         for _ in range(150):
             result = subprocess.run(["mariadb", "--no-defaults", f"--socket={socket}",
