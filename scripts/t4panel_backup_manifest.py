@@ -2,8 +2,10 @@
 """Validate file names, link targets and manifests for offline bot backups."""
 import hashlib
 import json
+import os
 import posixpath
 import re
+import stat
 
 
 MAX_FILES = 100000
@@ -92,7 +94,17 @@ def encode(manifest):
 
 def digest(path):
     hasher = hashlib.sha256()
-    with open(path, "rb") as source:
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as source:
+        info = os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_FILE:
+            raise ValueError("SQL snapshot is unsafe or exceeds its size limit")
+        count = 0
         while chunk := source.read(1024 * 1024):
+            count += len(chunk)
+            if count > info.st_size:
+                raise ValueError("SQL snapshot grew while scanning")
             hasher.update(chunk)
+        if count != info.st_size:
+            raise ValueError("SQL snapshot changed while scanning")
     return hasher.hexdigest()
