@@ -87,3 +87,7 @@ updates. Source states cover only the protected journal; they do not prove
 historical workers drained or that an update did not also reach an older path.
 The result always reports source completeness and drain as unknown and never
 authorizes activation. Evidence and snapshots remain private operator data.
+The root-only `t4panel_legacy_journal_inspect.py` command reads the raw
+32–64-byte capture key from a private file and emits a bounded JSON page.
+It requires the target to be stopped, drained, intake-paused and protected by
+the matching migration fence. The command does not install or activate a bot.

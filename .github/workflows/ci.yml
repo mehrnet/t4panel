@@ -609,6 +609,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_journal_compare.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_journal_evidence.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_journal_target.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_legacy_journal_inspect.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_tls_transport.py'
           mkdir backup-extracted backup-tests
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted

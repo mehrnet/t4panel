@@ -7,11 +7,13 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from unittest.mock import patch
 
 from t4panel_legacy_inbox_capture import sign_captured
 from t4panel_legacy_inbox_import import import_fenced
 from t4panel_legacy_journal_compare import compare
 from t4panel_legacy_journal_evidence import _tag, verify
+from t4panel_legacy_journal_inspect import inspect, read_capture_key
 
 
 def module(name, filename):
@@ -72,6 +74,22 @@ def test_comparison(root):
         assert checked(store, manager, evidence, wrapper, offset=1)['items'] == [
             {'sequence': None, 'key': '41', 'sourceState': 'legacy_unknown', 'targetState': 'unverified_receipt'}]
         assert store.stats() == before and store.db.total_changes == changes
+        key_path = root / 'capture.key'
+        write(key_path, CAPTURE.KEY)
+        result = inspect(store.bot, CAPTURE.OPERATION, CAPTURE.EPOCH, CAPTURE.GENERATION, key_path,
+                         evidence, wrapper, manager, root=store.root, limit=1)
+        assert result == report and read_capture_key(key_path) == CAPTURE.KEY
+        key_path.chmod(0o644)
+        IMPORT.rejects(lambda: read_capture_key(key_path), ValueError)
+        key_path.chmod(0o600)
+        symlink = root / 'linked.key'
+        symlink.symlink_to(key_path)
+        IMPORT.rejects(lambda: read_capture_key(symlink), OSError)
+        with patch('t4panel_legacy_journal_compare._report', side_effect=RuntimeError('synthetic interruption')):
+            IMPORT.rejects(lambda: checked(store, manager, evidence, wrapper), RuntimeError)
+        assert not store.db.in_transaction and store.stats() == before
+        assert checked(store, manager, evidence, wrapper, limit=1) == report
+        assert manager.state(store.bot)['state'] == 'stopped'
         for kwargs in ({'offset': -1}, {'offset': True}, {'limit': 0}, {'limit': 101}):
             IMPORT.rejects(lambda: checked(store, manager, evidence, wrapper, **kwargs), ValueError)
         broken = copy.deepcopy(data)
