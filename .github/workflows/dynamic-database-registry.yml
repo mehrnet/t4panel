@@ -27,4 +27,5 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 scripts/test-database-registry-writer.py
           sudo env GITHUB_ACTIONS=true python3 scripts/test-provision-database-registry.py
           sudo python3 scripts/test-mutation-fence-provision.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-adopt-mutation-fence.py
           sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py target/debug/t4panel-agent

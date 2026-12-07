@@ -45,7 +45,9 @@ They require protected registry files and per-bot mutation fences; the writer
 is limited to the two approved test bots and pins its serialization lock to
 protected device/inode state. The newer candidate also requires sealed per-bot
 mutation locks for the registry; the seal option applies to all bot writes
-served by that agent. Do not initialize over existing or partial
+served by that agent. The explicit test-bot adoption helper can seal a
+previously identified lock; its supplied inode is an operator assertion, not
+proof of writer drainage. Do not initialize over existing or partial
 state, assume database grants are isolated, or restart a shared agent to enroll
 a customer. See `docs/agent-contract.md` and `TODO.md`.
 

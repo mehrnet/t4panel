@@ -15,7 +15,7 @@ import time
 import importlib.util
 from t4panel_database_registry_writer import update as update_binding
 import t4panel_mutation_fence_seal as fence_seal
-
+from test_dynamic_database_adoption import exercise_adoption
 
 SPEC = importlib.util.spec_from_file_location("tracked", Path(__file__).with_name("test-tracked-write-http.py"))
 tracked = importlib.util.module_from_spec(SPEC)
@@ -26,12 +26,10 @@ PROVISION.loader.exec_module(provision)
 fixture, web = tracked.fixture, tracked.worktrees
 FIRST, PEER = tracked.FIRST, tracked.PEER
 
-
 def binding(bot, socket_path, writable=True):
     db, user = ("fence_test", "fence") if bot == FIRST else ("peer_test", "peer")
     return {"botId": bot, "socket": str(socket_path), "database": db,
             "username": user, "password": "fixture", "writable": writable}
-
 
 def replace(path, contents, mode=0o640):
     temporary = path.with_name("new-registry.json")
@@ -39,7 +37,6 @@ def replace(path, contents, mode=0o640):
     os.chown(temporary, 0, tracked.AGENT.pw_gid)
     temporary.chmod(mode)
     temporary.replace(path)
-
 
 def start(binary, registry, locks, extra=None):
     with socket.socket() as reservation:
@@ -158,6 +155,7 @@ def exercise(base, path, locks, socket_path, client):
     request(base, PEER, peer, expected=404)
     request(base, FIRST, peer, expected=401)
     save(base, FIRST, first, "initial", "first")
+    exercise_adoption(base, path, locks, first, two, save)
     update_binding(PEER, None, two, path=path, fences=locks)
     request(base, PEER, peer)
     save(base, PEER, peer, "peer", "second")
@@ -213,11 +211,12 @@ def main():
             lock = locks / f"{bot}.lock"
             lock.touch(mode=0o640)
             os.chown(lock, 0, tracked.AGENT.pw_gid)
-            directory = os.open(locks, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-            try:
-                fence_seal.create(directory, bot, lock.stat(), tracked.AGENT.pw_gid)
-            finally:
-                os.close(directory)
+            if bot == FIRST:
+                directory = os.open(locks, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                try:
+                    fence_seal.create(directory, bot, lock.stat(), tracked.AGENT.pw_gid)
+                finally:
+                    os.close(directory)
         database, socket_path, client = fixture.start_database(root)
         path = config / "databases.json"
         process = log = None

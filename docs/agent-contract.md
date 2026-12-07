@@ -150,11 +150,18 @@ replacement. It emits only the bot ID and whether the file changed. Protect
 the lock and its `.databases.lock-identity` file from replacement; a missing
 or mismatched identity fails closed. Copying these files to another filesystem
 does not recreate their identity and requires a separately reviewed offline
-recovery. This check does not pin the separate per-bot mutation lock files.
+recovery. This identity is separate from the per-bot mutation lock seals.
 The registry writer also requires a protected per-bot `.seal` matching the
 mutation lock's device and inode. For a fresh pilot lock, root may use
 `provision-mutation-fence.py BOT_ID --sealed`; an existing unsealed lock is
-not silently sealed. The agent checks the same seal after taking its lock and
+not silently sealed. An isolated pilot may explicitly adopt an existing lock
+with `adopt-mutation-fence.py BOT_ID --expected-device DEVICE --expected-inode INODE`
+after independently establishing that identity. Adoption takes the lock
+exclusively and rejects a conflicting or incomplete seal; it does not establish
+that the supplied identity is trustworthy, that every writer takes the lock,
+or that PHP and cron have drained. A failed operation may leave a partial seal
+which must be inspected offline rather than overwritten. The agent checks the
+same seal after taking its lock and
 fails closed if either file is missing, unsafe or replaced. Preserve both
 files and inspect interrupted or moved state offline. Other agent configurations
 retain the legacy unsealed behavior unless the seal option is enabled.
