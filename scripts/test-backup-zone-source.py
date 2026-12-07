@@ -36,13 +36,14 @@ $config = require __DIR__ . '/config.php';
 if ($config !== 'modified private config' || trim(file_get_contents(__DIR__ . '/secret.txt')) !== 'untracked private file') {
     http_response_code(500); exit('configuration missing');
 }
-$kind = PHP_SAPI === 'cli' ? ($argv[1] ?? '') : 'webhook';
+$kind = PHP_SAPI === 'cli' ? ($argv[1] ?? 'cron') : 'webhook';
 if ($kind === 'webhook' && ($_SERVER['REQUEST_METHOD'] !== 'POST'
     || (json_decode(file_get_contents('php://input'), true)['update_id'] ?? null) !== 42)) {
     http_response_code(400); exit('invalid update');
 }
 if (!in_array($kind, ['webhook', 'cron'], true)) { http_response_code(400); exit('invalid mode'); }
-$db = new mysqli('localhost', 'recovery', 'fixture', 'source_db', 0, getenv('FIXTURE_DB_SOCKET'));
+$socket = getenv('FIXTURE_DB_SOCKET') ?: '/run/mysqld/mysqld.sock';
+$db = new mysqli('localhost', 'recovery', 'fixture', 'source_db', 0, $socket);
 $statement = $db->prepare('INSERT INTO runtime_events(kind) VALUES (?)');
 $statement->bind_param('s', $kind); $statement->execute();
 echo 'restored runtime ok';

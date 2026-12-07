@@ -41,8 +41,13 @@ def mount(source, target):
 
 def base(network, credential_dir):
     return ['--network', network, '--read-only', '--tmpfs', '/tmp:rw,size=768m,mode=1777',
+            '--tmpfs', '/run:rw,mode=755', '--tmpfs', '/t4panel:rw,mode=755',
+            '--tmpfs', '/opt/t4panel:rw,mode=755', '--tmpfs', '/etc/t4panel:rw,mode=755',
+            '--tmpfs', '/etc/t4panel-scheduler:rw,mode=755',
+            '--tmpfs', '/var/lib/t4panel-lifecycle:rw,mode=755',
+            '--tmpfs', '/usr/local/libexec/t4panel:rw,mode=755',
             '--memory=1g', '--cpus=1', '--pids-limit=128', '--cap-drop', 'ALL',
-            '--cap-add', 'SETUID', '--cap-add', 'SETGID', '--cap-add', 'KILL',
+            '--cap-add', 'SETUID', '--cap-add', 'SETGID', '--cap-add', 'KILL', '--cap-add', 'CHOWN',
             '--security-opt', 'no-new-privileges', '-e', 'PYTHONDONTWRITEBYTECODE=1',
             '--mount', mount(REPO, '/t4'), '--mount', mount(credential_dir, '/credentials')]
 
