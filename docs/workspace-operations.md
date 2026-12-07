@@ -1,5 +1,10 @@
 # Workspace operations in development
 
+The features and deployment observations below were recorded at different
+times. They are not a current inventory of Pizza: verify the installed agent,
+its configured paths and database grants before relying on an operation.
+Features described as newer candidates are not automatically live.
+
 The pilot agent exposes `GET /v1/download/{bot}/{path}` for the pilot working
 tree. It returns up to 10 MiB of binary content with attachment and no-cache
 headers. The browser file-action dialog can download a selected file. The

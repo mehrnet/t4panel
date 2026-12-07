@@ -2,6 +2,12 @@
 
 ## Latest read-only Pizza state
 
+On 2026-12-07, a scoped agent and test-bot identity check found the older
+`t8panel-agent.service` active as `t8panel-agent`. The newer
+`t4panel-agent.service` and Unix identity were absent. `t4pilot886320` had a
+unique UID and primary group; this did not prove its full ACL isolation or
+verify delivery. No service or bot was changed.
+
 On 2026-12-03, a scoped read-only check of `8863203143` on Pizza found its
 t4panel-named PHP, webhook and cron timer units active, with its working tree
 and PHP socket present. `t8panel-agent.service` and the shared Botsaz local
@@ -45,10 +51,13 @@ changes are not live. Recheck before any rollout; this is a dated observation,
 not a current health guarantee. No customer bot was inspected or changed.
 
 The public pilot now uses the [direct browser access flow](browser-access.md).
-The loopback owner API and Caddy ingress described below remain available
-for offline rehearsals.
+The loopback owner API and Caddy ingress described below are historical
+offline-rehearsal examples. Their credentials commands, database grants and
+service procedures do not describe the current Cloudflare D1 login Worker or
+the live zone. Do not apply those examples to Pizza. Verify live placement,
+identity, session revocation and the exact recovery path before any rollout.
 
-## Topology
+## Historical offline topology
 
 Use a dedicated t4panel ingress host for the web build, owner API, and
 placement refresh. On the assigned zone, run the agent on loopback under
@@ -58,7 +67,7 @@ the owner API host. Use a certificate matching that endpoint and install
 its issuing CA in the API trust store. Keep the existing Botsaz listeners
 and reverse proxies outside this deployment.
 
-## Stage the pilot
+## Historical offline pilot setup
 
 1. Record placement, bot health, public route health, and latest cron
    outcomes for the two approved bot IDs. Confirm the intended zone from
@@ -88,7 +97,7 @@ and reverse proxies outside this deployment.
    isolation checks. Recheck the baseline after
    installation and correlate successful reads with the audit records.
 
-## Bot credentials
+## Historical offline fixture credentials
 
 Each session opens one bot workspace. The username is its decimal bot ID.
 On the ingress host, run the built credential command under the API
@@ -98,14 +107,12 @@ service identity with the same `T4PANEL_ACCESS_DB` as the running API.
 T4PANEL_ACCESS_DB=/var/lib/t4panel-api/access.db node api/dist/bot-password-main.js rotate 8863203143
 ```
 
-The command prints the generated 64-character password once. Deliver it
-privately after verifying the owner, and keep command output out of service
-logs. The database stores the digest. Running `rotate` again signs out
-previous sessions and invalidates the previous password. Use `revoke` to
-disable access. The pilot ingress only exposes the bot-session login and
-read-only workspace endpoints.
+This command affects the offline fixture's local access database; it does not
+rotate the current Cloudflare D1 credentials. Do not assume it revokes an
+already issued zone token. For the live service, verify the current credential
+and token-revocation mechanisms separately before any account operation.
 
-## Pause or roll back
+## Historical offline pause or rollback
 
 Revoke the affected bot credentials to stop access. If the failure affects the whole
 pilot, stop the t4panel ingress, owner API, refresh timer, private proxy, and
@@ -113,7 +120,7 @@ agent. Preserve access state, audit logs, and the previous release for
 diagnosis. Recover the agent using the [upgrade runbook](agent-upgrade.md).
 The pilot units have no dependency from Botsaz services.
 
-## Exact MariaDB schema grants
+## Historical offline MariaDB schema grants
 
 Confirm the schema name in the approved bot's deployment metadata. Create a
 new localhost account for each bot. If the account name already exists,
@@ -137,7 +144,7 @@ write denial against disposable fixture data. If setup fails, remove only
 the new account created for that attempt. During rollback, stop the agent
 before removing the dedicated accounts.
 
-## Pizza cold-cutover rehearsal for bot 8863203143
+## Historical Pizza cold-cutover rehearsal for bot 8863203143
 
 A disposable copy of the Mirzabot 0.9 working tree ran under a dedicated
 PHP 8.2 FPM process on Pizza. The transient service had a private network

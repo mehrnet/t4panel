@@ -14,7 +14,7 @@ a signed 30-second exchange grant to the zone and returns the zone
 endpoint, bot ID, and zone-issued access token to the browser.
 
 The browser keeps the token in session storage and sends it to the
-assigned zone for file previews, snapshot edits, and read-only database access. Access tokens
+assigned zone for workspace operations supported by its installed agent. Access tokens
 last up to 60 minutes. The browser tries to refresh directly with
 the zone when fewer than five minutes remain. Refresh requires an
 unexpired token, and each login can renew for up to eight hours.
@@ -23,8 +23,11 @@ password. Previously issued credentials remain usable up to their
 zone renewal limit. Removing the bot's access on the old zone is
 part of any reassignment.
 
-The zone proxy exposes only file reads and snapshot edits, database reads, and token
-refresh. Use the dedicated HTTPS site in
+The zone proxy must expose only the routes configured for that zone and its
+installed agent. The original fixture exposed file reads, snapshot edits,
+database reads and token refresh; current source includes additional scoped
+write and management routes, whose deployment must be verified individually.
+Use the dedicated HTTPS site in
 [`Caddyfile.zone-browser`](../deploy/Caddyfile.zone-browser). Configure
 the same zone ID and grant key in the agent and the central Worker's
 `ZONE_ROUTES` secret. Its JSON is keyed by zone ID, with an HTTPS
@@ -62,11 +65,15 @@ The pilot browser origin for the zone is `https://t4panel-pizza.mehrnet.com`.
 The existing `t8panel-pilot-tunnel.service` connects to
 `t8panel-pilot-proxy.service` on loopback port 7311. That proxy exposes
 session exchange, refresh, and workspace requests from the existing `t8panel-agent.service` on port 7310.
-The pilot agent serves a two-file reviewed snapshot and database access for bot `8863203143`. Its MariaDB account has schema-scoped SELECT and column-scoped UPDATE for eligible inline text edits. To pause pilot
-sign-in, stop the tunnel service. Botsaz uses its existing services and
-routes independently.
+An early pilot served a two-file reviewed snapshot and restricted database
+access for bot `8863203143`. Subsequent work introduced a writable live
+working-tree mode and additional database operations. Check the installed
+agent configuration and actual database grants rather than assuming either
+historical mode remains active. Stopping a shared tunnel would affect its
+users; rehearse service changes on isolated infrastructure.
 
-The pilot can edit files already listed in its reviewed snapshot. The
+In the historical reviewed-snapshot mode, the pilot can edit files already
+listed in its reviewed snapshot. The
 agent stores changes in its dedicated `T4PANEL_AGENT_EDIT_ROOT`
 directory. Give that directory to the agent account with mode `0700`
 and add it to the service's writable paths. The original snapshot and

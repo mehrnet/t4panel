@@ -1,5 +1,10 @@
 # Owner enrollment and access
 
+This is the historical local SQLite, cookie and operator-enrollment fixture;
+its routes and credential commands are not the current Cloudflare D1 sign-in
+flow. See [direct browser access](browser-access.md) for the deployed model.
+Do not assume a password rotation immediately revokes issued zone tokens.
+
 An operator verifies the requester against the existing hosting account or customer record for the specific bot. The operator records the verified identity and bot ID before enrolling the owner. For the pilot, the configured allowlist contains only `8863203143` and `8973044179`. Use synthetic IDs in local tests. A public bot ID is insufficient proof of ownership.
 
 The API access module is called after trusted authentication. It issues an opaque 30-minute cookie with Secure, HttpOnly, SameSite=Strict, and a host-only scope. The picker reads the owner's current grants. Revoking a grant removes access even while the session remains valid. Unauthorized bot requests return 404 before querying inventory. Missing or expired sessions return 401.

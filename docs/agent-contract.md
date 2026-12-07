@@ -1,5 +1,12 @@
 # Agent contract v1
 
+This page documents the earlier capability and reviewed-snapshot fixture. It
+is not a complete description of the current direct-browser agent or the live
+Pizza deployment. In particular, live worktrees and database mutations have
+superseded the read-only snapshot assumptions below. See
+[direct browser access](browser-access.md), [workspace operations](workspace-operations.md)
+and [TODO](../TODO.md), and verify the installed agent before using an endpoint.
+
 The API and agent exchange JSON objects with numeric `version` and string `kind` fields. Validate the envelope before dispatch. Version 1 accepts the following messages.
 
 | Direction | Kind | Additional fields |

@@ -49,11 +49,11 @@ the bot's filesystem permissions. Keep secrets out of Git history and
 store operator-managed credentials outside the document root.
 
 A successful file-manager save replaces the file atomically and takes
-effect in the live tree immediately. Git commits are available for
-history and recovery. Package updates preview a three-way merge against
-the previous upstream commit, then apply the approved changes in place
-while the bot is paused. A multi-file operation has a recovery snapshot,
-and database changes have a separate recovery plan.
+effect in the live tree immediately. The target Git workflow will provide
+history and recovery, and package updates will preview a three-way merge
+against the previous upstream commit before applying approved changes while
+the bot is paused. Recoverable snapshots, package updates and the read-only
+history candidate are not yet enabled on the live zone.
 
 The zone runs shared routing and scheduling services with dedicated
 bot worker identities. Cron supports PHP CLI and FastCGI. Both use the
