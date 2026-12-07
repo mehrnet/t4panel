@@ -6,6 +6,12 @@ import { trackedWriteState } from "./tracked-write-state";
 import { TrackedWriteControls } from "./tracked-write-controls";
 import { trackedWriteAvailability } from "./tracked-write-availability";
 
+function confirmWrite(untracked: boolean) {
+  return window.confirm(untracked
+    ? "Run this untracked write? It can change data, and a lost response may leave its outcome unknown."
+    : "Run this write? It can change or delete data and may activate triggers.");
+}
+
 export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [sql, setSql] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -19,7 +25,7 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
     event.preventDefault();
     const write = isWrite();
     if (write && availability() === "loading") return;
-    if (write && !window.confirm("Run this write? It can change or delete data and may activate triggers.")) return;
+    if (write && !confirmWrite(!track() || availability() === "unsupported")) return;
     setBusy(true); setError(""); setResult(undefined);
     if (write && track() && availability() !== "unsupported") {
       await tracked.submit(sql());

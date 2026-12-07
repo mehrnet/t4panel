@@ -67,7 +67,7 @@ const setup = `
     accessToken:'fixture', expiresAt:Date.now()+3600000});
   sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
     accounts:[fixtureSession('8863203143'), fixtureSession('8973044179')], activeBot:'8863203143'}));
-  window.confirm=()=>true; window.__mode=sessionStorage.getItem('fixture.trackingMode') || 'ready'; window.__calls=[];
+  window.confirm=(text)=>{window.__confirmation=text; return true}; window.__mode=sessionStorage.getItem('fixture.trackingMode') || 'ready'; window.__calls=[];
   const normalFetch = window.fetch.bind(window);
   window.fetch = async (input, init={}) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
@@ -136,6 +136,7 @@ try {
   await until(() => client.evaluate("!document.querySelector('.database-query input[type=checkbox]') && document.querySelector('.database-query')?.textContent.includes('Untracked writes')"), "older agent capability fallback");
   await write("UPDATE items SET value='legacy'");
   await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/query') && x.method==='POST')"), "older agent write");
+  assert.ok(await client.evaluate("window.__confirmation.includes('untracked')"));
   assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/writes') && x.method==='POST').length"), 0);
   await client.evaluate("sessionStorage.setItem('fixture.trackingMode','offline')");
   await open("8863203143");
