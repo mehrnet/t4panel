@@ -44,7 +44,11 @@ async fn request(bot: &str) -> Option<Value> {
     socket.write_all(&request).await.ok()?;
     socket.shutdown().await.ok()?;
     let mut bytes = Vec::new();
-    socket.take(MAX_REPLY + 1).read_to_end(&mut bytes).await.ok()?;
+    socket
+        .take(MAX_REPLY + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .ok()?;
     if bytes.len() as u64 > MAX_REPLY {
         return None;
     }

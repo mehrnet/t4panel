@@ -103,7 +103,8 @@ def bridge_fixture(path):
 
 
 def raw_bridge(bridge, payload, observer):
-    with socket.socketpair() as (client, server):
+    client, server = socket.socketpair()
+    with client, server:
         worker = Thread(target=connection_handler, args=(server, bridge, observer))
         worker.start()
         client.sendall(payload)
