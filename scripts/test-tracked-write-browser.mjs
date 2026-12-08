@@ -102,6 +102,7 @@ const setup = `
     if (url.pathname.endsWith('/writes/history')) {
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'invalidHistory') return Response.json({botId:bot,operationIds:['not-an-id'],limit:512});
+      if (window.__mode === 'historyOffline') throw new TypeError('simulated unavailable journal');
       if (window.__mode === 'slowHistory') return await new Promise(resolve => {
         window.__releaseHistory=()=>resolve(new Response('{}', {status:401}));
       });
@@ -261,6 +262,8 @@ try {
   await client.evaluate("window.__mode='invalidHistory'; [...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");
   await until(() => client.evaluate("document.querySelector('.tracked-write')?.textContent.includes('could not be loaded')"), "invalid history rejection");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), 'f'.repeat(32));
+  await client.evaluate("window.__mode='historyOffline'; [...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");
+  await until(() => client.evaluate("[...document.querySelectorAll('.tracked-write button')].some(x=>x.textContent.includes('Find IDs') && !x.disabled)"), "offline history retry");
   await client.evaluate("window.__mode='old'; [...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");
   await until(() => client.evaluate("document.querySelector('.tracked-write')?.textContent.includes('does not provide saved operation IDs')"), "old history fallback");
   await client.evaluate("window.__mode='slowHistory'; [...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");

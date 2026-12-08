@@ -11,7 +11,7 @@ export function trackedWriteDiscovery(bot: () => string, merge: (ids: string[]) 
     if (finding()) return;
     const botId = bot(), current = generation;
     setFinding(true); setMessage("");
-    const result = await readTrackedHistory(botId);
+    const result = await readTrackedHistory(botId).catch(() => ({ ok: false, status: 0 } as const));
     if (bot() !== botId || generation !== current) return;
     setFinding(false);
     if (!result.ok) {
