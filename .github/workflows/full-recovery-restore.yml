@@ -1,0 +1,38 @@
+name: Full recovery restore rehearsal
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_recovery_inbox*.py'
+      - 'scripts/test-recovery-full-restore.py'
+      - 'scripts/test-live-recovery-inbox.py'
+      - 'scripts/t4panel_update_restore.py'
+      - 'scripts/t4panel_write_transfer.py'
+      - '.github/workflows/full-recovery-restore.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_recovery_inbox*.py'
+      - 'scripts/test-recovery-full-restore.py'
+      - 'scripts/test-live-recovery-inbox.py'
+      - 'scripts/t4panel_update_restore.py'
+      - 'scripts/t4panel_write_transfer.py'
+      - '.github/workflows/full-recovery-restore.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install disposable MariaDB
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
+      - name: Build the isolated agent
+        run: cargo build --locked -p t4panel-agent
+      - name: Capture, transfer and restore every available component
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-full-restore.py target/debug/t4panel-agent
