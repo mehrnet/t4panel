@@ -68,6 +68,19 @@ def interrupted(parent, vault, value):
     (vault / record).unlink()
 
 
+def invalid_records(value):
+    invalid = (
+        {**value, 'botId': '8973044179'},
+        {**value, 'mode': 0o10000},
+        {**value, 'uid': True},
+        {**value, 'content': value['content'] + '!'},
+        {**value, 'sha256': '0' * 64},
+        {**value, 'attributes': value['attributes'] + value['attributes']},
+    )
+    for changed in invalid:
+        reject(lambda: store.validate(changed))
+
+
 def exercise(digest, tree, vault):
     config = tree / 'config.php'
     original, info = config.read_bytes(), config.stat()
@@ -86,6 +99,7 @@ def exercise(digest, tree, vault):
             assert (value['uid'], value['gid'], value['mode']) == (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode))
             assert {'name': base64.b64encode(b'user.t4panel_snapshot').decode(),
                     'value': base64.b64encode(b'synthetic attribute').decode()} in value['attributes']
+            invalid_records(value)
             tampering(parent, data['snapshotId'], vault)
             interrupted(parent, vault, value)
             assert store.load(parent, data['snapshotId']) == value
