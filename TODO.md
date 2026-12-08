@@ -541,6 +541,14 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   verify the exact package, and establish an independently recoverable config
   switch. The helper is an uninstalled candidate and does not fence writers,
   change credentials or establish that previous requests have drained.
+- [x] Preview the staged runtime credential against the test bot's selected
+  PHP without writing its configuration. The exact `37ec377` runtime from
+  [CI run 48091979133](https://github.com/mehrnet/t4panel/actions/runs/48091979133)
+  passed checksums and isolated upgrade/rollback
+  [run 48096706425](https://github.com/mehrnet/t4panel/actions/runs/48096706425).
+  On 2026-12-08, the read-only preview passed with PHP 8.5.13; the config and
+  observed service identities were unchanged, and no Telegram call occurred.
+  The staged accounts remain unattached and old broad grants remain active.
 - [x] Prepare distinct test-bot panel and runtime credentials from a protected
   registry without attaching them or changing old accounts. Focused
   [run 48059806955](https://github.com/mehrnet/t4panel/actions/runs/48059806955)

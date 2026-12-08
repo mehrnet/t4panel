@@ -72,6 +72,17 @@ not changed. The newer candidate resolves and verifies that extension from the
 selected installation instead of loading an unrelated system library.
 It also verifies that the CLI and tokenizer resolve to the same files from the
 running FPM process's mount namespace; the helper fails closed if they differ.
+On 2026-12-08 the exact `37ec377` runtime artifact from successful
+[CI run 48091979133](https://github.com/mehrnet/t4panel/actions/runs/48091979133)
+passed its SHA-256 check and the isolated upgrade/rollback rehearsal
+[48096706425](https://github.com/mehrnet/t4panel/actions/runs/48096706425).
+Its selected-runtime preview succeeded on `8863203143` with PHP 8.5.13,
+reporting that a credential change would be needed and that the rendered
+configuration passed syntax checking. The config and observed agent, PHP and
+webhook service identities stayed unchanged; no Telegram call occurred. The
+temporary files were removed. Both staged accounts remain unattached, and the
+old accounts' broader grants remain active. This observation is not a switch,
+a writer fence, a recoverable backup, or authorization to revoke credentials.
 An isolated editor rehearsal also uses the agent's existing compare-and-swap
 file API to reject stale and concurrent UI edits, and checks file ACLs and
 the PHP-FPM/CLI result. This does not fence direct filesystem writers or prove
