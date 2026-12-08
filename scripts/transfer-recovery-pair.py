@@ -147,6 +147,11 @@ def argument_parser():
     sender.add_argument('--journal-snapshot')
     receiver = commands.add_parser('receive', parents=[common, network])
     receiver.add_argument('--destination-dir', required=True)
+    full_sender = commands.add_parser('send-with-inbox', parents=[common, network])
+    full_sender.add_argument('--server-name', required=True)
+    full_sender.add_argument('--capture-dir', required=True)
+    full_receiver = commands.add_parser('receive-with-inbox', parents=[common, network])
+    full_receiver.add_argument('--destination-dir', required=True)
     for action in ('capture', 'capture-live', 'capture-coordinated', 'capture-with-inbox'):
         source = commands.add_parser(action, parents=[common])
         for name in ('journal', 'worktree', 'database', 'database-credentials', 'destination'):
@@ -180,12 +185,15 @@ def main(argv=None):
     try:
         key = read_key(args.key_file)
         identity(args.bot_id, args.source, args.target, args.epoch, args.operation, key)
-        if args.command in ('send', 'receive') and not 1 <= args.timeout <= 900:
+        if args.command in ('send', 'receive', 'send-with-inbox', 'receive-with-inbox') and not 1 <= args.timeout <= 900:
             raise ValueError('invalid timeout')
         if args.command == 'send':
             result = transmit(args, key)
         elif args.command == 'receive':
             result = receive(args, key)
+        elif args.command in ('send-with-inbox', 'receive-with-inbox'):
+            from t4panel_recovery_inbox_command import receive as receive_full, transmit as transmit_full
+            result = transmit_full(args, key) if args.command == 'send-with-inbox' else receive_full(args, key)
         elif args.command == 'capture':
             result = capture_source(args)
         elif args.command == 'capture-live':

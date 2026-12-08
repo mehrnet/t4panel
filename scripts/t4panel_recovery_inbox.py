@@ -2,6 +2,7 @@
 """Capture a protected bot recovery pair and its durable update inbox together."""
 import hashlib
 import hmac
+import json
 import os
 from pathlib import Path
 import secrets
@@ -16,9 +17,11 @@ from t4panel_update_restore import inspect as inspect_inbox
 from t4panel_update_snapshot import _copy, _sync, _write
 from t4panel_update_snapshot_auth import signature as inbox_signature
 from t4panel_update_store import UpdateStore
-from t4panel_write_transfer_format import encoded, identity
+from t4panel_webhook_config import unique_fields
+from t4panel_write_transfer_format import TAG, encoded, identity
 
 DOMAIN = b't4panel-recovery-inbox-v1\x00'
+FIELDS = {'schema', 'botId', 'source', 'target', 'epoch', 'operationId', 'pairSha256', 'inboxTag', 'tag'}
 
 
 def receipt(root, bot, source, target, epoch, operation, key):
@@ -29,6 +32,25 @@ def receipt(root, bot, source, target, epoch, operation, key):
             'operationId': operation, 'pairSha256': hashlib.sha256(pair).hexdigest(), 'inboxTag': inbox_tag}
     body['tag'] = hmac.new(key, DOMAIN + encoded(body), hashlib.sha256).hexdigest()
     return encoded(body)
+
+
+def validate_receipt(data, bot, source, target, epoch, operation, key):
+    identity(bot, source, target, epoch, operation, key)
+    if not isinstance(data, bytes) or not 0 < len(data) <= 4096:
+        raise ValueError('invalid recovery set receipt')
+    value = json.loads(data, object_pairs_hook=unique_fields)
+    if (not isinstance(value, dict) or set(value) != FIELDS or type(value['schema']) is not int
+            or value['schema'] != 1 or value['botId'] != bot or value['source'] != source
+            or value['target'] != target or type(value['epoch']) is not int or value['epoch'] != epoch
+            or value['operationId'] != operation or any(not isinstance(value[field], str)
+                or not TAG.fullmatch(value[field]) for field in ('pairSha256', 'inboxTag', 'tag'))
+            or encoded(value) != data):
+        raise ValueError('invalid recovery set receipt')
+    body = {name: item for name, item in value.items() if name != 'tag'}
+    expected = hmac.new(key, DOMAIN + encoded(body), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, value['tag']):
+        raise ValueError('recovery set receipt authentication failed')
+    return value
 
 
 def verify_set(path, bot, source, target, epoch, operation, key):
@@ -46,6 +68,7 @@ def verify_set(path, bot, source, target, epoch, operation, key):
         finally:
             os.close(inbox)
         saved = read_input(directory, 'set.json', 4096)
+        validate_receipt(saved, bot, source, target, epoch, operation, key)
         expected = receipt(root, bot, source, target, epoch, operation, key)
         if not hmac.compare_digest(saved, expected):
             raise ValueError('recovery and inbox set authentication failed')
