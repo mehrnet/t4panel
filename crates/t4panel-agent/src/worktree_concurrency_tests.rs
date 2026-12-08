@@ -27,6 +27,11 @@ fn one_blocked_bot_does_not_block_another_bots_save() {
     first.join().unwrap().unwrap();
     second.join().unwrap().unwrap();
     assert!(blocked && peer.unwrap().unwrap());
-    assert!(a_receiver.recv_timeout(Duration::from_secs(3)).unwrap().unwrap());
+    assert!(
+        a_receiver
+            .recv_timeout(Duration::from_secs(3))
+            .unwrap()
+            .unwrap()
+    );
     std::fs::remove_dir_all(parent).unwrap();
 }
