@@ -11,7 +11,7 @@ from t4panel_database_credential_record import load
 from t4panel_pilot_fpm_identity import FpmIdentity, RUNTIME
 from t4panel_pilot_php_config import BOT, inspect
 from t4panel_pilot_php_preview import CHECK
-from t4panel_pilot_selected_php import SelectedPHP
+from t4panel_pilot_selected_php import SelectedPHP, same_mount
 import t4panel_pilot_fpm_database as fpm
 
 
@@ -27,10 +27,16 @@ def probe(expected_agent):
     try:
         pinned = os.fstat(vault)
         record, stamp = load(vault, BOT, 'runtime', pilot.binding)
+        socket = CHECK.PREP.ACCOUNT.database_socket(pilot.binding)
+        socket_initial = socket.lstat()
 
         def verify():
             selected.verify()
             pilot.verify()
+            current_socket = socket.lstat()
+            if ((current_socket.st_dev, current_socket.st_ino) != (socket_initial.st_dev, socket_initial.st_ino)
+                    or not same_mount(identity.pid, socket)):
+                raise ValueError('FPM database socket changed')
             if inspect(CHECK.PREP.TREES, pilot.owner, php, tokenizer) != initial:
                 raise ValueError('pilot configuration changed')
             current = Path(CHECK.PREP.VAULT).lstat()

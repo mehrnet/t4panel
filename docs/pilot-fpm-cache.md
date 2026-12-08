@@ -19,6 +19,7 @@ and a complete recoverable switch have been rehearsed independently.
 The separate uninstalled `probe-static-pilot-fpm-database.py` candidate checks
 the staged runtime account through the same selected FPM pool. It rechecks the
 protected credential, configuration, selected runtime and agent identities,
+and checks that FPM sees the same pinned database socket as the host. It
 then performs only a connection and `SELECT DATABASE(), CURRENT_USER()`.
 Its short-lived PHP script contains no credential; the bounded request body
 crosses only the local FastCGI socket. Success does not attach an account or

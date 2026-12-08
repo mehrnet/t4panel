@@ -5,11 +5,16 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from unittest import mock
 
 BOT = '8863203143'
 SPEC = importlib.util.spec_from_file_location('pilot_fpm_fixture', Path(__file__).with_name('test-pilot-fpm-systemd.py'))
 FPM = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FPM)
+SPEC = importlib.util.spec_from_file_location('pilot_fpm_database',
+    Path(__file__).with_name('probe-static-pilot-fpm-database.py'))
+DATABASE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(DATABASE)
 
 
 def run(digest, *flags):
@@ -56,6 +61,12 @@ def database_probe(digest, root, vault):
         assert data['botId'] == BOT and data['connected'] and not data['runtimeChanged']
         assert not data['credentialAttached'] and data['phpVersion'].startswith(('7.4.', '8.'))
         assert not list(FPM.RUNTIME.glob('.t4panel-db-probe-*.php'))
+        with mock.patch.object(DATABASE, 'same_mount', return_value=False):
+            try:
+                DATABASE.probe(digest)
+                raise AssertionError('different database socket namespace was accepted')
+            except ValueError:
+                pass
         denied = subprocess.run(command[:-1] + ['0' * 64], capture_output=True, text=True, timeout=40)
         assert denied.returncode != 0 and not denied.stdout
         receipt = vault / f'{BOT}.runtime.ready'
