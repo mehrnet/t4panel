@@ -102,6 +102,9 @@ const setup = `
     if (url.pathname.endsWith('/writes/history')) {
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'invalidHistory') return Response.json({botId:bot,operationIds:['not-an-id'],limit:512});
+      if (window.__mode === 'slowHistory') return await new Promise(resolve => {
+        window.__releaseHistory=()=>resolve(new Response('{}', {status:401}));
+      });
       return Response.json({botId:bot,operationIds:['f'.repeat(32)],limit:512});
     }
     if (url.pathname.includes('/writes/')) {
@@ -260,6 +263,12 @@ try {
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), 'f'.repeat(32));
   await client.evaluate("window.__mode='old'; [...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");
   await until(() => client.evaluate("document.querySelector('.tracked-write')?.textContent.includes('does not provide saved operation IDs')"), "old history fallback");
+  await client.evaluate("window.__mode='slowHistory'; [...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");
+  await until(() => client.evaluate("!!window.__releaseHistory"), "pending history request");
+  await client.evaluate("document.querySelector('[aria-label=\"Bot accounts\"]').click(); [...document.querySelectorAll('.account-options button')].find(x=>x.textContent.includes('8973044179')).click()");
+  await until(() => client.evaluate("location.pathname.startsWith('/8973044179')"), "account switch during history request");
+  await client.evaluate("window.__releaseHistory(); new Promise(resolve=>setTimeout(resolve,200))");
+  assert.ok(await client.evaluate("[...document.querySelectorAll('.account-options button')].some(x=>x.textContent.includes('8863203143'))"));
   await open("8973044179");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");
   console.log("tracked SQL UI: recovery, lost responses, older zones and bot isolation passed");

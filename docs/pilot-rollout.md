@@ -2,6 +2,15 @@
 
 ## Latest read-only Pizza state
 
+On 2026-12-08, a scoped read-only check found the `8863203143` per-bot PHP,
+webhook and cron timer units active and enabled. Its working tree was present,
+owned by root with mode 0770, at Git revision `6c0944b2cad4`. The older
+`t8panel-agent.service` was active with executable SHA-256
+`91e8adb4881c5b72c1f1f466293cb27093f5de4be941c2e7dbf94cf89094c3f4`;
+`t4panel-agent.service` was inactive. This confirms service and file metadata
+only, not delivery, drain, current central placement or recoverability. No
+service or bot was changed.
+
 At 16:14 UTC on 2026-12-07, a scoped read-only check found the
 `8863203143` PHP and webhook units and cron timer active. Its cron service
 and the shared t4panel scheduler were inactive at that moment. The test bot's

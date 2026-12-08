@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import { readTrackedHistory } from "./tracked-write-api";
 
 export function trackedWriteDiscovery(bot: () => string, merge: (ids: string[]) => void, expired: () => void) {
@@ -6,6 +6,7 @@ export function trackedWriteDiscovery(bot: () => string, merge: (ids: string[]) 
   const [message, setMessage] = createSignal("");
   let generation = 0;
   createEffect(() => { bot(); generation++; setFinding(false); setMessage(""); });
+  onCleanup(() => { generation++; });
   async function find() {
     if (finding()) return;
     const botId = bot(), current = generation;
