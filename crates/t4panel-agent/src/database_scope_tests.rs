@@ -25,6 +25,7 @@ fn allows_only_exact_scoped_grants() {
         ),
         ("GRANT SELECT ON *.* TO `user`@`localhost`", None),
         ("GRANT SELECT ON `tenant\\_db`.* TO PUBLIC", None),
+        ("GRANT SELECT ON `tenant\\_db`.* TO `PUBLIC`", None),
         (
             "GRANT SELECT ON `tenant\\_db`.* TO `user`@`localhost` WITH GRANT OPTION",
             None,

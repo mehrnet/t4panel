@@ -43,6 +43,7 @@ def scoped_checks(base, client):
          "GRANT fixture_role TO 'fence'@'localhost'",
          "REVOKE fixture_role FROM 'fence'@'localhost'; DROP ROLE fixture_role"),
         ("GRANT SELECT ON `peer\\_test`.* TO PUBLIC", "REVOKE SELECT ON `peer\\_test`.* FROM PUBLIC"),
+        ("GRANT SELECT ON `fence\\_test`.* TO PUBLIC", "REVOKE SELECT ON `fence\\_test`.* FROM PUBLIC"),
     ]
     for index, (grant, revoke) in enumerate(cases):
         sql(client, grant)

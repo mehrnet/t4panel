@@ -29,7 +29,9 @@ async fn inspect(db: &mut MySqlConnection) -> Result<(), StatusCode> {
     if role.is_some_and(|role| !role.is_empty() && role != "NONE") {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
-    let mut rows = sqlx::query("SHOW GRANTS FOR CURRENT_USER()").fetch(&mut *db);
+    // MariaDB includes inherited PUBLIC grants in SHOW GRANTS without FOR;
+    // explicitly naming CURRENT_USER can omit them.
+    let mut rows = sqlx::query("SHOW GRANTS").fetch(&mut *db);
     let mut count = 0;
     let mut scoped = false;
     while let Some(row) = rows.try_next().await.map_err(crate::database::db_error)? {
@@ -60,6 +62,8 @@ fn classify(grant: &str, database: &str) -> Option<bool> {
         || grant.contains(" WITH GRANT OPTION")
         || recipient == "PUBLIC"
         || recipient.starts_with("PUBLIC ")
+        || recipient == "`PUBLIC`"
+        || recipient.starts_with("`PUBLIC` ")
     {
         return None;
     }
