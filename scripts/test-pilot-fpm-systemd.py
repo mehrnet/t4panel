@@ -62,6 +62,16 @@ def setup(root, existing_tree=False, relocated=False, mysql=False):
     CONFIG.mkdir(mode=0o755)
     shutil.copyfile(Path(__file__).resolve().parents[1] / 'deploy/pizza-pilot/bootstrap.php', IDENTITY.BOOTSTRAP)
     IDENTITY.BOOTSTRAP.chmod(0o644)
+    bootstrap = ''
+    environment = []
+    if mysql:
+        tree = TREE / IDENTITY.BOT
+        tree.chmod(0o755)
+        lock = tree / '.botsaz-execution.lock'
+        lock.touch(mode=0o600)
+        os.chown(lock, account.pw_uid, account.pw_gid)
+        bootstrap = f'php_admin_value[auto_prepend_file] = {IDENTITY.BOOTSTRAP}'
+        environment = ['--setenv=BOTSAZ_INSTANCE_DIR=' + str(tree), '--setenv=BOTSAZ_TENANT_ROOT=' + str(TREE)]
     config = root / 'fpm.conf'
     config.write_text(f'''[global]
 daemonize = no
@@ -74,16 +84,22 @@ listen = {RUNTIME}/web.sock
 listen.mode = 0600
 pm = static
 pm.max_children = 1
-clear_env = yes
+clear_env = {'no' if mysql else 'yes'}
 php_admin_flag[opcache.enable] = off
+{bootstrap}
 ''')
     candidates = sorted(Path('/usr/sbin').glob('php-fpm[0-9]*'))
+    options = ['-d', 'extension=mysqlnd', '-d', 'extension=mysqli'] if mysql else []
+    if mysql:
+        candidates = [candidate for candidate in candidates if subprocess.run(
+            [str(candidate), '-n', *options, '-m'], capture_output=True, text=True, timeout=5
+        ).stdout.splitlines().count('mysqli') == 1]
     if not candidates:
         raise RuntimeError('PHP-FPM not installed')
     binary = RELOCATED.prepare(candidates[-1]) if relocated else candidates[-1]
-    options = ['-d', 'extension=mysqlnd', '-d', 'extension=mysqli'] if mysql else []
     command('systemd-run', '--unit=' + UNIT.removesuffix('.service'), '--property=User=' + USER,
-            '--property=Group=' + USER, '--property=Type=exec', str(binary), '-n', *options, '-F', '-y', str(config))
+            '--property=Group=' + USER, '--property=Type=exec', *environment,
+            str(binary), '-n', *options, '-F', '-y', str(config))
     for _ in range(100):
         if (RUNTIME / 'web.sock').exists():
             return

@@ -51,7 +51,7 @@ def probe(expected_agent):
                            record, verify)
         CHECK.check(expected_agent, 'runtime', php=php, tokenizer=tokenizer)
         verify()
-        result.update({'phpVersion': selected.version, 'credentialAttached': False})
+        result.update({'phpVersion': selected.version, 'attachmentChecked': False})
         return result
     finally:
         os.close(vault)

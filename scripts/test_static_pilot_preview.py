@@ -59,7 +59,7 @@ def database_probe(digest, root, vault):
         assert result.returncode == 0 and not result.stderr
         data = json.loads(result.stdout)
         assert data['botId'] == BOT and data['connected'] and not data['runtimeChanged']
-        assert not data['credentialAttached'] and data['phpVersion'].startswith(('7.4.', '8.'))
+        assert not data['attachmentChecked'] and data['phpVersion'].startswith(('7.4.', '8.'))
         assert not list(FPM.RUNTIME.glob('.t4panel-db-probe-*.php'))
         with mock.patch.object(DATABASE, 'same_mount', return_value=False):
             try:
