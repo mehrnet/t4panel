@@ -47,7 +47,7 @@ tar -czf "$output/$runtime_archive" \
   deploy/t4panel-agent-database-registry.conf.example docs/tracked-sql-writes.md \
   scripts/check-t4panel-scheduler-owner.py \
   scripts/t4panel_scheduler_owner.py \
-  scripts/t4panel_scheduler_handoff.py scripts/t4panel_scheduler_handoff_journal.py \
+  scripts/t4panel_scheduler_handoff.py scripts/t4panel_scheduler_handoff_journal.py scripts/t4panel_scheduler_unit_profile.py \
   scripts/provision-mutation-fence.py scripts/adopt-mutation-fence.py scripts/t4panel_mutation_fence_seal.py scripts/provision-scheduler-state.py \
   scripts/provision-write-journal.py \
   scripts/t4panel_scheduler_roster.py scripts/t4panel_scheduler_control.py scripts/t4panel_scheduler_external.py \

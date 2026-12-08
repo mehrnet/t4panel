@@ -8,6 +8,16 @@ permissions:
   contents: read
 
 jobs:
+  scheduler-unit-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify unit profiles and unchanged runner guard
+        run: python3 scripts/test-scheduler-unit-profile.py
+
   webhook-observation:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -83,11 +93,13 @@ jobs:
           cp scripts/test-adopt-mutation-fence.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-webhook-observe-http.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/webhook_observe_test_bridge.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-scheduler-unit-profile.py "$RUNNER_TEMP/agent/runtime/scripts/"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-provision.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-database-registry-writer.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-provision-database-registry.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-adopt-mutation-fence.py"
           sudo python3 "$RUNNER_TEMP/agent/runtime/scripts/test-webhook-observe-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          python3 "$RUNNER_TEMP/agent/runtime/scripts/test-scheduler-unit-profile.py"
           sudo python3 scripts/test-tracked-write-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-cell-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-batch-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
@@ -562,6 +574,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/reconcile-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_roster.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_control.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_unit_profile.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_external.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_cgroup.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_local_webhook.py'

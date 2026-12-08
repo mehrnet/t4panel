@@ -11,6 +11,7 @@ import sys
 
 import t4panel_scheduler_control as control
 import t4panel_scheduler_handoff_journal as journal
+import t4panel_scheduler_unit_profile as unit_profile
 from t4panel_scheduler_owner import owner_for, write_owner
 from t4panel_scheduler_roster import Roster
 
@@ -89,16 +90,8 @@ def verify_legacy_runner():
 
 
 def verify_legacy_units():
-    for unit, expected in ((TIMER, TIMER_SHA256), (SERVICE, SERVICE_SHA256)):
-        path = UNIT_ROOT / unit
-        if runner_digest(path) != expected:
-            raise RuntimeError(f"legacy unit {unit} does not match the verified candidate")
-        text = systemctl("show", unit, "--property=LoadState", "--property=FragmentPath",
-                         "--property=DropInPaths")
-        fields = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
-        if (fields.get("LoadState") != "loaded" or fields.get("FragmentPath") != str(path)
-                or fields.get("DropInPaths", "")):
-            raise RuntimeError(f"legacy unit {unit} has unverified systemd configuration")
+    unit_profile.verify(UNIT_ROOT, TIMER, SERVICE, TIMER_SHA256, SERVICE_SHA256,
+                        runner_digest, systemctl)
 
 
 def open_php_lock():
