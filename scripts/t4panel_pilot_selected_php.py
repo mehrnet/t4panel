@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Pin the PHP CLI corresponding to the static test-pilot FPM process."""
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+
+from t4panel_pilot_fpm_identity import stamp
+
+
+def trusted_file(path):
+    path = Path(path)
+    if not path.is_absolute() or os.path.realpath(path) != str(path):
+        raise ValueError('unsafe selected PHP path')
+    for ancestor in path.parents:
+        info = ancestor.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError('unsafe selected PHP directory')
+    info = path.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+            or info.st_mode & 0o022 or not info.st_mode & 0o111 or not 0 < info.st_size <= 128 * 1024 * 1024):
+        raise ValueError('unsafe selected PHP executable')
+    return stamp(info)
+
+
+def cli_path(fpm):
+    bundled = re.fullmatch(r'/opt/t4panel/php/(7\.4|8\.[0-6])/usr/sbin/php-fpm\1', fpm)
+    system = re.fullmatch(r'/usr/sbin/php-fpm(7\.4|8\.[0-6])', fpm)
+    if bundled:
+        minor = bundled.group(1)
+        return Path(f'/opt/t4panel/php/{minor}/usr/bin/php{minor}'), minor
+    if system:
+        minor = system.group(1)
+        return Path(f'/usr/bin/php{minor}'), minor
+    raise ValueError('unsupported test-pilot FPM executable')
+
+
+def version(command):
+    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5,
+                            check=True, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}, cwd='/')
+    if len(result.stdout) > 4096:
+        raise ValueError('invalid PHP version output')
+    return result.stdout.decode('ascii')
+
+
+class SelectedPHP:
+    def __init__(self, identity):
+        self.identity = identity
+        identity.verify()
+        self.fpm = os.readlink(f'/proc/{identity.pid}/exe')
+        self.path, minor = cli_path(self.fpm)
+        self.info = trusted_file(self.path)
+        self.version = version([str(self.path), '-n', '-r', 'echo PHP_VERSION;']).strip()
+        fpm_version = version([self.fpm, '-n', '-v'])
+        if (not re.fullmatch(re.escape(minor) + r'\.[0-9]+(?:[-+._A-Za-z0-9]*)?', self.version)
+                or not fpm_version.startswith('PHP ' + self.version + ' ')):
+            raise ValueError('PHP CLI and FPM versions differ')
+        self.verify()
+
+    def verify(self):
+        self.identity.verify()
+        if os.readlink(f'/proc/{self.identity.pid}/exe') != self.fpm or trusted_file(self.path) != self.info:
+            raise RuntimeError('selected PHP runtime changed')

@@ -60,8 +60,11 @@ ambiguous constructs. This is not a general PHP static analyzer and does not
 prove that a called function or external writer cannot change credentials.
 The uninstalled preview command rechecks the prepared account and inputs,
 renders and syntax-checks the candidate in memory, and reports only whether a
-change would be needed. It uses the system PHP CLI, which may differ from the
-bot's selected runtime. It never writes the candidate or executes tenant PHP.
+change would be needed. Its default uses the system PHP CLI; the
+`--selected-runtime` mode pins the current test-pilot FPM process, derives
+the corresponding root-owned CLI, compares exact version strings and uses that
+CLI for tokenization and syntax checks. Neither mode writes the candidate or
+executes tenant PHP, and the result does not fence any file writers.
 An isolated editor rehearsal also uses the agent's existing compare-and-swap
 file API to reject stale and concurrent UI edits, and checks file ACLs and
 the PHP-FPM/CLI result. This does not fence direct filesystem writers or prove
@@ -114,3 +117,9 @@ runtime record, bot config, both existing accounts' grants, and agent, PHP and
 webhook processes were unchanged; Telegram was not contacted. The staged panel
 account is also unattached. These preparations do not eliminate the broad
 privileges still held by the old accounts.
+
+The checksum-verified `d48ae93` runtime helper subsequently rechecked both
+staged accounts against the live test-bot database and their exact grants. A
+temporary `8da4fe9` agent then exercised the prepared panel account as described
+in [the sidecar record](pilot-sidecar-check.md). Neither operation attached a
+credential or changed the old accounts, bot configuration or services.

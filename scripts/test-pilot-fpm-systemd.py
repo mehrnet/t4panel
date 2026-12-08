@@ -11,6 +11,7 @@ import tempfile
 import time
 
 import t4panel_pilot_fpm_identity as IDENTITY
+from t4panel_pilot_selected_php import SelectedPHP, cli_path, trusted_file
 
 TREE = Path('/t4panel')
 RUNTIME = IDENTITY.RUNTIME
@@ -24,11 +25,15 @@ def command(*args, **kwargs):
                           stderr=subprocess.PIPE, text=True, **kwargs)
 
 
-def require_empty_runner():
+def require_empty_runner(existing_tree=False):
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner')
-    if any(os.path.lexists(path) for path in (TREE, RUNTIME, CONFIG)):
+    paths = (RUNTIME, CONFIG) if existing_tree else (TREE, RUNTIME, CONFIG)
+    if any(os.path.lexists(path) for path in paths):
         raise RuntimeError('refusing to replace existing paths')
+    if existing_tree and (not TREE.is_dir() or TREE.is_symlink() or TREE.stat().st_uid != 0
+                          or {path.name for path in TREE.iterdir()} != {IDENTITY.BOT}):
+        raise RuntimeError('invalid disposable pilot tree')
     try:
         pwd.getpwnam(USER)
         raise RuntimeError('refusing to replace an existing user')
@@ -40,12 +45,13 @@ def require_empty_runner():
         raise RuntimeError('refusing to replace an existing service')
 
 
-def setup(root):
+def setup(root, existing_tree=False):
     command('useradd', '--system', '--no-create-home', '--user-group', USER)
     account = pwd.getpwnam(USER)
-    TREE.mkdir(mode=0o755)
-    (TREE / IDENTITY.BOT).mkdir(mode=0o755)
-    (TREE / IDENTITY.BOT / 'config.php').write_text("<?php $test = 'fixture';\n")
+    if not existing_tree:
+        TREE.mkdir(mode=0o755)
+        (TREE / IDENTITY.BOT).mkdir(mode=0o755)
+        (TREE / IDENTITY.BOT / 'config.php').write_text("<?php $test = 'fixture';\n")
     RUNTIME.mkdir(mode=0o750)
     os.chown(RUNTIME, account.pw_uid, account.pw_gid)
     CONFIG.mkdir(mode=0o755)
@@ -88,6 +94,20 @@ def exercise():
     result = call()
     assert result.returncode == 0 and json.loads(result.stdout) == expected and not result.stderr
     assert not list(RUNTIME.glob('.t4panel-opcache-*.php'))
+    selected = SelectedPHP(IDENTITY.FpmIdentity())
+    assert selected.version.startswith(cli_path(selected.fpm)[1] + '.')
+    selected.verify()
+    try:
+        cli_path('/tmp/php-fpm8.5')
+        raise AssertionError('untrusted PHP path accepted')
+    except ValueError:
+        pass
+    with tempfile.TemporaryDirectory(prefix='t4panel-untrusted-php-') as name:
+        try:
+            trusted_file(Path(name) / 'php')
+            raise AssertionError('untrusted PHP path accepted')
+        except ValueError:
+            pass
     denied = call('/some/other/bot')
     assert denied.returncode != 0 and not denied.stdout
     with IDENTITY.BOOTSTRAP.open('a') as source:
@@ -100,6 +120,16 @@ def exercise():
     assert denied.returncode != 0 and not denied.stdout
 
 
+def cleanup(existing_tree=False):
+    subprocess.run(['systemctl', 'stop', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    subprocess.run(['systemctl', 'reset-failed', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    paths = (RUNTIME, CONFIG) if existing_tree else (TREE, RUNTIME, CONFIG)
+    for path in paths:
+        if path.exists():
+            shutil.rmtree(path)
+    subprocess.run(['userdel', USER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+
+
 def main():
     require_empty_runner()
     try:
@@ -109,12 +139,7 @@ def main():
             setup(root)
             exercise()
     finally:
-        subprocess.run(['systemctl', 'stop', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
-        subprocess.run(['systemctl', 'reset-failed', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
-        for path in (TREE, RUNTIME, CONFIG):
-            if path.exists():
-                shutil.rmtree(path)
-        subprocess.run(['userdel', USER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        cleanup()
     print('fixed pilot FPM identity, disabled cache, argument denial and stopped-service denial passed')
 
 

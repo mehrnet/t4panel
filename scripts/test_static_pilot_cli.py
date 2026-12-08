@@ -47,7 +47,7 @@ def command_preflight(digest, root, socket_path, sql, write_config, config_fixtu
                                               'attached': False, 'staticPilot': True, 'runtimeChanged': False}
         assert sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == [str(int(before_users[0]) + 2)]
         exercise(digest, vault, socket_path, sql)
-        preview_exercise(digest, tree, vault, root / 'cli-unexpected-execution')
+        preview_exercise(digest, tree, vault, root / 'cli-unexpected-execution', root)
         revision = os.getenv('T4PANEL_TEST_REVISION')
         if revision:
             sidecar_exercise(digest, binary, revision, vault)

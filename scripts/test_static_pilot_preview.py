@@ -1,19 +1,37 @@
 #!/usr/bin/env python3
 """Exercise the fixed static-pilot config preview without executing PHP."""
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
 import sys
 
 BOT = '8863203143'
+SPEC = importlib.util.spec_from_file_location('pilot_fpm_fixture', Path(__file__).with_name('test-pilot-fpm-systemd.py'))
+FPM = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(FPM)
 
 
-def run(digest):
+def run(digest, *flags):
     helper = Path(__file__).with_name('preview-static-pilot-config.py')
-    return subprocess.run([sys.executable, str(helper), digest], capture_output=True, text=True, timeout=40)
+    return subprocess.run([sys.executable, str(helper), *flags, digest], capture_output=True, text=True, timeout=40)
 
 
-def exercise(digest, tree, vault, marker):
+def selected_preview(digest, root):
+    FPM.require_empty_runner(existing_tree=True)
+    try:
+        FPM.setup(root, existing_tree=True)
+        result = run(digest, '--selected-runtime')
+        assert result.returncode == 0 and not result.stderr
+        data = json.loads(result.stdout)
+        assert data['botId'] == BOT and data['previewReady'] and data['changesNeeded']
+        assert data['phpSyntaxValid'] and data['syntaxCheckedBy'] == 'selected-php'
+        assert not data['runtimeChanged'] and data['phpVersion'].startswith(('7.4.', '8.'))
+    finally:
+        FPM.cleanup(existing_tree=True)
+
+
+def exercise(digest, tree, vault, marker, root):
     config = tree / 'config.php'
     original = config.read_bytes()
     result = run(digest)
@@ -38,4 +56,6 @@ def exercise(digest, tree, vault, marker):
         assert denied.returncode != 0 and not denied.stdout
     finally:
         config.write_bytes(original)
+    assert not marker.exists() and config.read_bytes() == original
+    selected_preview(digest, root)
     assert not marker.exists() and config.read_bytes() == original

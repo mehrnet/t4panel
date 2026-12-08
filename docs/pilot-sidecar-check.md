@@ -33,6 +33,19 @@ It does not attach the credential, prove that all other consumers are known,
 fence writes, or make the live agent safe to upgrade. Its binary digest and
 revision are operator assertions and need independent artifact verification.
 
+## 2026-12-08 prepared-account observation
+
+The exact `8da4fe9b4ad3a9b4773feaeb8308dd6d0a6a98ea` agent and runtime archive
+from successful [CI run 48077474653](https://github.com/mehrnet/t4panel/actions/runs/48077474653)
+were checksum verified and rehearsed for upgrade and rollback in
+[run 48082783177](https://github.com/mehrnet/t4panel/actions/runs/48082783177).
+The temporary sidecar used the staged panel account for `8863203143` on Pizza.
+It verified authenticated database listing, search and schema metadata, and
+denied anonymous and cross-bot access. The old agent and test-bot PHP and
+webhook process identities stayed unchanged. The temporary agent and files
+were removed, and no Telegram API call occurred. The account remains
+unattached to the live agent; the old broader grants are still active.
+
 ## 2026-12-08 test-bot observation
 
 The exact `5ce5db418a4613486bccb2a03d7670c09a6f4ade` agent from successful

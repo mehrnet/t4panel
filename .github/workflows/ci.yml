@@ -27,11 +27,13 @@ jobs:
           mkdir binary runtime
           tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
           tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime
-          cp "$GITHUB_WORKSPACE/scripts/test-static-pilot-credentials.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_cli.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_record.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_sidecar.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_bad_configs.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_preview.py" "$GITHUB_WORKSPACE/scripts/test-tracked-write-http.py" \
+          cp "$GITHUB_WORKSPACE/scripts/test-static-pilot-credentials.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_cli.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_record.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_sidecar.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_bad_configs.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_preview.py" "$GITHUB_WORKSPACE/scripts/test-pilot-fpm-systemd.py" "$GITHUB_WORKSPACE/scripts/test-tracked-write-http.py" \
              "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" \
              "$GITHUB_WORKSPACE/scripts/test-router-policy-api.py" "$GITHUB_WORKSPACE/scripts/test-t4panel-lifecycle.py" runtime/scripts/
+          mkdir -p runtime/deploy/pizza-pilot
+          cp "$GITHUB_WORKSPACE/deploy/pizza-pilot/bootstrap.php" runtime/deploy/pizza-pilot/
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mariadb-server php-cli php-common
+          sudo apt-get install -y -qq mariadb-server php-cli php-common php-fpm
       - name: Exercise packaged static pilot preparation
         run: sudo env GITHUB_ACTIONS=true T4PANEL_TEST_REVISION="$GITHUB_SHA" python3 "$RUNNER_TEMP/agent/runtime/scripts/test-static-pilot-credentials.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
 
