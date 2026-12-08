@@ -58,6 +58,10 @@ lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its
 results remain explicitly non-activatable. Do not install it on Pizza until the
 exact deployment and independent source fences have been verified in isolation.
+An experimental private set can also include the durable update inbox under
+its dispatcher lock. It remains uninstalled, omits Telegram local-server state
+and has no complete-set transport or integrated restore; it does not establish
+source completeness or authorize activation.
 The newer bot-fenced capture candidate is also uninstalled. It observes one
 running agent and holds the selected bot's sealed agent-write fence, but the
 operator-supplied executable hash and process checks do not prove that every

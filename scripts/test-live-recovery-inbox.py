@@ -137,6 +137,22 @@ def exercise_integrity(manager, root, digest, paths):
         inbox_db.write_bytes(original)
     assert verify(dest)['inboxTotal'] == 2
     LIVE.denied(lambda: full.verify_set(dest, BOT, PAIR.SOURCE, 'other', PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY))
+    store = UpdateStore(BOT, root / 'inbox')
+    try:
+        assert store.enqueue({'update_id': 12})
+    finally:
+        store.close()
+    capture(manager, root, digest, paths, 'other-set')
+    assert verify(paths[3] / 'other-set')['inboxTotal'] == 3
+    original_inbox = paths[3] / 'original-inbox'
+    (dest / 'inbox').rename(original_inbox)
+    try:
+        shutil.copytree(paths[3] / 'other-set' / 'inbox', dest / 'inbox')
+        COORD.reject(lambda: verify(dest), ValueError, 'set authentication failed')
+    finally:
+        shutil.rmtree(dest / 'inbox')
+        original_inbox.rename(dest / 'inbox')
+    assert verify(dest)['inboxTotal'] == 2
     with patch.object(full, '_copy', side_effect=OSError('injected snapshot interruption')):
         COORD.reject(lambda: capture(manager, root, digest, paths, 'interrupted'), OSError, 'injected')
     assert not (paths[3] / 'interrupted').exists()

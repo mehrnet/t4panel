@@ -677,6 +677,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   also exercised the command and replacement of a held scheduler lock. This is an uninstalled
   candidate; direct writers, legacy workers, Telegram ownership, full source
   completeness and safe activation remain unverified.
+- [x] Capture the durable update inbox alongside the coordinated recovery
+  pair while holding the bot's dispatcher and intake locks. Focused
+  [run 48050550988](https://github.com/mehrnet/t4panel/actions/runs/48050550988)
+  passed for `28461c6`, including queued and uncertain synthetic updates,
+  retained completion, tampering, interruption and peer availability. The
+  authenticated local set does not include Telegram's local-server state,
+  provide a complete-set transport, prove source drain or authorize activation.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

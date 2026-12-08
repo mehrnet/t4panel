@@ -1,5 +1,32 @@
 # Offline backup and write-journal recovery set
 
+## Experimental capture with an update inbox
+
+`capture-with-inbox` extends the coordinated test-bot capture with a snapshot
+of its durable update inbox. It holds the bot's dispatch and intake locks
+alongside the lifecycle, PHP/scheduler and agent mutation locks until it
+publishes one private directory. That directory contains the recovery pair,
+the SQLite inbox with queued, uncertain and completed-update records, and an
+authenticated receipt binding both components to the bot, zones, epoch and
+operation. `verify-with-inbox` checks the receipt and both components without
+printing update contents or authorizing activation.
+
+The set is stored unencrypted. The existing network commands transfer their
+separate formats; a complete set transport and integrated restore are not yet
+implemented. Verify the complete set again wherever it is stored. The set
+does not include the local Telegram Bot API state or prove that Telegram,
+legacy workers, direct writers or detached processes have drained. A capture
+therefore reports `telegramStateIncluded: false`, `sourceComplete: false` and
+`safeToActivate: false`. If publication becomes uncertain, preserve the
+private output and all source fences for inspection.
+
+Focused [CI run 48050550988](https://github.com/mehrnet/t4panel/actions/runs/48050550988)
+passed for `28461c6` with real agent and disposable MariaDB, queued and
+uncertain synthetic updates, a retained completion receipt, dispatcher
+contention, interrupted snapshot, tampering and an unaffected peer. It also
+ran both commands through protected system paths. This candidate is not
+installed on Pizza and the rehearsal did not contact Telegram.
+
 ## Experimental runtime-coordinated capture
 
 The uninstalled `capture-coordinated` command adds the existing source
