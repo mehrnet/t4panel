@@ -8,15 +8,18 @@ export type TrackedWrite = {
 export type TrackedCellEdit = {
   table: string; column: string; key: string; expected: string | null; value: string | null;
 };
+export type TrackedBatchDelete = { table: string; rows: Record<string, string | null>[] };
+type Capabilities = { botId: string; available: boolean; cellAvailable?: boolean; batchAvailable?: boolean };
 
-export async function trackedWriteCapabilities(botId: string): Promise<Result<{ botId: string; available: boolean; cellAvailable?: boolean }>> {
+export async function trackedWriteCapabilities(botId: string): Promise<Result<Capabilities>> {
   const session = await freshSession(botId); if (!session.ok) return session;
-  const result = await request<{ botId: string; available: boolean; cellAvailable?: boolean }>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes`, {
+  const result = await request<Capabilities>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes`, {
     headers: { Authorization: "Bearer " + session.data.accessToken }, signal: AbortSignal.timeout(8000),
   });
   return result.ok && (result.data?.botId !== botId || typeof result.data.available !== "boolean" ||
     (result.data.cellAvailable !== undefined && typeof result.data.cellAvailable !== "boolean") ||
-    (result.data.cellAvailable === true && !result.data.available))
+    (result.data.batchAvailable !== undefined && typeof result.data.batchAvailable !== "boolean") ||
+    ((result.data.cellAvailable === true || result.data.batchAvailable === true) && !result.data.available))
     ? { ok: false, status: 502 } : result;
 }
 
@@ -45,6 +48,15 @@ export async function submitTrackedCell(botId: string, operationId: string, edit
   const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/cell`, {
     method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ operationId, edit }), signal: AbortSignal.timeout(15000),
+  });
+  return verified(result, botId, operationId);
+}
+
+export async function submitTrackedBatch(botId: string, operationId: string, batch: TrackedBatchDelete): Promise<Result<TrackedWrite>> {
+  const session = await freshSession(botId); if (!session.ok) return session;
+  const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/batch-delete`, {
+    method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ operationId, batch, confirmDelete: true }), signal: AbortSignal.timeout(15000),
   });
   return verified(result, botId, operationId);
 }

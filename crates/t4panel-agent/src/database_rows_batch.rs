@@ -5,7 +5,7 @@ use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode, header},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{Connection, MySqlConnection};
 use std::{
@@ -14,11 +14,19 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Batch {
     table: String,
-    rows: Vec<BTreeMap<String, Option<String>>>,
+    pub(crate) rows: Vec<BTreeMap<String, Option<String>>>,
+}
+
+pub(crate) fn valid_batch(batch: &Batch) -> bool {
+    !batch.table.is_empty()
+        && batch.table.len() <= 256
+        && !batch.table.contains('\0')
+        && !batch.rows.is_empty()
+        && batch.rows.len() <= 100
 }
 
 pub(crate) async fn handle(
@@ -47,7 +55,7 @@ pub(crate) async fn handle(
     }
     let fence = crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
     state.registry.ensure_write_snapshot(&registry, &fence)?;
-    if batch.rows.is_empty() || batch.rows.len() > 100 {
+    if !valid_batch(&batch) {
         return Err(StatusCode::BAD_REQUEST);
     }
     let settings = registry
@@ -70,7 +78,7 @@ pub(crate) async fn handle(
     Ok(Json(json!({"ok":true,"deleted":count})))
 }
 
-async fn delete(db: &mut MySqlConnection, batch: &Batch) -> Result<(), StatusCode> {
+pub(crate) async fn delete(db: &mut MySqlConnection, batch: &Batch) -> Result<(), StatusCode> {
     crate::database_edit::strict_writes(db).await?;
     let mut tx = db.begin().await.map_err(db_error)?;
     sqlx::query(&format!(

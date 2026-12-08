@@ -1,17 +1,19 @@
 # Tracked SQL query writes — candidate
 
 The opt-in agent candidate accepts confirmed `INSERT`, `UPDATE` and `DELETE`
-queries at `POST /v1/database/{botId}/writes` and optimistic inline cell edits
-at `POST /v1/database/{botId}/writes/cell`. The browser generates a random
+queries at `POST /v1/database/{botId}/writes`, optimistic inline cell edits
+at `POST /v1/database/{botId}/writes/cell`, and confirmed batch deletes at
+`POST /v1/database/{botId}/writes/batch-delete`. The browser generates a random
 32-character lowercase hexadecimal operation ID before submitting. The agent
 reserves that ID durably in its private journal before executing the statement.
 It returns a bot-scoped record and accepts status requests at
 `GET /v1/database/{botId}/writes/{operationId}`. A duplicate with the same ID
 and statement returns the existing record without executing again. Reusing the
-ID with a different statement, cell edit, or operation type returns a conflict.
+ID with a different statement, cell edit, selected rows, or operation type returns a conflict.
 The journal stores a SHA-256 digest, not the statement, cell values or database
 credentials. An edit's digest covers its typed table, column, key, expected
-value and replacement value.
+value and replacement value. A batch digest includes the table and all selected
+row values; its explicit confirmation is checked before reserving an ID.
 
 `completed` means the database client received a successful commit response and
 the affected-row count was recorded. `unconfirmed` means the operation may
@@ -28,6 +30,10 @@ changed row; it does not prove that no trigger ran. Refresh and inspect the
 data before making another edit. An unresolved cell remains read-only in the
 editor, which can check its operation or close and refresh; a refresh alone
 does not prove an unconfirmed operation has finished.
+Tracked batch deletion uses the existing InnoDB transaction and stale-row
+checks. A database error or lost commit response remains indeterminate; inspect
+the rows and trigger side effects before retrying. Rows selected across pages
+remain part of one request.
 
 The workspace saves up to 512 operation IDs per bot in local storage and
 keeps them available for manual recovery. It does not store SQL or tokens there.
@@ -37,7 +43,7 @@ run. A different browser or zone needs the operation ID and access to the
 original journal to recover that record. The workspace checks capabilities
 before writes: older agents use the existing untracked query or cell endpoint.
 An unavailable capability check requires an explicit untracked selection for
-queries and blocks cell submission until capability can be checked.
+queries and blocks cell edits or batch deletes until capability can be checked.
 
 ## Installation and boundaries
 
@@ -71,8 +77,8 @@ blocking work. Journal reads have a separate, bounded permit pool, so an owner
 can check results when the database write pool is full. A busy response does
 not by itself prove that an earlier request with the same ID did not start.
 
-The journal covers tracked SQL queries and inline cell edits submitted through
-the new endpoints. Existing query, inline-cell, row, batch-delete and table-import
+The journal covers tracked SQL queries, inline cell edits and batch deletes
+submitted through the new endpoints. Existing query, inline-cell, row, batch-delete and table-import
 endpoints do not gain tracked outcomes from it. Existing database permissions, bot session checks and the
 optional mutation fence still apply. The fence is held through execution when
 configured. Full bot-wide write fencing, durable operations for the other

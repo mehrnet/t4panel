@@ -81,7 +81,7 @@ const setup = `
     if (url.pathname.endsWith('/writes') && !init.method) {
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'offline') throw new TypeError('simulated unavailable zone');
-      return Response.json({botId:bot,available:true,cellAvailable:true});
+      return Response.json({botId:bot,available:true,cellAvailable:true,batchAvailable:true});
     }
     if (url.pathname.endsWith('/writes') && init.method === 'POST') {
       if (window.__mode === 'old') return new Response('{}', {status:404});
@@ -94,13 +94,24 @@ const setup = `
       const body=JSON.parse(init.body);
       return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
     }
+    if (url.pathname.endsWith('/writes/batch-delete') && init.method === 'POST') {
+      if (window.__mode === 'batchLost') throw new TypeError('simulated lost delete response');
+      const body=JSON.parse(init.body);
+      return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
+    }
     if (url.pathname.includes('/writes/')) {
-      if (window.__mode === 'cellLost') return new Response('{}', {status:404});
-      return Response.json({botId:bot,operationId:url.pathname.split('/').pop(),status:'completed',affectedRows:1});
+      if (window.__mode === 'cellLost' || window.__mode === 'batchLost') return new Response('{}', {status:404});
+      return Response.json({botId:bot,operationId:url.pathname.split('/').pop(),status:'completed',affectedRows:window.__mode === 'batchDone' ? 2 : 1});
     }
     if (init.method === 'PUT' && url.pathname.includes('/v1/database/')) return Response.json({ok:true});
+    if (url.pathname.endsWith('/rows/batch-delete') && init.method === 'POST') return Response.json({ok:true,deleted:1});
     if (url.pathname.endsWith('/query')) return Response.json({columns:[],rows:[],truncated:false,readOnly:false,affectedRows:1});
-    if (url.searchParams.has('table')) return Response.json({columns:['id','value'],rows:[['1','old']],total:1,nextOffset:null,editing:{key:'id',columns:['value'],nullable:['value']}});
+    if (url.searchParams.has('table')) {
+      const second = Number(url.searchParams.get('offset')) === 25;
+      const batch = window.__mode.startsWith('batch');
+      return Response.json({columns:['id','value'],rows:[second ? ['2','second'] : ['1','old']],
+        total:batch ? 26 : 1,nextOffset:batch && !second ? 25 : null,editing:{key:'id',columns:['value'],nullable:['value']}});
+    }
     return Response.json({tables:['items'],rowCounts:{items:1},total:1,nextOffset:null});
   };
 `;
@@ -206,6 +217,25 @@ try {
   await client.evaluate("{const input=document.querySelector('.database-cell-input'); input.value='blocked'; input.dispatchEvent(new Event('input',{bubbles:true})); input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}");
   await until(() => client.evaluate("document.querySelector('.database-cell-error')?.textContent.includes('Write tracking is unavailable')"), "unavailable tracking blocks cell write");
   assert.equal(await client.evaluate("window.__calls.some(x=>x.path.includes('/writes/cell') || x.method==='PUT')"), false);
+  await client.evaluate("sessionStorage.setItem('fixture.trackingMode','batchLost')");
+  await openData("8863203143");
+  await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/writes') && x.method==='GET')"), "batch tracking capability");
+  await client.evaluate("document.querySelector('input[aria-label=\"Select row 1\"]').click()");
+  await client.evaluate("document.querySelector('nav[aria-label=\"Row pagination\"] a[aria-label=\"Next page\"]').click()");
+  await until(() => client.evaluate("[...document.querySelectorAll('tbody td')].some(x=>x.textContent.trim()==='second')"), "second row page");
+  await client.evaluate("document.querySelector('input[aria-label=\"Select row 1\"]').click()");
+  assert.ok(await client.evaluate("document.querySelector('.database-selection').textContent.includes('2 row(s) selected')"));
+  await client.evaluate("document.querySelector('.database-delete-row').click()");
+  await until(() => client.evaluate("document.querySelector('.database-selection [role=alert]')?.textContent.includes('before retrying')"), "lost batch response warning");
+  const batchCall = await client.evaluate("window.__calls.find(x=>x.path.endsWith('/writes/batch-delete') && x.method==='POST')");
+  assert.deepEqual(JSON.parse(batchCall.body).batch.rows, [{id:'1',value:'old'}, {id:'2',value:'second'}]);
+  const batchOperation = JSON.parse(batchCall.body).operationId;
+  assert.equal(await client.evaluate("JSON.parse(localStorage.getItem('t4panel.last-write.8863203143'))[0]"), batchOperation);
+  assert.equal(await client.evaluate("document.querySelector('.database-delete-row').disabled"), true);
+  await client.evaluate("window.__mode='batchDone'; [...document.querySelectorAll('button')].find(x=>x.textContent.includes('Check delete result')).click()");
+  await until(() => client.evaluate("!document.querySelector('.database-selection')"), "batch outcome recovery");
+  await open("8863203143");
+  assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), batchOperation);
   await client.evaluate("sessionStorage.removeItem('fixture.trackingMode')");
   await open("8973044179");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");

@@ -4,11 +4,10 @@ import { DatabaseSchema } from "./database-schema";
 import { TableLinks } from "./database-table-list";
 import { readTablePage, type TablePage } from "./table-search";
 import { DatabaseQuery } from "./database-query";
-import { deleteDatabaseRows } from "./api";
-import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
+import { createDatabaseDelete } from "./database-delete";
 import { DatabaseRecovery } from "./database-recovery";
 import { confirmedCellSave, DatabaseCell, pendingCellSaves, type CellEdit } from "./database-cell";
-import { trackedWriteAvailability } from "./tracked-write-availability";
+import { trackedWriteFeatures, type trackedWriteAvailability } from "./tracked-write-availability";
 import "./database.css";
 import { Icon } from "./icon";
 import { Link, navigate, useLocation, workspaceUrl } from "./navigation";
@@ -19,7 +18,8 @@ type RowPage = { editing?: { key: string; columns: string[]; nullable?: string[]
 type FocusTarget = { row: number; column: number; scope: string };
 type Selection = { rows: () => Map<string, (string | null)[]>; set: (key: string, row?: (string | null)[]) => void; clear: () => void };
 type RowsProps = RowPage & { selection: Selection; botId: string; table: string; onExpired: () => void; refresh: () => void;
-  focus: { target?: FocusTarget }; scope: string; tracking: ReturnType<typeof trackedWriteAvailability> };
+  focus: { target?: FocusTarget }; scope: string; tracking: ReturnType<typeof trackedWriteAvailability>;
+  batchTracking: ReturnType<typeof trackedWriteAvailability> };
 
 function rememberFocus(table: HTMLTableElement, props: RowsProps) {
   const cell = document.activeElement?.closest("td");
@@ -56,7 +56,14 @@ function createRowsState(props: RowsProps) {
       refreshing = true; props.refresh();
     }
   });
-  const blocked = () => deleting() || stale() || pendingCellSaves() > 0 || editingCells().size > 0;
+  let operation = () => "";
+  const blocked = () => deleting() || stale() || pendingCellSaves() > 0 || editingCells().size > 0 || !!operation();
+  const deletion = createDatabaseDelete({
+    bot: () => props.botId, table: () => props.table, columns: () => props.columns,
+    selected: props.selection.rows, clear: props.selection.clear, tracking: props.batchTracking,
+    blocked, deleting: setDeleting, expired: props.onExpired, refresh: props.refresh,
+  });
+  operation = () => deletion.operation();
   function edit(row: (string | null)[], column: string): CellEdit | undefined {
     const editing = props.editing;
     if (!editing?.columns.includes(column)) return;
@@ -64,34 +71,24 @@ function createRowsState(props: RowsProps) {
     if (key == null || Array.from(key).length >= 1024) return;
     return { botId: props.botId, table: props.table, column, key, nullable: !!editing.nullable?.includes(column) };
   }
-  async function remove() {
-    const selected = [...props.selection.rows().entries()];
-    if (blocked() || !selected.length || selected.length > 100) return;
-    if (!window.confirm(`Delete ${selected.length} selected row(s)? This cannot be undone.`)) return;
-    if (blocked()) return;
-    setDeleting(true);
-    try {
-      const rows = selected.map(([, row]) => Object.fromEntries(props.columns.map((column, index) => [column, row[index] ?? null])));
-      const result = await deleteDatabaseRows(props.botId, props.table, rows);
-      if (!result.ok) { if (result.status === 401) props.onExpired(); else window.alert(result.status === 409 ? "A selected row changed; no rows were deleted. Refresh and select again." : writeOutcomeUnknown(result.status) ? writeOutcomeWarning : "Delete was rejected. Refresh and check the rows before retrying."); return; }
-      props.selection.clear(); props.refresh();
-    } finally { setDeleting(false); }
-  }
   function uncertain() { props.selection.clear(); setStale(true); }
-  return { active, setActive, deleting, editingCells, stale, blocked, trackEdit, edit, remove, uncertain };
+  return { active, setActive, deleting, editingCells, stale, blocked, trackEdit, edit, deletion, uncertain };
 }
 
 function Rows(props: RowsProps) {
   let table!: HTMLTableElement;
   const state = createRowsState({ ...props, refresh: () => { rememberFocus(table, props); props.refresh(); } });
-  const { active, setActive, deleting, editingCells, stale, blocked, trackEdit, edit, remove, uncertain } = state;
+  const { active, setActive, deleting, editingCells, stale, blocked, trackEdit, edit, deletion, uncertain } = state;
   const selected = props.selection.rows;
   const key = (row: (string | null)[]) => row[props.columns.indexOf(props.editing?.key ?? "")] ?? null;
   return <>
     <Show when={selected().size > 0}> <div class="database-selection" role="group" aria-label="Selected row actions">
       <span>{selected().size} row(s) selected{selected().size > 100 ? " (maximum 100)" : ""}</span><button class="database-delete-row" type="button" disabled={blocked() || selected().size > 100}
-        onClick={() => void remove()}>{deleting() ? "Deleting…" : "Delete selected"}</button>
-      <button type="button" disabled={deleting()} onClick={props.selection.clear}>Clear selection</button>
+        onClick={() => void deletion.remove()}>{deleting() ? "Deleting…" : "Delete selected"}</button>
+      <button type="button" disabled={blocked()} onClick={props.selection.clear}>Clear selection</button>
+      <Show when={deletion.operation()}><button type="button" disabled={deleting()} onClick={() => void deletion.check()}>Check delete result</button>
+        <button type="button" disabled={deleting()} onClick={() => deletion.dismiss()}>Close and refresh</button></Show>
+      <Show when={deletion.error()}><p role="alert">{deletion.error()}</p></Show>
     </div></Show>
     <Show when={stale() || editingCells().size > 0 || pendingCellSaves() > 0}><p class="database-edit-status" role="status">
       {stale() ? "Refreshing rows after saved edits when all edits are resolved." : "Finish or cancel all cell edits before deleting a row."}
@@ -103,9 +100,9 @@ function Rows(props: RowsProps) {
         <tbody><For each={props.rows}>{(row, rowIndex) => <tr classList={{ "database-row-selected": key(row) !== null && selected().has(key(row) ?? "") }}>
           <Show when={props.editing}><td class="database-select-column"><label class="database-row-selector">
             <input type="checkbox" aria-label={`Select row ${rowIndex() + 1}`}
-              checked={key(row) !== null && selected().has(key(row) ?? "")} disabled={deleting() || stale() || key(row) === null || row.some((value) => value !== null && Array.from(value).length >= 1024)} onChange={(event) => props.selection.set(key(row) ?? "", event.currentTarget.checked ? [...row] : undefined)} /></label></td></Show>
+              checked={key(row) !== null && selected().has(key(row) ?? "")} disabled={deleting() || stale() || !!deletion.operation() || key(row) === null || row.some((value) => value !== null && Array.from(value).length >= 1024)} onChange={(event) => props.selection.set(key(row) ?? "", event.currentTarget.checked ? [...row] : undefined)} /></label></td></Show>
           <For each={row}>{(value, index) => <DatabaseCell value={value} edit={edit(row, props.columns[index()] ?? "")} onExpired={props.onExpired} active={active() === rowIndex() + ":" + index()}
-            activate={() => setActive(rowIndex() + ":" + index())} blocked={deleting() || stale()}
+            activate={() => setActive(rowIndex() + ":" + index())} blocked={deleting() || stale() || !!deletion.operation()}
             onEditing={(editing) => trackEdit(rowIndex() + ":" + index(), editing)} onUncertain={uncertain} tracking={props.tracking} />}</For>
         </tr>}</For></tbody>
       </table>
@@ -141,7 +138,8 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
   const selection: Selection = { rows: chosen, set: (key, row) => setChosen((previous) => { const next = new Map(previous); if (row) next.set(key, row); else next.delete(key); return next; }), clear: () => setChosen(new Map()) };
   createEffect(on(() => [props.botId, props.table], () => selection.clear(), { defer: true }));
   const [mode, setMode] = createSignal<"data" | "schema" | "query">("data");
-  const tracking = trackedWriteAvailability(() => props.botId, "cell");
+  const features = trackedWriteFeatures(() => props.botId);
+  const tracking = () => features("cell"), batchTracking = () => features("batch");
   const rows = createRead<RowPage>("database",
     () => props.table === null || mode() !== "data" ? false : databaseQuery(props.offset, props.table), props.onExpired);
   return <Show when={props.table !== null} fallback={
@@ -168,7 +166,7 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
     <ReadResult read={rows} label="rows" valid={(data) => Array.isArray(data.rows) && Array.isArray(data.columns)}>
       {(data) => <>
         <Rows {...data} selection={selection} botId={props.botId} table={props.table ?? ""} onExpired={props.onExpired} focus={focus}
-          scope={`${props.table}:${props.offset}`} tracking={tracking} refresh={() => { rows.retry(); props.refreshTables(); }} />
+          scope={`${props.table}:${props.offset}`} tracking={tracking} batchTracking={batchTracking} refresh={() => { rows.retry(); props.refreshTables(); }} />
         <PageLinks label="Row pagination" offset={props.offset}
           total={data.total} nextOffset={data.nextOffset} size={pageSize}
           href={(offset) => selectedUrl(props.botId, props.table ?? "", offset, props.tablesOffset)} />

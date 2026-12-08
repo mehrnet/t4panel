@@ -1,13 +1,22 @@
 import { createResource } from "solid-js";
 import { trackedWriteCapabilities } from "./tracked-write-api";
 
-export function trackedWriteAvailability(bot: () => string, feature: "query" | "cell" = "query") {
+type Feature = "query" | "cell" | "batch";
+
+export function trackedWriteFeatures(bot: () => string) {
   const [result] = createResource(bot, trackedWriteCapabilities);
-  return () => {
+  return (feature: Feature) => {
     if (result.loading || !result()) return "loading";
     const response = result()!;
-    if (response.ok) return response.data.available && (feature === "query" || response.data.cellAvailable === true)
+    if (response.ok) return response.data.available && (feature === "query"
+      || (feature === "cell" && response.data.cellAvailable === true)
+      || (feature === "batch" && response.data.batchAvailable === true))
       ? "available" : "unsupported";
     return response.status === 404 || response.status === 405 ? "unsupported" : "unknown";
   };
+}
+
+export function trackedWriteAvailability(bot: () => string, feature: Feature = "query") {
+  const features = trackedWriteFeatures(bot);
+  return () => features(feature);
 }

@@ -20,6 +20,7 @@ mod database_schema;
 mod database_schema_fingerprint;
 mod database_schema_relations;
 mod database_tables;
+mod database_tracked_batch;
 mod database_tracked_cell;
 mod database_tracked_query;
 mod database_tracked_run;
