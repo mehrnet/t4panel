@@ -27,11 +27,35 @@ fn operations_stay_in_tree_and_never_overwrite() {
     assert!(execute(&root, Some(&root), act("move", "b", Some("sub/a"))).is_err());
     assert!(execute(&root, Some(&root), act("create", "../escape", None)).is_err());
     assert!(execute(&root, Some(&root), act("delete_directory", "sub", None)).is_err());
-    assert!(execute(&root, Some(&root), act("move_directory", "link", Some("linked"))).is_err());
-    assert!(execute(&root, Some(&root), act("move_directory", "sub", Some("sub/nested"))).is_err());
-    execute(&root, Some(&root), act("move_directory", "sub", Some("renamed"))).unwrap();
+    assert!(
+        execute(
+            &root,
+            Some(&root),
+            act("move_directory", "link", Some("linked"))
+        )
+        .is_err()
+    );
+    assert!(
+        execute(
+            &root,
+            Some(&root),
+            act("move_directory", "sub", Some("sub/nested"))
+        )
+        .is_err()
+    );
+    execute(
+        &root,
+        Some(&root),
+        act("move_directory", "sub", Some("renamed")),
+    )
+    .unwrap();
     assert!(dir.join("renamed/a").exists());
-    execute(&root, Some(&root), act("move_directory", "renamed", Some("sub"))).unwrap();
+    execute(
+        &root,
+        Some(&root),
+        act("move_directory", "renamed", Some("sub")),
+    )
+    .unwrap();
     execute(&root, Some(&root), act("delete_file", "sub/a", None)).unwrap();
     execute(&root, Some(&root), act("delete_directory", "sub", None)).unwrap();
     std::fs::remove_dir_all(dir).unwrap();

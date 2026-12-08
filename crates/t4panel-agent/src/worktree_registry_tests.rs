@@ -22,10 +22,19 @@ fn distinct_bot_roots_cannot_operate_on_each_other() {
     })
     .to_string();
     let roots = load_roots(Some(&raw), None, &parent).unwrap();
-    crate::worktree_actions::execute(roots.get("8863203143").unwrap(), Some(roots.get("8863203143").unwrap()), action("create")).unwrap();
+    crate::worktree_actions::execute(
+        roots.get("8863203143").unwrap(),
+        Some(roots.get("8863203143").unwrap()),
+        action("create"),
+    )
+    .unwrap();
     assert!(
-        crate::worktree_actions::execute(roots.get("8973044179").unwrap(), None, action("delete_file"))
-            .is_err()
+        crate::worktree_actions::execute(
+            roots.get("8973044179").unwrap(),
+            None,
+            action("delete_file")
+        )
+        .is_err()
     );
     fs::remove_dir_all(parent).unwrap();
 }

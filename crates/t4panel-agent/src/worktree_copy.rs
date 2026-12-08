@@ -103,7 +103,8 @@ pub(crate) fn copy_one(src: &File, stage: &File, dest: &File, target: &str) -> i
         ..Budget::default()
     };
     let result = copy_into(src, &file, &mut budget).and_then(|()| {
-        renameat_with(stage, temp.as_str(), dest, target, RenameFlags::NOREPLACE).map_err(Into::into)
+        renameat_with(stage, temp.as_str(), dest, target, RenameFlags::NOREPLACE)
+            .map_err(Into::into)
     });
     if result.is_err() {
         let _ = unlinkat(stage, temp.as_str(), AtFlags::empty());

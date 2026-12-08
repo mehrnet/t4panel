@@ -52,7 +52,12 @@ fn inherit_acl(parent: &File, file: &File) -> io::Result<()> {
     let mut acl = [0u8; 16384];
     match fgetxattr(parent, "system.posix_acl_default", &mut acl[..]) {
         Ok(length) => {
-            fsetxattr(file, "system.posix_acl_access", &acl[..length], XattrFlags::empty())?;
+            fsetxattr(
+                file,
+                "system.posix_acl_access",
+                &acl[..length],
+                XattrFlags::empty(),
+            )?;
             fchmod(file, Mode::from_bits_truncate(0o660))?;
             Ok(())
         }
@@ -141,7 +146,14 @@ fn delete_directory(source: &File, name: &str) -> io::Result<()> {
     unlinkat(source, name, AtFlags::REMOVEDIR)?;
     source.sync_all()
 }
-fn transfer(root: &File, stage: Option<&File>, path: &str, source: &File, name: &str, action: &str) -> io::Result<()> {
+fn transfer(
+    root: &File,
+    stage: Option<&File>,
+    path: &str,
+    source: &File,
+    name: &str,
+    action: &str,
+) -> io::Result<()> {
     let (dest, target) = parent(root, path)?;
     if action == "copy" {
         let file = open_file(source, name)?;
@@ -192,7 +204,10 @@ pub(crate) async fn handle(
             .open(&bot)
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
             .ok_or(StatusCode::NOT_FOUND)?;
-        let needs_stage = matches!(action.action.as_str(), "create" | "upload" | "copy" | "copy_directory");
+        let needs_stage = matches!(
+            action.action.as_str(),
+            "create" | "upload" | "copy" | "copy_directory"
+        );
         let stage = needs_stage
             .then(|| state.worktrees.staging(&root))
             .transpose()

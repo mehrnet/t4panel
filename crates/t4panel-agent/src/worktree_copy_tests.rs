@@ -44,7 +44,15 @@ fn single_file_copy_preserves_mode_and_rejects_unsafe_sources() {
     assert!(!dir.join("hard-copy").exists());
     let huge = std::fs::File::create(dir.join("huge")).unwrap();
     huge.set_len(10 * 1024 * 1024 + 1).unwrap();
-    assert!(copy_one(&File::open(dir.join("huge")).unwrap(), &root, &root, "huge-copy").is_err());
+    assert!(
+        copy_one(
+            &File::open(dir.join("huge")).unwrap(),
+            &root,
+            &root,
+            "huge-copy"
+        )
+        .is_err()
+    );
     assert!(!dir.join("huge-copy").exists());
     assert!(!std::fs::read_dir(&dir).unwrap().any(|entry| {
         entry
