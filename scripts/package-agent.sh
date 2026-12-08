@@ -54,6 +54,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_write_transfer_format.py scripts/t4panel_write_transfer_services.py scripts/t4panel_backup_transfer_auth.py \
   scripts/t4panel_scheduler_roster.py scripts/t4panel_scheduler_control.py scripts/t4panel_scheduler_external.py \
   scripts/t4panel_database_registry_validate.py scripts/t4panel_database_registry_writer.py scripts/provision-database-registry.py \
+  scripts/t4panel_database_credential_sql.py scripts/provision-test-database-account.py \
   scripts/t4panel_scheduler_cgroup.py \
   scripts/t4panel_local_webhook.py scripts/t4panel_webhook_config.py scripts/t4panel_webhook_observe.py \
   scripts/t4panel_pilot_sidecar.py docs/pilot-sidecar-check.md \

@@ -58,6 +58,8 @@ jobs:
         run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent
       - name: Reject unsafe tenant database grants
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-database-scope-http.py target/debug/t4panel-agent
+      - name: Prepare isolated test-bot database credentials
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-provision-test-database-account.py target/debug/t4panel-agent
       - name: Test durable inline cell writes
         run: sudo python3 scripts/test-tracked-cell-http.py target/debug/t4panel-agent
       - name: Test durable batch deletes
@@ -115,6 +117,8 @@ jobs:
           test -f runtime/deploy/t4panel-agent-database-registry.conf.example
           test -f runtime/docs/tracked-sql-writes.md
           test -f runtime/docs/database-grants.md
+          test -f runtime/scripts/provision-test-database-account.py
+          test -f runtime/scripts/t4panel_database_credential_sql.py
           test -x runtime/deploy/t4panel-webhook-observe-control.py
           test -f runtime/deploy/t4panel-webhook-observe.socket
           test -f runtime/deploy/t4panel-webhook-observe@.service
@@ -137,6 +141,8 @@ jobs:
           cp scripts/test-live-recovery-systemd.py scripts/test-live-recovery-fixture.py scripts/test-live-recovery-boundaries.py scripts/test-live-recovery-coordinated.py scripts/test-live-recovery-cli.py scripts/test-live-recovery-inbox.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-inbox-tls.py scripts/test-recovery-inbox-command.py scripts/test-recovery-inbox-crash.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-full-restore.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-provision-test-database-account.py scripts/test-dynamic-database-registry-http.py \
+             scripts/test_dynamic_database_adoption.py "$RUNNER_TEMP/agent/runtime/scripts/"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-provision.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-transfer.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-database-registry-writer.py"
@@ -146,6 +152,7 @@ jobs:
           sudo python3 "$RUNNER_TEMP/agent/runtime/scripts/test-scheduler-unit-profile.py"
           sudo python3 scripts/test-tracked-write-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 scripts/test-database-scope-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-provision-test-database-account.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-cell-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-batch-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-import-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"

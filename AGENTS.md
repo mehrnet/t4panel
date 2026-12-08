@@ -35,6 +35,10 @@ or change/revoke the shared credentials until other consumers are ruled out.
 The newer per-connection panel grant check is an uninstalled defense in depth;
 it does not constrain PHP, direct clients or privileged definer objects. See
 `docs/database-grants.md`.
+The test-bot scoped database-account provisioner is also uninstalled. It stages
+new credentials but never attaches them, and interrupted operations may leave
+an account plus a root-only recovery record. Do not use it to rotate or revoke
+existing Pizza credentials without an isolated rebinding and rollback rehearsal.
 The scheduler handoff is disabled: unit file hashes and `NeedDaemonReload=no`
 do not prove which settings systemd loaded when timestamps were preserved.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and

@@ -6,6 +6,24 @@ literal underscores must be escaped. An unescaped underscore or percent can
 match another database. Do not reuse an account across bots or assume that a
 database name in a configuration file limits that account's actual grants.
 
+The uninstalled `provision-test-database-account.py` candidate prepares a new
+`panel` or `runtime` account for one of the two test bots. It derives the
+database and local socket from the protected registry, holds the registry lock
+and sealed bot mutation fence, requires a root-only credential directory, and
+stores a protected recovery record before issuing SQL. A ready receipt binds
+the credential file's SHA-256 after the new account authenticates and its own
+grants pass a strict check. Existing accounts, runtime files, and registry
+bindings are not changed. The credential directory must already exist and be
+root-owned with mode 0700. This helper is not installed or authorized for use
+on Pizza; the current live agent does not use this dynamic registry.
+
+If preparation fails or is interrupted, the protected record may describe a
+partially created account and there is no ready receipt. Do not retry over it,
+delete the account, or attach the credential until the actual server state and
+all consumers have been inspected. The helper does not perform rebinding,
+revoke old grants, fence PHP or cron, or prove that a database mapping is the
+only route to the server.
+
 The uninstalled agent candidate checks grants on each new panel connection.
 It accepts exact database-level grants and exact table-level grants for the
 configured schema, plus global `USAGE`. It rejects foreign schemas, wildcard
