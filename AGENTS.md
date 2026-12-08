@@ -22,6 +22,14 @@ history and package updates are separate operations. Keep the public router's
 mandatory blocked-path policy outside the tree, and keep the authenticated file
 manager's view independent of the public policy.
 
+The newer file-writer candidate requires an agent-owned mode-0700 private
+staging directory directly under the worktree parent. Provision and verify it
+before upgrading an agent; saves, uploads and copies fail closed without it.
+The optional `CAP_CHOWN` drop-in applies to the agent's entire writable scope
+and is not recorded as installed on Pizza. Per-worktree mutexes coordinate only
+one agent process; they do not fence PHP, cron, other agents or external writers.
+Do not treat metadata-preserving copies or a sidecar test as a live rollout.
+
 Previous work deployed parts of a writable pilot for `8863203143`; it is not a
 complete multi-tenant implementation. Several router, PHP-control, and legacy
 service files still contain pilot-specific paths and identities. The shared

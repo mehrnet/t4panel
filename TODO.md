@@ -496,6 +496,21 @@ revocation and stale placement fail safely without affecting other bots.
   It covers saves, creates, uploads and copies; a tenant-controlled destination
   and direct rename/delete operations still require concurrency coordination.
   Crash leftovers in the private directory need a bounded cleanup procedure.
+  The exact `57ffd77` candidate passed full
+  [CI run 48116294850](https://github.com/mehrnet/t4panel/actions/runs/48116294850),
+  all six artifact checksums, and upgrade/rollback
+  [run 48120744205](https://github.com/mehrnet/t4panel/actions/runs/48120744205).
+  Its file mutations serialize per opened worktree, and the isolated tests
+  checked concurrent peer saves and supported file attributes. The agent
+  archive SHA-256 is
+  `86e7776bf49c3d744291dfbeeb55b81859998b372219cccbad91223fd07741b9`.
+  The candidate is not installed on a live zone.
+- [ ] Complete ownership-preserving file and directory copy rollout. Focused
+  [run 48121405133](https://github.com/mehrnet/t4panel/actions/runs/48121405133)
+  verified an unprivileged denial, a confined `CAP_CHOWN` copy, recursive
+  failure cleanup, and a non-writable directory rejection. The agent must have
+  write access to the copied root directory to publish it atomically; the
+  capability and this copy candidate remain uninstalled.
 - [x] Add a read-only Git history candidate for the two test bots, with a
   bot-scoped agent route, a capability-limited socket service and a workspace
   dialog. Full [CI run 47759519779](https://github.com/mehrnet/t4panel/actions/runs/47759519779)
