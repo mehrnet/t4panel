@@ -672,7 +672,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   scheduler/PHP, intake and agent mutation locks while a peer continues. The
   focused [run 48047331102](https://github.com/mehrnet/t4panel/actions/runs/48047331102)
   passed for `1dc842f` with systemd, a real agent and disposable MariaDB,
-  including changed source fences and peer writes. This is an uninstalled
+  including changed source fences and peer writes. Focused
+  [run 48048394326](https://github.com/mehrnet/t4panel/actions/runs/48048394326)
+  also exercised the command and replacement of a held scheduler lock. This is an uninstalled
   candidate; direct writers, legacy workers, Telegram ownership, full source
   completeness and safe activation remain unverified.
 - [x] Add an offline archive and restore candidate for a previously fenced

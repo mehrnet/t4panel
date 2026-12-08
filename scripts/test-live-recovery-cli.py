@@ -59,9 +59,11 @@ def isolated_runtime(root):
     if not os.access('/usr/sbin/nginx', os.X_OK):
         raise RuntimeError('the disposable runner requires nginx')
     subprocess.run(['groupadd', '--system', GROUP], check=True)
+    created, lock_created = [], False
     try:
         for path in (CONFIG, STATE, RUNTIME):
             path.mkdir(mode=0o755)
+            created.append(path)
         gid = grp.getgrnam(GROUP).gr_gid
         directory = RUNTIME / BOT
         directory.mkdir(mode=0o750)
@@ -70,15 +72,18 @@ def isolated_runtime(root):
         execution.touch(mode=0o640)
         os.chown(execution, 0, gid)
         os.chmod(execution, 0o640)
-        PHP_LOCK.touch(mode=0o600)
+        lock = os.open(PHP_LOCK, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        os.close(lock)
+        lock_created = True
         readiness = load('cli_readiness', 'public-router-readiness.py')
         manager = Manager(Readiness(readiness, config(root)))
         manager._write_state(BOT, 'stopped')
         manager._ensure_marker(BOT)
         yield manager
     finally:
-        PHP_LOCK.unlink(missing_ok=True)
-        for path in (CONFIG, STATE, RUNTIME):
+        if lock_created:
+            PHP_LOCK.unlink(missing_ok=True)
+        for path in reversed(created):
             if path.exists():
                 shutil.rmtree(path)
         subprocess.run(['groupdel', GROUP], check=True)

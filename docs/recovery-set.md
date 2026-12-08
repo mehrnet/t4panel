@@ -27,6 +27,9 @@ candidate `1dc842f` captured a synthetic stopped bot with a real agent, systemd
 and disposable MariaDB while a peer write completed. It rejected stale
 operation identity, a busy cron lock, a differently configured access gate
 and a removed gate during capture. No live bot or Telegram service was used.
+[Run 48048394326](https://github.com/mehrnet/t4panel/actions/runs/48048394326)
+also rejected a replaced scheduler lock and invoked the command against the
+protected system-path fixture; it did not exercise public routing.
 
 ## Experimental bot-fenced capture
 
