@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Exercise the fixed pilot FPM helper on a disposable GitHub runner."""
+import json
+import os
+from pathlib import Path
+import pwd
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+import t4panel_pilot_fpm_identity as IDENTITY
+
+TREE = Path('/t4panel')
+RUNTIME = IDENTITY.RUNTIME
+CONFIG = IDENTITY.BOOTSTRAP.parent
+UNIT = IDENTITY.UNIT
+USER = IDENTITY.USER
+
+
+def command(*args, **kwargs):
+    return subprocess.run(args, check=True, timeout=15, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True, **kwargs)
+
+
+def require_empty_runner():
+    if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
+        raise RuntimeError('requires an isolated root CI runner')
+    if any(os.path.lexists(path) for path in (TREE, RUNTIME, CONFIG)):
+        raise RuntimeError('refusing to replace existing paths')
+    try:
+        pwd.getpwnam(USER)
+        raise RuntimeError('refusing to replace an existing user')
+    except KeyError:
+        pass
+    unit = subprocess.run(['systemctl', 'show', UNIT, '--property=LoadState', '--value'],
+                          capture_output=True, text=True, timeout=5)
+    if unit.returncode == 0 and unit.stdout.strip() != 'not-found':
+        raise RuntimeError('refusing to replace an existing service')
+
+
+def setup(root):
+    command('useradd', '--system', '--no-create-home', '--user-group', USER)
+    account = pwd.getpwnam(USER)
+    TREE.mkdir(mode=0o755)
+    (TREE / IDENTITY.BOT).mkdir(mode=0o755)
+    (TREE / IDENTITY.BOT / 'config.php').write_text("<?php $test = 'fixture';\n")
+    RUNTIME.mkdir(mode=0o750)
+    os.chown(RUNTIME, account.pw_uid, account.pw_gid)
+    CONFIG.mkdir(mode=0o755)
+    shutil.copyfile(Path(__file__).resolve().parents[1] / 'deploy/pizza-pilot/bootstrap.php', IDENTITY.BOOTSTRAP)
+    IDENTITY.BOOTSTRAP.chmod(0o644)
+    config = root / 'fpm.conf'
+    config.write_text(f'''[global]
+daemonize = no
+error_log = {RUNTIME}/fpm.log
+pid = {RUNTIME}/fpm.pid
+[fixture]
+user = {USER}
+group = {USER}
+listen = {RUNTIME}/web.sock
+listen.mode = 0600
+pm = static
+pm.max_children = 1
+clear_env = yes
+php_admin_flag[opcache.enable] = off
+''')
+    candidates = sorted(Path('/usr/sbin').glob('php-fpm[0-9]*'))
+    if not candidates:
+        raise RuntimeError('PHP-FPM not installed')
+    command('systemd-run', '--unit=' + UNIT.removesuffix('.service'), '--property=User=' + USER,
+            '--property=Group=' + USER, '--property=Type=exec', str(candidates[-1]), '-F', '-y', str(config))
+    for _ in range(100):
+        if (RUNTIME / 'web.sock').exists():
+            return
+        time.sleep(.1)
+    raise RuntimeError('disposable PHP-FPM did not start')
+
+
+def call(*args):
+    script = Path(__file__).with_name('t4panel_pilot_opcache.py')
+    return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, timeout=15)
+
+
+def exercise():
+    expected = {'botId': IDENTITY.BOT, 'opcacheEnabled': False, 'invalidated': False, 'runtimeChanged': False}
+    result = call()
+    assert result.returncode == 0 and json.loads(result.stdout) == expected and not result.stderr
+    assert not list(RUNTIME.glob('.t4panel-opcache-*.php'))
+    denied = call('/some/other/bot')
+    assert denied.returncode != 0 and not denied.stdout
+    with IDENTITY.BOOTSTRAP.open('a') as source:
+        source.write('\n// synthetic corruption\n')
+    denied = call()
+    assert denied.returncode != 0 and not denied.stdout
+    assert not list(RUNTIME.glob('.t4panel-opcache-*.php'))
+    command('systemctl', 'stop', UNIT)
+    denied = call()
+    assert denied.returncode != 0 and not denied.stdout
+
+
+def main():
+    require_empty_runner()
+    try:
+        with tempfile.TemporaryDirectory(prefix='t4panel-fpm-systemd-') as name:
+            root = Path(name)
+            root.chmod(0o755)
+            setup(root)
+            exercise()
+    finally:
+        subprocess.run(['systemctl', 'stop', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        subprocess.run(['systemctl', 'reset-failed', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        for path in (TREE, RUNTIME, CONFIG):
+            if path.exists():
+                shutil.rmtree(path)
+        subprocess.run(['userdel', USER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    print('fixed pilot FPM identity, disabled cache, argument denial and stopped-service denial passed')
+
+
+if __name__ == '__main__':
+    main()
