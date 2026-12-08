@@ -68,7 +68,12 @@ mod tests {
 
     #[test]
     fn rejects_privileged_and_malformed_attribute_names() {
-        assert_eq!(names(b"user.test\0system.posix_acl_access\0").unwrap().len(), 1);
+        assert_eq!(
+            names(b"user.test\0system.posix_acl_access\0")
+                .unwrap()
+                .len(),
+            1
+        );
         assert!(names(b"security.capability\0").is_err());
         assert!(names(b"trusted.key\0").is_err());
         assert!(names(b"user.\0").is_err());
