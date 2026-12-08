@@ -13,7 +13,7 @@ from t4panel_write_transfer_io import Journal
 APPROVED = {'8863203143', '8973044179'}
 
 
-def open_fence(root, bot):
+def verify_fence_root(root, directory):
     root = Path(root)
     if not root.is_absolute() or os.path.realpath(root) != str(root):
         raise ValueError('unsafe mutation fence path')
@@ -23,11 +23,18 @@ def open_fence(root, bot):
         if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
                 or (info.st_mode & 0o022 and (path == root or not sticky))):
             raise ValueError('unsafe mutation fence ancestor')
+    opened, current = os.fstat(directory), root.lstat()
+    if (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino):
+        raise ValueError('mutation fence directory changed')
+
+
+def open_fence(root, bot):
+    root = Path(root)
+    if not root.is_absolute() or os.path.realpath(root) != str(root):
+        raise ValueError('unsafe mutation fence path')
     directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
-        opened, current = os.fstat(directory), root.lstat()
-        if (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino):
-            raise ValueError('mutation fence directory changed')
+        verify_fence_root(root, directory)
         fd = os.open(bot + '.lock', os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=directory)
         try:
             info = os.fstat(fd)
@@ -72,8 +79,10 @@ def capture_live(bot, source, target, epoch, operation, key_path, journal_path, 
             held['journal'] = result
             return result
         def verify():
+            verify_fence_root(fences, directory_fd)
             verify_seal(directory_fd, bot, os.fstat(fence), 0)
             identity.verify(held['journal'].lock)
+            verify_fence_root(fences, directory_fd)
         return capture.capture(bot, source, target, epoch, operation, key_path, journal_path, owner,
                                worktree, database, credentials, destination, open_journal=open_journal,
                                before_publish=verify)
