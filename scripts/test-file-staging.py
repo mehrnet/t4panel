@@ -90,9 +90,21 @@ def exercise_actions(agent, tree, stage):
     assert os.getxattr(created, 'system.posix_acl_access') == os.getxattr(expected, 'system.posix_acl_access')
     action(agent, {'action': 'mkdir', 'path': 'folder'})
     action(agent, {'action': 'upload', 'path': 'folder/data', 'data': base64.b64encode(b'payload').decode()})
+    action(agent, {'action': 'mkdir', 'path': 'folder/nested'})
+    action(agent, {'action': 'upload', 'path': 'folder/nested/data', 'data': base64.b64encode(b'nested').decode()})
+    os.setxattr(tree / 'folder', 'user.t4panel-test', b'\x00folder\xff')
+    os.setxattr(tree / 'folder/data', 'user.t4panel-test', b'\x00file\xff')
+    os.setxattr(tree / 'folder/data', 'user.t4panel-empty', b'')
+    os.setxattr(tree / 'folder/nested', 'user.t4panel-test', b'\x00nested\xff')
     action(agent, {'action': 'copy', 'path': 'folder/data', 'destination': 'copied'})
     action(agent, {'action': 'copy_directory', 'path': 'folder', 'destination': 'folder-copy'})
     assert (tree / 'copied').read_bytes() == (tree / 'folder-copy/data').read_bytes() == b'payload'
+    for path in (tree / 'copied', tree / 'folder-copy/data'):
+        assert os.getxattr(path, 'user.t4panel-test') == b'\x00file\xff'
+        assert os.getxattr(path, 'user.t4panel-empty') == b''
+    assert os.getxattr(tree / 'folder-copy', 'user.t4panel-test') == b'\x00folder\xff'
+    assert os.getxattr(tree / 'folder-copy/nested', 'user.t4panel-test') == b'\x00nested\xff'
+    assert (tree / 'folder-copy/nested/data').read_bytes() == b'nested'
     action(agent, {'action': 'copy', 'path': 'folder/data', 'destination': 'copied'}, 409)
     (tree / 'folder/link').symlink_to('/etc/passwd')
     action(agent, {'action': 'copy_directory', 'path': 'folder', 'destination': 'unsafe-copy'}, 503)

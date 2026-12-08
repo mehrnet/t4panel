@@ -37,6 +37,12 @@ fn open_dir(dir: &File, name: &str) -> io::Result<File> {
     )?))
 }
 fn copy_xattrs(src: &File, dest: &File, directory: bool) -> io::Result<()> {
+    let read: fn(&File) -> io::Result<crate::worktree_xattr::Attributes> = if directory {
+        crate::worktree_xattr::read_directory
+    } else {
+        crate::worktree_xattr::read
+    };
+    let user_attributes = read(src)?;
     fchmod(
         dest,
         Mode::from_bits_truncate(src.metadata()?.mode() & 0o777),
@@ -56,6 +62,13 @@ fn copy_xattrs(src: &File, dest: &File, directory: bool) -> io::Result<()> {
             },
             Err(error) => return Err(error.into()),
         }
+    }
+    crate::worktree_xattr::write(dest, &user_attributes)?;
+    if read(dest)? != user_attributes {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "file attributes changed",
+        ));
     }
     Ok(())
 }
@@ -88,6 +101,9 @@ fn copy_into(src: &File, mut output: &File, budget: &mut Budget) -> io::Result<(
     budget.bytes += count;
     output.flush()?;
     copy_xattrs(src, output, false)?;
+    if changed(&meta, &src.metadata()?) {
+        return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
+    }
     output.sync_all()
 }
 fn copy_file(src: &File, dest: &File, name: &str, budget: &mut Budget) -> io::Result<()> {
@@ -156,6 +172,9 @@ fn copy_dir(src: &File, dest: &File, budget: &mut Budget, depth: usize) -> io::R
         return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
     }
     copy_xattrs(src, dest, true)?;
+    if changed(&before, &src.metadata()?) {
+        return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
+    }
     dest.sync_all()
 }
 fn remove_tree(dir: &File) -> io::Result<()> {

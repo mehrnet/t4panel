@@ -30,7 +30,9 @@ An uninstalled candidate preserves the original UID, GID, mode and POSIX ACL
 on atomic live-tree file saves. If the agent cannot preserve ownership, it
 rejects the save without replacing the original. It preserves bounded `user.*`
 extended attributes and rejects visible unrecognized attribute namespaces and
-special permission bits. Privileged attributes hidden by the kernel cannot be
+special permission bits. File and directory copies also preserve bounded
+`user.*` attributes and the directory default ACL, or reject unsupported
+visible namespaces. Privileged attributes hidden by the kernel cannot be
 verified by the unprivileged agent. This is a compatibility limit
 for agents without permission to preserve ownership. The optional
 `t4panel-agent-file-owner.conf.example` grants the agent and its descendants
