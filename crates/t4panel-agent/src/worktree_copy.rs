@@ -147,7 +147,7 @@ fn copy_dir(src: &File, dest: &File, budget: &mut Budget, depth: usize) -> io::R
 fn make_removable(dir: &File) -> io::Result<()> {
     match fchmod(dir, Mode::from_bits_truncate(0o700)) {
         Ok(()) => Ok(()),
-        Err(rustix::io::Errno::PERM | rustix::io::Errno::ACCES) => {
+        Err(rustix::io::Errno::PERM | rustix::io::Errno::ACCESS) => {
             fchown(
                 dir,
                 Some(rustix::process::geteuid().as_raw()),
