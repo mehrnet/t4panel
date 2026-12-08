@@ -61,7 +61,7 @@ def prepare(bot, purpose, binding, vault):
     return entry, hashlib.sha256(content).hexdigest()
 
 
-def provision_locked(bot, purpose, binding, vault):
+def provision_locked(bot, purpose, binding, vault, confirm):
     socket = Path(binding['socket'])
     info = socket.lstat()
     if os.path.realpath(socket) != str(socket) or not stat.S_ISSOCK(info.st_mode):
@@ -75,9 +75,12 @@ def provision_locked(bot, purpose, binding, vault):
     os.close(socket_parent)
     if not sql.exists(socket, binding['database']):
         raise ValueError('database binding does not exist')
+    confirm()
     entry, digest = prepare(bot, purpose, binding, vault)
+    confirm()
     sql.create(socket, entry['database'], entry['username'], entry['password'])
     sql.verify(socket, entry['database'], entry['username'], entry['password'])
+    confirm()
     receipt = {'schema': 1, 'credentialSha256': digest}
     write_new(vault, f'{bot}.{purpose}.ready', (json.dumps(receipt, separators=(',', ':')) + '\n').encode())
     return {'botId': bot, 'purpose': purpose, 'created': True, 'attached': False}
@@ -106,8 +109,18 @@ def provision(bot, purpose, *, path=REGISTRY, fences=FENCES, vault=VAULT):
                     raise ValueError('database binding is missing')
                 protected = vault_fd(vault)
                 try:
-                    confirm_lock(parent, info, 0)
-                    return provision_locked(bot, purpose, binding, protected)
+                    def confirm():
+                        current = Path(path).parent.lstat()
+                        pinned = os.fstat(parent)
+                        if (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino):
+                            raise ValueError('database registry directory changed')
+                        confirm_lock(parent, info, 0)
+                        current_fences = directory(fences, 0)
+                        try:
+                            verify_bot_seal(current_fences, bot, os.fstat(fence), 0)
+                        finally:
+                            os.close(current_fences)
+                    return provision_locked(bot, purpose, binding, protected, confirm)
                 finally:
                     os.close(protected)
             finally:

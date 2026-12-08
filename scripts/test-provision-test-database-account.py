@@ -76,7 +76,7 @@ def exercise(base, path, locks, vault, socket, client):
     descriptor = ACCOUNT.vault_fd(vault)
     try:
         missing = {'socket': str(socket), 'database': 'does_not_exist'}
-        reject(lambda: ACCOUNT.provision_locked(FIRST, 'panel', missing, descriptor), ValueError)
+        reject(lambda: ACCOUNT.provision_locked(FIRST, 'panel', missing, descriptor, lambda: None), ValueError)
         assert not (vault / f'{FIRST}.panel.json').exists()
     finally:
         os.close(descriptor)
@@ -112,9 +112,30 @@ def exercise(base, path, locks, vault, socket, client):
     DYNAMIC.request(base, FIRST, first)
     DYNAMIC.request(base, PEER, peer)
     incomplete_public_grant(create, vault, client)
+    replaced_fence_rejected(create, locks, vault)
     assert path.read_bytes() == before
     DYNAMIC.request(base, FIRST, first)
     DYNAMIC.request(base, PEER, peer)
+
+
+def replaced_fence_rejected(create, locks, vault):
+    original = ACCOUNT.sql.verify
+    lock, old = locks / f'{PEER}.lock', locks / f'{PEER}.held'
+    def replace_fence(*args):
+        original(*args)
+        lock.rename(old)
+        lock.touch(mode=0o640)
+        os.chown(lock, 0, TRACKED.AGENT.pw_gid)
+    ACCOUNT.sql.verify = replace_fence
+    try:
+        reject(lambda: create(PEER, 'runtime'), ValueError)
+        assert (vault / f'{PEER}.runtime.json').is_file()
+        assert not (vault / f'{PEER}.runtime.ready').exists()
+    finally:
+        ACCOUNT.sql.verify = original
+        if old.exists():
+            lock.unlink()
+            old.rename(lock)
 
 
 def rebind_and_rollback(base, path, locks, socket, panel, first, peer):
