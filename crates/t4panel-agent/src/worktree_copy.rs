@@ -103,7 +103,10 @@ fn copy_dir(src: &File, dest: &File, budget: &mut Budget, depth: usize) -> io::R
     }
     let before = src.metadata()?;
     if before.mode() & 0o700 != 0o700 || before.mode() & 0o7000 != 0 {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "source directory mode"));
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "source directory mode",
+        ));
     }
     for entry in Dir::read_from(src)? {
         let entry = entry?;
