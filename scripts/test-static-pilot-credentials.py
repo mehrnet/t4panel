@@ -13,6 +13,7 @@ import tempfile
 import time
 
 from test_static_pilot_cli import command_preflight
+from test_static_pilot_bad_configs import variants
 
 
 def load(name, filename):
@@ -57,10 +58,7 @@ def config_checks(trees, tree, marker):
     assert fields['$dbhost']['value'] == 'localhost' and fields['$dbname']['value'] == 'fence_test'
     assert 'value' not in fields['$passworddb'] and 'value' not in fields['$usernamedb']
     assert not marker.exists()
-    for changed in (original + "\n$dbhost = 'localhost';\n",
-                    original.replace("$dbhost = 'localhost';", "if (true) { $dbhost = 'localhost'; }"),
-                    original.replace("$dbhost = 'localhost';", "if (true) $dbhost = 'localhost';"),
-                    original.replace("$dbname = 'fence_test';", "$dbname = getenv('DB');")):
+    for changed in variants(original):
         write_config(tree, changed)
         reject(lambda: CONFIG.inspect(trees, TRACKED.AGENT.pw_uid), ValueError)
     write_config(tree, original)

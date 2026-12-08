@@ -54,6 +54,10 @@ be changed automatically or that a live worker has released its old credential.
 The uninstalled PHP credential renderer only constructs a replacement in
 memory, using validated token offsets and the prepared runtime account. It
 does not publish the file or fence any other writer.
+Its conservative tokenizer rejects extra credential assignments, direct
+compound/reference mutations, includes, globals, variable variables and other
+ambiguous constructs. This is not a general PHP static analyzer and does not
+prove that a called function or external writer cannot change credentials.
 An isolated editor rehearsal also uses the agent's existing compare-and-swap
 file API to reject stale and concurrent UI edits, and checks file ACLs and
 the PHP-FPM/CLI result. This does not fence direct filesystem writers or prove

@@ -16,9 +16,21 @@ foreach ($tokens as $token) {
 $wanted = ['$dbhost', '$dbname', '$usernamedb', '$passworddb'];
 $found = [];
 $next = static function (int $i) use ($parts): int {
-    while (isset($parts[$i]) && $parts[$i]['id'] === T_WHITESPACE) { $i++; }
+    while (isset($parts[$i]) && in_array($parts[$i]['id'], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) { $i++; }
     return $i;
 };
+$forbidden = [T_INCLUDE, T_INCLUDE_ONCE, T_REQUIRE, T_REQUIRE_ONCE, T_EVAL, T_GLOBAL, T_UNSET];
+$mutations = ['+=', '-=', '*=', '/=', '%=', '.=', '&=', '|=', '^=', '<<=', '>>=', '??=', '**=', '++', '--', '[', '->', '?->'];
+foreach ($parts as $i => $part) {
+    if (in_array($part['id'], $forbidden, true) || ($part['id'] === null && $part['text'] === '$')
+        || ($part['id'] === T_VARIABLE && $part['text'] === '$GLOBALS')
+        || ($part['id'] === T_STRING && strtolower($part['text']) === 'extract')) { exit(1); }
+    if ($part['id'] !== T_VARIABLE || !in_array($part['text'], $wanted, true)) { continue; }
+    $previous = $i - 1;
+    while ($previous >= 0 && in_array($parts[$previous]['id'], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) { $previous--; }
+    if (in_array($parts[$next($i + 1)]['text'] ?? null, $mutations, true)
+        || in_array($parts[$previous]['text'] ?? null, ['++', '--', '&'], true)) { exit(1); }
+}
 foreach ($parts as $i => $part) {
     if ($part['id'] !== T_VARIABLE || !in_array($part['text'], $wanted, true)) { continue; }
     $equal = $next($i + 1);
