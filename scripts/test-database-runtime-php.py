@@ -81,7 +81,7 @@ def config(tree, entry):
     temporary.replace(tree / 'db.json')
 
 
-def fpm_start(root, endpoint, binary):
+def fpm_start(root, endpoint, binary, directives=''):
     config_path = root / 'fpm.conf'
     config_path.write_text(f'''[global]
 daemonize = no
@@ -95,6 +95,7 @@ listen.mode = 0660
 pm = static
 pm.max_children = 1
 clear_env = yes
+{directives}
 ''')
     process = subprocess.Popen([binary, '-F', '-y', str(config_path)],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
