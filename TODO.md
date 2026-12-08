@@ -426,9 +426,11 @@ revocation and stale placement fail safely without affecting other bots.
 - [ ] Rehearse real origin TLS, DNS and Cloudflare ingress on isolated zone
   infrastructure. `5.8.32.19` is not available for this until it is safely
   re-isolated; no live zone has the candidate service installed.
-- [ ] Rehearse synthetic browser traffic through a temporary Cloudflare Quick
-  Tunnel and the browser Caddy proxy using the exact verified agent. This is a
-  public-edge integration check, not a production DNS or origin-TLS rehearsal.
+- [x] Rehearse synthetic browser traffic through a temporary Cloudflare Quick
+  Tunnel and the browser Caddy proxy using the exact verified agent. Focused
+  [run 48086548957](https://github.com/mehrnet/t4panel/actions/runs/48086548957)
+  checked HTTPS, CORS, token exchange and refresh, bot isolation, file edits and
+  conflict handling. This is not a production DNS or origin-TLS rehearsal.
 - [ ] Roll out the verified router only for the designated test bots after
   the isolated-zone Caddy/TLS rehearsal. Existing generated-router isolation
   tests passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)
