@@ -53,6 +53,11 @@ The paired offline recovery capture and transfer also remain uninstalled. They
 hold the journal lock during a backup and authenticate the backup and retained
 write outcomes together, but do not fence PHP, cron, direct writers or older
 agents. An authenticated pair is not authorization to activate a target.
+The newer test-bot coordinated-capture candidate also holds cooperating
+lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
+legacy or detached workers, direct writers or Telegram have drained. Its
+results remain explicitly non-activatable. Do not install it on Pizza until the
+exact deployment and independent source fences have been verified in isolation.
 The newer bot-fenced capture candidate is also uninstalled. It observes one
 running agent and holds the selected bot's sealed agent-write fence, but the
 operator-supplied executable hash and process checks do not prove that every

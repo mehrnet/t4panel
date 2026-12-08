@@ -1,5 +1,33 @@
 # Offline backup and write-journal recovery set
 
+## Experimental runtime-coordinated capture
+
+The uninstalled `capture-coordinated` command adds the existing source
+migration intent and local runtime controls to `capture-live`. While taking
+the backup and journal, it holds the selected bot's lifecycle, scheduler/PHP,
+intake and agent mutation locks. It checks the stopped and draining state,
+withdrawn route, operation-bound intent and persistent fence, paused intake,
+access gate and epoch. The agent must be the pinned, unprivileged process and
+must be configured to use those same access and mutation roots. Lock and fence
+identities are checked again before and after publication. If the last check
+fails, a private published set may remain and must be inspected; it is not
+authorized for activation.
+
+Run the command only from an isolated checkout or from a directory containing
+both the runtime-config and offline-backup archives; it needs the protected
+router inventory and an already prepared, stopped source. Its output reports
+`localFencesHeldDuringCapture` and still reports `sourceComplete: false` and
+`safeToActivate: false`. The locks cover cooperating components only. They do
+not establish that legacy workers, detached PHP, direct filesystem or database
+clients, other agents, or Telegram are stopped or drained. The operator must
+independently verify the running agent's digest and all external writers.
+
+In [focused CI run 48047331102](https://github.com/mehrnet/t4panel/actions/runs/48047331102),
+candidate `1dc842f` captured a synthetic stopped bot with a real agent, systemd
+and disposable MariaDB while a peer write completed. It rejected stale
+operation identity, a busy cron lock, a differently configured access gate
+and a removed gate during capture. No live bot or Telegram service was used.
+
 ## Experimental bot-fenced capture
 
 The uninstalled `capture-live` variant is limited to the two approved test

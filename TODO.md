@@ -668,6 +668,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   rejected replacement of the fence directory during capture. The
   operator-provided binary hash is an assertion, and the fence does not cover
   PHP, cron, direct writers or Telegram. The candidate is not installed.
+- [x] Coordinate a prepared, stopped test-bot capture with its lifecycle,
+  scheduler/PHP, intake and agent mutation locks while a peer continues. The
+  focused [run 48047331102](https://github.com/mehrnet/t4panel/actions/runs/48047331102)
+  passed for `1dc842f` with systemd, a real agent and disposable MariaDB,
+  including changed source fences and peer writes. This is an uninstalled
+  candidate; direct writers, legacy workers, Telegram ownership, full source
+  completeness and safe activation remain unverified.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

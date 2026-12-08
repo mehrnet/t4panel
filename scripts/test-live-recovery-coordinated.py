@@ -62,17 +62,31 @@ def peer_write(base):
     raise AssertionError('peer did not complete its write')
 
 
+def reject(callback, error_type, message):
+    try:
+        callback()
+    except error_type as error:
+        assert message in str(error), str(error)
+        return
+    raise AssertionError('unsafe coordinated capture was accepted')
+
+
 def reject_preconditions(manager, root, binary_hash, paths):
-    LIVE.denied(lambda: take(manager, root, binary_hash, paths, 'wrong-operation', operation='a' * 32))
+    reject(lambda: take(manager, root, binary_hash, paths, 'wrong-operation', operation='a' * 32),
+           ValueError, 'migration fence does not match')
+    reject(lambda: take(manager, root, binary_hash, paths, 'wrong-source', source='other'),
+           ValueError, 'source intent does not match')
     scheduler = manager.scheduler_lock_root / f't4panel-{BOT}-php.lock'
     with scheduler.open('rb') as held:
         fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        LIVE.denied(lambda: take(manager, root, binary_hash, paths, 'busy-cron'))
+        reject(lambda: take(manager, root, binary_hash, paths, 'busy-cron'), TimeoutError, 'still draining')
     other_gate = root / 'other-gate'
     other_gate.mkdir(mode=0o755)
     set_denied(BOT, other_gate, True)
-    LIVE.denied(lambda: take(manager, root, binary_hash, paths, 'wrong-agent-gate', gate_root=other_gate))
-    assert not any((paths[3] / name).exists() for name in ('wrong-operation', 'busy-cron', 'wrong-agent-gate'))
+    reject(lambda: take(manager, root, binary_hash, paths, 'wrong-agent-gate', gate_root=other_gate),
+           RuntimeError, 'agent is not configured for sealed journal capture')
+    names = ('wrong-operation', 'wrong-source', 'busy-cron', 'wrong-agent-gate')
+    assert not any((paths[3] / name).exists() for name in names)
 
 
 def reject_shared_lock(path):
@@ -159,6 +173,7 @@ def main():
                 TRACKED.worktrees.expect(code, 202, body)
                 assert TRACKED.await_status(base, 'd' * 32, token, 'completed')['affectedRows'] == 1
                 manager.stop(BOT, timeout=0)
+                reject(lambda: take(manager, root, digest, paths, 'unprepared'), FileNotFoundError, '')
                 prepare(manager, BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY,
                         root / 'gate', root / 'fences', root / 'inbox', root / 'epochs', 1)
                 reject_preconditions(manager, root, digest, paths)
