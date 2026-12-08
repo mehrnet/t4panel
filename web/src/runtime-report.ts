@@ -36,9 +36,10 @@ function schedulerFields(value: RecordValue): Report["scheduler"] {
 
 export function parseRuntimeReport(value: unknown, botId: string): Report | undefined {
   if (!record(value) || (value.botId !== undefined && value.botId !== botId)
-      || !record(value.lifecycle) || !record(value.php) || !record(value.webhook)
+      || (value.lifecycle !== undefined && !record(value.lifecycle)) || !record(value.php) || !record(value.webhook)
       || !record(value.scheduler) || !record(value.logs)) return undefined;
-  const { lifecycle, php, webhook, scheduler, logs } = value;
+  const lifecycle = record(value.lifecycle) ? value.lifecycle : { state: "unknown", canChange: false };
+  const { php, webhook, scheduler, logs } = value;
   if (!choice(lifecycle.state, ["unknown", "starting", "running", "stopping", "stopped"])
       || typeof lifecycle.canChange !== "boolean" || !choice(php.health, ["unknown", "reachable"])
       || !choice(webhook.health, ["unknown"]) || !choice(scheduler.health, ["unknown", "active", "error"])

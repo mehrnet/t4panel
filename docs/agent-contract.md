@@ -198,7 +198,8 @@ on Pizza and no live scheduler data has been verified there. See the
 [scheduler candidate](shared-scheduler-pilot.md).
 
 Newer reports include `botId`. The workspace accepts older responses without
-it but rejects a present ID that does not match the requested bot. It bounds
+it but rejects a present ID that does not match the requested bot. Older
+reports without lifecycle data display an unknown state with controls disabled. It bounds
 the response and validates health, lifecycle, timestamps and counters before
 displaying them. Malformed or unavailable responses do not enable controls.
 This validation does not establish that a reported process is healthy or that

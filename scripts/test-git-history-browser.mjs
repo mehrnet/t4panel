@@ -87,7 +87,8 @@ const setup = `
       const webhook=window.__mode === 'webhook-new'
         ? {health:'unknown',urlState:'matching',pendingUpdates:3,observedAt:100} : {health:'unknown'};
       return Response.json({...(window.__mode === 'wrong-health-bot' ? {botId:'12345'} : {}),
-        lifecycle:{state:'unknown',canChange:false},php:{health:'unknown'},
+        ...(window.__mode === 'legacy-no-lifecycle' ? {} : {lifecycle:{state:'unknown',canChange:false}}),
+        php:{health:'unknown'},
         webhook,scheduler:{health:'unknown'},logs:{phpErrorTail:null}});
     }
     const parts = url.pathname.split('/');
@@ -179,6 +180,9 @@ try {
     await until(() => client.evaluate("document.body.textContent.includes('Bot health is unavailable.')"), mode);
     assert.equal(await client.evaluate("document.body.textContent.includes('Start bot')"), false);
   }
+  await client.evaluate("window.__mode='legacy-no-lifecycle'; [...document.querySelectorAll('button')].find(x => x.textContent === 'Refresh').click()");
+  await until(() => client.evaluate("[...document.querySelectorAll('dl.placement div')].some(x => x.textContent === 'Runtime stateunknown')"), "legacy runtime report");
+  assert.equal(await client.evaluate("document.body.textContent.includes('Start bot')"), false);
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
   await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]')"), "file editor");
   await client.evaluate("document.querySelector('.cm-content').focus()");

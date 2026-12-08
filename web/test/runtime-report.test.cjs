@@ -30,6 +30,9 @@ test('accepts supported and older reports while binding an explicit bot ID', () 
   assert.equal(result.logs.phpErrorTail, 'synthetic error');
   assert.ok(parseRuntimeReport({ ...legacy, botId: '12345' }, '12345'));
   assert.equal(parseRuntimeReport({ ...legacy, botId: '67890' }, '12345'), undefined);
+  const withoutLifecycle = report();
+  delete withoutLifecycle.lifecycle;
+  assert.deepEqual(parseRuntimeReport(withoutLifecycle, '12345').lifecycle, { state: 'unknown', canChange: false });
 });
 
 test('rejects malformed health and never enables controls from invalid data', () => {
