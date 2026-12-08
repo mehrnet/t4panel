@@ -1,6 +1,8 @@
 name: Tracked single-row database writes
 
 on:
+  push:
+    branches: [codex/t4panel-tracked-row]
   workflow_dispatch:
 
 permissions:
