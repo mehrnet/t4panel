@@ -7,6 +7,7 @@ import subprocess
 import sys
 from unittest import mock
 from test_static_pilot_snapshot import exercise as snapshot_exercise
+from test_static_pilot_reconstruct import exercise as reconstruct_exercise
 
 BOT = '8863203143'
 SPEC = importlib.util.spec_from_file_location('pilot_fpm_fixture', Path(__file__).with_name('test-pilot-fpm-systemd.py'))
@@ -85,6 +86,7 @@ def database_probe(digest, root, vault):
     verifier = Path(__file__).with_name('verify-static-pilot-config-snapshot.py')
     checked = subprocess.run([sys.executable, str(verifier), token], capture_output=True, text=True, timeout=15)
     assert checked.returncode == 0 and json.loads(checked.stdout)['verified'] and not checked.stderr
+    reconstruct_exercise(token, Path('/t4panel') / BOT, vault)
 
 
 def exercise(digest, tree, vault, marker, root):
