@@ -683,7 +683,14 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `28461c6`, including queued and uncertain synthetic updates,
   retained completion, tampering, interruption and peer availability. The
   authenticated local set does not include Telegram's local-server state,
-  provide a complete-set transport, prove source drain or authorize activation.
+  prove source drain or authorize activation.
+- [x] Add an uninstalled, bounded mTLS transport for the recovery and inbox
+  set. Focused [run 48052497765](https://github.com/mehrnet/t4panel/actions/runs/48052497765)
+  passed for `ea8bf5b`, including four receiver crash boundaries, idempotent
+  retry, conflict and peer checks. Focused
+  [run 48052632830](https://github.com/mehrnet/t4panel/actions/runs/48052632830)
+  transferred a freshly captured agent/MariaDB set. Real-zone networking, integrated restore,
+  local Telegram state and activation remain unverified.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

@@ -11,9 +11,13 @@ authenticated receipt binding both components to the bot, zones, epoch and
 operation. `verify-with-inbox` checks the receipt and both components without
 printing update contents or authorizing activation.
 
-The set is stored unencrypted. The existing network commands transfer their
-separate formats; a complete set transport and integrated restore are not yet
-implemented. Verify the complete set again wherever it is stored. The set
+The set is stored unencrypted. `send-with-inbox` and `receive-with-inbox`
+transfer the complete set over certificate-pinned mutual TLS. The receiver
+authenticates every component and syncs its private staging directory before
+publishing it and acknowledging storage. A retry of the same authenticated
+set is idempotent; different content for the same operation is rejected.
+Interrupted staging is cleaned only for that bot and operation. Neither
+transfer nor verification restores the components or starts a bot. The set
 does not include the local Telegram Bot API state or prove that Telegram,
 legacy workers, direct writers or detached processes have drained. A capture
 therefore reports `telegramStateIncluded: false`, `sourceComplete: false` and
@@ -26,6 +30,15 @@ uncertain synthetic updates, a retained completion receipt, dispatcher
 contention, interrupted snapshot, tampering and an unaffected peer. It also
 ran both commands through protected system paths. This candidate is not
 installed on Pizza and the rehearsal did not contact Telegram.
+
+Focused [CI run 48052497765](https://github.com/mehrnet/t4panel/actions/runs/48052497765)
+passed for `ea8bf5b`: it exercised pinned certificates, wrong identities,
+tampering, partial transfers, four abrupt receiver exits, lost acknowledgments,
+safe retries and peer staging. The one-shot command fixture also checked
+private credentials and hostname verification. This used synthetic data on an
+isolated runner, not an actual zone or Telegram. The focused
+[run 48052632830](https://github.com/mehrnet/t4panel/actions/runs/48052632830)
+also transferred a set created by the real agent and disposable MariaDB.
 
 ## Experimental runtime-coordinated capture
 
