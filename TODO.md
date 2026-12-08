@@ -528,7 +528,18 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   dependencies and rollback in isolation. Inspect inherited, global, wildcard,
   role and PUBLIC grants, and account for definer objects and direct clients.
   A new candidate checks the panel account's grants per connection and fails
-  closed on unsafe forms; it is not installed and does not change PHP access.
+  closed on unsafe forms; focused
+  [run 48057239756](https://github.com/mehrnet/t4panel/actions/runs/48057239756)
+  checked foreign, wildcard, global, role and PUBLIC grants and denied writes.
+  It is not installed and does not change PHP access.
+- [x] Prepare distinct test-bot panel and runtime credentials from a protected
+  registry without attaching them or changing old accounts. Focused
+  [run 48059806955](https://github.com/mehrnet/t4panel/actions/runs/48059806955)
+  exercised exact-schema grants, public-grant rejection, interrupted preparation,
+  peer writes, panel rebind and rollback with disposable MariaDB. It also checked
+  that the newly generated plaintext passwords were absent from the query log.
+  The helper and grant guard are uninstalled; real server identity, runtime
+  configuration rebind, old credential consumers and live rollback remain open.
 - [x] Allow an explicitly scoped list of writable bot databases while retaining
   bot-scoped sessions and distinct database grants. Full
   [CI run 47869484990](https://github.com/mehrnet/t4panel/actions/runs/47869484990)
