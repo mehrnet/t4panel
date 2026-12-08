@@ -78,7 +78,8 @@ def configure(root):
     snapshots, trees = root / 'snapshots', root / 'trees'
     snapshots.mkdir(); trees.mkdir(); (trees / BOT).mkdir()
     (trees / BOT / 'fixture.txt').write_text('isolated fixture\n')
-    journal = root / 'journal'
+    STATE_ROOT.mkdir(mode=0o755)
+    journal = STATE_ROOT / 'journal'
     journal.mkdir(mode=0o700)
     marker = journal / '.initialized'
     marker.write_bytes(b't4panel-write-journal-v1\n')
@@ -105,7 +106,7 @@ def configure(root):
         '/opt/t4panel-agent/current/t4panel-agent': str(root / 'current' / 't4panel-agent'),
         '/var/lib/t4panel-agent/router-policies': str(STATE_ROOT / 'policies'),
         '/var/lib/t4panel-router/applied.json': str(root / 'absent-router-status.json'),
-        'StateDirectory=t4panel-agent/router-policies': f'StateDirectory={STATE}/policies',
+        'StateDirectory=t4panel-agent/router-policies': f'StateDirectory={STATE}/policies {STATE}/journal',
     }
     for old, new in replacements.items():
         if unit.count(old) != 1:
