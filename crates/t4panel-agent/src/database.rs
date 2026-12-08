@@ -36,19 +36,7 @@ pub fn routes(
             "/v1/database/{bot}/query",
             axum::routing::post(crate::database_query::execute),
         )
-        .route(
-            "/v1/database/{bot}/writes",
-            get(crate::database_tracked_query::capabilities)
-                .post(crate::database_tracked_query::submit),
-        )
-        .route(
-            "/v1/database/{bot}/writes/cell",
-            axum::routing::post(crate::database_tracked_cell::submit),
-        )
-        .route(
-            "/v1/database/{bot}/writes/{operation}",
-            get(crate::database_tracked_query::status),
-        )
+        .merge(crate::database_tracked_query::routes())
         .route(
             "/v1/database/{bot}/table-import",
             axum::routing::post(crate::database_import::handle)

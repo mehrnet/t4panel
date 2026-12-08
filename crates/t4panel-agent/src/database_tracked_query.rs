@@ -6,13 +6,24 @@ use crate::{
     database_write_journal as journal,
 };
 use axum::{
-    Json,
+    Json, Router,
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
+    routing::{get, post},
 };
 use serde::Deserialize;
 use serde_json::Value;
 use std::sync::Arc;
+
+pub(crate) fn routes() -> Router<Arc<Access>> {
+    Router::new()
+        .route("/v1/database/{bot}/writes", get(capabilities).post(submit))
+        .route(
+            "/v1/database/{bot}/writes/cell",
+            post(crate::database_tracked_cell::submit),
+        )
+        .route("/v1/database/{bot}/writes/{operation}", get(status))
+}
 
 pub(crate) async fn capabilities(
     State(state): State<Arc<Access>>,
