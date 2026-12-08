@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-use rustix::fs::{Mode, OFlags, ResolveFlags, fgetxattr, openat2};
+use rustix::fs::{AtFlags, Mode, OFlags, ResolveFlags, StatxFlags, fgetxattr, openat2, statx};
 
 const MAX_WORKTREES: usize = 512;
 
@@ -54,6 +54,7 @@ impl Registry {
         if meta.uid() != rustix::process::geteuid().as_raw()
             || meta.mode() & 0o7777 != 0o700
             || meta.dev() != tree.metadata()?.dev()
+            || mount_id(&stage)? != mount_id(tree)?
         {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
@@ -66,6 +67,14 @@ impl Registry {
         }
         Ok(stage)
     }
+}
+
+fn mount_id(file: &File) -> io::Result<u64> {
+    let info = statx(file, "", AtFlags::EMPTY_PATH, StatxFlags::MNT_ID)?;
+    if info.stx_mask & StatxFlags::MNT_ID.bits() == 0 {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    Ok(info.stx_mnt_id)
 }
 
 pub(crate) fn from_env() -> io::Result<Registry> {

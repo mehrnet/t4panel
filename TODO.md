@@ -500,6 +500,11 @@ revocation and stale placement fail safely without affecting other bots.
   It covers saves, creates, uploads and copies; a tenant-controlled destination
   and direct rename/delete operations still require concurrency coordination.
   Crash leftovers in the private directory need a bounded cleanup procedure.
+  The recorded Pizza agent uses `ProtectSystem=strict` with a writable bind
+  for the pilot tree only. The candidate now checks mount IDs because a
+  separately writable staging bind cannot be atomically renamed into that tree.
+  The example shared-parent drop-in widens writable scope and requires a
+  separate assessment of the agent's ACLs, subprocesses and capabilities.
   The exact `57ffd77` candidate passed full
   [CI run 48116294850](https://github.com/mehrnet/t4panel/actions/runs/48116294850),
   all six artifact checksums, and upgrade/rollback

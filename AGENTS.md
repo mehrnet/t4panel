@@ -25,6 +25,11 @@ manager's view independent of the public policy.
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.
+The candidate also requires the staging directory and bot trees to share one
+mount inside the agent's systemd sandbox. Separate `ReadWritePaths` binds for
+the pilot tree and staging directory cannot provide atomic renames. The
+example shared-parent drop-in widens the agent's writable filesystem scope;
+review DAC, ACLs and capabilities before any isolated rehearsal or rollout.
 The optional `CAP_CHOWN` drop-in applies to the agent's entire writable scope
 and is not recorded as installed on Pizza. Per-worktree mutexes coordinate only
 one agent process; they do not fence PHP, cron, other agents or external writers.

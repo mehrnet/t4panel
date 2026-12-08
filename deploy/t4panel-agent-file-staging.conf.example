@@ -1,0 +1,4 @@
+# Opt-in only: set this to the actual worktree parent after reviewing its ACLs.
+# Atomic renames require the staging directory and bot trees on one mount.
+[Service]
+ReadWritePaths=/t4panel

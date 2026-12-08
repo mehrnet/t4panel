@@ -8,6 +8,7 @@ on:
       - codex/t4panel-per-bot-file-locks
       - codex/t4panel-copy-attributes
       - codex/t4panel-copy-ownership
+      - codex/t4panel-stage-sandbox
   workflow_dispatch:
 
 jobs:

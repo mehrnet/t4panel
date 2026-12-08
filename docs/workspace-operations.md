@@ -5,11 +5,23 @@ The candidate agent stages live file replacements in the agent-owned
 installing it, run `scripts/provision-file-staging.sh /t4panel t4panel-agent`
 as root using the actual agent user. The helper requires root-owned,
 non-writable ancestors and refuses to replace an unsafe existing directory.
-The directory must remain on the same filesystem as the bot trees, mode 0700,
+The directory must remain on the same mount as the bot trees, mode 0700,
 without a default ACL, and inaccessible to tenant identities. Saves, creates,
 uploads and copies fail closed if it is absent or unsafe; reads do not depend
 on it. Provisioning it is a separate operator step, and no existing
 installation has been changed by this candidate.
+
+With `ProtectSystem=strict`, grant the service write access to the common
+worktree parent in its systemd configuration, as illustrated by
+`t4panel-agent-file-staging.conf.example`. Replace `/t4panel` with the actual
+parent where necessary. Separate writable bind mounts for each bot tree and
+the staging directory are not sufficient: an atomic rename cannot cross those
+mount boundaries, even when both paths have the same filesystem device.
+Granting the parent widens the service's writable mount scope; review the
+agent's Unix permissions, tenant ACLs, subprocesses and optional capabilities
+before using it. The recorded Pizza agent currently has separate writable paths
+for the pilot tree and old edit directory, so it cannot use this candidate
+without an explicit, independently rehearsed configuration change.
 
 This safeguards the replacement's staging path. Concurrent writes to the
 destination by PHP or another external process are not serialized by the

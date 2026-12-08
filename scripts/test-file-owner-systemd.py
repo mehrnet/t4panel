@@ -12,6 +12,7 @@ import time
 from urllib.error import URLError
 
 import test_pilot_php_editor as editor
+import test_file_staging_mounts as staging_mounts
 
 SPEC = importlib.util.spec_from_file_location('tracked', Path(__file__).with_name('test-tracked-write-http.py'))
 tracked = importlib.util.module_from_spec(SPEC)
@@ -34,6 +35,9 @@ def verify_units():
     assert settings == ['CapabilityBoundingSet=', 'CapabilityBoundingSet=CAP_CHOWN',
                         'AmbientCapabilities=', 'AmbientCapabilities=CAP_CHOWN',
                         'Environment=T4PANEL_AGENT_FILE_OWNER_CAPABILITY=1']
+    staging = (repo / 'deploy/t4panel-agent-file-staging.conf.example').read_text()
+    assert [line for line in staging.splitlines() if line and not line.startswith(('#', '['))] == [
+        'ReadWritePaths=/t4panel']
 
 
 def prepare(root):
@@ -72,15 +76,17 @@ def prepare(root):
     return trees, snapshot, sentinel
 
 
-def properties(trees):
+def properties(trees, split=False):
+    writable = (f'{trees / FIRST} {trees / PEER} {trees / ".t4panel-agent-staging"}'
+                if split else str(trees))
     return ['--property=User=nobody', '--property=Group=nogroup', '--property=Type=exec',
             '--property=NoNewPrivileges=yes', '--property=ProtectSystem=strict',
             '--property=ProtectHome=yes', '--property=PrivateTmp=yes',
             '--property=CapabilityBoundingSet=CAP_CHOWN', '--property=AmbientCapabilities=CAP_CHOWN',
-            f'--property=ReadWritePaths={trees}']
+            f'--property=ReadWritePaths={writable}']
 
 
-def start(binary, root, trees, snapshot, unit):
+def start(binary, root, trees, snapshot, unit, split=False):
     with socket.socket() as reservation:
         reservation.bind(('127.0.0.1', 0))
         port = reservation.getsockname()[1]
@@ -88,12 +94,12 @@ def start(binary, root, trees, snapshot, unit):
            'T4PANEL_AGENT_ZONE': tracked.ZONE, 'T4PANEL_AGENT_GRANT_KEY': tracked.KEY.hex(),
            'T4PANEL_AGENT_FILE_ROOT': str(snapshot), 'T4PANEL_AGENT_WORKTREE_PARENT': str(trees),
            'T4PANEL_AGENT_DYNAMIC_WORKTREES': '1', 'T4PANEL_AGENT_FILE_OWNER_CAPABILITY': '1'}
-    envfile = root / 'agent.env'
+    envfile = root / ('agent-split.env' if split else 'agent.env')
     descriptor = os.open(envfile, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(descriptor, 'w') as stream:
         for key, value in env.items():
             stream.write(f'{key}={value}\n')
-    args = ['systemd-run', f'--unit={unit}', '--collect', *properties(trees),
+    args = ['systemd-run', f'--unit={unit}', '--collect', *properties(trees, split),
             f'--property=EnvironmentFile={envfile}', str(binary), 'serve']
     command(*args)
     base = f'http://127.0.0.1:{port}'
@@ -202,9 +208,10 @@ def main():
     root = Path('/var/lib') / f't4panel-file-owner-ci-{os.getpid()}'
     prefix, config = Path('/opt/t4panel'), Path('/etc/t4panel-pizza-pilot')
     unit, probe = f't4panel-file-owner-ci-{os.getpid()}', f't4panel-file-owner-probe-{os.getpid()}'
+    split = f't4panel-file-owner-split-{os.getpid()}'
     if any(os.path.lexists(path) for path in (root, prefix, config)):
         raise RuntimeError('fixture already exists')
-    for candidate in (unit, probe):
+    for candidate in (unit, probe, split):
         state = command('systemctl', 'show', candidate, '--property=LoadState', '--value').stdout.strip()
         if state != b'not-found':
             raise RuntimeError('fixture unit already exists')
@@ -223,13 +230,16 @@ def main():
         exercise(base, trees)
         verify_php_probe(base, report)
         verify_sandbox(trees, sentinel, probe)
+        split_base = start(binary, root, trees, snapshot, split, split=True)
+        pid = int(command('systemctl', 'show', split, '--property=MainPID', '--value').stdout.strip())
+        staging_mounts.verify(split_base, trees, pid, worktrees, tracked, FIRST)
     except Exception:
         logs = subprocess.run(['journalctl', '-u', unit, '--no-pager', '-n', '60'],
                               text=True, capture_output=True, timeout=15, check=False)
         sys.stderr.write(logs.stdout + logs.stderr)
         raise
     finally:
-        subprocess.run(['systemctl', 'stop', unit, probe], stdout=subprocess.DEVNULL,
+        subprocess.run(['systemctl', 'stop', unit, probe, split], stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=15)
         for path in reversed(created):
             shutil.rmtree(path)
