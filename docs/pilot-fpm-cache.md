@@ -39,7 +39,8 @@ the pilot is stopped, without printing its contents. The helpers do not change
 or restore the config, fence writers, drain requests or establish a complete
 bot backup. The separate reconstruction command creates a new root-only
 staging directory with the recorded config and metadata; it never replaces the
-live file. Interrupted or existing staging must be inspected, not overwritten.
+live file. Its `--verify` mode checks the ready marker and staged content and
+metadata again. Interrupted or existing staging must be inspected, not overwritten.
 A snapshot alone does not authorize a credential switch.
 
 The uninstalled `t4panel_pilot_processes.py` candidate reports aggregate
