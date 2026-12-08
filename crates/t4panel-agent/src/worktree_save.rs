@@ -17,7 +17,13 @@ pub(crate) static LOCK: Mutex<()> = Mutex::new(());
 static NEXT: AtomicU64 = AtomicU64::new(0);
 const MAX_BYTES: usize = 1024 * 1024;
 
-pub(crate) fn save(root: &File, path: &str, expected: &str, text: &str) -> io::Result<bool> {
+pub(crate) fn save(
+    root: &File,
+    stage: &File,
+    path: &str,
+    expected: &str,
+    text: &str,
+) -> io::Result<bool> {
     if expected.len() > MAX_BYTES || text.len() > MAX_BYTES {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -48,23 +54,34 @@ pub(crate) fn save(root: &File, path: &str, expected: &str, text: &str) -> io::R
     if bytes != expected.as_bytes() {
         return Ok(false);
     }
-    let temp = format!(
-        ".t4panel-save-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    );
-    let file = File::from(openat2(
-        &parent,
-        temp.as_str(),
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC,
-        Mode::from_bits_truncate(0o600),
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
-    )?);
-    let result = write_replacement(&parent, name, &old, &meta, &file, &temp, text);
+    let (temp, file) = temporary(stage)?;
+    let result = write_replacement(&parent, name, &old, &meta, &file, (stage, &temp), text);
     if result.is_err() {
-        let _ = unlinkat(&parent, temp.as_str(), AtFlags::empty());
+        let _ = unlinkat(stage, temp.as_str(), AtFlags::empty());
     }
     result.map(|()| true)
+}
+
+fn temporary(stage: &File) -> io::Result<(String, File)> {
+    for _ in 0..16 {
+        let name = format!(
+            ".t4panel-save-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        );
+        match openat2(
+            stage,
+            name.as_str(),
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC,
+            Mode::from_bits_truncate(0o600),
+            ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+        ) {
+            Ok(file) => return Ok((name, File::from(file))),
+            Err(rustix::io::Errno::EXIST) => continue,
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
 }
 
 fn validate_file(meta: &std::fs::Metadata) -> io::Result<()> {
@@ -94,9 +111,10 @@ fn write_replacement(
     old: &File,
     meta: &std::fs::Metadata,
     mut replacement: &File,
-    temp: &str,
+    staged: (&File, &str),
     text: &str,
 ) -> io::Result<()> {
+    let (stage, temp) = staged;
     replacement.write_all(text.as_bytes())?;
     preserve_metadata(old, meta, replacement)?;
     replacement.sync_all()?;
@@ -111,8 +129,9 @@ fn write_replacement(
     if !same_version(meta, &current) {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, "file changed"));
     }
-    renameat(parent, temp, parent, name)?;
-    parent.sync_all()
+    renameat(stage, temp, parent, name)?;
+    parent.sync_all()?;
+    stage.sync_all()
 }
 
 fn preserve_metadata(old: &File, meta: &std::fs::Metadata, replacement: &File) -> io::Result<()> {
@@ -186,10 +205,13 @@ mod tests {
         std::fs::write(dir.join("config.php"), "old").unwrap();
         std::os::unix::fs::symlink("/etc/passwd", dir.join("link")).unwrap();
         let root = File::open(&dir).unwrap();
-        assert!(save(&root, "config.php", "old", "new").unwrap());
-        assert!(!save(&root, "config.php", "old", "bad").unwrap());
-        assert!(save(&root, "../config.php", "", "bad").is_err());
-        assert!(save(&root, "link", "", "bad").is_err());
+        let staging = dir.join("staging");
+        std::fs::create_dir(&staging).unwrap();
+        let stage = File::open(&staging).unwrap();
+        assert!(save(&root, &stage, "config.php", "old", "new").unwrap());
+        assert!(!save(&root, &stage, "config.php", "old", "bad").unwrap());
+        assert!(save(&root, &stage, "../config.php", "", "bad").is_err());
+        assert!(save(&root, &stage, "link", "", "bad").is_err());
         assert_eq!(
             std::fs::read_to_string(dir.join("config.php")).unwrap(),
             "new"

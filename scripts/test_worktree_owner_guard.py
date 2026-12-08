@@ -5,6 +5,16 @@ import pwd
 import subprocess
 
 
+def make_stage(parent, user=None):
+    stage = parent / '.t4panel-agent-staging'
+    stage.mkdir(mode=0o700)
+    stage.chmod(0o700)
+    if user is not None:
+        owner = pwd.getpwnam(user)
+        os.chown(stage, owner.pw_uid, owner.pw_gid)
+    return stage
+
+
 def provision_worktree(parent, bot, runtime):
     helper = Path(__file__).with_name('provision-worktree-acl.sh')
     subprocess.run(['bash', str(helper), bot, runtime, str(parent)], check=True)

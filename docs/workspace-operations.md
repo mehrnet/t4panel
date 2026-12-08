@@ -1,5 +1,21 @@
 # Workspace operations in development
 
+The candidate agent stages live file replacements in the agent-owned
+`.t4panel-agent-staging` directory directly beneath the worktree parent. Before
+installing it, run `scripts/provision-file-staging.sh /t4panel t4panel-agent`
+as root using the actual agent user. The helper requires root-owned,
+non-writable ancestors and refuses to replace an unsafe existing directory.
+The directory must remain on the same filesystem as the bot trees, mode 0700,
+and inaccessible to tenant identities. Saves fail closed if it is absent or
+unsafe; reads do not depend on it. Provisioning it is a separate operator
+step, and no existing installation has been changed by this candidate.
+
+This safeguards the replacement's staging path. Concurrent writes to the
+destination by PHP or another external process are not serialized by the
+agent's lock; operators must fence such writers when a coordinated snapshot
+or a strict compare-and-swap is required. Other file actions have separate
+staging and concurrency behavior and are not covered by this save guarantee.
+
 The features and deployment observations below were recorded at different
 times. They are not a current inventory of Pizza: verify the installed agent,
 its configured paths and database grants before relying on an operation.

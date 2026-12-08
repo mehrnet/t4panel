@@ -220,6 +220,7 @@ def main():
         if agent_user:
             parent.chmod(0o711)
             subprocess.run(["setfacl", "-m", f"u:{agent_user}:rx", str(parent)], check=True)
+        ownership.make_stage(parent, agent_user)
         for index, (bot, contents) in enumerate(zip(bots[:2], ("alpha", "beta"))):
             tree = parent / bot
             tree.mkdir()

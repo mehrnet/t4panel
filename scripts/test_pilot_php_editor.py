@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 import t4panel_pilot_php_render as RENDER
+import test_worktree_owner_guard as ownership
 
 BOT = '8863203143'
 
@@ -41,7 +42,7 @@ def reject_invalid_renderer(content, inspection, entry):
 
 
 class Editor:
-    def __init__(self, binary, root, trees, tracked, user='nobody'):
+    def __init__(self, binary, root, trees, tracked, user='nobody', create_stage=True):
         self.tracked = tracked
         self.worktrees = tracked.worktrees
         self.grant = tracked.grant(BOT)
@@ -51,6 +52,8 @@ class Editor:
             port = reservation.getsockname()[1]
         snapshot = root / 'snapshot'
         snapshot.mkdir(mode=0o755)
+        if create_stage:
+            ownership.make_stage(trees, user)
         env = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin',
                'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}', 'T4PANEL_AGENT_TOKEN': tracked.TOKEN,
                'T4PANEL_AGENT_ZONE': tracked.ZONE, 'T4PANEL_AGENT_GRANT_KEY': tracked.KEY.hex(),

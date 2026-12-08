@@ -13,6 +13,7 @@ const MAX_WORKTREES: usize = 512;
 pub(crate) struct Registry {
     roots: HashMap<String, File>,
     dynamic_parent: Option<File>,
+    staging_parent: Option<File>,
 }
 
 impl Registry {
@@ -36,6 +37,25 @@ impl Registry {
     pub(crate) fn configured(&self) -> bool {
         !self.roots.is_empty() || self.dynamic_parent.is_some()
     }
+
+    pub(crate) fn staging(&self, tree: &File) -> io::Result<File> {
+        let parent = self.staging_parent.as_ref().ok_or(io::ErrorKind::NotFound)?;
+        let stage = File::from(openat2(
+            parent,
+            ".t4panel-agent-staging",
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+        )?);
+        let meta = stage.metadata()?;
+        if meta.uid() != rustix::process::geteuid().as_raw()
+            || meta.mode() & 0o7777 != 0o700
+            || meta.dev() != tree.metadata()?.dev()
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        Ok(stage)
+    }
 }
 
 pub(crate) fn from_env() -> io::Result<Registry> {
@@ -57,9 +77,13 @@ pub(crate) fn from_env() -> io::Result<Registry> {
     let dynamic_parent = dynamic
         .then(|| open_parent(Path::new(&parent)))
         .transpose()?;
+    let staging_parent = (!roots.is_empty() || dynamic)
+        .then(|| open_parent(Path::new(&parent)))
+        .transpose()?;
     Ok(Registry {
         roots,
         dynamic_parent,
+        staging_parent,
     })
 }
 

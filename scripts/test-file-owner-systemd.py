@@ -41,6 +41,7 @@ def prepare(root):
     trees = root / 'trees'
     trees.mkdir(mode=0o755)
     trees.chmod(0o755)
+    worktrees.ownership.make_stage(trees, 'nobody')
     for bot, value in ((FIRST, 'first'), (PEER, 'peer')):
         tree = trees / bot
         tree.mkdir(mode=0o755)

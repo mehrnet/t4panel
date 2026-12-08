@@ -186,7 +186,13 @@ async fn save_file(
                 serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
             let expected = value["expected"].as_str().ok_or(StatusCode::BAD_REQUEST)?;
             let text = value["text"].as_str().ok_or(StatusCode::BAD_REQUEST)?;
-            return save_result(crate::worktree_save::save(&tree, &path, expected, text));
+            let stage = state
+                .worktrees
+                .staging(&tree)
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+            return save_result(crate::worktree_save::save(
+                &tree, &stage, &path, expected, text,
+            ));
         }
         let edit = state.edits.as_ref().ok_or(StatusCode::FORBIDDEN)?;
         let value: Value = serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;

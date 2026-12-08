@@ -216,6 +216,7 @@ def main():
         snapshot = root / "snapshot"
         for path in (locks, trees, snapshot, policies, gate, epochs):
             path.mkdir(mode=0o700)
+        worktrees.ownership.make_stage(trees)
         database, socket_path, client = start_database(root)
         for bot, value in zip(BOTS, ("alpha", "beta")):
             set_epoch(bot, epochs, None, 1)

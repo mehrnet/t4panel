@@ -108,6 +108,7 @@ def exercise(binary, cloudflared, root):
     parent, snapshot = root / 'trees', root / 'snapshot'
     tree = parent / BOT
     tree.mkdir(parents=True)
+    (parent / '.t4panel-agent-staging').mkdir(mode=0o700)
     snapshot.mkdir()
     (tree / 'fixture.txt').write_text('original')
     token, key = secrets.token_hex(32), secrets.token_bytes(32)
