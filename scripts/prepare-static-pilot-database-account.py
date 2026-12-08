@@ -33,13 +33,27 @@ def ensure_vault(path):
         os.close(parent)
 
 
-def prepare(expected_agent, *, trees=TREES, vault=VAULT, php='/usr/bin/php'):
+def inspect_pilot(expected_agent, trees, php):
     pilot = StaticPilot(expected_agent)
     initial = inspect(trees, pilot.owner, php)
     fields = initial['fields']
     if (fields['$dbhost']['value'] != 'localhost'
             or fields['$dbname']['value'] != pilot.binding['database']):
         raise ValueError('pilot PHP database does not match the static binding')
+    return pilot, initial
+
+
+def check(expected_agent, *, trees=TREES, php='/usr/bin/php'):
+    pilot, initial = inspect_pilot(expected_agent, trees, php)
+    ACCOUNT.database_socket(pilot.binding)
+    pilot.verify()
+    if inspect(trees, pilot.owner, php) != initial:
+        raise ValueError('pilot configuration changed')
+    return {'botId': BOT, 'staticPilot': True, 'databaseMatched': True, 'runtimeChanged': False}
+
+
+def prepare(expected_agent, *, trees=TREES, vault=VAULT, php='/usr/bin/php'):
+    pilot, initial = inspect_pilot(expected_agent, trees, php)
     ensure_vault(vault)
     protected = ACCOUNT.vault_fd(vault)
     try:
@@ -61,10 +75,12 @@ def prepare(expected_agent, *, trees=TREES, vault=VAULT, php='/usr/bin/php'):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true', help='inspect the pilot without creating an account')
     parser.add_argument('expected_agent_sha256')
     args = parser.parse_args()
     try:
-        print(json.dumps(prepare(args.expected_agent_sha256), separators=(',', ':')))
+        result = check(args.expected_agent_sha256) if args.check else prepare(args.expected_agent_sha256)
+        print(json.dumps(result, separators=(',', ':')))
         return 0
     except Exception:
         print('pilot credential preparation failed; inspect protected state before retrying', file=sys.stderr)

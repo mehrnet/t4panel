@@ -35,6 +35,9 @@ runtime account. It does not restart a service, change the config, attach the
 credential or revoke any existing account. The supplied executable digest and
 the source mapping are operator assertions; a preparation receipt is not a
 runtime cutover or proof that other writers have drained.
+Its `--check` mode performs those read-only checks without creating a vault or
+database account. It does not prove that the configured MariaDB socket is the
+intended server or that all external clients are known.
 Account creation supplies a precomputed native password hash to MariaDB rather
 than the plaintext password. Database and audit logs can still contain sensitive
 hashes or account metadata; assess and protect those logs before live use.

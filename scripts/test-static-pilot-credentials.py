@@ -134,6 +134,21 @@ def interrupted_config(digest, trees, tree, root):
         PREP.ACCOUNT.sql.verify = original
 
 
+def changed_during_check(digest, trees, tree, original):
+    validate_socket = PREP.ACCOUNT.database_socket
+    def modify(binding):
+        result = validate_socket(binding)
+        with (tree / 'config.php').open('a') as target:
+            target.write('\n// changed during inspection\n')
+        return result
+    PREP.ACCOUNT.database_socket = modify
+    try:
+        reject(lambda: PREP.check(digest, trees=trees), ValueError)
+    finally:
+        PREP.ACCOUNT.database_socket = validate_socket
+        write_config(tree, original)
+
+
 def interrupted_agent(digest, trees, root):
     vault = root / 'restarted-agent-vault'
     vault.mkdir(mode=0o700)
@@ -156,6 +171,7 @@ def reject_wrong_config(digest, trees, tree, root, original):
                      original.replace("$dbname = 'fence_test';", "$dbname = 'peer_test';")):
         write_config(tree, modified)
         reject(lambda: PREP.prepare(digest, trees=trees, vault=vault), ValueError)
+        reject(lambda: PREP.check(digest, trees=trees), ValueError)
         assert not vault.exists()
     write_config(tree, original)
 
@@ -174,6 +190,12 @@ def exercise(root, binary, socket_path):
         pid = PREP.StaticPilot(digest).pid
         reject(lambda: PREP.prepare('0' * 64, trees=trees, vault=vault), RuntimeError)
         reject_wrong_config(digest, trees, tree, root, original)
+        before_users = PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user')
+        assert PREP.check(digest, trees=trees) == {'botId': BOT, 'staticPilot': True,
+                                                   'databaseMatched': True, 'runtimeChanged': False}
+        assert not list(vault.iterdir())
+        assert PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == before_users
+        changed_during_check(digest, trees, tree, original)
         request(base)
         result = PREP.prepare(digest, trees=trees, vault=vault)
         assert result == {'botId': BOT, 'purpose': 'runtime', 'created': True, 'attached': False,
@@ -188,6 +210,8 @@ def exercise(root, binary, socket_path):
         interrupted_agent(digest, trees, root)
         assert PREP.StaticPilot(digest).pid != pid
         wait_request(base)
+        PREP.ACCOUNT.sql.command(socket_path, 'DROP DATABASE fence_test')
+        reject(lambda: PREP.check(digest, trees=trees), ValueError)
     finally:
         subprocess.run(['systemctl', 'stop', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(['systemctl', 'reset-failed', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

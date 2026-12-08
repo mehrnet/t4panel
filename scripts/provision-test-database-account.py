@@ -61,7 +61,7 @@ def prepare(bot, purpose, binding, vault):
     return entry, hashlib.sha256(content).hexdigest()
 
 
-def provision_locked(bot, purpose, binding, vault, confirm):
+def database_socket(binding):
     socket = Path(binding['socket'])
     info = socket.lstat()
     if os.path.realpath(socket) != str(socket) or not stat.S_ISSOCK(info.st_mode):
@@ -75,6 +75,11 @@ def provision_locked(bot, purpose, binding, vault, confirm):
     os.close(socket_parent)
     if not sql.exists(socket, binding['database']):
         raise ValueError('database binding does not exist')
+    return socket
+
+
+def provision_locked(bot, purpose, binding, vault, confirm):
+    socket = database_socket(binding)
     confirm()
     entry, digest = prepare(bot, purpose, binding, vault)
     confirm()
