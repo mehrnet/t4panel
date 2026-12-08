@@ -178,7 +178,10 @@ impl Store {
         record.affected_rows = affected;
         let bytes = serde_json::to_vec(&record).map_err(io::Error::other)?;
         let temporary = format!(".{bot}.{operation}.{}.tmp", std::process::id());
-        if let Err(error) = self.directory.replace(&name(bot, operation)?, &temporary, &bytes) {
+        if let Err(error) = self
+            .directory
+            .replace(&name(bot, operation)?, &temporary, &bytes)
+        {
             counts.invalidate();
             return Err(error);
         }

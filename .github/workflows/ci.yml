@@ -45,6 +45,9 @@ jobs:
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-write-journal-provision.py
       - name: Build agent and exercise durable journal
         run: cargo build --locked -p t4panel-agent && cargo test --locked -p t4panel-agent database_write_journal
+      - name: Rehearse quota counting with a large shared journal
+        timeout-minutes: 3
+        run: cargo test --locked -p t4panel-agent quota_count_scaling -- --ignored --nocapture
       - name: Test real database writes and interrupted agents
         run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent
       - name: Test durable inline cell writes
