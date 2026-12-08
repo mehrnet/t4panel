@@ -105,8 +105,11 @@ impl Store {
         let prefix = format!("{bot}.");
         let mut ids = Vec::new();
         for name in self.directory.names(&prefix, MAX_PER_BOT)? {
-            let operation = name.strip_prefix(&prefix).and_then(|s| s.strip_suffix(".json"))
-                .filter(|s| valid_operation(s)).ok_or(io::ErrorKind::InvalidData)?;
+            let operation = name
+                .strip_prefix(&prefix)
+                .and_then(|s| s.strip_suffix(".json"))
+                .filter(|s| valid_operation(s))
+                .ok_or(io::ErrorKind::InvalidData)?;
             ids.push(operation.to_owned());
         }
         ids.sort_unstable();

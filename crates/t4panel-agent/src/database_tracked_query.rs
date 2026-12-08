@@ -131,9 +131,16 @@ async fn history(
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        let store = state.write_journal.as_ref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-        let ids = store.operation_ids(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        Ok(Json(serde_json::json!({"botId":bot,"operationIds":ids,"limit":journal::MAX_PER_BOT})))
+        let store = state
+            .write_journal
+            .as_ref()
+            .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+        let ids = store
+            .operation_ids(&bot)
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        Ok(Json(
+            serde_json::json!({"botId":bot,"operationIds":ids,"limit":journal::MAX_PER_BOT}),
+        ))
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?

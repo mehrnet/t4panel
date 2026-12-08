@@ -202,7 +202,9 @@ fn discovery_is_bounded_bot_scoped_and_fails_closed_on_bad_names() {
     let second = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     store.reserve(BOT, second, "DELETE FROM t").unwrap();
     store.reserve(BOT, OPERATION, "DELETE FROM t").unwrap();
-    store.reserve("8973044179", second, "DELETE FROM t").unwrap();
+    store
+        .reserve("8973044179", second, "DELETE FROM t")
+        .unwrap();
     assert_eq!(store.operation_ids(BOT).unwrap(), vec![OPERATION, second]);
     assert_eq!(store.operation_ids("8973044179").unwrap(), vec![second]);
     assert!(store.operation_ids("../8863203143").is_err());

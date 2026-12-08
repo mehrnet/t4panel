@@ -32,8 +32,10 @@ Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and
 `docs/workspace-operations.md` for scope and limits. Do not present a single
 table export as a complete database or bot backup.
 
-The opt-in tracked SQL write journal is a CI candidate, not an installed
-production service. Its operation records are outside the bot worktree. Never
+The opt-in tracked SQL write journal covers query writes, inline-cell edits and
+selected-row batch deletes in the candidate; other mutations remain untracked.
+It is a CI candidate, not an installed production service. Its operation
+records are outside the bot worktree. Never
 reinitialize missing or restored journal state as a fresh journal, discard
 records to make room, or assume an indeterminate write rolled back. Preserve
 the journal during recovery and zone transfer. Other database mutation endpoints

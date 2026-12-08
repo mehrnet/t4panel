@@ -545,10 +545,10 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   triggers and engine limitations without misrepresenting unknown outcomes.
   In particular, a timed-out write may still finish after its HTTP response;
   persist and expose its eventual outcome before offering automatic retries.
-  An opt-in tracked SQL query-write candidate reserves an operation ID and
-  records conservative outcomes; see [tracked writes](docs/tracked-sql-writes.md).
-  It does not yet cover the other mutation endpoints, journal migration,
-  retention or live activation.
+  An opt-in tracked SQL query, inline-cell and batch-delete candidate reserves
+  an operation ID and records conservative outcomes; see
+  [tracked writes](docs/tracked-sql-writes.md). Other mutation endpoints,
+  journal migration, retention and live activation remain open.
 - [x] Verify the opt-in tracked query-write candidate against disposable MariaDB,
   a real browser, Debian 12/systemd and the extracted CI package. Full
   [CI run 47805512999](https://github.com/mehrnet/t4panel/actions/runs/47805512999)
@@ -556,6 +556,14 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   The agent archive SHA-256 is
   `915313a807f9ba91377f9d50d4914d05c8287fce9fdd013baafd0d6db90cb95d`.
   This does not activate the feature or complete database-wide outcome tracking.
+- [x] Extend tracked outcomes to inline cell edits and selected-row batch
+  deletes, and retain selected rows when changing table pages. Full
+  [CI run 48002209853](https://github.com/mehrnet/t4panel/actions/runs/48002209853)
+  passed for `667ca3a9794761f3df564e7fd71423b9e07a8380`, including disposable
+  MariaDB, interrupted agents, browser recovery and the packaged agent. All
+  six artifact checksums verified; the agent archive SHA-256 is
+  `9e53a82881452ea27b15b8b987b4ad757913f2db0d217451b6e5af1c08edf147`.
+  This is source integration only; the journal remains opt-in and uninstalled.
 - [x] Warn that network, timeout and server failures can leave database writes
   with an unknown outcome across query, inline cell, row and import controls.
   Full CI run [46816292871](https://github.com/mehrnet/t4panel/actions/runs/46816292871)
