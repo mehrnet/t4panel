@@ -97,7 +97,7 @@ def exercise(base, client, first, peer, journal):
 
 def interrupted(binary, root, socket_path, client, first, process, log, base):
     subprocess.run(client + ["-e", "CREATE TRIGGER fence_test.slow_update BEFORE UPDATE ON "
-                            "fence_test.items FOR EACH ROW SET @slow = SLEEP(3)"], check=True)
+                            "fence_test.items FOR EACH ROW SET @slow = SLEEP(5)"], check=True)
     operation = "c" * 32
     edit = {"table": "items", "column": "value", "key": "1", "expected": "edited", "value": "later"}
     submit(base, FIRST, first, operation, edit)
@@ -106,12 +106,28 @@ def interrupted(binary, root, socket_path, client, first, process, log, base):
     process, log, base = tracked.start(binary, root, socket_path)
     assert status(base, FIRST, operation, first)["status"] == "unconfirmed"
     assert json.loads(submit(base, FIRST, first, operation, edit))["status"] == "unconfirmed"
-    time.sleep(5)
+    time.sleep(7)
     values = subprocess.check_output(client + ["-N", "-e", "SELECT value FROM fence_test.items WHERE id=1; "
                                                 "SELECT n FROM fence_test.effects"], text=True).splitlines()
     assert values in (["edited", "1"], ["later", "2"]), values
     assert json.loads(submit(base, FIRST, first, operation, edit))["status"] == "unconfirmed"
     return process, log, base
+
+
+def peer_independence(base, client, first, peer):
+    value = subprocess.check_output(client + ["-N", "-e", "SELECT value FROM fence_test.items WHERE id=1"], text=True).strip()
+    slow = {"table": "items", "column": "value", "key": "1", "expected": value, "value": "isolated"}
+    other = {"table": "items", "column": "value", "key": "1", "expected": "peer", "value": "independent"}
+    slow_id, peer_id = "d" * 32, "e" * 32
+    submit(base, FIRST, first, slow_id, slow)
+    submit(base, PEER, peer, peer_id, other)
+    peer_result = wait_completed(base, PEER, peer_id, peer)
+    assert peer_result["status"] == "completed" and peer_result["affectedRows"] == 1
+    assert status(base, FIRST, slow_id, first)["status"] == "unconfirmed"
+    assert wait_completed(base, FIRST, slow_id, first)["status"] == "completed"
+    values = subprocess.check_output(client + ["-N", "-e", "SELECT value FROM fence_test.items WHERE id=1; "
+                                                "SELECT value FROM peer_test.items WHERE id=1"], text=True)
+    assert values.splitlines() == ["isolated", "independent"]
 
 
 def main():
@@ -137,6 +153,9 @@ def main():
             operation, edit = exercise(base, client, first, tracked.grant(PEER), journal)
             process, log, base = interrupted(copied, root, socket_path, client, first, process, log, base)
             assert json.loads(submit(base, FIRST, first, operation, edit))["status"] == "completed"
+            process.kill(); process.wait(timeout=10); log.close()
+            process, log, base = tracked.start(copied, root, socket_path, [FIRST, PEER])
+            peer_independence(base, client, first, tracked.grant(PEER))
         finally:
             if process and process.poll() is None:
                 process.kill(); process.wait(timeout=10)
