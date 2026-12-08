@@ -28,6 +28,7 @@ def load(name, filename):
 
 
 COORD = load('inbox_coordinated_fixture', 'test-live-recovery-coordinated.py')
+TRANSPORT = load('inbox_transport_fixture', 'test-recovery-inbox-tls.py')
 LIVE, FIXTURE, TRACKED, PAIR = COORD.LIVE, COORD.FIXTURE, COORD.TRACKED, COORD.PAIR
 BOT, PEER = COORD.BOT, COORD.PEER
 
@@ -165,6 +166,15 @@ def exercise_integrity(manager, root, digest, paths):
     assert not any(path.name.startswith('.recovery-inbox-') for path in paths[3].iterdir())
 
 
+def transfer_capture(paths):
+    certs, target = paths[3] / 'transfer-certs', paths[3] / 'transfer-target'
+    certs.mkdir(mode=0o700)
+    target.mkdir(mode=0o700)
+    server, client, pins = TRANSPORT.TLS.certificates(certs)
+    received = TRANSPORT.stored(TRANSPORT.exchange(server, client, pins, target, paths[3] / 'set'))
+    assert verify(received)['inboxTotal'] == 2
+
+
 def main():
     if len(sys.argv) != 2 or os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and agent artifact')
@@ -197,6 +207,7 @@ def main():
                 reject_busy_dispatch(manager, root, digest, paths)
                 exercise_capture(manager, root, base, digest, paths)
                 exercise_integrity(manager, root, digest, paths)
+                transfer_capture(paths)
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
         finally:
             database.terminate()
