@@ -82,6 +82,26 @@ module.prepare(sys.argv[2])
         assert retry.returncode != 0 and not retry.stdout
 
 
+def verify_tampering(helper, token, config, original, value):
+    check = [sys.executable, str(helper), '--verify', token]
+    verified = subprocess.run(check, capture_output=True, text=True, timeout=15)
+    assert verified.returncode == 0 and not verified.stderr
+    assert json.loads(verified.stdout) == {'botId': BOT, 'snapshotId': token, 'verified': True, 'activated': False}
+    config.write_bytes(original + b'changed')
+    denied = subprocess.run(check, capture_output=True, text=True, timeout=15)
+    assert denied.returncode != 0 and not denied.stdout
+    config.write_bytes(original)
+    os.utime(config, ns=(config.stat().st_atime_ns, value['source'][3]))
+    ready = config.parent / 'ready.json'
+    sealed = ready.read_bytes()
+    ready.write_text('{"schema":true}')
+    denied = subprocess.run(check, capture_output=True, text=True, timeout=15)
+    assert denied.returncode != 0 and not denied.stdout
+    ready.write_bytes(sealed)
+    verified = subprocess.run(check, capture_output=True, text=True, timeout=15)
+    assert verified.returncode == 0 and not verified.stderr
+
+
 def exercise(token, tree, vault):
     if os.path.lexists(ROOT):
         raise RuntimeError('refusing an existing recovery root')
@@ -106,23 +126,7 @@ def exercise(token, tree, vault):
             os.close(fd)
         ready = json.loads((stage / 'ready.json').read_text())
         assert ready == {'schema': 1, 'snapshotId': token, 'sha256': value['sha256']}
-        check = [sys.executable, str(helper), '--verify', token]
-        verified = subprocess.run(check, capture_output=True, text=True, timeout=15)
-        assert verified.returncode == 0 and not verified.stderr
-        assert json.loads(verified.stdout) == {'botId': BOT, 'snapshotId': token, 'verified': True, 'activated': False}
-        config.write_bytes(original + b'changed')
-        denied = subprocess.run(check, capture_output=True, text=True, timeout=15)
-        assert denied.returncode != 0 and not denied.stdout
-        config.write_bytes(original)
-        os.utime(config, ns=(config.stat().st_atime_ns, value['source'][3]))
-        ready_path = stage / 'ready.json'
-        sealed = ready_path.read_bytes()
-        ready_path.write_text('{"schema":true}')
-        denied = subprocess.run(check, capture_output=True, text=True, timeout=15)
-        assert denied.returncode != 0 and not denied.stdout
-        ready_path.write_bytes(sealed)
-        verified = subprocess.run(check, capture_output=True, text=True, timeout=15)
-        assert verified.returncode == 0 and not verified.stderr
+        verify_tampering(helper, token, config, original, value)
         denied = subprocess.run([sys.executable, str(helper), token], capture_output=True, text=True, timeout=15)
         assert denied.returncode != 0 and not denied.stdout and config.read_bytes() == original
         denied = subprocess.run([sys.executable, str(helper), '../other'], capture_output=True, text=True, timeout=15)
