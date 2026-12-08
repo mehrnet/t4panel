@@ -201,6 +201,8 @@ class Journal:
         with scan(self.directory) as entries:
             for entry in entries:
                 name = entry.name
+                if name == PENDING:
+                    continue
                 if not name.startswith('.import-'):
                     continue
                 if not name.startswith(prefix) or not name.endswith('.tmp'):
