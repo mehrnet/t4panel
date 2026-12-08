@@ -54,20 +54,7 @@ fn quota_count_scaling() {
     fs::remove_dir_all(root).unwrap();
 }
 
-#[test]
-fn quota_counts_are_reused_and_invalidated_by_external_changes_and_failures() {
-    let root = root();
-    let store = Store::new(root.clone()).unwrap();
-    let second = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    let third = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-    store.reserve(BOT, OPERATION, "DELETE FROM t").unwrap();
-    store.finish(BOT, OPERATION, Some(1)).unwrap();
-    store.reserve(BOT, second, "DELETE FROM t").unwrap();
-    assert_eq!(store.lock.lock().unwrap().scans, 1);
-    store
-        .reserve("8973044179", second, "DELETE FROM t")
-        .unwrap();
-    assert_eq!(store.lock.lock().unwrap().scans, 2);
+fn external_changes(store: &Store, root: &std::path::Path, third: &str) {
     for index in 0..MAX_PER_BOT - 2 {
         fs::write(root.join(format!("{BOT}.{index:032x}.json")), b"invalid").unwrap();
     }
@@ -82,6 +69,9 @@ fn quota_counts_are_reused_and_invalidated_by_external_changes_and_failures() {
         Reservation::Fresh(_)
     ));
     assert_eq!(store.lock.lock().unwrap().scans, 4);
+}
+
+fn failed_finish(store: &Store, root: &std::path::Path, third: &str) {
     let temporary = root.join(format!(".{BOT}.{third}.{}.tmp", std::process::id()));
     fs::write(&temporary, b"interrupted").unwrap();
     assert!(store.finish(BOT, third, Some(1)).is_err());
@@ -94,6 +84,24 @@ fn quota_counts_are_reused_and_invalidated_by_external_changes_and_failures() {
     assert_eq!(store.lock.lock().unwrap().scans, 4);
     store.reserve("8973044179", third, "DELETE FROM t").unwrap();
     assert_eq!(store.lock.lock().unwrap().scans, 5);
+}
+
+#[test]
+fn quota_counts_are_reused_and_invalidated_by_external_changes_and_failures() {
+    let root = root();
+    let store = Store::new(root.clone()).unwrap();
+    let second = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let third = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    store.reserve(BOT, OPERATION, "DELETE FROM t").unwrap();
+    store.finish(BOT, OPERATION, Some(1)).unwrap();
+    store.reserve(BOT, second, "DELETE FROM t").unwrap();
+    assert_eq!(store.lock.lock().unwrap().scans, 1);
+    store
+        .reserve("8973044179", second, "DELETE FROM t")
+        .unwrap();
+    assert_eq!(store.lock.lock().unwrap().scans, 2);
+    external_changes(&store, &root, third);
+    failed_finish(&store, &root, third);
     drop(store);
     let reopened = Store::new(root.clone()).unwrap();
     assert!(matches!(
