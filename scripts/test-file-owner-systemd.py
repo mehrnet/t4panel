@@ -75,8 +75,13 @@ def start(binary, root, trees, snapshot, unit):
            'T4PANEL_AGENT_ZONE': tracked.ZONE, 'T4PANEL_AGENT_GRANT_KEY': tracked.KEY.hex(),
            'T4PANEL_AGENT_FILE_ROOT': str(snapshot), 'T4PANEL_AGENT_WORKTREE_PARENT': str(trees),
            'T4PANEL_AGENT_DYNAMIC_WORKTREES': '1', 'T4PANEL_AGENT_FILE_OWNER_CAPABILITY': '1'}
+    envfile = root / 'agent.env'
+    descriptor = os.open(envfile, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(descriptor, 'w') as stream:
+        for key, value in env.items():
+            stream.write(f'{key}={value}\n')
     args = ['systemd-run', f'--unit={unit}', '--collect', *properties(trees),
-            *[f'--setenv={key}={value}' for key, value in env.items()], str(binary), 'serve']
+            f'--property=EnvironmentFile={envfile}', str(binary), 'serve']
     command(*args)
     base = f'http://127.0.0.1:{port}'
     for _ in range(100):
@@ -165,6 +170,10 @@ def main():
     unit, probe = f't4panel-file-owner-ci-{os.getpid()}', f't4panel-file-owner-probe-{os.getpid()}'
     if any(os.path.lexists(path) for path in (root, prefix, config)):
         raise RuntimeError('fixture already exists')
+    for candidate in (unit, probe):
+        state = command('systemctl', 'show', candidate, '--property=LoadState', '--value').stdout.strip()
+        if state != b'not-found':
+            raise RuntimeError('fixture unit already exists')
     created = []
     try:
         for path in (root, prefix, config):
