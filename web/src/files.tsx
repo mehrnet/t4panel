@@ -10,7 +10,7 @@ const CodeEditor = lazy(() => import("./code-editor"));
 
 type FileEntry = { path: string; directory?: boolean; bytes?: number | null };
 type FileList = { entries: FileEntry[]; writable?: boolean };
-type Preview = FileEntry & { text: string | null; editable?: boolean };
+type Preview = FileEntry & { text: string | null; editable?: boolean; editingUnavailable?: boolean };
 type Folder = { name: string; path: string; folders: Map<string, Folder>; files: FileEntry[] };
 
 function fileTree(entries: FileEntry[]) {
@@ -131,6 +131,7 @@ function FileTree(props: { entries: FileEntry[]; path: string | null; botId: str
 function FilePreview(props: { botId: string; data: Preview; onSaved: () => void; onBusyOrDirty: (value: boolean) => void }) {
   return <Show when={props.data.editable} fallback={<>
     <div class="panel-head"><Icon name="file" /><h2 title={props.data.path}>{props.data.path}</h2></div>
+      <Show when={props.data.editingUnavailable}><p class="empty" role="status">Editing is temporarily unavailable. You can still view your files.</p></Show>
       <Show when={props.data.text} fallback={<p class="empty">{props.data.text === null
         ? "Text preview is unavailable for binary files or files larger than 1 MiB." : "This file is empty."}</p>}>
         <Suspense fallback={<p class="empty" role="status">Loading preview…</p>}>

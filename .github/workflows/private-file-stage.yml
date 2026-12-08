@@ -9,6 +9,7 @@ on:
       - codex/t4panel-copy-attributes
       - codex/t4panel-copy-ownership
       - codex/t4panel-stage-sandbox
+      - codex/t4panel-file-readiness
   workflow_dispatch:
 
 jobs:

@@ -2,12 +2,14 @@
 """Exercise private file staging against synthetic unprivileged tenants."""
 import importlib.util
 import base64
+import json
 import os
 from pathlib import Path
 import pwd
 import shutil
 import subprocess
 import sys
+import time
 
 import test_pilot_php_editor as editor
 
@@ -56,6 +58,7 @@ def fixture(root):
 def reject_unsafe(agent, stage, config):
     held = stage.with_name('held-stage')
     stage.rename(held)
+    check_readiness(agent, agent.grant, writable=False, unavailable=True)
     assert agent.save(b'before', b'missing') == 503
     stage.symlink_to(held, target_is_directory=True)
     assert agent.save(b'before', b'link') == 503
@@ -65,6 +68,7 @@ def reject_unsafe(agent, stage, config):
     stage.rmdir()
     held.rename(stage)
     stage.chmod(0o777)
+    check_readiness(agent, agent.grant, writable=False, unavailable=True)
     assert agent.save(b'before', b'unsafe-mode') == 503
     action(agent, {'action': 'create', 'path': 'blocked'}, 503)
     stage.chmod(0o700)
@@ -72,6 +76,20 @@ def reject_unsafe(agent, stage, config):
     assert agent.save(b'before', b'unsafe-default-acl') == 503
     subprocess.run(['setfacl', '-k', str(stage)], check=True)
     assert config.read_bytes() == b'before'
+    check_readiness(agent, agent.grant, writable=True, unavailable=False)
+
+
+def check_readiness(agent, grant, *, writable, unavailable):
+    base = f'/v1/files/{editor.BOT}'
+    for path in (base, base + '/config.php'):
+        status, raw = agent.worktrees.call(agent.base, 'GET', path, grant)
+        agent.worktrees.expect(status, 200, raw)
+        data = json.loads(raw)
+        if path == base:
+            assert data['writable'] is writable
+        else:
+            assert data['text'] == 'before' and data['editable'] is writable
+            assert data['editingUnavailable'] is unavailable
 
 
 def action(agent, payload, expected=200):
@@ -133,6 +151,10 @@ def exercise(binary, root):
     stage = trees / '.t4panel-agent-staging'
     agent = editor.Editor(binary, root, trees, tracked)
     try:
+        check_readiness(agent, agent.grant, writable=True, unavailable=False)
+        expires = int(time.time()) + 25
+        read_grant = agent.worktrees.token(f'v1:{editor.BOT}:{tracked.ZONE}:files:{expires}', tracked.KEY)
+        check_readiness(agent, read_grant, writable=False, unavailable=False)
         reject_unsafe(agent, stage, config)
         decoy = tree / '.t4panel-stage-decoy'
         decoy.symlink_to(config)

@@ -505,6 +505,8 @@ revocation and stale placement fail safely without affecting other bots.
   separately writable staging bind cannot be atomically renamed into that tree.
   The example shared-parent drop-in widens writable scope and requires a
   separate assessment of the agent's ACLs, subprocesses and capabilities.
+  The candidate reports editing as temporarily unavailable when staging cannot
+  be opened safely, while leaving readable files visible to the owner.
   The exact `57ffd77` candidate passed full
   [CI run 48116294850](https://github.com/mehrnet/t4panel/actions/runs/48116294850),
   all six artifact checksums, and upgrade/rollback

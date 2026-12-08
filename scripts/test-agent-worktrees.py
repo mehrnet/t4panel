@@ -50,10 +50,14 @@ def action(base, bot, grant, payload):
 def exercise_reads(base, bots, grants, read_grants):
     status, raw = call(base, "GET", f"/v1/files/{bots[0]}", read_grants[bots[0]])
     expect(status, 200, raw)
+    assert json.loads(raw)["writable"] is False
     assert any(item["path"] == "same.txt" for item in json.loads(raw)["entries"])
     status, raw = call(base, "GET", f"/v1/files/{bots[1]}/same.txt", grants[bots[1]])
     expect(status, 200, raw)
     assert json.loads(raw)["text"] == "beta"
+    status, raw = call(base, "GET", f"/v1/files/{bots[0]}/same.txt", read_grants[bots[0]])
+    expect(status, 200, raw)
+    assert json.loads(raw)["editable"] is False
     status, raw = call(base, "GET", f"/v1/files/{bots[2]}/same.txt", grants[bots[2]])
     expect(status, 200, raw)
     assert json.loads(raw)["text"] == "gamma"
