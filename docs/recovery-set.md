@@ -52,3 +52,12 @@ writers and services starting after the point-in-time check require an
 independent start fence. Rehearse restore and failure recovery on isolated
 infrastructure; the live ownership, pending Telegram updates, external writers,
 source freshness and rollback gates remain open.
+
+In [CI run 48042187293](https://github.com/mehrnet/t4panel/actions/runs/48042187293),
+two separate network-isolated containers transferred a synthetic capture over
+pinned mutual TLS. The first connection ended after the backup was stored but
+before the journal arrived; the target withheld the complete-set receipt and
+the second transfer succeeded. The target restored the Git tree, private
+files, SQL and retained completed/uncertain outcomes into separate state while
+leaving a synthetic peer's records intact. This is not a live migration or
+evidence that a real bot's writers or Telegram updates have drained.

@@ -648,9 +648,16 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `f999157`, including a running agent that held the journal lock,
   a real MariaDB restore and a duplicate-write retry. This only fences agents
   that open the journal; PHP, cron and external writers remain outside the lock.
-- [ ] Rehearse the paired capture and restore between two independent,
-  network-isolated container zones with separate MariaDB instances. A synthetic
-  two-zone fixture does not establish real Telegram ownership or source drain.
+  Full [CI run 48037897893](https://github.com/mehrnet/t4panel/actions/runs/48037897893)
+  passed for `e011256`, including packaged tools; all six artifact checksums
+  verified. [Upgrade rehearsal 48041936658](https://github.com/mehrnet/t4panel/actions/runs/48041936658)
+  passed for the exact `5ce5db4` and `e011256` agents.
+- [x] Rehearse paired capture and restore across two independent,
+  network-isolated containers with separate MariaDB instances. Focused
+  [CI run 48042187293](https://github.com/mehrnet/t4panel/actions/runs/48042187293)
+  passed for `52e4b0e`, including a dropped connection after backup storage,
+  retry, Git and private-file recovery, retained outcomes and peer isolation.
+  This synthetic fixture does not establish real Telegram ownership or drain.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run
