@@ -202,6 +202,11 @@ an isolated Debian 12 rehearsal, a changed drop-in left the earlier value loaded
 until reload and the reload-needed flag was set. Matching files and that flag
 alone do not establish drain, exclude independent writers, or authorize a
 handoff. No live unit, runner or scheduler was changed by the inspection.
+On an isolated host with the runtime package unpacked, root can run
+`python3 -B scripts/t4panel_scheduler_unit_profile.py 8863203143` for a bounded,
+read-only summary. Unknown observations remain unknown, and the summary never
+authorizes a handoff. Re-check the actual running services and recovery path
+separately before considering any live action.
 
 The newer candidate refuses a shared scheduler enable or a forward handoff
 whenever the known `botsaz-zone-scheduler.service` is installed or its state

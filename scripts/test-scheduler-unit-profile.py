@@ -118,6 +118,28 @@ def runner_gate_remains_required():
     raise AssertionError('unfenced runner was accepted')
 
 
+def summary_is_non_authorizing_and_scoped():
+    assert profile.PILOT_BOT == handoff.BOT
+    calls = []
+    def unit():
+        calls.append('unit')
+        return 'observed'
+    def runner():
+        calls.append('runner')
+        return False
+    result = profile.summary(profile.PILOT_BOT, unit, runner)
+    assert result == {'botId': profile.PILOT_BOT, 'unitFiles': 'observed',
+                      'fencedRunner': 'different', 'executionDrain': 'unknown', 'authorizesHandoff': False}
+    calls.clear()
+    rejected(lambda: profile.summary('8973044179', unit, runner))
+    assert not calls
+    def unavailable():
+        raise OSError('fixture')
+    result = profile.summary(profile.PILOT_BOT, unavailable, unavailable)
+    assert result['unitFiles'] == result['fencedRunner'] == 'unknown'
+    assert result['executionDrain'] == 'unknown' and result['authorizesHandoff'] is False
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='t4-unit-profile-') as name:
         root = Path(name)
@@ -125,4 +147,5 @@ if __name__ == '__main__':
         inspect, verify, state, extra, dropins, service_hash = check_profiles(root)
         tampering(root, inspect, verify, state, extra, dropins, service_hash)
     runner_gate_remains_required()
+    summary_is_non_authorizing_and_scoped()
     print('scheduler unit profiles, unsafe changes and independent runner gate passed')

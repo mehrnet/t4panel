@@ -10,6 +10,7 @@ OBSERVED_DROPINS = (
     ('timeout.conf', 'd10d8feb46700e0bd447207639c23f542b1282c787f808a837135d7e3afc07b7'),
     ('worktree-write.conf', '4b524295ae51d4d560720c914732aa7b9d9fe03463577cff52539e931e0a1eb4'),
 )
+PILOT_BOT = '8863203143'
 
 
 def protected_directory(path):
@@ -77,3 +78,45 @@ def observe_files(root, timer, service, timer_hash, service_hash, digest, system
 
 def verify(root, timer, service, timer_hash, service_hash, digest, systemctl, **kwargs):
     observe_files(root, timer, service, timer_hash, service_hash, digest, systemctl, **kwargs)
+
+
+def summary(bot, unit_probe, runner_probe):
+    """Report scoped observations without authorizing any state change."""
+    if bot != PILOT_BOT:
+        raise ValueError('unsupported pilot bot')
+    try:
+        files = unit_probe()
+        if files not in ('candidate', 'observed'):
+            files = 'unknown'
+    except (OSError, RuntimeError, ValueError):
+        files = 'unknown'
+    try:
+        runner = runner_probe()
+        runner = 'matching' if runner is True else 'different' if runner is False else 'unknown'
+    except (OSError, RuntimeError, ValueError):
+        runner = 'unknown'
+    return {'botId': bot, 'unitFiles': files, 'fencedRunner': runner,
+            'executionDrain': 'unknown', 'authorizesHandoff': False}
+
+
+def main():
+    import sys
+    sys.dont_write_bytecode = True
+    import argparse
+    import json
+    import t4panel_scheduler_handoff as handoff
+    parser = argparse.ArgumentParser(description='Observe the test bot scheduler without making changes.')
+    parser.add_argument('bot_id')
+    args = parser.parse_args()
+    if os.geteuid() != 0 or args.bot_id != PILOT_BOT:
+        parser.error('requires root and the approved pilot bot ID')
+    def unit_probe():
+        return observe_files(handoff.UNIT_ROOT, handoff.TIMER, handoff.SERVICE,
+            handoff.TIMER_SHA256, handoff.SERVICE_SHA256, handoff.runner_digest, handoff.systemctl)
+    def runner_probe():
+        return handoff.runner_digest(handoff.LEGACY_RUNNER) == handoff.FENCED_RUNNER_SHA256
+    print(json.dumps(summary(args.bot_id, unit_probe, runner_probe), separators=(',', ':')))
+
+
+if __name__ == '__main__':
+    main()
