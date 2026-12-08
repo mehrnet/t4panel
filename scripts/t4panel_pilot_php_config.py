@@ -50,9 +50,15 @@ def open_config(root, owner):
 
 def inspect(root, owner, php='/usr/bin/php'):
     content, tree, stamp = open_config(root, owner)
-    result = subprocess.run([php, '-n', '-d', 'extension=tokenizer', str(TOKENIZER)], input=content, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, timeout=5, check=False,
-                            cwd='/', env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
+    environment = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}
+    probe = subprocess.run([php, '-n', '-r', 'exit(function_exists("token_get_all") ? 0 : 1);'],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
+                           cwd='/', env=environment)
+    if probe.returncode not in (0, 1):
+        raise ValueError('PHP tokenizer is unavailable')
+    options = [] if probe.returncode == 0 else ['-d', 'extension=tokenizer']
+    result = subprocess.run([php, '-n', *options, str(TOKENIZER)], input=content, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, timeout=5, check=False, cwd='/', env=environment)
     if result.returncode or len(result.stdout) > 8192:
         raise ValueError('pilot config cannot be safely interpreted')
     fields = json.loads(result.stdout)
