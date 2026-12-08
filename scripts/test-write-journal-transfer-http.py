@@ -56,10 +56,12 @@ def exercise(binary, root, socket_path, client):
         source_process = source_log = None
         snapshot = fixture.export(source / 'journal')
         fixture.populate(target / 'journal', fixture.entry(PEER, 'f' * 32, 'completed', 4))
-        def interrupt(stage):
-            if stage == 'record_linked':
-                raise RuntimeError('injected interruption')
-        fixture.denied(lambda: fixture.apply(target / 'journal', snapshot, fault=interrupt))
+        snapshot_file = root / 'snapshot.json'
+        snapshot_file.write_bytes(snapshot)
+        crash = Path(__file__).with_name('test-write-journal-transfer-crash.py')
+        result = subprocess.run([sys.executable, str(crash), str(target / 'journal'),
+                                 str(snapshot_file), 'record_linked'], timeout=15, check=False)
+        assert result.returncode == 73
         blocked_start(binary, target, socket_path)
         assert fixture.apply(target / 'journal', snapshot)['safeToActivate'] is False
         target_process, target_log, base = tracked.start(binary, target, socket_path, [BOT, PEER])
