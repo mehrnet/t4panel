@@ -44,6 +44,10 @@ def prepare(fpm):
                                (cli, target_root / 'usr/bin' / cli.name),
                                (source, target_root / directory.lstrip('/') / 'tokenizer.so')):
             target.parent.mkdir(parents=True, exist_ok=True)
+            for parent in (target.parent, *target.parent.parents):
+                if parent == PREFIX.parent:
+                    break
+                parent.chmod(0o755)
             shutil.copyfile(origin, target)
             target.chmod(0o755 if origin != source else 0o644)
         backup = source.with_name('.t4panel-tokenizer-' + secrets.token_hex(12))

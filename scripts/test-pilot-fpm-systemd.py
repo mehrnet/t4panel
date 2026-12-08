@@ -9,8 +9,10 @@ import subprocess
 import sys
 import tempfile
 import time
+from unittest import mock
 
 import t4panel_pilot_fpm_identity as IDENTITY
+import t4panel_pilot_selected_php as SELECTED
 from t4panel_pilot_selected_php import SelectedPHP, cli_path, trusted_file
 import test_pilot_relocated_php as RELOCATED
 
@@ -101,6 +103,12 @@ def exercise():
     selected = SelectedPHP(IDENTITY.FpmIdentity())
     assert selected.version.startswith(cli_path(selected.fpm)[1] + '.')
     selected.verify()
+    with mock.patch.object(SELECTED, 'same_mount', return_value=False):
+        try:
+            selected.verify()
+            raise AssertionError('different process mount accepted')
+        except RuntimeError:
+            pass
     try:
         cli_path('/tmp/php-fpm8.5')
         raise AssertionError('untrusted PHP path accepted')

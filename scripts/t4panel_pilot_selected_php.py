@@ -64,6 +64,12 @@ def tokenizer_path(cli, fpm, minor):
     return str(path), info
 
 
+def same_mount(pid, path):
+    host = os.stat(path)
+    process = os.stat(f'/proc/{pid}/root' + str(path))
+    return (host.st_dev, host.st_ino) == (process.st_dev, process.st_ino)
+
+
 class SelectedPHP:
     def __init__(self, identity):
         self.identity = identity
@@ -81,7 +87,10 @@ class SelectedPHP:
 
     def verify(self):
         self.identity.verify()
-        if os.readlink(f'/proc/{self.identity.pid}/exe') != self.fpm or trusted_file(self.path) != self.info:
+        if (os.readlink(f'/proc/{self.identity.pid}/exe') != self.fpm
+                or trusted_file(self.fpm) != self.identity.binary or trusted_file(self.path) != self.info
+                or not same_mount(self.identity.pid, self.path)):
             raise RuntimeError('selected PHP runtime changed')
-        if self.tokenizer and trusted_file(self.tokenizer, executable=False) != self.tokenizer_info:
+        if self.tokenizer and (trusted_file(self.tokenizer, executable=False) != self.tokenizer_info
+                               or not same_mount(self.identity.pid, self.tokenizer)):
             raise RuntimeError('selected PHP tokenizer changed')

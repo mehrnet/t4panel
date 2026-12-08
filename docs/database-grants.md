@@ -70,6 +70,8 @@ test bot: PHP 8.5's tokenizer was installed inside its version-specific prefix
 rather than the system extension directory. The bot config and services were
 not changed. The newer candidate resolves and verifies that extension from the
 selected installation instead of loading an unrelated system library.
+It also verifies that the CLI and tokenizer resolve to the same files from the
+running FPM process's mount namespace; the helper fails closed if they differ.
 An isolated editor rehearsal also uses the agent's existing compare-and-swap
 file API to reject stale and concurrent UI edits, and checks file ACLs and
 the PHP-FPM/CLI result. This does not fence direct filesystem writers or prove
