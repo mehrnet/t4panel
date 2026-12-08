@@ -86,6 +86,11 @@ def exercise(base, path, locks, vault, socket, client):
     panel = record(vault, FIRST, 'panel')
     check_access(panel)
     reject(lambda: create(FIRST, 'panel'), FileExistsError)
+    stale = vault / f'{FIRST}.runtime.ready'
+    stale.write_bytes(b'stale')
+    reject(lambda: create(FIRST, 'runtime'), FileExistsError)
+    assert not (vault / f'{FIRST}.runtime.json').exists()
+    stale.unlink()
     create(FIRST, 'runtime')
     runtime = record(vault, FIRST, 'runtime')
     assert panel['username'] != runtime['username'] and panel['password'] != runtime['password']

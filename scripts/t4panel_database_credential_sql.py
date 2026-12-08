@@ -15,6 +15,7 @@ def command(socket, sql, *, user=None, password=None):
             args.append('--user=root')
         else:
             descriptor = os.memfd_create('t4panel-database-client', os.MFD_CLOEXEC)
+            os.fchmod(descriptor, 0o600)
             os.write(descriptor, f'[client]\nuser={user}\npassword={password}\n'.encode())
             os.lseek(descriptor, 0, os.SEEK_SET)
             args.append(f'--defaults-file=/proc/self/fd/{descriptor}')

@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pwd
 import secrets
 import stat
 import sys
@@ -43,6 +44,12 @@ def vault_fd(vault):
 
 
 def prepare(bot, purpose, binding, vault):
+    try:
+        os.stat(f'{bot}.{purpose}.ready', dir_fd=vault, follow_symlinks=False)
+    except FileNotFoundError:
+        pass
+    else:
+        raise FileExistsError('database credential receipt already exists')
     suffix = 'p' if purpose == 'panel' else 'r'
     user = f't4{bot}{suffix}{secrets.token_hex(6)}'
     password = secrets.token_hex(32)
@@ -56,9 +63,15 @@ def prepare(bot, purpose, binding, vault):
 
 def provision_locked(bot, purpose, binding, vault):
     socket = Path(binding['socket'])
-    if (os.path.realpath(socket) != str(socket) or not stat.S_ISSOCK(socket.lstat().st_mode)):
+    info = socket.lstat()
+    if os.path.realpath(socket) != str(socket) or not stat.S_ISSOCK(info.st_mode):
         raise ValueError('invalid database socket')
-    socket_parent = directory(socket.parent, 0)
+    parent_owner = socket.parent.lstat().st_uid
+    if parent_owner != 0 and parent_owner != pwd.getpwnam('mysql').pw_uid:
+        raise ValueError('untrusted database socket owner')
+    if info.st_uid not in (0, parent_owner):
+        raise ValueError('untrusted database socket owner')
+    socket_parent = directory(socket.parent, parent_owner)
     os.close(socket_parent)
     if not sql.exists(socket, binding['database']):
         raise ValueError('database binding does not exist')
