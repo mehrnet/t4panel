@@ -94,7 +94,10 @@ def interruption(root, data, stage):
     denied(lambda: apply(root, data, fault=fail))
     if stage not in ('marker_staged', 'marker_removed'):
         assert (root / PENDING).exists()
-    result = apply(root, data)
+    try:
+        result = apply(root, data)
+    except Exception as error:
+        raise AssertionError(f'could not recover after {stage}') from error
     assert result['records'] == 2 and result['safeToActivate'] is False
     assert not (root / PENDING).exists()
     with Journal(root, UID) as target:
@@ -134,6 +137,10 @@ def unsafe_files(root):
     os.chown(path, UID, -1)
     record_path = root / f"{BOT}.{'1' * 32}.json"
     record_path.symlink_to('/etc/passwd')
+    denied(lambda: export(root))
+    record_path.unlink()
+    populate(root, entry(BOT, '1' * 32, 'completed', 1))
+    os.link(record_path, root / '.extra-link')
     denied(lambda: export(root))
 
 
