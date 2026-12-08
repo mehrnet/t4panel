@@ -89,13 +89,44 @@ def wait_agent(process, token):
 
 def tunnel_url(process, log):
     for _ in range(900):
-        require(process.poll() is None, 'quick tunnel exited')
+        require(process.poll() is None, f'quick tunnel exited (code {process.returncode})')
         text = os.pread(log.fileno(), 65536, 0).decode('utf-8', 'replace')
         match = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', text)
         if match:
             return match.group()
         time.sleep(.1)
     raise ProbeError('quick tunnel did not become ready')
+
+
+def diagnostics(label, log):
+    text = os.pread(log.fileno(), 65536, 0).decode('utf-8', 'replace').lower()
+    checks = {
+        'rate-limited': r'\b429\b|too many requests',
+        'upstream-5xx': r'\b50[0234]\b|service unavailable|bad gateway',
+        'dns-error': r'no such host|server misbehaving|dns.*(error|fail)',
+        'network-error': r'connection refused|connection reset|network is unreachable|i/o timeout|deadline exceeded',
+        'tls-error': r'x509|tls handshake|certificate.*(invalid|expired)',
+        'tunnel-registered': r'registered tunnel connection',
+        'error-reported': r'\berr\b|\berror\b',
+    }
+    events = [name for name, pattern in checks.items() if re.search(pattern, text)]
+    print(f'{label} diagnostics: {", ".join(events) if events else "no recognized event"}', file=sys.stderr)
+
+
+def wait_proxy(process, base, attempts, peer=None):
+    last = 'no response'
+    for _ in range(attempts):
+        require(process.poll() is None, f'proxy exited (code {process.returncode})')
+        require(peer is None or peer.poll() is None, 'local proxy exited')
+        try:
+            code, _, _ = request(base, 'OPTIONS', '/v1/session/refresh')
+            if code == 204:
+                return
+            last = f'HTTP {code}'
+        except (OSError, URLError) as error:
+            last = type(error).__name__
+        time.sleep(1)
+    raise ProbeError(f'proxy did not become ready ({last})')
 
 
 def launch(args, env, log, processes):
@@ -127,20 +158,16 @@ def exercise(binary, cloudflared, root):
             caddy_env = {**os.environ, 'T4PANEL_ZONE_BROWSER_SITE': 'http://:18443'}
             caddy = launch(['/usr/bin/caddy', 'run', '--config', str(caddyfile), '--adapter', 'caddyfile'],
                            caddy_env, logs, processes)
+            wait_proxy(caddy, 'http://127.0.0.1:18443', 15)
             tunnel = launch([cloudflared, 'tunnel', '--no-autoupdate', '--protocol', 'http2',
                              '--url', 'http://127.0.0.1:18443'], os.environ.copy(), tunnel_logs, processes)
             base = tunnel_url(tunnel, tunnel_logs)
-            for _ in range(30):
-                require(caddy.poll() is None and tunnel.poll() is None, 'proxy exited')
-                try:
-                    if request(base, 'OPTIONS', '/v1/session/refresh')[0] == 204:
-                        break
-                except (OSError, URLError):
-                    pass
-                time.sleep(1)
-            else:
-                raise ProbeError('public proxy did not become ready')
+            wait_proxy(tunnel, base, 120, caddy)
             check_browser(base, key, tree)
+        except (ProbeError, OSError, URLError):
+            diagnostics('local', logs)
+            diagnostics('tunnel', tunnel_logs)
+            raise
         finally:
             for process in reversed(processes):
                 if process.poll() is None:
