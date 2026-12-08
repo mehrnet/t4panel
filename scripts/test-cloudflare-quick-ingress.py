@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Exercise synthetic browser traffic through a temporary Cloudflare tunnel."""
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+BOT = '8863203143'
+PEER = '8973044179'
+ORIGIN = 'https://t4panel.mehrnet.com'
+
+
+class ProbeError(Exception):
+    pass
+
+
+def require(condition, label):
+    if not condition:
+        raise ProbeError(label)
+
+
+def request(base, method, path, token=None, body=None, headers=None):
+    values = {'Origin': ORIGIN, **(headers or {})}
+    if token:
+        values['Authorization'] = 'Bearer ' + token
+    payload = None if body is None else json.dumps(body).encode()
+    if payload is not None:
+        values['Content-Type'] = 'application/json'
+    try:
+        response = urlopen(Request(base + path, data=payload, headers=values, method=method), timeout=15)
+    except HTTPError as error:
+        response = error
+    with response:
+        content = response.read(1024 * 1024 + 1)
+        require(len(content) <= 1024 * 1024, 'oversized response')
+        return response.status, response.headers, content
+
+
+def signature(claims, key):
+    return claims + '.' + hmac.new(key, claims.encode(), hashlib.sha256).hexdigest()
+
+
+def check_browser(base, key, tree):
+    path = f'/v1/files/{BOT}/fixture.txt'
+    preflight = {'Access-Control-Request-Method': 'PUT', 'Access-Control-Request-Headers': 'authorization,content-type'}
+    code, headers, _ = request(base, 'OPTIONS', path, headers=preflight)
+    require(code == 204 and headers.get('Access-Control-Allow-Origin') == ORIGIN, 'preflight or CORS')
+    now = int(time.time())
+    grant = signature(f'exchange:{BOT}:fixture:{now + 30}:{now + 3600}', key)
+    code, headers, raw = request(base, 'POST', '/v1/session/refresh', token=grant)
+    require(code == 200 and headers.get('Access-Control-Allow-Origin') == ORIGIN, 'session exchange')
+    session = json.loads(raw)['accessToken']
+    code, _, raw = request(base, 'GET', path, token=session)
+    require(code == 200 and json.loads(raw)['text'] == 'original', 'authenticated file read')
+    require(request(base, 'GET', path)[0] == 401, 'anonymous access')
+    require(request(base, 'GET', f'/v1/files/{PEER}/fixture.txt', token=session)[0] == 401, 'cross-bot access')
+    require(request(base, 'PUT', path, token=session, body={'expected': 'original', 'text': 'updated'})[0] == 200,
+            'file save')
+    require(request(base, 'PUT', path, token=session, body={'expected': 'original', 'text': 'stale'})[0] == 409,
+            'stale file save')
+    require((tree / 'fixture.txt').read_text() == 'updated', 'file content')
+    require(request(base, 'GET', '/not-a-t4panel-route')[0] == 404, 'unexposed route')
+
+
+def wait_agent(process, token):
+    for _ in range(100):
+        require(process.poll() is None, 'fixture agent exited')
+        try:
+            if request('http://127.0.0.1:7310', 'GET', '/v1/capabilities', token=token)[0] == 200:
+                return
+        except (OSError, URLError):
+            pass
+        time.sleep(.1)
+    raise ProbeError('fixture agent did not start')
+
+
+def tunnel_url(process, log):
+    for _ in range(900):
+        require(process.poll() is None, 'quick tunnel exited')
+        text = os.pread(log.fileno(), 65536, 0).decode('utf-8', 'replace')
+        match = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', text)
+        if match:
+            return match.group()
+        time.sleep(.1)
+    raise ProbeError('quick tunnel did not become ready')
+
+
+def launch(args, env, log, processes):
+    process = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+    processes.append(process)
+    return process
+
+
+def exercise(binary, cloudflared, root):
+    parent, snapshot = root / 'trees', root / 'snapshot'
+    tree = parent / BOT
+    tree.mkdir(parents=True)
+    snapshot.mkdir()
+    (tree / 'fixture.txt').write_text('original')
+    token, key = secrets.token_hex(32), secrets.token_bytes(32)
+    env = {'PATH': '/usr/bin:/bin', 'T4PANEL_AGENT_LISTEN': '127.0.0.1:7310',
+           'T4PANEL_AGENT_TOKEN': token, 'T4PANEL_AGENT_ZONE': 'fixture', 'T4PANEL_AGENT_GRANT_KEY': key.hex(),
+           'T4PANEL_AGENT_FILE_ROOT': str(snapshot), 'T4PANEL_AGENT_WORKTREE_PARENT': str(parent),
+           'T4PANEL_AGENT_PILOT_WORKTREE': str(tree)}
+    processes = []
+    with tempfile.TemporaryFile() as logs, tempfile.TemporaryFile() as tunnel_logs:
+        try:
+            agent = launch([binary, 'serve'], env, logs, processes)
+            wait_agent(agent, token)
+            template = Path(__file__).resolve().parents[1] / 'deploy/Caddyfile.zone-browser'
+            caddyfile = root / 'Caddyfile'
+            caddyfile.write_text('{\n admin off\n}\n' + template.read_text())
+            caddy_env = {**os.environ, 'T4PANEL_ZONE_BROWSER_SITE': 'http://:18443'}
+            caddy = launch(['/usr/bin/caddy', 'run', '--config', str(caddyfile), '--adapter', 'caddyfile'],
+                           caddy_env, logs, processes)
+            tunnel = launch([cloudflared, 'tunnel', '--no-autoupdate', '--protocol', 'http2',
+                             '--url', 'http://127.0.0.1:18443'], os.environ.copy(), tunnel_logs, processes)
+            base = tunnel_url(tunnel, tunnel_logs)
+            for _ in range(30):
+                require(caddy.poll() is None and tunnel.poll() is None, 'proxy exited')
+                try:
+                    if request(base, 'OPTIONS', '/v1/session/refresh')[0] == 204:
+                        break
+                except (OSError, URLError):
+                    pass
+                time.sleep(1)
+            else:
+                raise ProbeError('public proxy did not become ready')
+            check_browser(base, key, tree)
+        finally:
+            for process in reversed(processes):
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=5)
+
+
+def main():
+    if os.getenv('GITHUB_ACTIONS') != 'true' or len(sys.argv) != 3:
+        raise RuntimeError('requires an isolated GitHub Actions runner')
+    with tempfile.TemporaryDirectory(prefix='t4panel-cf-ingress-') as name:
+        exercise(str(Path(sys.argv[1]).resolve()), str(Path(sys.argv[2]).resolve()), Path(name))
+    print('synthetic HTTPS ingress, CORS, token exchange, bot isolation and conflict handling passed')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except ProbeError as error:
+        print('Cloudflare ingress rehearsal failed: ' + str(error), file=sys.stderr)
+        raise SystemExit(1)

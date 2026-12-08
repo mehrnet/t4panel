@@ -1,0 +1,43 @@
+name: Disposable Cloudflare ingress rehearsal
+
+on:
+  push:
+    branches: [codex/t4panel-cloudflare-ingress]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  ingress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-8da4fe9b4ad3a9b4773feaeb8308dd6d0a6a98ea
+          path: ${{ runner.temp }}/agent
+          run-id: 48077474653
+          github-token: ${{ github.token }}
+      - name: Verify the exact agent and install isolated proxy tools
+        run: |
+          cd "$RUNNER_TEMP/agent"
+          printf '%s  %s\n' 2e16fff49f18850f3e897d2d718e764ac77a8d14e247efe5df4b57ec391d01f0 \
+            t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz | sha256sum --check
+          mkdir binary
+          tar -xzf t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz -C binary
+          printf '%s  %s\n' f4f09a72426815161f5e96640558782a808a0818aba78b0b5912b953f71021d4 \
+            binary/t4panel-agent | sha256sum --check
+          curl --fail --location --retry 3 --output cloudflared \
+            https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-linux-amd64
+          printf '%s  %s\n' 56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf \
+            cloudflared | sha256sum --check
+          chmod 0755 cloudflared
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq caddy
+      - name: Exercise browser ingress through an ephemeral Cloudflare hostname
+        run: python3 scripts/test-cloudflare-quick-ingress.py "$RUNNER_TEMP/agent/binary/t4panel-agent" "$RUNNER_TEMP/agent/cloudflared"
