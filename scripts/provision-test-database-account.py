@@ -114,6 +114,10 @@ def provision(bot, purpose, *, path=REGISTRY, fences=FENCES, vault=VAULT):
                         pinned = os.fstat(parent)
                         if (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino):
                             raise ValueError('database registry directory changed')
+                        current_vault = Path(vault).lstat()
+                        pinned_vault = os.fstat(protected)
+                        if (current_vault.st_dev, current_vault.st_ino) != (pinned_vault.st_dev, pinned_vault.st_ino):
+                            raise ValueError('database credential vault changed')
                         confirm_lock(parent, info, 0)
                         current_fences = directory(fences, 0)
                         try:

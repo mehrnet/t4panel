@@ -113,9 +113,30 @@ def exercise(base, path, locks, vault, socket, client):
     DYNAMIC.request(base, PEER, peer)
     incomplete_public_grant(create, vault, client)
     replaced_fence_rejected(create, locks, vault)
+    replaced_vault_rejected(path, locks, vault.parent)
     assert path.read_bytes() == before
     DYNAMIC.request(base, FIRST, first)
     DYNAMIC.request(base, PEER, peer)
+
+
+def replaced_vault_rejected(path, locks, parent):
+    vault, old = parent / 'other-vault', parent / 'other-vault-held'
+    vault.mkdir(mode=0o700)
+    original = ACCOUNT.sql.verify
+    def replace_vault(*args):
+        original(*args)
+        vault.rename(old)
+        vault.mkdir(mode=0o700)
+    ACCOUNT.sql.verify = replace_vault
+    try:
+        reject(lambda: ACCOUNT.provision(FIRST, 'panel', path=path, fences=locks, vault=vault), ValueError)
+        assert (old / f'{FIRST}.panel.json').is_file()
+        assert not (old / f'{FIRST}.panel.ready').exists()
+    finally:
+        ACCOUNT.sql.verify = original
+        if old.exists():
+            vault.rmdir()
+            old.rename(vault)
 
 
 def replaced_fence_rejected(create, locks, vault):
