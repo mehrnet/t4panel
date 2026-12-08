@@ -39,7 +39,10 @@ impl Registry {
     }
 
     pub(crate) fn staging(&self, tree: &File) -> io::Result<File> {
-        let parent = self.staging_parent.as_ref().ok_or(io::ErrorKind::NotFound)?;
+        let parent = self
+            .staging_parent
+            .as_ref()
+            .ok_or(io::ErrorKind::NotFound)?;
         let stage = File::from(openat2(
             parent,
             ".t4panel-agent-staging",
