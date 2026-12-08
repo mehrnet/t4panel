@@ -71,7 +71,7 @@ def run(binary, revision, root):
     database, socket_path, client = TRACKED.fixture.start_database(database_root)
     try:
         subprocess.run(client + ['-e', "CREATE USER 'pilot_read'@'localhost' IDENTIFIED BY 'fixture'; "
-                        "GRANT SELECT ON fence_test.* TO 'pilot_read'@'localhost'; "
+                        "GRANT SELECT ON `fence\\_test`.* TO 'pilot_read'@'localhost'; "
                         'CREATE TABLE fence_test.z_child (id INT PRIMARY KEY, parent_id INT, '
                         'CONSTRAINT test_parent FOREIGN KEY (parent_id) REFERENCES fence_test.items(id))'],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

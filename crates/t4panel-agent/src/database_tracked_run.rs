@@ -3,7 +3,7 @@ use crate::{database::Access, database_registry::Snapshot, database_write_journa
 use axum::http::{HeaderMap, StatusCode};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use sqlx::{Connection, MySqlConnection, mysql::MySqlConnectOptions};
+use sqlx::{MySqlConnection, mysql::MySqlConnectOptions};
 use std::{fs::File, sync::Arc, time::Duration};
 use tokio::sync::oneshot;
 
@@ -162,7 +162,7 @@ fn execute(settings: &MySqlConnectOptions, work: &Work, fenced: bool) -> Option<
         .ok()?;
     runtime.block_on(async {
         let operation = async {
-            let mut db = MySqlConnection::connect_with(settings).await.ok()?;
+            let mut db = crate::database_scope::connect(settings).await.ok()?;
             work.execute(&mut db).await
         };
         if fenced {

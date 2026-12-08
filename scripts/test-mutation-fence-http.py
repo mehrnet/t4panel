@@ -50,11 +50,11 @@ def start_database(root):
         server.wait(timeout=15)
         raise RuntimeError("disposable MariaDB did not start")
     sql = ("CREATE DATABASE fence_test; CREATE USER 'fence'@'localhost' IDENTIFIED BY 'fixture'; "
-           "GRANT ALL ON fence_test.* TO 'fence'@'localhost'; "
+           "GRANT ALL ON `fence\\_test`.* TO 'fence'@'localhost'; "
            "CREATE TABLE fence_test.items (id INT PRIMARY KEY, value VARCHAR(32)); "
            "INSERT INTO fence_test.items VALUES (1,'initial'); "
            "CREATE DATABASE peer_test; CREATE USER 'peer'@'localhost' IDENTIFIED BY 'fixture'; "
-           "GRANT ALL ON peer_test.* TO 'peer'@'localhost'; "
+           "GRANT ALL ON `peer\\_test`.* TO 'peer'@'localhost'; "
            "CREATE TABLE peer_test.items (id INT PRIMARY KEY, value VARCHAR(32)); "
            "INSERT INTO peer_test.items VALUES (1,'peer')")
     subprocess.run(client + ["-e", sql], check=True)

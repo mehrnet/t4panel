@@ -7,7 +7,7 @@ use axum::{
 };
 use futures_util::TryStreamExt;
 use serde::Deserialize;
-use sqlx::{Connection, MySqlConnection, Row};
+use sqlx::{MySqlConnection, Row};
 use std::{sync::Arc, time::Duration};
 
 const LIMIT: usize = 16 * 1024 * 1024;
@@ -42,9 +42,7 @@ pub(crate) async fn download(
         .try_acquire()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let content = tokio::time::timeout(Duration::from_secs(30), async {
-        let mut db = MySqlConnection::connect_with(settings)
-            .await
-            .map_err(db_error)?;
+        let mut db = crate::database_scope::connect(settings).await?;
         export(&mut db, &params.table).await
     })
     .await
@@ -169,6 +167,7 @@ async fn append_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sqlx::Connection;
     #[test]
     fn table_export_round_trip() {
         let Ok(socket) = std::env::var("T4PANEL_TEST_MYSQL_SOCKET") else {

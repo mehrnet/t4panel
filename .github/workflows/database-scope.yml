@@ -1,0 +1,33 @@
+name: Tenant database grant isolation
+
+on:
+  push:
+    branches: [codex/t4panel-database-scope]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  grants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Record formatting changes
+        run: cargo fmt --all && git diff > "$RUNNER_TEMP/rustfmt.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-scope-rustfmt
+          path: ${{ runner.temp }}/rustfmt.patch
+      - name: Install disposable MariaDB
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
+      - name: Build and verify grant parser
+        run: cargo build --locked -p t4panel-agent && cargo test --locked -p t4panel-agent database_scope
+      - name: Exercise isolation against MariaDB
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-database-scope-http.py target/debug/t4panel-agent

@@ -6,7 +6,7 @@ use axum::{
     routing::get,
 };
 use serde_json::{Value, json};
-use sqlx::{Connection, MySqlConnection, Row};
+use sqlx::{MySqlConnection, Row};
 use std::{collections::HashMap, path::Path as FilePath, sync::Arc, time::Duration};
 
 pub(crate) struct Access {
@@ -89,9 +89,7 @@ async fn read(
         .try_acquire()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     tokio::time::timeout(Duration::from_secs(2), async {
-        let mut connection = MySqlConnection::connect_with(settings)
-            .await
-            .map_err(db_error)?;
+        let mut connection = crate::database_scope::connect(settings).await?;
         if let Some(table) = query.get("table") {
             if query.get("schema").is_some_and(|value| value == "1") {
                 crate::database_schema::read(&mut connection, table).await

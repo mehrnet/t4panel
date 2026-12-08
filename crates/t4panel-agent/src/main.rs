@@ -17,6 +17,7 @@ mod database_registry_file;
 mod database_registry_parse;
 mod database_rows;
 mod database_rows_batch;
+mod database_scope;
 mod database_schema;
 mod database_schema_fingerprint;
 mod database_schema_relations;

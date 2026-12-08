@@ -72,9 +72,7 @@ pub(crate) async fn handle(
             .permits
             .try_acquire()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        let mut db = MySqlConnection::connect_with(&settings)
-            .await
-            .map_err(db_error)?;
+        let mut db = crate::database_scope::connect(&settings).await?;
         apply(&mut db, &change).await
     })
     .await??;

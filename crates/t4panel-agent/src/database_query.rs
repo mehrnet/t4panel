@@ -133,9 +133,7 @@ pub(crate) async fn execute(
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         runtime.block_on(async {
             let operation = async {
-                let mut db = MySqlConnection::connect_with(&settings)
-                    .await
-                    .map_err(db_error)?;
+                let mut db = crate::database_scope::connect(&settings).await?;
                 if write {
                     write_query(&mut db, &sql).await
                 } else {

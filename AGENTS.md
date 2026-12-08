@@ -28,6 +28,12 @@ service files still contain pilot-specific paths and identities. The shared
 scheduler now accepts a validated root-owned tenant roster with an owner-scoped
 toggle. The candidate service is not recorded as installed on Pizza and roster
 updates are not yet wired to provisioning.
+On 2026-12-08, read-only inspection found the test bot's existing panel
+database account has another schema grant, and its separate PHP account has an
+unescaped database-level wildcard. Do not treat either account as tenant-scoped
+or change/revoke the shared credentials until other consumers are ruled out.
+The newer per-connection panel grant check is an uninstalled defense in depth;
+it does not constrain PHP, direct clients or privileged definer objects.
 The scheduler handoff is disabled: unit file hashes and `NeedDaemonReload=no`
 do not prove which settings systemd loaded when timestamps were preserved.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and

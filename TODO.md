@@ -83,8 +83,11 @@ check. Verify actual services, versions, grants and ownership before acting.
   and staged binary were removed. The helper at `d1f8acf` passed restricted
   MariaDB and disposable systemd tests in
   [run 48040575524](https://github.com/mehrnet/t4panel/actions/runs/48040575524).
-  The existing database account's underlying grants were not independently
-  audited. This is not a deployment, browser test, or migration-readiness proof.
+  A later read-only grant inspection found that the panel account can also
+  read and write a different database. The test bot's separate PHP account has
+  an unescaped database-level wildcard. Neither account was changed because
+  other consumers of these shared credentials have not been ruled out. This is
+  not a deployment, browser test, or migration-readiness proof.
 - [x] Add machine-readable agent build identity and verify the revision and
   target in the CI-packaged binary; continue to verify artifact hashes.
 - [x] A shared scheduler pilot exists with a selected-PHP CLI runner, UTC
@@ -520,6 +523,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   `51df45e290a7bf52954f1d5f892f8311646bcd828e11c659d2f0547516dbd237`.
   Different sockets may still reach the same server and paths can change;
   actual server identity and restricted grants must be verified separately.
+- [ ] Provision and verify independent, exactly scoped panel and runtime database
+  accounts for each bot; safely rebind the test bot only after testing account
+  dependencies and rollback in isolation. Inspect inherited, global, wildcard,
+  role and PUBLIC grants, and account for definer objects and direct clients.
+  A new candidate checks the panel account's grants per connection and fails
+  closed on unsafe forms; it is not installed and does not change PHP access.
 - [x] Allow an explicitly scoped list of writable bot databases while retaining
   bot-scoped sessions and distinct database grants. Full
   [CI run 47869484990](https://github.com/mehrnet/t4panel/actions/runs/47869484990)
@@ -691,6 +700,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   [run 48052632830](https://github.com/mehrnet/t4panel/actions/runs/48052632830)
   transferred a freshly captured agent/MariaDB set. Real-zone networking, integrated restore,
   local Telegram state and activation remain unverified.
+- [x] Rehearse restoring a captured and transferred recovery set into separate
+  disposable state. Focused [run 48053606379](https://github.com/mehrnet/t4panel/actions/runs/48053606379)
+  restored Git history, private files, MariaDB contents, SQL write outcomes and
+  queued, completed and uncertain inbox records. The test invokes the existing
+  restoration steps separately; it does not automate live restore or prove
+  Telegram ownership, source drain, delivery or safe activation.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

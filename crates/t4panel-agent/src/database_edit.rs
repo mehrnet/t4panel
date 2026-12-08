@@ -10,7 +10,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sqlx::{Connection, MySqlConnection};
+use sqlx::MySqlConnection;
 
 use crate::database::{Access, db_error, quote_identifier, table_layout};
 
@@ -167,9 +167,7 @@ pub(crate) async fn save(
             .permits
             .try_acquire()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        let mut db = MySqlConnection::connect_with(&settings)
-            .await
-            .map_err(db_error)?;
+        let mut db = crate::database_scope::connect(&settings).await?;
         update(&mut db, edit).await
     })
     .await??;

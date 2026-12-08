@@ -1,4 +1,5 @@
 use super::*;
+use sqlx::Connection;
 use sqlx::mysql::MySqlConnectOptions;
 
 #[test]
