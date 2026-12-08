@@ -29,11 +29,7 @@ fn quota_count_scaling() {
     let root = root();
     for index in 0u64..50_000 {
         let peer = 8_000_000_000 + index / 500;
-        fs::write(
-            root.join(format!("{peer}.{:032x}.json", index % 500)),
-            b"",
-        )
-        .unwrap();
+        fs::write(root.join(format!("{peer}.{:032x}.json", index % 500)), b"").unwrap();
     }
     let store = Store::new(root.clone()).unwrap();
     let started = Instant::now();
