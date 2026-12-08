@@ -15,7 +15,11 @@ fn incomplete_import_blocks_existing_access_and_agent_restart() {
     fs::write(root.join(".import-pending"), b"fixture").unwrap();
     assert!(
         store
-            .reserve("8863203143", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "DELETE FROM t")
+            .reserve(
+                "8863203143",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "DELETE FROM t"
+            )
             .is_err()
     );
     drop(store);

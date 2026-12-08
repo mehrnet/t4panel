@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import stat
+from contextlib import contextmanager
 
 from t4panel_webhook_config import unique_fields
 from t4panel_write_transfer_format import MAX_RECORDS, OPERATION, encoded, record
@@ -16,6 +17,16 @@ PENDING = '.import-pending'
 
 def metadata(info):
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_nlink)
+
+
+@contextmanager
+def scan(directory):
+    descriptor = os.open('.', os.O_RDONLY | os.O_DIRECTORY | NOFOLLOW, dir_fd=directory)
+    try:
+        with os.scandir(descriptor) as entries:
+            yield entries
+    finally:
+        os.close(descriptor)
 
 
 def read_file(directory, name, owner, device, limit, *, links=(1,)):
@@ -119,8 +130,9 @@ class Journal:
                 raise ValueError('unsafe staged import marker')
             os.unlink(stage, dir_fd=self.directory)
             os.fsync(self.directory)
-        if any(name.startswith('.import-') for name in os.listdir(self.directory)):
-            raise RuntimeError('unclaimed journal import temporary file')
+        with scan(self.directory) as entries:
+            if any(entry.name.startswith('.import-') for entry in entries):
+                raise RuntimeError('unclaimed journal import temporary file')
         self.create(stage, data, 0)
         fault('marker_staged')
         os.link(stage, PENDING, src_dir_fd=self.directory, dst_dir_fd=self.directory, follow_symlinks=False)
@@ -134,16 +146,18 @@ class Journal:
         before = os.fstat(self.directory)
         prefix = bot + '.'
         names = []
-        for name in os.listdir(self.directory):
-            if name.startswith('.' + prefix) and name.endswith('.tmp'):
-                raise ValueError('unfinished journal record update')
-            if name.startswith(prefix) and name.endswith('.json'):
-                operation = name[len(prefix):-5]
-                if not OPERATION.fullmatch(operation):
-                    raise ValueError('invalid journal record filename')
-                names.append(name)
-                if len(names) > MAX_RECORDS:
-                    raise ValueError('journal exceeds per-bot limit')
+        with scan(self.directory) as entries:
+            for entry in entries:
+                name = entry.name
+                if name.startswith('.' + prefix) and name.endswith('.tmp'):
+                    raise ValueError('unfinished journal record update')
+                if name.startswith(prefix) and name.endswith('.json'):
+                    operation = name[len(prefix):-5]
+                    if not OPERATION.fullmatch(operation):
+                        raise ValueError('invalid journal record filename')
+                    names.append(name)
+                    if len(names) > MAX_RECORDS:
+                        raise ValueError('journal exceeds per-bot limit')
         values = []
         for name in sorted(names):
             data = read_file(self.directory, name, self.owner, self.device, 4096)
@@ -183,12 +197,19 @@ class Journal:
 
     def clean_temps(self, operation):
         prefix = f'.import-{operation}-'
-        for name in os.listdir(self.directory):
-            if not name.startswith(prefix) or not name.endswith('.tmp'):
-                continue
-            item = name[len(prefix):-4]
-            if not OPERATION.fullmatch(item):
-                raise ValueError('invalid import temporary file')
+        names = []
+        with scan(self.directory) as entries:
+            for entry in entries:
+                name = entry.name
+                if not name.startswith(prefix) or not name.endswith('.tmp'):
+                    continue
+                item = name[len(prefix):-4]
+                if not OPERATION.fullmatch(item):
+                    raise ValueError('invalid import temporary file')
+                names.append(name)
+                if len(names) > MAX_RECORDS:
+                    raise ValueError('too many import temporary files')
+        for name in names:
             info = os.stat(name, dir_fd=self.directory, follow_symlinks=False)
             if (not stat.S_ISREG(info.st_mode) or info.st_dev != self.device
                     or info.st_uid not in (0, self.owner) or info.st_nlink not in (1, 2)):
