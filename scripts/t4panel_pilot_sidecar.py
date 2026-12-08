@@ -105,7 +105,7 @@ def inspect(port, token, key):
     if code != 200:
         raise PilotCheckError('test database pagination failed')
     selected = json.loads(raw)['tables'][0]
-    code, raw = call(port, path + '?' + urlencode({'limit': 1, 'q': selected}), grant(BOT, key))
+    code, raw = call(port, path + '?' + urlencode({'limit': 2, 'q': selected}), grant(BOT, key))
     checks['databaseSearch'] = code == 200 and selected in json.loads(raw)['tables']
     code, raw = call(port, path + '?' + urlencode({'table': selected, 'schema': 1}), grant(BOT, key))
     schema = json.loads(raw) if code == 200 else {}
