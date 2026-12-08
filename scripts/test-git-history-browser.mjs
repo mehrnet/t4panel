@@ -88,6 +88,14 @@ const setup = `
       return Response.json({lifecycle:{state:'unknown',canChange:false},php:{health:'unknown'},
         webhook,scheduler:{health:'unknown'},logs:{phpErrorTail:null}});
     }
+    if (/^\\/v1\\/files\\/[^/]+\\/config\\.php$/.test(url.pathname)) {
+      if (init?.method === 'PUT') return new Response('', {status:423});
+      return Response.json({path:'config.php',text:'before',editable:true});
+    }
+    if (/^\\/v1\\/files\\/[^/]+$/.test(url.pathname)) {
+      if (init?.method === 'POST') return new Response('', {status:423});
+      return Response.json({entries:[{path:'config.php',bytes:6}],writable:true});
+    }
     if (url.pathname.includes('/v1/git/')) {
       const botId=url.pathname.split('/')[3], hash='a'.repeat(40);
       if (window.__mode === 'no_head') return Response.json({botId,state:'no_head',commits:[],nextCursor:null,truncated:false});
@@ -163,6 +171,17 @@ try {
   assert.ok(observation.includes('Webhook deliveryunknown'));
   assert.ok(observation.includes('Local webhook URLmatching'));
   assert.ok(observation.includes('Local pending updates3'));
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
+  await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]')"), "file editor");
+  await client.evaluate("document.querySelector('.cm-content').focus()");
+  await client.send("Input.insertText", { text: " changed" });
+  await until(() => client.evaluate("!document.querySelector('.file-editor button[type=submit]').disabled"), "unsaved file edit");
+  await client.evaluate("document.querySelector('.file-editor button[type=submit]').click()");
+  await until(() => client.evaluate("document.querySelector('.file-editor [role=alert]')?.textContent.includes('Another file operation')"), "busy save message");
+  assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('changed')"));
+  await client.evaluate("document.querySelector('[aria-label=\"File actions\"]').click()");
+  await client.evaluate("const input=document.querySelector('.file-action-form input[required]'); input.value='new.txt'; input.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('.file-action-form').requestSubmit()");
+  await until(() => client.evaluate("document.querySelector('.file-action-message')?.textContent.includes('Another file operation')"), "busy file action message");
   console.log("browser history dialog, pagination, escaping, pilot scope and mobile scrolling passed");
 } finally {
   client?.socket.close();
