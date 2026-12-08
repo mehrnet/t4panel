@@ -564,9 +564,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   six artifact checksums verified; the agent archive SHA-256 is
   `9e53a82881452ea27b15b8b987b4ad757913f2db0d217451b6e5af1c08edf147`.
   This is source integration only; the journal remains opt-in and uninstalled.
-- [ ] Extend the opt-in write journal to single-table imports, including
-  client recovery after a lost response and isolated MariaDB and browser
-  verification. This remains an uninstalled candidate until verified.
+- [x] Extend the opt-in write journal to single-table imports and recover
+  lost responses in the browser. The focused multi-bot database and Chromium
+  jobs in [CI run 48016778468](https://github.com/mehrnet/t4panel/actions/runs/48016778468)
+  passed for `a2ddbea`, including duplicate requests, interrupted agents,
+  owner isolation, unavailable capability checks and bounded uploads. The
+  journal remains uninstalled; full package verification and rollout are
+  separate work.
 - [x] Let owners discover their bot's retained write operation IDs on the zone
   and recover results from another browser. Full
   [CI run 48007573640](https://github.com/mehrnet/t4panel/actions/runs/48007573640)
@@ -924,6 +928,8 @@ package upgrade plus recovery from a failed schema change.
   can leave old settings loaded while systemd reports no reload needed. The
   handoff is therefore disabled pending a reliable loaded-state attestation.
   The file profile does not establish scheduler ownership or authorize handoff.
+  Full [CI run 48014085696](https://github.com/mehrnet/t4panel/actions/runs/48014085696)
+  passed for `3dd3807`; all six downloaded artifacts passed their checksums.
 - [ ] Establish a coordinated, bot-safe attestation of the unit state actually
   loaded by systemd before enabling scheduler handoff. A host-wide reload can
   affect other units and must not be used on Pizza as a shortcut.
