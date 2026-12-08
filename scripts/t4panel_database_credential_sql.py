@@ -47,9 +47,10 @@ def create(socket, database, user, password):
 
 
 def verify(socket, database, user, password):
-    identity = command(socket, 'SELECT CURRENT_USER(), COALESCE(CURRENT_ROLE(), \'\');',
-                       user=user, password=password)
-    if identity != [f'{user}@localhost\t']:
+    statement = (f"SELECT CURRENT_USER() = '{user}@localhost', "
+                 "CURRENT_ROLE() IS NULL OR CURRENT_ROLE() = 'NONE';")
+    identity = command(socket, statement, user=user, password=password)
+    if identity != ['1\t1']:
         raise ValueError('unexpected database account identity or role')
     grants = command(socket, 'SHOW GRANTS;', user=user, password=password)
     recipient = f'`{user}`@`localhost`'

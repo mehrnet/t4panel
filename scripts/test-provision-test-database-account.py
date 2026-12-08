@@ -74,6 +74,9 @@ def exercise(base, path, locks, vault, socket, client):
     def verify_while_fenced(*args):
         DYNAMIC.save(base, FIRST, first, 'initial', 'blocked', expected=503)
         DYNAMIC.request(base, PEER, peer)
+        probe = (f"SELECT CURRENT_USER() = '{args[2]}@localhost', "
+                 "CURRENT_ROLE() IS NULL OR CURRENT_ROLE() = 'NONE';")
+        print('fixture identity checks:', ACCOUNT.sql.command(args[0], probe, user=args[2], password=args[3]), flush=True)
         return original_verify(*args)
     ACCOUNT.sql.verify = verify_while_fenced
     try:
