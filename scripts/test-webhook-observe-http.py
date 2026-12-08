@@ -77,6 +77,36 @@ class LocalAPI(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
 
+def verify_concurrency(port, server, observed):
+    server.hold = BOT
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        held = pool.submit(request, port, BOT, owner(BOT))
+        try:
+            assert server.waiting.wait(5)
+            before = observed.count(BOT)
+            assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
+            assert observed.count(BOT) == before
+            assert json.loads(request(port, PEER, owner(PEER))[1])['webhook']['urlState'] == 'other'
+        finally:
+            server.release.set()
+        assert json.loads(held.result(timeout=5)[1])['webhook']['urlState'] == 'absent'
+    server.waiting.clear()
+    server.release.clear()
+    server.finished.clear()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        started = time.monotonic()
+        held = pool.submit(request, port, BOT, owner(BOT))
+        try:
+            assert server.waiting.wait(5)
+            assert json.loads(held.result(timeout=8)[1])['webhook'] == {'health': 'unknown'}
+            assert 2 <= time.monotonic() - started < 7
+            assert json.loads(request(port, PEER, owner(PEER))[1])['webhook']['urlState'] == 'other'
+        finally:
+            server.release.set()
+        assert server.finished.wait(5)
+    server.hold = None
+
+
 def exercise(port, server, state, bridge, observed):
     status, payload = request(port, BOT, owner(BOT))
     assert status == 200
@@ -102,19 +132,7 @@ def exercise(port, server, state, bridge, observed):
     assert len(server.calls) == before
     assert json.loads(request(port, PEER, owner(PEER))[1])['webhook']['urlState'] == 'other'
     marker.unlink()
-    server.hold = BOT
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        held = pool.submit(request, port, BOT, owner(BOT))
-        try:
-            assert server.waiting.wait(5)
-            before = observed.count(BOT)
-            assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
-            assert observed.count(BOT) == before
-            assert json.loads(request(port, PEER, owner(PEER))[1])['webhook']['urlState'] == 'other'
-        finally:
-            server.release.set()
-        assert json.loads(held.result(timeout=5)[1])['webhook']['urlState'] == 'absent'
-    server.hold = None
+    verify_concurrency(port, server, observed)
     with control_lock(BOT, root=state, owner=os.geteuid()):
         before = len(server.calls)
         assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
@@ -175,7 +193,11 @@ def exercise_fixture(binary, bridge_path, server, name, listener):
     observed, stop = [], Event()
     def observer(bot):
         observed.append(bot)
-        return observe(bot, root=config, state_root=state, owner=os.geteuid())
+        try:
+            return observe(bot, root=config, state_root=state, owner=os.geteuid())
+        finally:
+            if bot == BOT:
+                server.finished.set()
     worker = Thread(target=bridge_loop, args=(listener, stop, bridge, observer), daemon=True)
     worker.start()
     process = None
@@ -204,7 +226,7 @@ def run(binary, bridge_path):
         raise RuntimeError('requires an isolated root runner without the observation socket')
     server = ThreadingHTTPServer(('127.0.0.1', 0), LocalAPI)
     server.calls, server.fail = [], False
-    server.hold, server.waiting, server.release = None, Event(), Event()
+    server.hold, server.waiting, server.release, server.finished = None, Event(), Event(), Event()
     server.urls, server.pending = {BOT: TARGET, PEER: TARGET}, {BOT: 3, PEER: 7}
     api_thread = Thread(target=server.serve_forever, daemon=True)
     api_thread.start()
