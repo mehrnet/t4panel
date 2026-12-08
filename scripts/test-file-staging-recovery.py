@@ -57,6 +57,29 @@ def add_oversized_instance(stage):
     return path
 
 
+def add_deep_instance(stage):
+    root = stage / ('.t4panel-run-v1-8-' + '0' * 32 + '-' + '0' * 16)
+    user = pwd.getpwnam('nobody')
+    root.mkdir(mode=0o700)
+    os.chown(root, user.pw_uid, user.pw_gid)
+    current = root
+    for index in range(65):
+        current = current / f'd{index}'
+        current.mkdir(mode=0o700)
+        os.chown(current, user.pw_uid, user.pw_gid)
+    (current / 'data').touch()
+    return root
+
+
+def verify_result(agent, config, sentinel, fake, legacy):
+    assert fake.is_symlink() and legacy.read_text() == 'legacy'
+    assert (sentinel / 'protected').read_text() == 'outside'
+    assert agent.save(b'before', b'after') == 200 and config.read_bytes() == b'after'
+    status, body = agent.worktrees.call(agent.base, 'PUT', '/v1/files/8973044179/config.php', agent.grant,
+                                        {'expected': 'before', 'text': 'unsafe'})
+    agent.worktrees.expect(status, 401, body)
+
+
 def exercise(binary, root):
     trees, config = prepare(root)
     stage = trees / '.t4panel-agent-staging'
@@ -96,12 +119,12 @@ def exercise(binary, root):
         agents.append(fourth)
         initialize(fourth)
         assert not original.exists() and not oversized.exists() and (active / 'partial').exists()
-        assert fake.is_symlink() and legacy.read_text() == 'legacy'
-        assert (sentinel / 'protected').read_text() == 'outside'
-        assert third.save(b'before', b'after') == 200 and config.read_bytes() == b'after'
-        status, body = third.worktrees.call(third.base, 'PUT', '/v1/files/8973044179/config.php', third.grant,
-                                           {'expected': 'before', 'text': 'unsafe'})
-        third.worktrees.expect(status, 401, body)
+        deep = add_deep_instance(stage)
+        fifth = open_editor(binary, root, trees, 'fifth')
+        agents.append(fifth)
+        initialize(fifth)
+        assert not deep.exists() and (active / 'partial').exists()
+        verify_result(third, config, sentinel, fake, legacy)
     finally:
         for agent in reversed(agents):
             agent.close()

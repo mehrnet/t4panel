@@ -5,7 +5,8 @@ use std::{fs::File, io, os::unix::fs::MetadataExt};
 const MAX_SCAN: usize = 64;
 const MAX_INSTANCES: usize = 2;
 const MAX_ENTRIES: usize = 1024;
-const MAX_DEPTH: usize = 64;
+// A staged copy adds its temporary root above the source's 64-directory limit.
+const MAX_DEPTH: usize = 65;
 
 fn recognized(name: &str) -> bool {
     let Some(rest) = name.strip_prefix(".t4panel-run-v1-") else {
