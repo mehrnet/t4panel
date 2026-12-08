@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 
 from t4panel_database_credential_record import load
@@ -16,6 +17,14 @@ SPEC = importlib.util.spec_from_file_location('prepared_pilot_check',
     Path(__file__).with_name('check-staged-pilot-credential.py'))
 CHECK = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CHECK)
+
+
+def runtime_units():
+    result = {}
+    for unit in ('t4panel-8863203143-php.service', 't4panel-8863203143-webhook.service'):
+        result[unit] = subprocess.check_output(['/usr/bin/systemctl', 'show', unit, '--property=ActiveState',
+                                                '--property=MainPID', '--property=InvocationID'], text=True, timeout=5)
+    return result
 
 
 def run(expected_agent, binary, digest, revision):
@@ -31,7 +40,11 @@ def run(expected_agent, binary, digest, revision):
             pilot.verify()
             return [record[key] for key in ('socket', 'database', 'username', 'password')]
         sidecar.live_binding = prepared_binding
+        before = runtime_units()
         checks = sidecar.run(binary, digest, revision)
+        checks['testRuntimeProcessesUnchanged'] = before == runtime_units()
+        if not checks['testRuntimeProcessesUnchanged']:
+            raise RuntimeError('test-bot runtime processes changed')
         pilot.verify()
         if inspect(CHECK.PREP.TREES, pilot.owner) != initial:
             raise RuntimeError('pilot configuration changed')

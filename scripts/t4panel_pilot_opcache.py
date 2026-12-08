@@ -46,7 +46,7 @@ def validate_result(content, nonce):
             or (not result['enabled'] and result['invalidated'])):
         raise RuntimeError('FPM cache invalidation was not confirmed')
     return {'botId': BOT, 'opcacheEnabled': result['enabled'], 'invalidated': result['invalidated'],
-            'runtimeChanged': False}
+            'serviceRestarted': False}
 
 
 def unchanged(runtime, target, expected, uid):

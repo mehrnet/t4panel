@@ -87,7 +87,7 @@ def invalidate(endpoint, tree, fpm, enabled):
         if fpm.poll() is not None:
             raise RuntimeError('FPM stopped')
     result = OPCACHE.invalidate(endpoint, tree / 'config.php', account.pw_uid, account.pw_gid, verify)
-    assert result == {'botId': BOT, 'opcacheEnabled': enabled, 'invalidated': enabled, 'runtimeChanged': False}
+    assert result == {'botId': BOT, 'opcacheEnabled': enabled, 'invalidated': enabled, 'serviceRestarted': False}
     assert not list(endpoint.glob('.t4panel-opcache-*.php'))
 
 

@@ -84,7 +84,7 @@ def call(*args):
 
 
 def exercise():
-    expected = {'botId': IDENTITY.BOT, 'opcacheEnabled': False, 'invalidated': False, 'runtimeChanged': False}
+    expected = {'botId': IDENTITY.BOT, 'opcacheEnabled': False, 'invalidated': False, 'serviceRestarted': False}
     result = call()
     assert result.returncode == 0 and json.loads(result.stdout) == expected and not result.stderr
     assert not list(RUNTIME.glob('.t4panel-opcache-*.php'))
