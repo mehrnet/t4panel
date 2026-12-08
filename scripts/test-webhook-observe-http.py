@@ -5,7 +5,6 @@ import hmac
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,6 +18,7 @@ from types import SimpleNamespace
 
 from t4panel_scheduler_control import control_lock
 from t4panel_webhook_observe import observe
+from webhook_observe_test_bridge import bridge_fixture, bridge_loop, validate_bridge
 
 BOT, PEER = '8863203143', '8973044179'
 TOKEN = BOT + ':' + 'A' * 24
@@ -77,63 +77,6 @@ class LocalAPI(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
 
-def connection_handler(connection, bridge, observer):
-    with connection:
-        try:
-            bridge.serve(connection, observer=observer)
-        except Exception:
-            try:
-                connection.sendall(b'{"ok":false,"error":"observation_unavailable"}\n')
-            except OSError:
-                pass
-
-
-def bridge_loop(listener, stop, bridge, observer):
-    listener.settimeout(.2)
-    while not stop.is_set():
-        try:
-            connection, _ = listener.accept()
-        except TimeoutError:
-            continue
-        Thread(target=connection_handler, args=(connection, bridge, observer), daemon=True).start()
-
-
-def bridge_fixture(path):
-    spec = importlib.util.spec_from_file_location('observer_bridge', path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    module.pwd.getpwnam = lambda _name: SimpleNamespace(pw_uid=os.geteuid())
-    return module
-
-
-def raw_bridge(bridge, payload, observer):
-    client, server = socket.socketpair()
-    with client, server:
-        worker = Thread(target=connection_handler, args=(server, bridge, observer))
-        worker.start()
-        client.sendall(payload)
-        client.shutdown(socket.SHUT_WR)
-        result = client.recv(1024)
-        worker.join(timeout=3)
-        assert not worker.is_alive()
-        return json.loads(result)
-
-
-def validate_bridge(bridge):
-    calls = []
-    def observe_bad(bot):
-        calls.append(bot)
-        return {'botId': bot, 'urlState': 'matching', 'pendingUpdates': 1, 'url': OTHER}
-    for payload in (b'{"botId":"12345"}\n', b'{"botId":"8863203143","action":"set"}\n',
-                    b'{"botId":"8863203143","botId":"8973044179"}\n',
-                    b'{"botId":"8863203143"}\nextra'):
-        assert raw_bridge(bridge, payload, observe_bad) == {'ok': False, 'error': 'observation_unavailable'}
-    assert not calls
-    result = raw_bridge(bridge, b'{"botId":"8863203143"}\n', observe_bad)
-    assert result == {'ok': False, 'error': 'observation_unavailable'} and calls == [BOT]
-    assert OTHER not in json.dumps(result)
-
-
 def exercise(port, server, state, bridge, observed):
     status, payload = request(port, BOT, owner(BOT))
     assert status == 200
@@ -186,6 +129,76 @@ def exercise(port, server, state, bridge, observed):
     assert len(server.calls) == before
 
 
+def setup_config(name, server):
+    root = Path(name)
+    config, state = root / 'config', root / 'state'
+    config.mkdir(mode=0o700)
+    state.mkdir(mode=0o755)
+    for bot in (BOT, PEER):
+        path = config / (bot + '.json')
+        path.write_text(json.dumps({'schema': 1, 'botId': bot, 'token': bot + ':' + 'A' * 24,
+            'target': TARGET, 'apiHost': '127.0.0.1', 'apiPort': server.server_port}))
+        path.chmod(0o600)
+    return config, state
+
+
+def start_agent(binary, name):
+    with socket.socket() as reservation:
+        reservation.bind(('127.0.0.1', 0))
+        port = reservation.getsockname()[1]
+    env = {key: value for key, value in os.environ.items() if not key.startswith('T4PANEL_AGENT_')}
+    env.update({'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}', 'T4PANEL_AGENT_TOKEN': 'a' * 64,
+                'T4PANEL_AGENT_ZONE': 'pizza', 'T4PANEL_AGENT_GRANT_KEY': KEY.hex(),
+                'T4PANEL_AGENT_FILE_ROOT': name})
+    process = subprocess.Popen([binary, 'serve'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    return process, port
+
+
+def await_agent(port, process):
+    for _ in range(100):
+        try:
+            request(port, BOT, read_grant(BOT))
+            return
+        except OSError:
+            if process.poll() is not None:
+                raise RuntimeError('agent exited before startup')
+            time.sleep(.05)
+    raise RuntimeError('agent did not start')
+
+
+def exercise_fixture(binary, bridge_path, server, name, listener):
+    config, state = setup_config(name, server)
+    bridge = bridge_fixture(bridge_path)
+    validate_bridge(bridge)
+    listener.bind(str(SOCKET))
+    listener.listen(4)
+    observed, stop = [], Event()
+    def observer(bot):
+        observed.append(bot)
+        return observe(bot, root=config, state_root=state, owner=os.geteuid())
+    worker = Thread(target=bridge_loop, args=(listener, stop, bridge, observer), daemon=True)
+    worker.start()
+    process = None
+    try:
+        process, port = start_agent(binary, name)
+        await_agent(port, process)
+        exercise(port, server, state, bridge, observed)
+        SOCKET.unlink()
+        assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
+    finally:
+        if process:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=10)
+            if process.stderr:
+                process.stderr.close()
+        stop.set()
+        worker.join(timeout=3)
+
+
 def run(binary, bridge_path):
     if os.geteuid() != 0 or os.path.lexists(SOCKET):
         raise RuntimeError('requires an isolated root runner without the observation socket')
@@ -195,62 +208,10 @@ def run(binary, bridge_path):
     server.urls, server.pending = {BOT: TARGET, PEER: TARGET}, {BOT: 3, PEER: 7}
     api_thread = Thread(target=server.serve_forever, daemon=True)
     api_thread.start()
-    stop = Event()
     try:
         with tempfile.TemporaryDirectory(prefix='t4panel-observer-') as name, \
              socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
-            root = Path(name)
-            config, state = root / 'config', root / 'state'
-            config.mkdir(mode=0o700)
-            state.mkdir(mode=0o755)
-            for bot in (BOT, PEER):
-                path = config / (bot + '.json')
-                path.write_text(json.dumps({'schema': 1, 'botId': bot, 'token': bot + ':' + 'A' * 24,
-                    'target': TARGET, 'apiHost': '127.0.0.1', 'apiPort': server.server_port}))
-                path.chmod(0o600)
-            bridge = bridge_fixture(bridge_path)
-            validate_bridge(bridge)
-            listener.bind(str(SOCKET))
-            listener.listen(4)
-            observed = []
-            def observer(bot):
-                observed.append(bot)
-                return observe(bot, root=config, state_root=state, owner=os.geteuid())
-            worker = Thread(target=bridge_loop, args=(listener, stop, bridge, observer), daemon=True)
-            worker.start()
-            with socket.socket() as reservation:
-                reservation.bind(('127.0.0.1', 0))
-                port = reservation.getsockname()[1]
-            env = {key: value for key, value in os.environ.items() if not key.startswith('T4PANEL_AGENT_')}
-            env.update({'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}', 'T4PANEL_AGENT_TOKEN': 'a' * 64,
-                        'T4PANEL_AGENT_ZONE': 'pizza', 'T4PANEL_AGENT_GRANT_KEY': KEY.hex(),
-                        'T4PANEL_AGENT_FILE_ROOT': name})
-            process = subprocess.Popen([binary, 'serve'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            try:
-                for _ in range(100):
-                    try:
-                        request(port, BOT, read_grant(BOT))
-                        break
-                    except OSError:
-                        if process.poll() is not None:
-                            raise RuntimeError('agent exited before startup')
-                        time.sleep(.05)
-                else:
-                    raise RuntimeError('agent did not start')
-                exercise(port, server, state, bridge, observed)
-                SOCKET.unlink()
-                assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
-            finally:
-                process.terminate()
-                try:
-                    process.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=10)
-                if process.stderr:
-                    process.stderr.close()
-                stop.set()
-                worker.join(timeout=3)
+            exercise_fixture(binary, bridge_path, server, name, listener)
     finally:
         SOCKET.unlink(missing_ok=True)
         server.shutdown()
