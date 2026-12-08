@@ -73,6 +73,9 @@ check. Verify actual services, versions, grants and ownership before acting.
   The baseline was not Pizza's installed executable; live rollout is separate.
 - [ ] Deploy and verify the agent changes for table search and schema metadata
   through a scoped rollout. These changes are not recorded as active on Pizza.
+- [ ] Rehearse a temporary loopback-only read-only agent for `8863203143`
+  without restarting the shared Pizza agent or changing the test-bot runtime.
+  This does not deploy the candidate or establish migration readiness.
 - [x] Add machine-readable agent build identity and verify the revision and
   target in the CI-packaged binary; continue to verify artifact hashes.
 - [x] A shared scheduler pilot exists with a selected-PHP CLI runner, UTC
