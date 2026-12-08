@@ -105,7 +105,7 @@ def exercise(trees, sockets, tree, cli, value, succeeds):
     assert (result.returncode == 0) == succeeds
     if succeeds:
         assert result.stdout == b'ok'
-    status = post(BOT, trees, sockets, 'bot.php', {'mode': value}, timeout=10)
+    status = post(BOT, trees, sockets, 'bot.php', {'update_id': 42, 'mode': value}, timeout=10)
     assert status == (200 if succeeds else 503)
 
 
