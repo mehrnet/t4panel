@@ -68,6 +68,7 @@ def replacement(fd, path):
             'sys.exit(1)')
     assert checked_child(code, path.parent) in (str(errno.EACCES), str(errno.EPERM))
     fcntl.fcntl(fd, fcntl.F_SETLEASE, fcntl.F_WRLCK)
+    assert path.stat().st_ino == os.fstat(fd).st_ino
     renamed_with_lease = False
     held = True
     child = subprocess.Popen(command('import os,sys; os.replace(sys.argv[1]+"/replacement",sys.argv[1]+"/config.php")',
@@ -76,7 +77,7 @@ def replacement(fd, path):
         try:
             child.communicate(timeout=2)
             assert child.returncode == 0
-            renamed_with_lease = True
+            renamed_with_lease = fcntl.fcntl(fd, fcntl.F_GETLEASE) == fcntl.F_WRLCK
         except subprocess.TimeoutExpired:
             fcntl.fcntl(fd, fcntl.F_SETLEASE, fcntl.F_UNLCK)
             held = False
