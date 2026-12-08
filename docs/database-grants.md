@@ -30,6 +30,10 @@ agent has loaded it or provide an automated rollback.
 Account creation supplies a precomputed native password hash to MariaDB rather
 than the plaintext password. Database and audit logs can still contain sensitive
 hashes or account metadata; assess and protect those logs before live use.
+An isolated test also exercises a synthetic runtime configuration through a
+real PHP-FPM pool and the corresponding CLI when changing accounts and rolling
+back. That fixture does not establish that a customer's PHP configuration can
+be changed automatically or that a live worker has released its old credential.
 
 The uninstalled agent candidate checks grants on each new panel connection.
 It accepts exact database-level grants and exact table-level grants for the
