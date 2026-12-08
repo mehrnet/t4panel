@@ -33,3 +33,18 @@ jobs:
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair.py
       - name: Restore paired data into disposable MariaDB
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair-mariadb.py
+
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install disposable MariaDB
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
+      - name: Build the agent
+        run: cargo build --locked -p t4panel-agent
+      - name: Verify completed writes remain idempotent after paired restore
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair-agent.py target/debug/t4panel-agent

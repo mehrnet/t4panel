@@ -621,8 +621,11 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
-- [ ] Rehearse an authenticated offline recovery set that couples a backup to
-  retained SQL-write outcomes for the same bot and transfer operation. This
+- [x] Add an authenticated offline recovery set that couples a backup to
+  retained SQL-write outcomes for the same bot and transfer operation. Focused
+  [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)
+  passed for `13b03b2`, including interrupted mutual-TLS transfer, replay,
+  tampering, peer isolation and a disposable MariaDB restore. This uninstalled
   candidate does not prove source drain, snapshot freshness or safe activation.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB

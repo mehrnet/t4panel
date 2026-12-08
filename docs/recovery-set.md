@@ -14,8 +14,8 @@ encrypts transport; stored files remain unencrypted and must stay in root-only
 directories. No credentials or journal records are printed by the command.
 
 After separately preparing a whole-bot bundle and an offline journal snapshot,
-run `transfer-recovery-pair.py receive --help` on the target and
-`transfer-recovery-pair.py send --help` on the source. Both sides require the
+run `python3 scripts/transfer-recovery-pair.py receive --help` on the target and
+`python3 scripts/transfer-recovery-pair.py send --help` on the source. Both sides require the
 same bot, zones, epoch, operation and key, as well as mutually authenticated
 certificates and pinned peer fingerprints. The sender prints `stored` only
 after a second receipt confirms the complete pair. The first, internal receipt
