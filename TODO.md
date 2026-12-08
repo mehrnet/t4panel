@@ -658,9 +658,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `52e4b0e`, including a dropped connection after backup storage,
   retry, Git and private-file recovery, retained outcomes and peer isolation.
   This synthetic fixture does not establish real Telegram ownership or drain.
-- [ ] Rehearse a bot-fenced capture while the shared agent remains active,
-  verifying its process and journal lock and preserving peer availability.
-  Its agent fence does not cover PHP, cron, direct writers or Telegram.
+- [x] Rehearse a bot-fenced capture while the shared agent remains active.
+  Focused [CI run 48044417268](https://github.com/mehrnet/t4panel/actions/runs/48044417268)
+  passed for `627db6a` with real systemd, agent and disposable MariaDB: the
+  target's agent write was blocked during capture, a peer write completed,
+  and a restarted agent invalidated its previous process identity. The
+  operator-provided binary hash is an assertion, and the fence does not cover
+  PHP, cron, direct writers or Telegram. The candidate is not installed.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

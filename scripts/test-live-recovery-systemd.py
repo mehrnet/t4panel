@@ -67,6 +67,14 @@ def check_preconditions(root, binary_hash, paths):
         fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)
         denied(lambda: take(root, binary_hash, paths, 'busy'))
     assert not (paths[3] / 'bad-binary').exists() and not (paths[3] / 'busy').exists()
+    seal = root / 'fences' / (BOT + '.seal')
+    moved = root / 'fences' / (BOT + '.fixture-seal')
+    seal.rename(moved)
+    try:
+        denied(lambda: take(root, binary_hash, paths, 'missing-seal'))
+        assert not (paths[3] / 'missing-seal').exists()
+    finally:
+        moved.rename(seal)
 
 
 def peer_write(base):
@@ -146,6 +154,27 @@ def reject_agent_restart(root, binary_hash):
         os.close(fd)
 
 
+def reject_unsealed_agent(root, binary_hash, base):
+    env = root / 'agent.env'
+    content = env.read_text()
+    assert content.count("T4PANEL_AGENT_MUTATION_FENCE_SEALS='1'") == 1
+    env.write_text(content.replace("T4PANEL_AGENT_MUTATION_FENCE_SEALS='1'",
+                                   "T4PANEL_AGENT_MUTATION_FENCE_SEALS='0'"))
+    FIXTURE.command('restart', FIXTURE.UNIT)
+    FIXTURE.wait_ready(int(base.rsplit(':', 1)[1]))
+    identity = AgentIdentity(FIXTURE.UNIT, binary_hash, root / 'journal', root / 'fences', FIXTURE.WRITES.UID)
+    fd = os.open(root / 'journal' / '.agent.lock', os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        try:
+            identity.verify(fd)
+        except RuntimeError as error:
+            assert str(error) == 'agent is not configured for sealed journal capture'
+        else:
+            raise AssertionError('agent without sealed fences was accepted')
+    finally:
+        os.close(fd)
+
+
 def main():
     if len(sys.argv) != 2 or os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and agent artifact')
@@ -167,10 +196,11 @@ def main():
                 command_capture(root, binary_hash, paths)
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
                 reject_agent_restart(root, binary_hash)
+                reject_unsealed_agent(root, binary_hash, base)
         finally:
             database.terminate()
             database.wait(timeout=15)
-    print('live capture passed agent identity, sealed fences, target drain and peer availability')
+    print('live capture passed agent identity, bot write fencing and peer availability')
 
 
 if __name__ == '__main__':

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import select
 import shutil
 import subprocess
 import sys
@@ -91,8 +92,11 @@ def run(binary, revision, root):
 
 def reject_live_fences():
     env = {'T4PANEL_AGENT_ACCESS_GATE_ROOT': '/nonexistent'}
-    process = subprocess.Popen(['/usr/bin/sleep', '30'], env=env)
+    process = subprocess.Popen([sys.executable, '-c', "import time; print('ready', flush=True); time.sleep(30)"],
+                               env=env, stdout=subprocess.PIPE)
     try:
+        if not select.select([process.stdout], [], [], 5)[0] or process.stdout.readline() != b'ready\n':
+            raise RuntimeError('synthetic fenced process did not become ready')
         try:
             PROBE.live_binding(process.pid)
         except PROBE.PilotCheckError:
@@ -101,6 +105,7 @@ def reject_live_fences():
     finally:
         process.terminate()
         process.wait(timeout=5)
+        process.stdout.close()
 
 
 def main():
