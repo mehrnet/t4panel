@@ -38,6 +38,13 @@ def verify_set(path, bot, source, target, epoch, operation, key):
     try:
         if sorted(os.listdir(directory)) != ['inbox', 'recovery', 'set.json']:
             raise ValueError('incomplete recovery and inbox set')
+        inbox = os.open('inbox', DIR, dir_fd=directory)
+        try:
+            expected_names = ['manifest.json', f'updates-{bot}.seal', f'updates-{bot}.sqlite3']
+            if sorted(os.listdir(inbox)) != sorted(expected_names):
+                raise ValueError('unexpected inbox snapshot content')
+        finally:
+            os.close(inbox)
         saved = read_input(directory, 'set.json', 4096)
         expected = receipt(root, bot, source, target, epoch, operation, key)
         if not hmac.compare_digest(saved, expected):

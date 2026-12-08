@@ -136,6 +136,12 @@ def exercise_integrity(manager, root, digest, paths):
     finally:
         inbox_db.write_bytes(original)
     assert verify(dest)['inboxTotal'] == 2
+    extra = dest / 'inbox' / 'unexpected'
+    extra.write_bytes(b'')
+    try:
+        COORD.reject(lambda: verify(dest), ValueError, 'unexpected inbox snapshot content')
+    finally:
+        extra.unlink()
     LIVE.denied(lambda: full.verify_set(dest, BOT, PAIR.SOURCE, 'other', PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY))
     store = UpdateStore(BOT, root / 'inbox')
     try:
