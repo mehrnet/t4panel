@@ -7,7 +7,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{DefaultBodyLimit, Path, State},
     http::{HeaderMap, StatusCode},
     routing::{get, post},
 };
@@ -28,6 +28,11 @@ pub(crate) fn routes() -> Router<Arc<Access>> {
             "/v1/database/{bot}/writes/batch-delete",
             post(crate::database_tracked_batch::submit),
         )
+        .route(
+            "/v1/database/{bot}/writes/table-import",
+            post(crate::database_tracked_import::submit)
+                .layer(DefaultBodyLimit::max(17 * 1024 * 1024)),
+        )
         .route("/v1/database/{bot}/writes/history", get(history))
         .route("/v1/database/{bot}/writes/{operation}", get(status))
 }
@@ -45,7 +50,7 @@ pub(crate) async fn capabilities(
     let available = state.write_journal.is_some() && registry.editable_bots.contains(&bot);
     Ok(Json(
         serde_json::json!({"botId": bot, "available": available, "cellAvailable": available,
-            "batchAvailable": available}),
+            "batchAvailable": available, "importAvailable": available}),
     ))
 }
 

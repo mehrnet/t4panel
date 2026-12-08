@@ -8,6 +8,7 @@ on:
       - 'scripts/test-tracked-write-http.py'
       - 'scripts/test-tracked-cell-http.py'
       - 'scripts/test-tracked-batch-http.py'
+      - 'scripts/test-tracked-import-http.py'
       - '.github/workflows/database-edit-roster.yml'
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - 'scripts/test-tracked-write-http.py'
       - 'scripts/test-tracked-cell-http.py'
       - 'scripts/test-tracked-batch-http.py'
+      - 'scripts/test-tracked-import-http.py'
       - '.github/workflows/database-edit-roster.yml'
 
 permissions:
@@ -46,3 +48,5 @@ jobs:
         run: sudo python3 scripts/test-tracked-cell-http.py target/debug/t4panel-agent
       - name: Exercise durable batch deletes
         run: sudo python3 scripts/test-tracked-batch-http.py target/debug/t4panel-agent
+      - name: Exercise durable table imports
+        run: sudo python3 scripts/test-tracked-import-http.py target/debug/t4panel-agent

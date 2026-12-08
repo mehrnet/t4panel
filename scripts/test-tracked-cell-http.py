@@ -51,7 +51,7 @@ def submit(base, bot, grant, operation, edit, expected=202):
 def exercise(base, client, first, peer, journal):
     code, body = call(base, "GET", FIRST, "/writes", first)
     expect(code, 200, body)
-    assert json.loads(body) == {"botId": FIRST, "available": True, "cellAvailable": True, "batchAvailable": True}
+    assert json.loads(body) == {"botId": FIRST, "available": True, "cellAvailable": True, "batchAvailable": True, "importAvailable": True}
     code, body = call(base, "GET", PEER, "/writes", first)
     expect(code, 401, body)
     code, body = call(base, "POST", PEER, "/writes/cell", peer,

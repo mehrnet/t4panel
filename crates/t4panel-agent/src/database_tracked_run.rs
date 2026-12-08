@@ -2,6 +2,7 @@
 use crate::{database::Access, database_registry::Snapshot, database_write_journal as journal};
 use axum::http::{HeaderMap, StatusCode};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use sqlx::{Connection, MySqlConnection, mysql::MySqlConnectOptions};
 use std::{fs::File, sync::Arc, time::Duration};
 use tokio::sync::oneshot;
@@ -10,6 +11,7 @@ pub(crate) enum Work {
     Query(String),
     Cell(crate::database_edit::Edit),
     Batch(crate::database_rows_batch::Batch),
+    Import(crate::database_import::Import),
 }
 
 impl Work {
@@ -24,6 +26,10 @@ impl Work {
             Self::Batch(batch) => Ok(format!(
                 "t4panel-batch-v1:{}",
                 serde_json::to_string(batch).map_err(|_| StatusCode::BAD_REQUEST)?
+            )),
+            Self::Import(import) => Ok(format!(
+                "t4panel-import-v1:{}:{}:{:x}",
+                import.table.len(), import.table, Sha256::digest(import.sql.as_bytes())
             )),
         }
     }
@@ -40,6 +46,11 @@ impl Work {
                 .await
                 .ok()
                 .map(|()| batch.rows.len() as u64),
+            Self::Import(import) => crate::database_import::process(db, import)
+                .await
+                .ok()?
+                .get("rows")?
+                .as_u64(),
         }
     }
 }

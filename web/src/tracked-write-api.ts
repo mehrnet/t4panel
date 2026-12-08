@@ -10,7 +10,7 @@ export type TrackedCellEdit = {
 };
 export type TrackedBatchDelete = { table: string; rows: Record<string, string | null>[] };
 type History = { botId: string; operationIds: string[]; limit: number };
-type Capabilities = { botId: string; available: boolean; cellAvailable?: boolean; batchAvailable?: boolean };
+type Capabilities = { botId: string; available: boolean; cellAvailable?: boolean; batchAvailable?: boolean; importAvailable?: boolean };
 
 export async function trackedWriteCapabilities(botId: string): Promise<Result<Capabilities>> {
   const session = await freshSession(botId); if (!session.ok) return session;
@@ -20,7 +20,8 @@ export async function trackedWriteCapabilities(botId: string): Promise<Result<Ca
   return result.ok && (result.data?.botId !== botId || typeof result.data.available !== "boolean" ||
     (result.data.cellAvailable !== undefined && typeof result.data.cellAvailable !== "boolean") ||
     (result.data.batchAvailable !== undefined && typeof result.data.batchAvailable !== "boolean") ||
-    ((result.data.cellAvailable === true || result.data.batchAvailable === true) && !result.data.available))
+    (result.data.importAvailable !== undefined && typeof result.data.importAvailable !== "boolean") ||
+    ((result.data.cellAvailable === true || result.data.batchAvailable === true || result.data.importAvailable === true) && !result.data.available))
     ? { ok: false, status: 502 } : result;
 }
 
@@ -58,6 +59,15 @@ export async function submitTrackedBatch(botId: string, operationId: string, bat
   const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/batch-delete`, {
     method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ operationId, batch, confirmDelete: true }), signal: AbortSignal.timeout(15000),
+  });
+  return verified(result, botId, operationId);
+}
+
+export async function submitTrackedImport(botId: string, operationId: string, table: string, sql: string): Promise<Result<TrackedWrite>> {
+  const session = await freshSession(botId); if (!session.ok) return session;
+  const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/table-import`, {
+    method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ operationId, table, sql, confirmImport: true }), signal: AbortSignal.timeout(35000),
   });
   return verified(result, botId, operationId);
 }

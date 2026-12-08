@@ -564,6 +564,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   six artifact checksums verified; the agent archive SHA-256 is
   `9e53a82881452ea27b15b8b987b4ad757913f2db0d217451b6e5af1c08edf147`.
   This is source integration only; the journal remains opt-in and uninstalled.
+- [ ] Extend the opt-in write journal to single-table imports, including
+  client recovery after a lost response and isolated MariaDB and browser
+  verification. This remains an uninstalled candidate until verified.
 - [x] Let owners discover their bot's retained write operation IDs on the zone
   and recover results from another browser. Full
   [CI run 48007573640](https://github.com/mehrnet/t4panel/actions/runs/48007573640)

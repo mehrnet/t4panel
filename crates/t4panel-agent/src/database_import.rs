@@ -20,9 +20,16 @@ const HEADER: &str =
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Import {
-    table: String,
-    sql: String,
-    apply: bool,
+    pub(crate) table: String,
+    pub(crate) sql: String,
+    pub(crate) apply: bool,
+}
+
+pub(crate) fn valid(request: &Import) -> bool {
+    request.sql.len() <= MAX_SQL
+        && !request.table.is_empty()
+        && request.table.len() <= 256
+        && !request.table.contains('\0')
 }
 
 fn authorized(headers: &HeaderMap, state: &Access, bot: &str) -> Result<(), StatusCode> {
@@ -62,11 +69,7 @@ pub(crate) async fn handle(
     if request.apply {
         state.registry.ensure_write_snapshot(&registry, &fence)?;
     }
-    if request.sql.len() > MAX_SQL
-        || request.table.is_empty()
-        || request.table.len() > 256
-        || request.table.contains('\0')
-    {
+    if !valid(&request) {
         return Err(StatusCode::BAD_REQUEST);
     }
     let settings = registry
@@ -134,7 +137,7 @@ fn parse<'a>(sql: &'a str, table: &str, columns: &[String]) -> Result<Vec<&'a st
     Ok(rows)
 }
 
-async fn process(db: &mut MySqlConnection, request: &Import) -> Result<Value, StatusCode> {
+pub(crate) async fn process(db: &mut MySqlConnection, request: &Import) -> Result<Value, StatusCode> {
     crate::database_edit::strict_writes(db).await?;
     let mut tx = db.begin().await.map_err(db_error)?;
     sqlx::query(&format!(

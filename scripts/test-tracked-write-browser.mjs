@@ -81,7 +81,8 @@ const setup = `
     if (url.pathname.endsWith('/writes') && !init.method) {
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'offline') throw new TypeError('simulated unavailable zone');
-      return Response.json({botId:bot,available:true,cellAvailable:true,batchAvailable:true});
+      return Response.json({botId:bot,available:true,cellAvailable:true,batchAvailable:true,
+        ...(window.__mode === 'oldImport' ? {} : {importAvailable:true})});
     }
     if (url.pathname.endsWith('/writes') && init.method === 'POST') {
       if (window.__mode === 'old') return new Response('{}', {status:404});
@@ -99,6 +100,11 @@ const setup = `
       const body=JSON.parse(init.body);
       return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
     }
+    if (url.pathname.endsWith('/writes/table-import') && init.method === 'POST') {
+      if (window.__mode === 'importLost') throw new TypeError('simulated lost import response');
+      const body=JSON.parse(init.body);
+      return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
+    }
     if (url.pathname.endsWith('/writes/history')) {
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'invalidHistory') return Response.json({botId:bot,operationIds:['not-an-id'],limit:512});
@@ -109,10 +115,14 @@ const setup = `
       return Response.json({botId:bot,operationIds:['f'.repeat(32)],limit:512});
     }
     if (url.pathname.includes('/writes/')) {
-      if (window.__mode === 'cellLost' || window.__mode === 'batchLost') return new Response('{}', {status:404});
+      if (window.__mode === 'cellLost' || window.__mode === 'batchLost' || window.__mode === 'importLost') return new Response('{}', {status:404});
       return Response.json({botId:bot,operationId:url.pathname.split('/').pop(),status:'completed',affectedRows:window.__mode === 'batchDone' ? 2 : 1});
     }
     if (init.method === 'PUT' && url.pathname.includes('/v1/database/')) return Response.json({ok:true});
+    if (url.pathname.endsWith('/table-import') && init.method === 'POST') {
+      const body=JSON.parse(init.body);
+      return Response.json({table:body.table,rows:1,applied:body.apply,schemaVerified:true,existingKeyConflicts:0});
+    }
     if (url.pathname.endsWith('/rows/batch-delete') && init.method === 'POST') return Response.json({ok:true,deleted:1});
     if (url.pathname.endsWith('/query')) return Response.json({columns:[],rows:[],truncated:false,readOnly:false,affectedRows:1});
     if (url.searchParams.has('table')) {
@@ -251,6 +261,33 @@ try {
   assert.equal(await client.evaluate("!!document.querySelector('.database-selection')"), false);
   await open("8863203143");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), batchOperation);
+  const openImport = async (mode) => {
+    await client.evaluate(`sessionStorage.setItem('fixture.trackingMode',${JSON.stringify(mode)})`);
+    await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/database?view=recovery` });
+    await until(() => client.evaluate("[...document.querySelectorAll('select option')].some(x=>x.value==='items')"), "recovery table list");
+    await client.evaluate("{const s=[...document.querySelectorAll('select')].find(x=>[...x.options].some(o=>o.value==='items')); s.value='items'; s.dispatchEvent(new Event('change',{bubbles:true}))}");
+    await until(() => client.evaluate("[...document.querySelectorAll('button')].some(x=>x.textContent==='Import SQL')"), "import control");
+    await client.evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Import SQL').click()");
+    await client.evaluate("{const input=document.querySelector('dialog input[type=file]'), files=new DataTransfer(); files.items.add(new File(['private-import-fixture'],'fixture.sql',{type:'text/plain'})); input.files=files.files; input.dispatchEvent(new Event('change',{bubbles:true}))}");
+    await until(() => client.evaluate("[...document.querySelectorAll('dialog button')].some(x=>x.textContent==='Preview' && !x.disabled)"), "import upload");
+    await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Preview').click()");
+    await until(() => client.evaluate("[...document.querySelectorAll('dialog button')].some(x=>x.textContent==='Import rows' && !x.disabled)"), "import preview");
+  };
+  await openImport('importLost');
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Import rows').click()");
+  await until(() => client.evaluate("document.querySelector('dialog [role=status]')?.textContent.includes('before retrying')"), "lost import response");
+  const importCall = await client.evaluate("window.__calls.find(x=>x.path.endsWith('/writes/table-import') && x.method==='POST')");
+  const importOperation = JSON.parse(importCall.body).operationId;
+  assert.match(importOperation, /^[0-9a-f]{32}$/);
+  assert.equal(await client.evaluate("JSON.stringify(localStorage).includes('private-import-fixture')"), false);
+  assert.equal(await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Import rows').disabled"), true);
+  await client.evaluate("window.__mode='importDone'; [...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Check import result').click()");
+  await until(() => client.evaluate("document.querySelector('dialog [role=status]')?.textContent.includes('Inserted 1')"), "import recovery");
+  await openImport('oldImport');
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Import rows').click()");
+  await until(() => client.evaluate("document.querySelector('dialog [role=status]')?.textContent.includes('Inserted 1')"), "older agent import");
+  assert.ok(await client.evaluate("window.__confirmation.includes('cannot track')"));
+  assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/writes/table-import')).length"), 0);
   await client.evaluate("sessionStorage.removeItem('fixture.trackingMode')");
   await client.evaluate("localStorage.removeItem('t4panel.last-write.8863203143')");
   await open("8863203143");

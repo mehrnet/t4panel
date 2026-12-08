@@ -4,7 +4,7 @@ import { readTrackedWrite, type TrackedWrite } from "./tracked-write-api";
 import { newTrackedOperation, rememberTrackedOperation } from "./tracked-write-state";
 
 type Callbacks<T> = {
-  label: "save" | "delete"; error: (message: string) => void; expired: () => void;
+  label: "save" | "delete" | "import"; error: (message: string) => void; expired: () => void;
   complete: (context: T, affectedRows: number) => void; started: () => void; finished: () => void;
 };
 
@@ -20,6 +20,7 @@ class TrackedOperation<T> {
   constructor(callbacks: Callbacks<T>) { this.callbacks = callbacks; }
   dispose() { this.alive = false; }
   clear() { this.id[1](""); this.context = undefined; this.botId = ""; }
+  private current(botId: string, id: string) { return this.alive && this.botId === botId && this.operation() === id; }
 
   private apply(result: Result<TrackedWrite>) {
     if (!this.alive) return;
@@ -42,13 +43,15 @@ class TrackedOperation<T> {
     this.running[1](true); this.callbacks.started();
     try {
       let result = await send(id);
-      if (!result.ok || result.data.status === "unconfirmed") {
+      if (this.current(botId, id) && (!result.ok || result.data.status === "unconfirmed")) {
         await new Promise((resolve) => setTimeout(resolve, 300));
-        const checked = await readTrackedWrite(botId, id);
-        if (checked.ok) result = checked;
+        if (this.current(botId, id)) {
+          const checked = await readTrackedWrite(botId, id);
+          if (checked.ok) result = checked;
+        }
       }
-      this.apply(result);
-    } catch { if (this.alive) this.callbacks.error(`The ${this.callbacks.label} may have started. Check operation ${id} before retrying.`); }
+      if (this.current(botId, id)) this.apply(result);
+    } catch { if (this.current(botId, id)) this.callbacks.error(`The ${this.callbacks.label} may have started. Check operation ${id} before retrying.`); }
     finally { if (this.alive) this.running[1](false); this.callbacks.finished(); }
   }
 
@@ -56,7 +59,7 @@ class TrackedOperation<T> {
     const botId = this.botId, id = this.operation();
     if (!botId || !id || this.busy()) return;
     this.running[1](true); this.callbacks.started();
-    try { this.apply(await readTrackedWrite(botId, id)); }
+    try { const result = await readTrackedWrite(botId, id); if (this.current(botId, id)) this.apply(result); }
     finally { if (this.alive) this.running[1](false); this.callbacks.finished(); }
   }
 }

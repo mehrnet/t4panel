@@ -2,8 +2,9 @@
 
 The opt-in agent candidate accepts confirmed `INSERT`, `UPDATE` and `DELETE`
 queries at `POST /v1/database/{botId}/writes`, optimistic inline cell edits
-at `POST /v1/database/{botId}/writes/cell`, and confirmed batch deletes at
-`POST /v1/database/{botId}/writes/batch-delete`. The browser generates a random
+at `POST /v1/database/{botId}/writes/cell`, confirmed batch deletes at
+`POST /v1/database/{botId}/writes/batch-delete`, and confirmed single-table
+imports at `POST /v1/database/{botId}/writes/table-import`. The browser generates a random
 32-character lowercase hexadecimal operation ID before submitting. The agent
 reserves that ID durably in its private journal before executing the statement.
 It returns a bot-scoped record and accepts status requests at
@@ -13,7 +14,8 @@ ID with a different statement, cell edit, selected rows, or operation type retur
 The journal stores a SHA-256 digest, not the statement, cell values or database
 credentials. An edit's digest covers its typed table, column, key, expected
 value and replacement value. A batch digest includes the table and all selected
-row values; its explicit confirmation is checked before reserving an ID.
+row values; its explicit confirmation is checked before reserving an ID. An
+import digest includes the table and exact export content without storing them.
 
 `completed` means the database client received a successful commit response and
 the affected-row count was recorded. `unconfirmed` means the operation may
@@ -34,6 +36,14 @@ Tracked batch deletion uses the existing InnoDB transaction and stale-row
 checks. A database error or lost commit response remains indeterminate; inspect
 the rows and trigger side effects before retrying. Rows selected across pages
 remain part of one request.
+
+A tracked import retains the existing preview, integrity and table-schema
+checks. A completed record counts rows after the import transaction received a
+successful commit response. An unconfirmed or indeterminate import must not be
+retried blindly: check its operation ID and inspect both the table and any
+trigger side effects. Older agents fall back to an explicitly confirmed
+untracked import; if capability discovery is unavailable the browser blocks
+the import until it can check. The ID is saved locally, not the uploaded SQL.
 
 The workspace saves up to 512 operation IDs per bot in local storage and
 keeps them available for manual recovery. It does not store SQL or tokens there.
@@ -88,7 +98,7 @@ blocking work. Journal reads have a separate, bounded permit pool, so an owner
 can check results when the database write pool is full. A busy response does
 not by itself prove that an earlier request with the same ID did not start.
 
-The journal covers tracked SQL queries, inline cell edits and batch deletes
+The journal covers tracked SQL queries, inline cell edits, batch deletes and table imports
 submitted through the new endpoints. Existing query, inline-cell, row, batch-delete and table-import
 endpoints do not gain tracked outcomes from it. Existing database permissions, bot session checks and the
 optional mutation fence still apply. The fence is held through execution when
