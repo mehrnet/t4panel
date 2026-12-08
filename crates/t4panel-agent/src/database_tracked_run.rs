@@ -60,7 +60,6 @@ impl Work {
 struct Job {
     bot: String,
     operation: String,
-    identity: String,
     work: Work,
     settings: MySqlConnectOptions,
     fence: Option<File>,
@@ -94,7 +93,6 @@ pub(crate) async fn submit(
     let job = Job {
         bot,
         operation,
-        identity: work.identity()?,
         work,
         settings,
         fence,
@@ -112,7 +110,6 @@ fn run(state: Arc<Access>, job: Job, sender: oneshot::Sender<Result<Value, Statu
     let Job {
         bot,
         operation,
-        identity,
         work,
         settings,
         fence,
@@ -122,6 +119,13 @@ fn run(state: Arc<Access>, job: Job, sender: oneshot::Sender<Result<Value, Statu
         Some(store) => store,
         None => {
             let _ = sender.send(Err(StatusCode::SERVICE_UNAVAILABLE));
+            return;
+        }
+    };
+    let identity = match work.identity() {
+        Ok(identity) => identity,
+        Err(status) => {
+            let _ = sender.send(Err(status));
             return;
         }
     };

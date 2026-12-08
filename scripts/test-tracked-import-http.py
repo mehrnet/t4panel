@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -89,6 +90,34 @@ def interrupted(binary, root, socket_path, client, first, peer, process, log, ba
     return process, log, base
 
 
+def bounded_uploads(base, token):
+    host, port = base.removeprefix('http://').split(':')
+    sockets = []
+    try:
+        for suffix in ('table-import', 'writes/table-import') * 2:
+            connection = socket.create_connection((host, int(port)), timeout=3)
+            sockets.append(connection)
+            request = (f'POST /v1/database/{FIRST}/{suffix} HTTP/1.1\r\nHost: fixture\r\n'
+                       f'Authorization: Bearer {token}\r\nContent-Type: application/json\r\n'
+                       'Content-Length: 100\r\nConnection: close\r\n\r\n{')
+            connection.sendall(request.encode())
+        time.sleep(.5)
+        submit(base, FIRST, token, 'e' * 32, 'invalid', expected=503)
+        code, body = cell.call(base, 'GET', FIRST, '/writes/history', token)
+        cell.expect(code, 200, body)
+    finally:
+        for connection in sockets:
+            connection.close()
+    for _ in range(50):
+        code, body = cell.call(base, 'POST', FIRST, '/writes/table-import', token,
+                               {'operationId': 'e' * 32, 'table': 'items', 'sql': 'invalid', 'confirmImport': True})
+        if code != 503:
+            break
+        time.sleep(.1)
+    cell.expect(code, 202, body)
+    assert cell.wait_completed(base, FIRST, 'e' * 32, token)['status'] == 'indeterminate'
+
+
 def main():
     binary = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix='t4panel-tracked-import-') as temporary:
@@ -110,6 +139,7 @@ def main():
             process, log, base = tracked.start(copied, root, socket_path, [FIRST, PEER])
             first, peer = tracked.grant(FIRST), tracked.grant(PEER)
             operation, sql = exercise(base, client, first, peer, journal)
+            bounded_uploads(base, first)
             process, log, base = interrupted(copied, root, socket_path, client, first, peer, process, log, base)
             assert json.loads(submit(base, FIRST, first, operation, sql))['status'] == 'completed'
             process.kill(); process.wait(timeout=10); log.close()

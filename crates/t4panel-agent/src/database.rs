@@ -40,7 +40,8 @@ pub fn routes(
         .route(
             "/v1/database/{bot}/table-import",
             axum::routing::post(crate::database_import::handle)
-                .layer(DefaultBodyLimit::max(17 * 1024 * 1024)),
+                .layer(DefaultBodyLimit::max(17 * 1024 * 1024))
+                .layer(axum::middleware::from_fn(crate::database_import_limit::limit)),
         )
         .route(
             "/v1/database/{bot}/export",
