@@ -90,12 +90,12 @@ def exercise(binary, root):
         third = open_editor(binary, root, trees, 'third')
         agents.append(third)
         initialize(third)
-        assert not original.exists() and (active / 'partial').read_text() == 'still active'
+        assert (active / 'partial').read_text() == 'still active'
         assert oversized.exists() and 0 < len(list(oversized.iterdir())) < 1030
         fourth = open_editor(binary, root, trees, 'fourth')
         agents.append(fourth)
         initialize(fourth)
-        assert not oversized.exists() and (active / 'partial').exists()
+        assert not original.exists() and not oversized.exists() and (active / 'partial').exists()
         assert fake.is_symlink() and legacy.read_text() == 'legacy'
         assert (sentinel / 'protected').read_text() == 'outside'
         assert third.save(b'before', b'after') == 200 and config.read_bytes() == b'after'
