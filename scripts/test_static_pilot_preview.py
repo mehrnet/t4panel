@@ -79,9 +79,12 @@ def database_probe(digest, root, vault):
         finally:
             receipt.write_bytes(before)
         assert not list(FPM.RUNTIME.parent.glob('.t4panel-db-probe-*.php'))
-        snapshot_exercise(digest, Path('/t4panel') / BOT, vault)
+        token = snapshot_exercise(digest, Path('/t4panel') / BOT, vault)
     finally:
         FPM.cleanup(existing_tree=True)
+    verifier = Path(__file__).with_name('verify-static-pilot-config-snapshot.py')
+    checked = subprocess.run([sys.executable, str(verifier), token], capture_output=True, text=True, timeout=15)
+    assert checked.returncode == 0 and json.loads(checked.stdout)['verified'] and not checked.stderr
 
 
 def exercise(digest, tree, vault, marker, root):

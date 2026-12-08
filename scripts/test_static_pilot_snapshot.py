@@ -94,6 +94,14 @@ def exercise(digest, tree, vault):
         data = json.loads(result.stdout)
         assert set(data) == {'botId', 'snapshotId', 'pointInTimeOnly', 'runtimeChanged'}
         assert data['botId'] == BOT and data['pointInTimeOnly'] and not data['runtimeChanged']
+        verifier = Path(__file__).with_name('verify-static-pilot-config-snapshot.py')
+        checked = subprocess.run([sys.executable, str(verifier), data['snapshotId']],
+                                 capture_output=True, text=True, timeout=15)
+        assert checked.returncode == 0 and not checked.stderr
+        assert json.loads(checked.stdout) == {'botId': BOT, 'snapshotId': data['snapshotId'],
+                                              'verified': True, 'restoreTested': False}
+        denied = subprocess.run([sys.executable, str(verifier), '../other'], capture_output=True, text=True, timeout=15)
+        assert denied.returncode != 0 and not denied.stdout
         parent = CHECK.PREP.ACCOUNT.vault_fd(vault)
         try:
             value = store.load(parent, data['snapshotId'])
@@ -114,6 +122,7 @@ def exercise(digest, tree, vault):
         assert config.read_bytes() == original
         denied = subprocess.run([sys.executable, str(helper), '0' * 64], capture_output=True, text=True, timeout=40)
         assert denied.returncode != 0 and not denied.stdout
+        return data['snapshotId']
     finally:
         os.removexattr(config, 'user.t4panel_snapshot')
         subprocess.run(['setfacl', '-b', str(config)], check=True)
