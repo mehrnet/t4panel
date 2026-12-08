@@ -202,11 +202,12 @@ pub(crate) fn copy(root: &File, stage: &File, source: &str, destination: &str) -
     mkdirat(stage, temp.as_str(), Mode::from_bits_truncate(0o700))?;
     let staged_dir = open_dir(stage, &temp)?;
     let result = copy_dir(&src, &staged_dir, &mut Budget::default(), 0).and_then(|()| {
-        renameat_with(stage, temp.as_str(), &dest, target, RenameFlags::NOREPLACE)
-            .map_err(|error| {
+        renameat_with(stage, temp.as_str(), &dest, target, RenameFlags::NOREPLACE).map_err(
+            |error| {
                 let error: io::Error = error.into();
                 io::Error::new(error.kind(), format!("publish directory: {error}"))
-            })
+            },
+        )
     });
     if result.is_err() {
         let _ = make_removable(&staged_dir);
