@@ -176,6 +176,27 @@ def reject_wrong_config(digest, trees, tree, root, original):
     write_config(tree, original)
 
 
+def command_preflight(digest, root):
+    trees = Path('/t4panel')
+    if os.path.lexists(trees):
+        raise RuntimeError('refusing to replace an existing pilot tree')
+    trees.mkdir(mode=0o755)
+    try:
+        tree = trees / BOT
+        tree.mkdir(mode=0o770)
+        write_config(tree, config_fixture(tree, root / 'cli-unexpected-execution'))
+        command = [sys.executable, str(Path(__file__).with_name('prepare-static-pilot-database-account.py')),
+                   '--check', digest]
+        response = subprocess.run(command, capture_output=True, text=True, timeout=15, check=True)
+        assert json.loads(response.stdout) == {'botId': BOT, 'staticPilot': True,
+                                                'databaseMatched': True, 'runtimeChanged': False}
+        assert not response.stderr and not (root / 'cli-unexpected-execution').exists()
+        failed = subprocess.run(command[:-1] + ['0' * 64], capture_output=True, text=True, timeout=15)
+        assert failed.returncode != 0 and not failed.stdout
+    finally:
+        shutil.rmtree(trees)
+
+
 def exercise(root, binary, socket_path):
     trees, vault = root / 'trees', root / 'vault'
     trees.mkdir(mode=0o755)
@@ -194,6 +215,8 @@ def exercise(root, binary, socket_path):
         assert PREP.check(digest, trees=trees) == {'botId': BOT, 'staticPilot': True,
                                                    'databaseMatched': True, 'runtimeChanged': False}
         assert not list(vault.iterdir())
+        assert PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == before_users
+        command_preflight(digest, root)
         assert PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == before_users
         changed_during_check(digest, trees, tree, original)
         request(base)
