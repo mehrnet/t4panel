@@ -28,6 +28,23 @@ read-only preview, recovery of an abandoned synthetic staging instance,
 owner-preserving edits and cross-bot denial. The actual test-bot tree and
 existing services were unchanged. This agent is not installed on Pizza.
 
+The `71b7e75` workspace artifact passed
+[run 48146660095](https://github.com/mehrnet/t4panel/actions/runs/48146660095)
+and was deployed as Worker version `515c0534-dcb0-4882-899a-e7e2d31c4a5f`.
+The previous version was `27b92f81-cb5a-432b-bad7-3b13155ed308`. The live
+index, test-bot routes and 26 current and retained hashed assets matched the
+verified artifacts. The workspace handles the installed pilot agent's older
+report, which lacks lifecycle data, as unknown with controls disabled.
+
+The exact `71b7e75` agent passed full
+[CI run 48146660097](https://github.com/mehrnet/t4panel/actions/runs/48146660097),
+all six checksums and isolated upgrade/rollback
+[run 48170168504](https://github.com/mehrnet/t4panel/actions/runs/48170168504).
+A temporary confined Pizza sidecar verified read-only previews, recovery,
+cross-process locking, ownership and ACL preservation, and peer denial with
+synthetic files. The test bot's actual tree, config and existing service
+identities were unchanged. The shared agent remains unchanged.
+
 For subsequent workspace-only releases, the `Workspace artifact` GitHub
 Actions workflow builds and tests the web package and browser fixtures on an
 isolated runner, then publishes a checksummed static archive. It does not

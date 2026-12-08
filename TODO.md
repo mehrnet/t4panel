@@ -25,6 +25,9 @@ check. Verify actual services, versions, grants and ownership before acting.
   the central Worker uses D1 `t8panel` for credentials and placement.
 - [x] Deploy the verified `6a1c112` workspace and retain the prior hashed
   assets for open browser sessions. See the [deployment record](docs/deployment-2026-12-08.md).
+- [x] Deploy the verified `71b7e75` workspace with compatibility for the
+  installed pilot's older health report. Existing browser assets were retained.
+  See the [deployment record](docs/deployment-2026-12-08.md).
 - [x] The browser supports bot-scoped sign-in, multiple accounts and direct
   zone token refresh. File saves are bound to the account that opened them.
 - [x] File and database browsing and selected write operations exist for the
@@ -534,6 +537,15 @@ revocation and stale placement fail safely without affecting other bots.
   a fence for PHP, other agents or external writers. A newer candidate adds
   per-worktree advisory locks shared by cooperating agent processes; it does
   not fence older agents, PHP, cron, external writers or replaced worktrees.
+  Exact `71b7e75` full [CI run 48146660097](https://github.com/mehrnet/t4panel/actions/runs/48146660097),
+  all six artifact checksums and isolated upgrade/rollback
+  [run 48170168504](https://github.com/mehrnet/t4panel/actions/runs/48170168504)
+  passed. Its agent archive SHA-256 is
+  `85039211abad3a70544b4ca6b8f72c6c295fdb2a1eeda8c89fff492ea0b41540`.
+  A temporary Pizza sidecar using that binary verified the lock, staged file
+  recovery, metadata preservation and peer denial with synthetic files. The
+  real bot tree, config and existing service identities stayed unchanged.
+  This candidate remains uninstalled on Pizza.
 - [ ] Complete ownership-preserving file and directory copy rollout. Focused
   [run 48121405133](https://github.com/mehrnet/t4panel/actions/runs/48121405133)
   verified an unprivileged denial, a confined `CAP_CHOWN` copy, recursive
@@ -1202,8 +1214,11 @@ package upgrade plus recovery from a failed schema change.
   systemd unit state as the product's bot health model. PHP and scheduler
   observations are bot-scoped and CI-verified; webhook health remains unknown
   until the shared runtime manager can report actual local Bot API ownership.
-  A newer candidate binds reports to the requested bot and validates and bounds
-  their browser representation. This is not a live health or delivery proof.
+  The deployed workspace validates and bounds reports, and treats missing
+  lifecycle data as unknown with controls disabled. A read-only observation of
+  the installed test-bot agent found that it uses this older report format; no
+  Telegram observation socket was present. A newer uninstalled agent binds
+  reports to the requested bot. This is not a live health or delivery proof.
 - [x] Add an opt-in, owner-scoped observation of a test bot's local webhook
   URL state and pending-update count without exposing its URL or token. Full
   [CI run 48004106927](https://github.com/mehrnet/t4panel/actions/runs/48004106927)
