@@ -28,6 +28,7 @@ jobs:
       - name: Test private staging and metadata preservation
         run: |
           cargo test --locked -p t4panel-agent worktree_lock::tests
+          cargo test --locked -p t4panel-agent worktree_save::concurrency_tests
           sudo env GITHUB_ACTIONS=true python3 scripts/test-file-staging.py target/debug/t4panel-agent
           sudo python3 scripts/test-file-save-ownership.py target/debug/t4panel-agent
           sudo env GITHUB_ACTIONS=true python3 scripts/test-file-owner-systemd.py target/debug/t4panel-agent

@@ -230,3 +230,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[cfg(test)]
+#[path = "worktree_concurrency_tests.rs"]
+mod concurrency_tests;
