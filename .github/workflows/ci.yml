@@ -193,6 +193,8 @@ jobs:
           sudo env GITHUB_ACTIONS=true LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-backup-mounts.py
           python scripts/test-backup-sql-races.py
           sudo env GITHUB_ACTIONS=true LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-write-journal-provision.py
+          sudo env GITHUB_ACTIONS=true LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-recovery-pair.py
+          sudo env GITHUB_ACTIONS=true LD_LIBRARY_PATH="$task_python_lib" "$task_python" scripts/test-recovery-pair-command.py
 
   backup-mount-boundary:
     runs-on: ubuntu-latest
@@ -505,7 +507,9 @@ jobs:
           sudo python3 scripts/test-backup-transfer-command.py
       - name: Test paired backup and write-journal transfer
         timeout-minutes: 3
-        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair.py
+        run: |
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair-command.py
       - name: Test isolated Telegram Bot API state snapshots
         run: python3 scripts/test-telegram-state-snapshot.py
       - name: Test Telegram state service identity isolation
@@ -735,6 +739,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-write-journal-transfer.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-pair.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-pair-crash.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-pair-command.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-pair-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-mounts.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-sql-races.py" \
@@ -752,6 +757,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-transfer-command.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-transfer-mariadb.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-recovery-pair.py
+          sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-recovery-pair-command.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-recovery-pair-mariadb.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-snapshot.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-tls.py
