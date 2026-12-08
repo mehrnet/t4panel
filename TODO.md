@@ -564,6 +564,15 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   six artifact checksums verified; the agent archive SHA-256 is
   `9e53a82881452ea27b15b8b987b4ad757913f2db0d217451b6e5af1c08edf147`.
   This is source integration only; the journal remains opt-in and uninstalled.
+- [x] Let owners discover their bot's retained write operation IDs on the zone
+  and recover results from another browser. Full
+  [CI run 48007573640](https://github.com/mehrnet/t4panel/actions/runs/48007573640)
+  passed for `ea48630a6a42255ddfe81151e2d61beadf98f3b0`, including bot-scoped
+  authorization, MariaDB, browser recovery and packaged-agent checks. All six
+  artifact checksums verified; the agent archive SHA-256 is
+  `517bfea4731787bf8d6c072f8c626de8ecbee3bc68824ea30cff961e9eab3c08`.
+  The list is an observation of the original journal, not proof that absent
+  operations never ran. Journal capacity, migration and live activation remain open.
 - [x] Warn that network, timeout and server failures can leave database writes
   with an unknown outcome across query, inline cell, row and import controls.
   Full CI run [46816292871](https://github.com/mehrnet/t4panel/actions/runs/46816292871)
@@ -899,6 +908,14 @@ package upgrade plus recovery from a failed schema change.
   archive SHA-256 is
   `332dad0908564df662243d9a373dab3107d33b36b30eac02c41eae3c6484379a`.
   This still does not rehearse a legacy timer handoff or rollback.
+- [x] Recognize the exact observed `8863203143` timer and service-file profile,
+  including its two pinned root-owned drop-ins, while retaining the separate
+  fenced-runner and drain checks. The focused jobs in
+  [CI run 48010088770](https://github.com/mehrnet/t4panel/actions/runs/48010088770)
+  passed for `9bcf487`, including Debian 12 systemd reload, extra-drop-in and
+  peer-isolation fixtures. A read-only Pizza check matched the file profile;
+  the installed runner did not match the required fenced runner. This does not
+  establish scheduler ownership or authorize a live handoff.
 - [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
   owner. Report unavailable or stale information honestly; do not expose
   systemd unit state as the product's bot health model. PHP and scheduler
