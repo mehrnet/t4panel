@@ -1,6 +1,10 @@
 //! Preserve ordinary source metadata before publishing a copied inode.
 use rustix::fs::{Mode, XattrFlags, fchmod, fgetxattr, fremovexattr, fsetxattr};
-use std::{fs::File, io, os::unix::fs::{MetadataExt, fchown}};
+use std::{
+    fs::File,
+    io,
+    os::unix::fs::{MetadataExt, fchown},
+};
 
 fn read_acl(file: &File, name: &str) -> io::Result<Option<Vec<u8>>> {
     let mut bytes = [0u8; 16384];
@@ -38,7 +42,10 @@ pub(crate) fn apply(src: &File, dest: &File, directory: bool) -> io::Result<()> 
     } else {
         &["system.posix_acl_access"]
     };
-    let acls = names.iter().map(|name| read_acl(src, name)).collect::<io::Result<Vec<_>>>()?;
+    let acls = names
+        .iter()
+        .map(|name| read_acl(src, name))
+        .collect::<io::Result<Vec<_>>>()?;
     crate::worktree_xattr::write(dest, &attributes)?;
     fchmod(dest, Mode::from_bits_truncate(original.mode() & 0o777))?;
     for (name, value) in names.iter().zip(&acls) {
@@ -49,8 +56,10 @@ pub(crate) fn apply(src: &File, dest: &File, directory: bool) -> io::Result<()> 
         fchown(dest, Some(original.uid()), Some(original.gid()))?;
     }
     let current = dest.metadata()?;
-    if current.uid() != original.uid() || current.gid() != original.gid()
-        || current.mode() & 0o777 != original.mode() & 0o777 || read(dest)? != attributes
+    if current.uid() != original.uid()
+        || current.gid() != original.gid()
+        || current.mode() & 0o777 != original.mode() & 0o777
+        || read(dest)? != attributes
     {
         return Err(io::ErrorKind::PermissionDenied.into());
     }

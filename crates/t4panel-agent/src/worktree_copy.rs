@@ -1,5 +1,8 @@
 use crate::worktree_actions::parent;
-use rustix::fs::{AtFlags, Dir, Mode, OFlags, RenameFlags, ResolveFlags, fchmod, mkdirat, openat2, renameat_with, unlinkat};
+use rustix::fs::{
+    AtFlags, Dir, Mode, OFlags, RenameFlags, ResolveFlags, fchmod, mkdirat, openat2, renameat_with,
+    unlinkat,
+};
 use std::{
     fs::File,
     io::{self, Read, Write},
