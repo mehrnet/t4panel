@@ -56,6 +56,10 @@ def fixture(root):
 
 
 def reject_unsafe(agent, stage, config):
+    stage.parent.chmod(0o777)
+    check_readiness(agent, agent.grant, writable=False, unavailable=True)
+    assert agent.save(b'before', b'unsafe-parent') == 503
+    stage.parent.chmod(0o755)
     held = stage.with_name('held-stage')
     stage.rename(held)
     check_readiness(agent, agent.grant, writable=False, unavailable=True)

@@ -10,6 +10,8 @@ without a default ACL, and inaccessible to tenant identities. Saves, creates,
 uploads and copies fail closed if it is absent or unsafe; reads do not depend
 on it. Provisioning it is a separate operator step, and no existing
 installation has been changed by this candidate.
+The agent also rejects staging when the worktree parent is owned by an
+untrusted identity or writable by group or other users.
 An owner can still view files when staging is unavailable; the candidate
 reports editing unavailable until the staging checks pass. This does not
 guarantee that a particular file's permissions permit an edit or copy.

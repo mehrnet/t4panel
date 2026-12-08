@@ -43,6 +43,13 @@ impl Registry {
             .staging_parent
             .as_ref()
             .ok_or(io::ErrorKind::NotFound)?;
+        let parent_meta = parent.metadata()?;
+        let agent_uid = rustix::process::geteuid().as_raw();
+        if (parent_meta.uid() != 0 && parent_meta.uid() != agent_uid)
+            || parent_meta.mode() & 0o022 != 0
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         let stage = File::from(openat2(
             parent,
             ".t4panel-agent-staging",
@@ -51,7 +58,7 @@ impl Registry {
             ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
         )?);
         let meta = stage.metadata()?;
-        if meta.uid() != rustix::process::geteuid().as_raw()
+        if meta.uid() != agent_uid
             || meta.mode() & 0o7777 != 0o700
             || meta.dev() != tree.metadata()?.dev()
             || mount_id(&stage)? != mount_id(tree)?
