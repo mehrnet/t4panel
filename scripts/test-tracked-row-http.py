@@ -53,6 +53,9 @@ def exercise(base, client, first, peer, journal):
     assert result['status'] == 'completed' and result['affectedRows'] == 1
     assert submit(base, FIRST, first, 'a' * 32, insert)['status'] == 'completed'
     submit(base, FIRST, first, 'a' * 32, change('insert', 22, 'other'), expected=409)
+    code, body = cell.call(base, 'POST', FIRST, '/writes', first,
+                           {'operationId': 'a' * 32, 'sql': 'DELETE FROM items', 'confirmWrite': True})
+    cell.expect(code, 409, body)
     code, body = cell.call(base, 'GET', FIRST, '/writes/' + 'a' * 32, peer)
     cell.expect(code, 401, body)
     assert values(client, 'SELECT COUNT(*) FROM fence_test.items WHERE id=21; '
@@ -71,6 +74,37 @@ def reject_nontransactional_and_stale(base, client, first):
     result = cell.wait_completed(base, FIRST, 'd' * 32, first)
     assert result['status'] == 'completed' and result['affectedRows'] == 1
     assert values(client, 'SELECT COUNT(*) FROM fence_test.items WHERE id=21') == ['0']
+
+
+def metadata_lock(base, client, first):
+    subprocess.run(client + ['-e', 'CREATE TABLE fence_test.lock_test '
+                            '(id INT PRIMARY KEY, value TEXT) ENGINE=InnoDB; '
+                            'CREATE TRIGGER fence_test.lock_wait BEFORE INSERT ON fence_test.lock_test '
+                            "FOR EACH ROW SET @slow = IF(GET_LOCK('t4panel-row-fixture', 0), SLEEP(5), SLEEP(5))"],
+                   check=True)
+    row = change('insert', 40, 'locked', 'lock_test')
+    submit(base, FIRST, first, '1' * 32, row)
+    for _ in range(100):
+        if values(client, "SELECT IS_USED_LOCK('t4panel-row-fixture') IS NOT NULL") == ['1']:
+            break
+        time.sleep(.05)
+    else:
+        raise AssertionError('row write did not enter the trigger')
+    ddl = subprocess.Popen(client + ['-e', 'ALTER TABLE fence_test.lock_test ENGINE=MyISAM'],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        time.sleep(.5)
+        assert ddl.poll() is None, 'engine changed while the row transaction was in flight'
+        result = cell.wait_completed(base, FIRST, '1' * 32, first)
+        assert result['status'] == 'completed' and result['affectedRows'] == 1
+        _, error = ddl.communicate(timeout=10)
+        assert ddl.returncode == 0, error
+    finally:
+        if ddl.poll() is None:
+            ddl.kill(); ddl.wait(timeout=10)
+    assert values(client, 'SELECT COUNT(*) FROM fence_test.lock_test; '
+                          "SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA='fence_test' "
+                          "AND TABLE_NAME='lock_test'") == ['1', 'MyISAM']
 
 
 def interrupted(binary, root, socket_path, client, first, peer, process, log, base):
@@ -110,10 +144,14 @@ def main():
         database, socket_path, client = tracked.fixture.start_database(root)
         process = log = None
         try:
-            process, log, base = tracked.start(copied, root, socket_path, [FIRST, PEER])
             first, peer = tracked.grant(FIRST), tracked.grant(PEER)
+            process, log, base = tracked.start(copied, root, socket_path)
+            submit(base, PEER, peer, 'a' * 32, change('insert', 21, 'blocked'), expected=403)
+            process.kill(); process.wait(timeout=10); log.close()
+            process, log, base = tracked.start(copied, root, socket_path, [FIRST, PEER])
             exercise(base, client, first, peer, journal)
             reject_nontransactional_and_stale(base, client, first)
+            metadata_lock(base, client, first)
             process, log = interrupted(copied, root, socket_path, client, first, peer, process, log, base)
         finally:
             if process and process.poll() is None:
