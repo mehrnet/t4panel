@@ -79,6 +79,12 @@ def check_profiles(root):
 def tampering(root, inspect, verify, state, extra, dropins, service_hash):
     rejected(lambda: profile.verify_dropin_directory(extra, (('../escape.conf', 'x'),), directory))
     rejected(lambda: profile.verify_dropin_directory(extra, (dropins[0], dropins[0]), directory))
+    timer_extra = root / (TIMER + '.d')
+    timer_extra.mkdir(mode=0o755)
+    write(timer_extra / 'unexpected.conf', b'extra\n')
+    rejected(inspect)
+    (timer_extra / 'unexpected.conf').unlink()
+    timer_extra.rmdir()
     state['reload'] = 'yes'
     rejected(inspect)
     state['reload'] = 'no'
