@@ -126,7 +126,9 @@ does not encrypt the snapshot or authenticate the zones independently.
 The importer rejects conflicting IDs and over-capacity merges. It durably
 records an incomplete import before publishing records; the candidate agent
 refuses to open a journal with that marker until the same authenticated import
-is resumed. The helper does not stop an agent and cannot establish that the
+is resumed. Older agent binaries do not recognize that marker, so the operator
+must also prevent them from starting until the import is complete. The helper
+does not stop an agent and cannot establish that the
 source remains fenced, that a snapshot is the latest one, or that PHP, cron,
 database writers and Telegram updates have drained. A restored or old snapshot
 cannot prove that later operation IDs never ran. Keep both bots fenced and

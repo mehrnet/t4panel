@@ -8,6 +8,7 @@ import pwd
 import subprocess
 import sys
 import tempfile
+import traceback
 
 import t4panel_write_transfer as transfer
 import t4panel_write_transfer_format as wire
@@ -205,4 +206,5 @@ if __name__ == '__main__':
         main()
     except Exception as error:
         print(f'write journal transfer fixture failed: {error}', file=sys.stderr)
+        traceback.print_exc()
         raise SystemExit(1)

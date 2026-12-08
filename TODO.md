@@ -574,14 +574,18 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   jobs in [CI run 48016778468](https://github.com/mehrnet/t4panel/actions/runs/48016778468)
   passed for `a2ddbea`, including duplicate requests, interrupted agents,
   owner isolation, unavailable capability checks and bounded uploads. The
-  journal remains uninstalled; full package verification and rollout are
-  separate work.
-- [ ] Limit simultaneous import uploads per bot as well as across the zone,
-  and verify that a slow upload does not consume another bot's upload slot.
-  Database execution capacity remains shared and requires separate testing.
-- [ ] Avoid repeated full-directory quota scans for a bot's journal writes;
-  verify invalidation, restart, quota and isolation behavior in CI. History
-  discovery and the initial scan still need production-scale measurement.
+  journal remains uninstalled. Full [CI run 48017185227](https://github.com/mehrnet/t4panel/actions/runs/48017185227)
+  passed for `fcc35dc` and all six artifact checksums verified.
+- [x] Limit simultaneous import uploads per bot as well as across the zone.
+  Full [CI run 48024537359](https://github.com/mehrnet/t4panel/actions/runs/48024537359)
+  passed for `6a667fa`, including a slow-upload peer check. All six artifact
+  checksums verified; database execution capacity remains shared.
+- [x] Avoid repeated full-directory quota scans for a bot's journal writes.
+  Full [CI run 48026520856](https://github.com/mehrnet/t4panel/actions/runs/48026520856)
+  passed for `4bcfdcd`; all six artifact checksums verified. With 50,000
+  synthetic peer files, that runner measured a 29.4 ms cold reservation,
+  0.36 ms warm median and 0.49 ms warm p95. This is not a production benchmark.
+  History discovery and the first scan remain dependent on directory size.
 - [ ] Rehearse an authenticated, resumable offline transfer of retained SQL
   write journal records. It must not be used to stop Pizza's shared agent;
   coordinated per-bot live migration remains separate work.
