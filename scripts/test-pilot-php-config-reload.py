@@ -9,6 +9,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from unittest import mock
+
+import t4panel_pilot_opcache as OPCACHE
 
 
 def load(name, filename):
@@ -80,18 +83,94 @@ try {
     http_response_code(503);
 }
 ''')
-    (tree / 'invalidate.php').write_text('''<?php
-if (!function_exists('opcache_invalidate') || !opcache_invalidate(__DIR__ . '/config.php', true)) {
-    http_response_code(500);
-    exit;
-}
-echo 'ok';
-''')
 
 
-def invalidate(trees, sockets):
-    status = RUNTIME.post(BOT, trees, sockets, 'invalidate.php', {'update_id': 43}, timeout=10)
-    assert status == 200
+def invalidate(endpoint, tree, fpm, enabled):
+    account = pwd.getpwnam('www-data')
+    def verify():
+        if fpm.poll() is not None:
+            raise RuntimeError('FPM stopped')
+    result = OPCACHE.invalidate(endpoint, tree / 'config.php', account.pw_uid, account.pw_gid, verify)
+    assert result == {'botId': BOT, 'opcacheEnabled': enabled, 'invalidated': enabled, 'runtimeChanged': False}
+    assert not list(endpoint.glob('.t4panel-opcache-*.php'))
+
+
+def failure_responses(endpoint, target, account):
+    for response in (b'{}', b'not-json'):
+        with mock.patch.object(OPCACHE, 'call', return_value=response):
+            try:
+                OPCACHE.invalidate(endpoint, target, account.pw_uid, account.pw_gid, lambda: None)
+                raise AssertionError('unconfirmed invalidation accepted')
+            except (ValueError, RuntimeError):
+                pass
+        assert not list(endpoint.glob('.t4panel-opcache-*.php'))
+    with mock.patch.object(OPCACHE.os, 'fchown', side_effect=PermissionError('injected')):
+        try:
+            OPCACHE.invalidate(endpoint, target, account.pw_uid, account.pw_gid, lambda: None)
+            raise AssertionError('failed setup accepted')
+        except PermissionError:
+            pass
+    assert not list(endpoint.glob('.t4panel-opcache-*.php'))
+
+
+def failure_identity(endpoint, tree, account):
+    target = tree / 'config.php'
+    calls = []
+    def failed_identity():
+        calls.append(True)
+        if len(calls) == 2:
+            raise RuntimeError('injected identity change')
+    try:
+        OPCACHE.invalidate(endpoint, target, account.pw_uid, account.pw_gid, failed_identity)
+        raise AssertionError('changed FPM identity accepted')
+    except RuntimeError:
+        pass
+    assert not list(endpoint.glob('.t4panel-opcache-*.php'))
+    link = tree / 'linked-config.php'
+    link.symlink_to(target)
+    try:
+        try:
+            OPCACHE.invalidate(endpoint, link, account.pw_uid, account.pw_gid, lambda: None)
+            raise AssertionError('config symlink accepted')
+        except ValueError:
+            pass
+    finally:
+        link.unlink()
+
+
+def failure_edit(endpoint, target, account):
+    original = target.read_bytes()
+    def change_target(_socket, _filename):
+        target.write_bytes(original + b'\n')
+        return b'{}'
+    try:
+        with mock.patch.object(OPCACHE, 'call', side_effect=change_target):
+            try:
+                OPCACHE.invalidate(endpoint, target, account.pw_uid, account.pw_gid, lambda: None)
+                raise AssertionError('concurrent config edit accepted')
+            except RuntimeError:
+                pass
+    finally:
+        target.write_bytes(original)
+    assert not list(endpoint.glob('.t4panel-opcache-*.php'))
+
+
+def failure_cases(endpoint, tree):
+    account, target = pwd.getpwnam('www-data'), tree / 'config.php'
+    failure_responses(endpoint, target, account)
+    failure_identity(endpoint, tree, account)
+    failure_edit(endpoint, target, account)
+
+
+def disabled_cache(root, tree, fpm_binary):
+    endpoint = root / 'disabled-fpm'
+    endpoint.mkdir(mode=0o755)
+    fpm = RUNTIME.fpm_start(root, endpoint, fpm_binary, 'php_admin_flag[opcache.enable] = off')
+    try:
+        invalidate(endpoint, tree, fpm, False)
+    finally:
+        fpm.terminate()
+        fpm.wait(timeout=10)
 
 
 def setup(root):
@@ -122,22 +201,24 @@ def exercise(root, socket, path, locks, vault):
                   'php_admin_value[opcache.file_update_protection] = 0')
     fpm = RUNTIME.fpm_start(root, endpoint, fpm_binary, directives)
     try:
+        failure_cases(endpoint, tree)
         RUNTIME.exercise(trees, sockets, tree, cli, 'old', True)
         install(tree, replacement)
         ACCOUNT.sql.command(socket, "REVOKE ALL PRIVILEGES ON `fence\\_test`.* FROM 'fence'@'localhost'")
-        invalidate(trees, sockets)
+        invalidate(endpoint, tree, fpm, True)
         RUNTIME.exercise(trees, sockets, tree, cli, 'new', True)
         ACCOUNT.sql.command(socket, f"REVOKE ALL PRIVILEGES ON `fence\\_test`.* FROM '{fresh['username']}'@'localhost'")
         RUNTIME.exercise(trees, sockets, tree, cli, 'new', False)
         ACCOUNT.sql.command(socket, "GRANT ALL PRIVILEGES ON `fence\\_test`.* TO 'fence'@'localhost'")
         install(tree, original)
-        invalidate(trees, sockets)
+        invalidate(endpoint, tree, fpm, True)
         RUNTIME.exercise(trees, sockets, tree, cli, 'rollback', True)
         values = ACCOUNT.sql.command(socket, 'SELECT value FROM fence_test.items; SELECT value FROM peer_test.items')
         assert values == ['rollback', 'peer']
     finally:
         fpm.terminate()
         fpm.wait(timeout=10)
+    disabled_cache(root, tree, fpm_binary)
 
 
 def main():

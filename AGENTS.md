@@ -42,6 +42,10 @@ existing Pizza credentials without an isolated rebinding and rollback rehearsal.
 The newer static-pilot preparation helper is also uninstalled. It stages only
 an unattached account for `8863203143`; it does not switch PHP or prove that
 the former account has no other consumers.
+The test-pilot FPM cache helper is an uninstalled candidate. It only targets
+the pilot's config in its current local FPM pool, and does not change config,
+fence writers or establish that in-flight requests have drained. A verified
+invalidation is not authorization to revoke any old database credentials.
 On 2026-12-08, the exact 910421f preparation candidate created an unattached,
 scoped runtime database account for `8863203143`. Its root-only credential and
 ready receipt remain in `/var/lib/t4panel-database-credentials` on Pizza. Do

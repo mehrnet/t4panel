@@ -532,6 +532,10 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   [run 48057239756](https://github.com/mehrnet/t4panel/actions/runs/48057239756)
   checked foreign, wildcard, global, role and PUBLIC grants and denied writes.
   It is not installed and does not change PHP access.
+- [ ] Rehearse the fixed test-pilot FPM cache helper with PHP 8.2 and 8.5,
+  verify the exact package, and establish an independently recoverable config
+  switch. The helper is an uninstalled candidate and does not fence writers,
+  change credentials or establish that previous requests have drained.
 - [x] Prepare distinct test-bot panel and runtime credentials from a protected
   registry without attaching them or changing old accounts. Focused
   [run 48059806955](https://github.com/mehrnet/t4panel/actions/runs/48059806955)

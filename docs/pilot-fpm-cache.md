@@ -1,0 +1,17 @@
+# Test-pilot PHP config cache candidate
+
+The uninstalled root-only helper is limited to the `8863203143` test bot's
+`config.php` and its local FPM socket. It does not update the file or restart
+services. It checks the current service identity and bootstrap file, sends a
+bounded request through the local FastCGI socket, and removes its randomly
+named temporary PHP script from the runtime directory. The script invalidates
+only the fixed config path, or reports that this pool has OPcache disabled.
+No Telegram API is contacted.
+
+The checks are point-in-time observations. They do not prove that the loaded
+FPM configuration matches files on disk, fence bot or agent file edits, drain
+existing PHP requests, protect against a tenant that controls the runtime
+directory, or prove that other clients stopped using an old database account.
+An invalidation is not a credential switch or permission to revoke an account.
+Do not install or run the candidate on the live zone until its exact artifact
+and a complete recoverable switch have been rehearsed independently.
