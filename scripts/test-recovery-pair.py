@@ -133,6 +133,38 @@ def command_line(root, destination):
     assert result.returncode != 0
 
 
+def abrupt_publication(root, bundle, data):
+    receipt = pair.make(bundle, data, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY)
+    inputs = root / 'crash-inputs'
+    inputs.mkdir(mode=0o700)
+    receipt_path, snapshot_path = inputs / 'pair.json', inputs / 'journal.json'
+    receipt_path.write_bytes(receipt)
+    snapshot_path.write_bytes(data)
+    final_name = f'recovery-pair-{BOT}-{OPERATION}'
+    helper = Path(__file__).with_name('test-recovery-pair-crash.py')
+    for index, stage in enumerate(('stage_created', 'tree_created', 'receipt_written', 'journal_written',
+                                   'before_publish', 'after_publish')):
+        destination = root / f'crash-{index}'
+        destination.mkdir(mode=0o700)
+        peer = destination / f'.incoming-recovery-pair-{PEER}-{OPERATION}-{("f" * 32)}'
+        peer.mkdir(mode=0o700)
+        result = subprocess.run([sys.executable, str(helper), str(destination), final_name, str(receipt_path),
+                                 str(snapshot_path), stage], timeout=15, check=False)
+        assert result.returncode == 73
+        final = destination / final_name
+        transport.clean_stages(destination, final)
+        transport.publish(destination, final, receipt, data)
+        assert transport.read_pair(final) == (receipt, data) and peer.is_dir()
+        assert not any(path.name.startswith('.incoming-' + final_name) for path in destination.iterdir())
+    destination = root / 'unsafe-stage'
+    destination.mkdir(mode=0o700)
+    final = destination / final_name
+    stage = destination / f'.incoming-{final_name}-{("0" * 32)}'
+    stage.symlink_to('/tmp')
+    WRITES.denied(lambda: transport.clean_stages(destination, final))
+    assert stage.is_symlink()
+
+
 def run():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner')
@@ -156,6 +188,7 @@ def run():
         lost_receipt(server, client, pins, lost, bundle, data)
         imported(root, destination)
         command_line(root, destination)
+        abrupt_publication(root, bundle, data)
         stored_journal = final / 'journal.json'
         content = stored_journal.read_bytes()
         stored_journal.write_bytes(content + b' ')

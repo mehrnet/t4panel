@@ -734,6 +734,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-backup-transfer-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-write-journal-transfer.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-pair.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-pair-crash.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-pair-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-mounts.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-sql-races.py" \

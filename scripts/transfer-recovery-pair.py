@@ -9,6 +9,7 @@ import sys
 from t4panel_backup_transfer_auth import identity
 from t4panel_backup_transfer_command import network_socket, read_key
 from t4panel_legacy_transfer_credentials import open_credential, signature, tls_context
+from t4panel_recovery_pair import make
 from t4panel_recovery_pair_tls import receive_pair, send_pair, verify_stored
 from t4panel_write_transfer import import_journal
 from t4panel_write_transfer_format import MAX_BYTES
@@ -34,13 +35,14 @@ def transmit(args, key):
     if not 1 <= args.port <= 65535 or not args.server_name:
         raise ValueError('invalid target address')
     snapshot = load_snapshot(args.journal_snapshot)
+    prepared = make(args.bundle_dir, snapshot, args.bot_id, args.source, args.target, args.epoch, args.operation, key)
     context = tls_context(args.ca, args.certificate, args.private_key, server=False)
     with network_socket(args.address) as connection:
         connection.settimeout(min(args.timeout, 15))
         connection.connect((args.address, args.port))
         with context.wrap_socket(connection, server_hostname=args.server_name) as secure:
             return send_pair(secure, args.bundle_dir, snapshot, args.bot_id, args.source, args.target,
-                             args.epoch, args.operation, key, args.peer_sha256, timeout=args.timeout)
+                             args.epoch, args.operation, key, args.peer_sha256, timeout=args.timeout, prepared=prepared)
 
 
 def receive(args, key):

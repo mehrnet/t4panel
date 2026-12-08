@@ -627,6 +627,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `13b03b2`, including interrupted mutual-TLS transfer, replay,
   tampering, peer isolation and a disposable MariaDB restore. This uninstalled
   candidate does not prove source drain, snapshot freshness or safe activation.
+  [Focused run 48034900493](https://github.com/mehrnet/t4panel/actions/runs/48034900493)
+  also used a real agent on separate disposable databases and confirmed a
+  completed write is not applied twice after the paired restore.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

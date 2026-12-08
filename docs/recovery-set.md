@@ -20,7 +20,9 @@ same bot, zones, epoch, operation and key, as well as mutually authenticated
 certificates and pinned peer fingerprints. The sender prints `stored` only
 after a second receipt confirms the complete pair. The first, internal receipt
 confirms only the backup; an interrupted transfer can leave that backup in
-place. Retry with the identical inputs. A different backup or journal for the
+place. Retry with the identical inputs. Interrupted pair staging for that same
+bot and operation is checked and cleaned on retry without removing peer sets.
+A different backup or journal for the
 same operation is rejected rather than overwritten.
 
 Before using a transferred set, run `transfer-recovery-pair.py verify` with

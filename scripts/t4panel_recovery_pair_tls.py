@@ -8,6 +8,7 @@ import struct
 
 import t4panel_backup_transfer as backup
 import t4panel_recovery_pair as pair
+from t4panel_recovery_pair_stages import clean_stages
 from t4panel_backup_transfer_auth import _file, _signature, identity
 from t4panel_backup_restore import sync_directory
 from t4panel_telegram_install_paths import DIR, private_root, publish_new
@@ -15,10 +16,13 @@ from t4panel_tls_transport import deadline, receive, send
 from t4panel_write_transfer_format import MAX_BYTES
 
 
-def send_pair(sock, bundle, snapshot, bot, source, target, epoch, operation, key, peer_pin, *, timeout=300):
+def send_pair(sock, bundle, snapshot, bot, source, target, epoch, operation, key, peer_pin, *,
+              timeout=300, prepared=None):
     """The first receipt acknowledges only the backup; the second covers the pair."""
     until = deadline(timeout)
-    receipt = pair.make(bundle, snapshot, bot, source, target, epoch, operation, key)
+    receipt = prepared if prepared is not None else pair.make(bundle, snapshot, bot, source, target, epoch, operation, key)
+    if not isinstance(receipt, bytes) or not 0 < len(receipt) <= pair.MAX_RECEIPT:
+        raise ValueError('invalid prepared recovery receipt')
     backup.send_backup(sock, bundle, bot, source, target, epoch, operation, key, peer_pin, timeout=timeout)
     for data in (receipt, snapshot):
         send(sock, struct.pack('!I', len(data)) + data, until)
@@ -65,16 +69,21 @@ def write_file(path, data):
         os.fsync(output.fileno())
 
 
-def publish(root, final, receipt, snapshot):
-    stage = root / ('.incoming-recovery-' + secrets.token_hex(16))
+def publish(root, final, receipt, snapshot, *, fault=lambda _stage: None):
+    stage = root / ('.incoming-' + final.name + '-' + secrets.token_hex(16))
     try:
         stage.mkdir(mode=0o700)
+        fault('stage_created')
         tree = stage / 'tree'
         tree.mkdir(mode=0o700)
+        fault('tree_created')
         write_file(tree / 'pair.json', receipt)
+        fault('receipt_written')
         write_file(tree / 'journal.json', snapshot)
+        fault('journal_written')
         sync_directory(tree)
         sync_directory(stage)
+        fault('before_publish')
         source = os.open(stage, DIR)
         try:
             target = os.open(root, DIR)
@@ -84,6 +93,7 @@ def publish(root, final, receipt, snapshot):
                 except FileExistsError:
                     if read_pair(final) != (receipt, snapshot):
                         raise ValueError('recovery set conflicts with an existing set')
+                fault('after_publish')
                 sync_directory(root)
             finally:
                 os.close(target)
@@ -114,6 +124,7 @@ def receive_pair(sock, destination, bot, source, target, epoch, operation, key, 
     try:
         pair.validate(result['path'], snapshot, receipt, bot, source, target, epoch, operation, key)
         final = root / f'recovery-pair-{bot}-{operation}'
+        clean_stages(root, final)
         publish(root, final, receipt, snapshot)
         send(sock, b'\x02', until)
         return {'botId': bot, 'operationId': operation, 'path': str(final), 'stored': True, 'safeToActivate': False}
