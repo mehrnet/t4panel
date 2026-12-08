@@ -88,11 +88,12 @@ const setup = `
       return Response.json({lifecycle:{state:'unknown',canChange:false},php:{health:'unknown'},
         webhook,scheduler:{health:'unknown'},logs:{phpErrorTail:null}});
     }
-    if (/^\\/v1\\/files\\/[^/]+\\/config\\.php$/.test(url.pathname)) {
+    const parts = url.pathname.split('/');
+    if (parts.length === 5 && parts[1] === 'v1' && parts[2] === 'files' && parts[4] === 'config.php') {
       if (init?.method === 'PUT') return new Response('', {status:423});
       return Response.json({path:'config.php',text:'before',editable:true});
     }
-    if (/^\\/v1\\/files\\/[^/]+$/.test(url.pathname)) {
+    if (parts.length === 4 && parts[1] === 'v1' && parts[2] === 'files') {
       if (init?.method === 'POST') return new Response('', {status:423});
       return Response.json({entries:[{path:'config.php',bytes:6}],writable:true});
     }
