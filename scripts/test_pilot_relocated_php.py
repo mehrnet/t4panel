@@ -38,6 +38,8 @@ def prepare(fpm):
         raise RuntimeError('unsafe fixture tokenizer')
     target_root = PREFIX / 'php' / minor
     try:
+        opt = PREFIX.parent.lstat()
+        print(f'disposable /opt: uid={opt.st_uid} mode={stat.S_IMODE(opt.st_mode):04o}', flush=True)
         PREFIX.mkdir(mode=0o755)
         CREATED = True
         for origin, target in ((Path(fpm), target_root / 'usr/sbin' / Path(fpm).name),

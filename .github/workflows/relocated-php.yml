@@ -1,0 +1,27 @@
+name: Relocated PHP tokenizer
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_pilot_php_config.py'
+      - 'scripts/t4panel_pilot_selected_php.py'
+      - 'scripts/test_pilot_relocated_php.py'
+      - 'scripts/test-pilot-relocated-php.py'
+      - '.github/workflows/relocated-php.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tokenizer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install disposable PHP runtime
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq php-cli php-fpm
+      - name: Rehearse a relocated runtime without the system tokenizer
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-pilot-relocated-php.py
