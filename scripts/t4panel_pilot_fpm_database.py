@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import secrets
 
+from t4panel_database_registry_writer import directory as protected_directory
 from t4panel_pilot_fastcgi import call
 import t4panel_pilot_opcache as files
 
@@ -44,18 +45,20 @@ def validate(content, nonce):
         raise RuntimeError('FPM database connection was not confirmed')
 
 
-def probe(runtime, target, uid, gid, record, verify):
+def probe(runtime, target, uid, gid, record, verify, verify_script=lambda _path: None):
     """The caller must validate the credential and runtime identity separately."""
     runtime, target = Path(runtime), Path(target)
     nonce, body = secrets.token_hex(16), payload(record)
     expected = files.inspect(runtime, target, uid)
-    directory = os.open(runtime, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    directory = protected_directory(runtime.parent, 0)
+    directory_info = os.fstat(directory)
     descriptor, created = None, None
     name = '.t4panel-db-probe-' + secrets.token_hex(16) + '.php'
     try:
         verify()
-        if (os.fstat(directory).st_dev, os.fstat(directory).st_ino) != (expected[1].st_dev, expected[1].st_ino):
-            raise RuntimeError('test-bot runtime changed')
+        parent = runtime.parent.lstat()
+        if (parent.st_dev, parent.st_ino) != (directory_info.st_dev, directory_info.st_ino):
+            raise RuntimeError('FPM probe directory changed')
         descriptor = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
                              0o600, dir_fd=directory)
         created = os.fstat(descriptor)
@@ -67,7 +70,10 @@ def probe(runtime, target, uid, gid, record, verify):
             os.fsync(descriptor)
         created = os.fstat(descriptor)
         verify()
-        content = call(runtime / 'web.sock', runtime / name, body)
+        path = runtime.parent / name
+        verify_script(path)
+        content = call(runtime / 'web.sock', path, body)
+        verify_script(path)
         current = os.stat(name, dir_fd=directory, follow_symlinks=False)
         if files.stamp(current) != files.stamp(created):
             raise RuntimeError('temporary FPM probe changed')

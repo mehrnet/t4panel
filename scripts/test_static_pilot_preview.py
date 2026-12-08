@@ -60,7 +60,7 @@ def database_probe(digest, root, vault):
         data = json.loads(result.stdout)
         assert data['botId'] == BOT and data['connected'] and not data['runtimeChanged']
         assert not data['attachmentChecked'] and data['phpVersion'].startswith(('7.4.', '8.'))
-        assert not list(FPM.RUNTIME.glob('.t4panel-db-probe-*.php'))
+        assert not list(FPM.RUNTIME.parent.glob('.t4panel-db-probe-*.php'))
         with mock.patch.object(DATABASE, 'same_mount', return_value=False):
             try:
                 DATABASE.probe(digest)
@@ -77,7 +77,7 @@ def database_probe(digest, root, vault):
             assert denied.returncode != 0 and not denied.stdout
         finally:
             receipt.write_bytes(before)
-        assert not list(FPM.RUNTIME.glob('.t4panel-db-probe-*.php'))
+        assert not list(FPM.RUNTIME.parent.glob('.t4panel-db-probe-*.php'))
     finally:
         FPM.cleanup(existing_tree=True)
 

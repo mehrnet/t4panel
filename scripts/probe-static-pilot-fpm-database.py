@@ -47,8 +47,12 @@ def probe(expected_agent):
             if again != record or new_stamp != stamp:
                 raise ValueError('credential record changed')
 
+        def verify_script(path):
+            if not same_mount(identity.pid, path):
+                raise ValueError('FPM probe file differs from host')
+
         result = fpm.probe(RUNTIME, CHECK.PREP.TREES / BOT / 'config.php', identity.uid, identity.gid,
-                           record, verify)
+                           record, verify, verify_script)
         CHECK.check(expected_agent, 'runtime', php=php, tokenizer=tokenizer)
         verify()
         result.update({'phpVersion': selected.version, 'attachmentChecked': False})
