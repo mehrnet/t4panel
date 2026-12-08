@@ -27,6 +27,14 @@ server. The protected registry and local database server remain trusted inputs.
 The ready receipt describes a point-in-time check: revalidate grants before
 using a prepared account. A registry edit alone does not establish that a live
 agent has loaded it or provide an automated rollback.
+For the existing `8863203143` static pilot, the uninstalled
+`prepare-static-pilot-database-account.py` candidate instead pins the running
+agent process and single static database binding, tokenizes the PHP config
+without executing it, checks the local database matches, and prepares a fresh
+runtime account. It does not restart a service, change the config, attach the
+credential or revoke any existing account. The supplied executable digest and
+the source mapping are operator assertions; a preparation receipt is not a
+runtime cutover or proof that other writers have drained.
 Account creation supplies a precomputed native password hash to MariaDB rather
 than the plaintext password. Database and audit logs can still contain sensitive
 hashes or account metadata; assess and protect those logs before live use.

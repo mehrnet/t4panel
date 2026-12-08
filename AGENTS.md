@@ -39,6 +39,9 @@ The test-bot scoped database-account provisioner is also uninstalled. It stages
 new credentials but never attaches them, and interrupted operations may leave
 an account plus a root-only recovery record. Do not use it to rotate or revoke
 existing Pizza credentials without an isolated rebinding and rollback rehearsal.
+The newer static-pilot preparation helper is also uninstalled. It stages only
+an unattached account for `8863203143`; it does not switch PHP or prove that
+the former account has no other consumers.
 The scheduler handoff is disabled: unit file hashes and `NeedDaemonReload=no`
 do not prove which settings systemd loaded when timestamps were preserved.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and
