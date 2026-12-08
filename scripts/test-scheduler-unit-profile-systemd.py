@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Rehearse exact unit and drop-in verification on disposable systemd."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+import t4panel_scheduler_handoff as handoff
+import t4panel_scheduler_unit_profile as profile
+
+ROOT = Path('/etc/systemd/system')
+BASE = f't4panel-profile-fixture-{os.getpid()}'
+TIMER, SERVICE, PEER = BASE + '.timer', BASE + '.service', BASE + '-peer.service'
+DROPINS = ROOT / (SERVICE + '.d')
+
+
+def command(*args):
+    return subprocess.run(args, check=True, text=True, capture_output=True, timeout=20).stdout.strip()
+
+
+def write(path, content):
+    path.write_bytes(content)
+    path.chmod(0o644)
+    return hashlib.sha256(content).hexdigest()
+
+
+def rejected(callback):
+    try:
+        callback()
+    except (RuntimeError, ValueError, OSError):
+        return
+    raise AssertionError('unsafe loaded unit profile was accepted')
+
+
+def exercise_profile(timer_hash, candidate_hash, observed):
+    DROPINS.mkdir(mode=0o755)
+    observed_hash = write(ROOT / SERVICE, observed)
+    dropins = (('first.conf', write(DROPINS / 'first.conf', b'[Service]\nTimeoutStartSec=infinity\n')),
+               ('second.conf', write(DROPINS / 'second.conf', b'[Service]\nPrivateTmp=yes\n')))
+    command('systemctl', 'daemon-reload')
+    def verify():
+        return profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
+            handoff.runner_digest, handoff.systemctl, observed_hash=observed_hash,
+            observed_dropins=dropins)
+    verify()
+    extra = DROPINS / 'unexpected.conf'
+    write(extra, b'[Service]\nNoNewPrivileges=yes\n')
+    command('systemctl', 'daemon-reload')
+    rejected(verify)
+    extra.unlink()
+    command('systemctl', 'daemon-reload')
+    verify()
+    path = DROPINS / 'first.conf'
+    metadata = path.stat()
+    os.utime(path, ns=(metadata.st_atime_ns, metadata.st_mtime_ns + 5_000_000_000))
+    assert 'NeedDaemonReload=yes' in command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload')
+    rejected(verify)
+    os.utime(path, None)
+    command('systemctl', 'daemon-reload')
+    verify()
+    command('systemctl', 'is-active', '--quiet', PEER)
+
+
+def run():
+    if os.geteuid() != 0 or os.environ.get('GITHUB_ACTIONS') != 'true':
+        raise RuntimeError('requires an isolated GitHub Actions systemd container')
+    paths = (ROOT / TIMER, ROOT / SERVICE, ROOT / PEER, DROPINS)
+    if any(os.path.lexists(path) for path in paths):
+        raise RuntimeError('refusing to overwrite an existing unit')
+    timer = f'[Timer]\nOnCalendar=hourly\nUnit={SERVICE}\n'.encode()
+    candidate = b'[Service]\nType=oneshot\nExecStart=/bin/true\n'
+    observed = candidate + b'# alternate profile\n'
+    peer = b'[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\n'
+    try:
+        timer_hash = write(ROOT / TIMER, timer)
+        candidate_hash = write(ROOT / SERVICE, candidate)
+        write(ROOT / PEER, peer)
+        command('systemctl', 'daemon-reload')
+        command('systemctl', 'start', PEER)
+        profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
+                       handoff.runner_digest, handoff.systemctl)
+        exercise_profile(timer_hash, candidate_hash, observed)
+        print('systemd unit profiles, stale reload, extra drop-in and peer isolation passed')
+    finally:
+        subprocess.run(['systemctl', 'stop', PEER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for path in paths[:3]:
+            path.unlink(missing_ok=True)
+        shutil.rmtree(DROPINS, ignore_errors=True)
+        subprocess.run(['systemctl', 'daemon-reload'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+if __name__ == '__main__':
+    run()
