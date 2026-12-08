@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify exact test-bot systemd unit profiles without changing services."""
+"""Observe pinned unit files; do not authorize an unattested drop-in profile."""
 import os
 from pathlib import Path
 import stat
@@ -58,17 +58,24 @@ def verify_unit(root, unit, expected_hash, dropins, digest, systemctl, check_dir
             check_directory(directory)
 
 
-def verify(root, timer, service, timer_hash, service_hash, digest, systemctl, *,
-           observed_hash=OBSERVED_SERVICE, observed_dropins=OBSERVED_DROPINS,
-           check_directory=protected_directory):
+def observe_files(root, timer, service, timer_hash, service_hash, digest, systemctl, *,
+                  observed_hash=OBSERVED_SERVICE, observed_dropins=OBSERVED_DROPINS,
+                  check_directory=protected_directory):
     root = Path(root)
     check_directory(root)
     verify_unit(root, timer, timer_hash, (), digest, systemctl, check_directory)
     actual = digest(root / service)
     if actual == service_hash:
-        dropins = ()
+        dropins, name = (), 'candidate'
     elif actual == observed_hash:
-        dropins = observed_dropins
+        dropins, name = observed_dropins, 'observed'
     else:
         raise RuntimeError(f'legacy unit {service} does not match a verified profile')
     verify_unit(root, service, actual, dropins, digest, systemctl, check_directory)
+    return name
+
+
+def verify(root, timer, service, timer_hash, service_hash, digest, systemctl, **kwargs):
+    name = observe_files(root, timer, service, timer_hash, service_hash, digest, systemctl, **kwargs)
+    if name != 'candidate':
+        raise RuntimeError('observed drop-in profile lacks loaded-manager attestation')

@@ -39,26 +39,38 @@ def exercise_profile(timer_hash, candidate_hash, observed):
     dropins = (('first.conf', write(DROPINS / 'first.conf', b'[Service]\nTimeoutStartSec=infinity\n')),
                ('second.conf', write(DROPINS / 'second.conf', b'[Service]\nPrivateTmp=yes\n')))
     command('systemctl', 'daemon-reload')
+    def inspect():
+        return profile.observe_files(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
+            handoff.runner_digest, handoff.systemctl, observed_hash=observed_hash,
+            observed_dropins=dropins)
     def verify():
         return profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
             handoff.runner_digest, handoff.systemctl, observed_hash=observed_hash,
             observed_dropins=dropins)
-    verify()
+    assert inspect() == 'observed'
+    rejected(verify)
     extra = DROPINS / 'unexpected.conf'
     write(extra, b'[Service]\nNoNewPrivileges=yes\n')
     command('systemctl', 'daemon-reload')
-    rejected(verify)
+    rejected(inspect)
     extra.unlink()
     command('systemctl', 'daemon-reload')
-    verify()
-    path = DROPINS / 'first.conf'
-    metadata = path.stat()
-    os.utime(path, ns=(metadata.st_atime_ns, metadata.st_mtime_ns + 5_000_000_000))
-    assert 'NeedDaemonReload=yes' in command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload')
-    rejected(verify)
-    os.utime(path, None)
+    assert inspect() == 'observed'
+    path = DROPINS / 'second.conf'
+    write(path, b'[Service]\nPrivateTmp=no\n')
     command('systemctl', 'daemon-reload')
-    verify()
+    write(path, b'[Service]\nPrivateTmp=yes\n')
+    assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
+    reload_state = command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload')
+    if reload_state == 'NeedDaemonReload=no':
+        assert inspect() == 'observed'
+    else:
+        rejected(inspect)
+    rejected(verify)
+    command('systemctl', 'daemon-reload')
+    assert 'PrivateTmp=yes' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
+    assert inspect() == 'observed'
+    rejected(verify)
     command('systemctl', 'is-active', '--quiet', PEER)
 
 

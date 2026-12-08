@@ -56,46 +56,51 @@ def check_profiles(root):
                   'FragmentPath': str(root / TIMER) if unit == TIMER else state['fragment'],
                   'DropInPaths': '' if unit == TIMER else ' '.join(state['dropins'])}
         return '\n'.join(f'{key}={value}' for key, value in values.items())
+    def inspect():
+        return profile.observe_files(root, TIMER, SERVICE, timer_hash, service_hash, digest, show,
+                                     observed_hash=observed_hash, observed_dropins=dropins,
+                                     check_directory=directory)
     def verify():
         return profile.verify(root, TIMER, SERVICE, timer_hash, service_hash, digest, show,
-                              observed_hash=observed_hash, observed_dropins=dropins,
-                              check_directory=directory)
+                              observed_hash=observed_hash, observed_dropins=dropins, check_directory=directory)
     verify()
     write(root / SERVICE, b'observed service\n')
     state['dropins'] = [str(extra / name) for name, _ in dropins]
-    verify()
-    return verify, state, extra, dropins, service_hash
-
-
-def tampering(root, verify, state, extra, dropins, service_hash):
-    state['reload'] = 'yes'
+    assert inspect() == 'observed'
     rejected(verify)
+    return inspect, verify, state, extra, dropins, service_hash
+
+
+def tampering(root, inspect, verify, state, extra, dropins, service_hash):
+    state['reload'] = 'yes'
+    rejected(inspect)
     state['reload'] = 'no'
     state['load'] = 'not-found'
-    rejected(verify)
+    rejected(inspect)
     state['load'] = 'loaded'
     state['fragment'] = str(root / 'other.service')
-    rejected(verify)
+    rejected(inspect)
     state['fragment'] = str(root / SERVICE)
     paths = [str(extra / name) for name, _ in dropins]
     for bad in (paths[:1], paths + [str(extra / 'extra.conf')], paths + paths[:1]):
         state['dropins'] = bad
-        rejected(verify)
+        rejected(inspect)
     state['dropins'] = paths
     changed = extra / 'first.conf'
     write(changed, b'tampered\n')
-    rejected(verify)
+    rejected(inspect)
     changed.unlink()
     changed.symlink_to(extra / 'second.conf')
-    rejected(verify)
+    rejected(inspect)
     changed.unlink()
     write(changed, b'first\n')
     extra.chmod(0o777)
-    rejected(verify)
+    rejected(inspect)
     extra.chmod(0o755)
-    verify()
-    write(root / SERVICE, b'other service\n')
+    assert inspect() == 'observed'
     rejected(verify)
+    write(root / SERVICE, b'other service\n')
+    rejected(inspect)
     write(root / SERVICE, b'candidate service\n')
     assert digest(root / SERVICE) == service_hash
     state['dropins'] = []
@@ -112,7 +117,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='t4-unit-profile-') as name:
         root = Path(name)
         root.chmod(0o755)
-        verify, state, extra, dropins, service_hash = check_profiles(root)
-        tampering(root, verify, state, extra, dropins, service_hash)
+        inspect, verify, state, extra, dropins, service_hash = check_profiles(root)
+        tampering(root, inspect, verify, state, extra, dropins, service_hash)
     runner_gate_remains_required()
     print('scheduler unit profiles, unsafe changes and independent runner gate passed')
