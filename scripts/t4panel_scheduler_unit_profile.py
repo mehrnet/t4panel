@@ -39,12 +39,15 @@ def reported_unit(systemctl, unit):
 
 
 def verify_dropin_directory(directory, dropins, check_directory):
+    expected = {name for name, _hash in dropins}
+    if (len(expected) != len(dropins)
+            or any(Path(name).name != name or not name.endswith('.conf') for name in expected)):
+        raise ValueError('invalid systemd drop-in profile')
     if not os.path.lexists(directory):
         if dropins:
             raise RuntimeError('required systemd drop-in directory is missing')
         return
     check_directory(directory)
-    expected = {name for name, _hash in dropins}
     with os.scandir(directory) as entries:
         actual = {entry.name for entry in entries if entry.name.endswith('.conf')}
     if actual != expected:

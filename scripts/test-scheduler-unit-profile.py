@@ -77,6 +77,8 @@ def check_profiles(root):
 
 
 def tampering(root, inspect, verify, state, extra, dropins, service_hash):
+    rejected(lambda: profile.verify_dropin_directory(extra, (('../escape.conf', 'x'),), directory))
+    rejected(lambda: profile.verify_dropin_directory(extra, (dropins[0], dropins[0]), directory))
     state['reload'] = 'yes'
     rejected(inspect)
     state['reload'] = 'no'
@@ -154,7 +156,7 @@ def summary_is_non_authorizing_and_scoped():
 def cli_reports_missing_state():
     if os.geteuid() != 0:
         return
-    if handoff.UNIT_ROOT.joinpath(handoff.TIMER).exists() or handoff.LEGACY_RUNNER.exists():
+    if os.path.lexists(handoff.UNIT_ROOT / handoff.TIMER) or os.path.lexists(handoff.LEGACY_RUNNER):
         raise RuntimeError('refusing to inspect a non-disposable scheduler')
     command = [sys.executable, '-B', str(Path(profile.__file__)), profile.PILOT_BOT]
     result = json.loads(subprocess.check_output(command, text=True, timeout=30))
