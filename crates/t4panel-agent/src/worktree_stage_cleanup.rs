@@ -22,7 +22,10 @@ fn recognized(name: &str) -> bool {
         && pid.bytes().all(|byte| byte.is_ascii_digit())
         && nanos.len() == 32
         && serial.len() == 16
-        && nanos.bytes().chain(serial.bytes()).all(|byte| byte.is_ascii_hexdigit())
+        && nanos
+            .bytes()
+            .chain(serial.bytes())
+            .all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn remove_tree(dir: &File, remaining: &mut usize, depth: usize) -> io::Result<()> {
@@ -31,7 +34,10 @@ fn remove_tree(dir: &File, remaining: &mut usize, depth: usize) -> io::Result<()
     }
     for entry in Dir::read_from(dir)? {
         let entry = entry?;
-        let name = entry.file_name().to_str().map_err(|_| io::ErrorKind::InvalidData)?;
+        let name = entry
+            .file_name()
+            .to_str()
+            .map_err(|_| io::ErrorKind::InvalidData)?;
         if matches!(name, "." | "..") {
             continue;
         }
@@ -68,11 +74,15 @@ fn remove_instance(root: &File, name: &str, remaining: &mut usize) -> io::Result
 }
 
 pub(crate) fn reclaim(root: &File) {
-    let Ok(entries) = Dir::read_from(root) else { return };
+    let Ok(entries) = Dir::read_from(root) else {
+        return;
+    };
     let mut remaining = MAX_INSTANCES;
     let mut budget = MAX_ENTRIES;
     for entry in entries.take(MAX_SCAN).flatten() {
-        let Ok(name) = entry.file_name().to_str() else { continue };
+        let Ok(name) = entry.file_name().to_str() else {
+            continue;
+        };
         if recognized(name) && remove_instance(root, name, &mut budget).is_ok() {
             remaining -= 1;
         }

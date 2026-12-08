@@ -1,7 +1,5 @@
 //! Private, independently locked staging for one agent registry.
-use rustix::fs::{
-    FlockOperation, Mode, OFlags, ResolveFlags, flock, mkdirat, openat2,
-};
+use rustix::fs::{FlockOperation, Mode, OFlags, ResolveFlags, flock, mkdirat, openat2};
 use std::{
     fs::File,
     io,
@@ -80,7 +78,11 @@ impl Instance {
                     valid_directory(&directory)?;
                     flock(&directory, FlockOperation::NonBlockingLockExclusive)
                         .map_err(io::Error::from)?;
-                    return Ok(Self { parent, name, directory });
+                    return Ok(Self {
+                        parent,
+                        name,
+                        directory,
+                    });
                 }
                 Err(rustix::io::Errno::EXIST) => continue,
                 Err(error) => return Err(error.into()),
