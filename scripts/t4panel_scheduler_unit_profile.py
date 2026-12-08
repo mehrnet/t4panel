@@ -38,13 +38,25 @@ def reported_unit(systemctl, unit):
     return fields
 
 
+def verify_dropin_directory(directory, dropins, check_directory):
+    if not os.path.lexists(directory):
+        if dropins:
+            raise RuntimeError('required systemd drop-in directory is missing')
+        return
+    check_directory(directory)
+    expected = {name for name, _hash in dropins}
+    with os.scandir(directory) as entries:
+        actual = {entry.name for entry in entries if entry.name.endswith('.conf')}
+    if actual != expected:
+        raise RuntimeError('systemd drop-in directory has unexpected files')
+
+
 def verify_unit(root, unit, expected_hash, dropins, digest, systemctl, check_directory):
     path = root / unit
     directory = root / (unit + '.d')
-    if dropins:
-        check_directory(directory)
     expected_paths = tuple(sorted(str(directory / name) for name, _hash in dropins))
     for _ in range(2):
+        verify_dropin_directory(directory, dropins, check_directory)
         if digest(path) != expected_hash:
             raise RuntimeError(f'legacy unit {unit} does not match the verified profile')
         report = reported_unit(systemctl, unit)
@@ -55,8 +67,7 @@ def verify_unit(root, unit, expected_hash, dropins, digest, systemctl, check_dir
         for name, expected in dropins:
             if digest(directory / name) != expected:
                 raise RuntimeError(f'legacy unit {unit} has an unverified drop-in')
-        if dropins:
-            check_directory(directory)
+        verify_dropin_directory(directory, dropins, check_directory)
 
 
 def observe_files(root, timer, service, timer_hash, service_hash, digest, systemctl, *,

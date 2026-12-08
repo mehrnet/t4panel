@@ -46,8 +46,8 @@ def check_profiles(root):
     service_hash = write(root / SERVICE, b'candidate service\n')
     extra = root / (SERVICE + '.d')
     extra.mkdir(mode=0o755)
-    dropins = (('first.conf', write(extra / 'first.conf', b'first\n')),
-               ('second.conf', write(extra / 'second.conf', b'second\n')))
+    dropins = (('first.conf', hashlib.sha256(b'first\n').hexdigest()),
+               ('second.conf', hashlib.sha256(b'second\n').hexdigest()))
     observed_hash = hashlib.sha256(b'observed service\n').hexdigest()
     state = {'dropins': [], 'reload': 'no', 'fragment': str(root / SERVICE), 'load': 'loaded'}
     def show(action, unit, *_properties):
@@ -64,6 +64,8 @@ def check_profiles(root):
         return profile.verify(root, TIMER, SERVICE, timer_hash, service_hash, digest, show,
                               observed_hash=observed_hash, observed_dropins=dropins, check_directory=directory)
     verify()
+    write(extra / 'first.conf', b'first\n')
+    write(extra / 'second.conf', b'second\n')
     write(root / SERVICE, b'observed service\n')
     state['dropins'] = [str(extra / name) for name, _ in dropins]
     assert inspect() == 'observed'
@@ -86,6 +88,10 @@ def tampering(root, inspect, verify, state, extra, dropins, service_hash):
         state['dropins'] = bad
         rejected(inspect)
     state['dropins'] = paths
+    unexpected = extra / 'extra.conf'
+    write(unexpected, b'extra\n')
+    rejected(inspect)
+    unexpected.unlink()
     changed = extra / 'first.conf'
     write(changed, b'tampered\n')
     rejected(inspect)
@@ -104,6 +110,8 @@ def tampering(root, inspect, verify, state, extra, dropins, service_hash):
     write(root / SERVICE, b'candidate service\n')
     assert digest(root / SERVICE) == service_hash
     state['dropins'] = []
+    for name, _ in dropins:
+        (extra / name).unlink()
     verify()
 
 

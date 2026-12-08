@@ -67,6 +67,7 @@ def exercise_profile(timer_hash, candidate_hash, observed):
     verify()
     extra = DROPINS / 'unexpected.conf'
     write(extra, b'[Service]\nNoNewPrivileges=yes\n')
+    rejected(inspect)
     command('systemctl', 'daemon-reload')
     rejected(inspect)
     extra.unlink()
