@@ -82,6 +82,12 @@ const setup = `
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
     if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
     window.__calls.push(url.pathname + url.search);
+    if (url.pathname.endsWith('/runtime')) {
+      const webhook=window.__mode === 'webhook-new'
+        ? {health:'unknown',urlState:'matching',pendingUpdates:3,observedAt:100} : {health:'unknown'};
+      return Response.json({lifecycle:{state:'unknown',canChange:false},php:{health:'unknown'},
+        webhook,scheduler:{health:'unknown'},logs:{phpErrorTail:null}});
+    }
     if (url.pathname.includes('/v1/git/')) {
       const botId=url.pathname.split('/')[3], hash='a'.repeat(40);
       if (window.__mode === 'no_head') return Response.json({botId,state:'no_head',commits:[],nextCursor:null,truncated:false});
@@ -148,6 +154,15 @@ try {
   await client.evaluate("document.querySelector('dialog').scrollTop = 500");
   const scrolledTop = await client.evaluate("document.querySelector('.git-history-dialog header').getBoundingClientRect().top");
   assert.ok(Math.abs(top - scrolledTop) < 2, "history header stays visible while scrolling");
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143` });
+  await until(() => client.evaluate("document.body.textContent.includes('Webhook delivery')"), "old webhook status");
+  assert.equal(await client.evaluate("document.body.textContent.includes('Local webhook URL')"), false);
+  await client.evaluate("window.__mode='webhook-new'; [...document.querySelectorAll('button')].find(x => x.textContent === 'Refresh').click()");
+  await until(() => client.evaluate("document.body.textContent.includes('Local pending updates')"), "webhook observation");
+  const observation = await client.evaluate("[...document.querySelectorAll('dl.placement div')].map(x => x.textContent)");
+  assert.ok(observation.includes('Webhook deliveryunknown'));
+  assert.ok(observation.includes('Local webhook URLmatching'));
+  assert.ok(observation.includes('Local pending updates3'));
   console.log("browser history dialog, pagination, escaping, pilot scope and mobile scrolling passed");
 } finally {
   client?.socket.close();

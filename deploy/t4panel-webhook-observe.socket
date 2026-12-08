@@ -1,0 +1,15 @@
+[Unit]
+Description=t4panel test-bot webhook observation socket
+After=systemd-tmpfiles-setup.service
+
+[Socket]
+ListenStream=/run/t4panel-webhook-observe.sock
+SocketUser=root
+SocketGroup=t4panel-agent
+SocketMode=0660
+Accept=yes
+MaxConnections=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

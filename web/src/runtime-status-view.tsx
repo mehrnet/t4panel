@@ -6,7 +6,7 @@ import { UpdateControls } from "./update-controls";
 export type Report = {
   lifecycle: { state: string; canChange: boolean };
   php: { health: string };
-  webhook: { health: string };
+  webhook: { health: string; urlState?: "matching" | "other" | "absent"; pendingUpdates?: number; observedAt?: number };
   scheduler: {
     health: string; enabled?: boolean | null; activity?: string; queuedSince?: number | null; lastStart?: number | null;
     lastFinish?: number | null; exitCode?: number | null; attempts?: number; succeeded?: number;
@@ -49,6 +49,11 @@ export function RuntimeStatusView(props: {
       <div><dt>Runtime state</dt><dd>{props.report.lifecycle.state}</dd></div>
       <div><dt>PHP socket</dt><dd>{props.report.php.health}</dd></div>
       <div><dt>Webhook delivery</dt><dd>{props.report.webhook.health}</dd></div>
+      <Show when={props.report.webhook.urlState}>
+        <div><dt>Local webhook URL</dt><dd>{props.report.webhook.urlState}</dd></div>
+        <div><dt>Local pending updates</dt><dd>{props.report.webhook.pendingUpdates}</dd></div>
+        <div><dt>Webhook observed</dt><dd>{when(props.report.webhook.observedAt)}</dd></div>
+      </Show>
       <div><dt>Scheduler</dt><dd>{props.report.scheduler.health}</dd></div>
       <div><dt>Scheduled runs</dt><dd>{props.report.scheduler.enabled == null ? "Unknown" : props.report.scheduler.enabled ? "Enabled" : "Disabled"}</dd></div>
       <SchedulerMetrics scheduler={props.report.scheduler} />

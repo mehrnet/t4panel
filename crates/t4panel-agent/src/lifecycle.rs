@@ -30,7 +30,7 @@ pub(crate) struct Change {
     action: String,
 }
 
-fn authorize(state: &FileAccess, bot: &str, headers: &HeaderMap) -> Result<(), StatusCode> {
+pub(crate) fn authorize(state: &FileAccess, bot: &str, headers: &HeaderMap) -> Result<(), StatusCode> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())

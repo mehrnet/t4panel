@@ -54,6 +54,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_database_registry_validate.py scripts/t4panel_database_registry_writer.py scripts/provision-database-registry.py \
   scripts/t4panel_scheduler_cgroup.py \
   scripts/t4panel_local_webhook.py scripts/t4panel_webhook_config.py scripts/t4panel_webhook_observe.py \
+  deploy/t4panel-webhook-observe-control.py deploy/t4panel-webhook-observe.socket deploy/t4panel-webhook-observe@.service \
   scripts/t4panel_telegram_close.py scripts/t4panel_telegram_close_journal.py \
   scripts/t4panel_telegram_closed_capture.py \
   scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py \

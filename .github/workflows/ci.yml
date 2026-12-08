@@ -8,6 +8,19 @@ permissions:
   contents: read
 
 jobs:
+  webhook-observation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the agent and test its observation parser
+        run: cargo build --locked -p t4panel-agent && cargo test --locked -p t4panel-agent runtime_webhook
+      - name: Exercise owner-scoped observation over an isolated local Bot API
+        run: sudo python3 scripts/test-webhook-observe-http.py target/debug/t4panel-agent
+
   tracked-write-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -57,6 +70,9 @@ jobs:
           test -f runtime/deploy/t4panel-agent-write-journal.conf.example
           test -f runtime/deploy/t4panel-agent-database-registry.conf.example
           test -f runtime/docs/tracked-sql-writes.md
+          test -x runtime/deploy/t4panel-webhook-observe-control.py
+          test -f runtime/deploy/t4panel-webhook-observe.socket
+          test -f runtime/deploy/t4panel-webhook-observe@.service
           sudo apt-get update -qq
           sudo apt-get install -y -qq mariadb-server
       - name: Exercise the packaged agent with durable SQL writes
@@ -65,10 +81,12 @@ jobs:
           cp scripts/test-database-registry-writer.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-provision-database-registry.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-adopt-mutation-fence.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-webhook-observe-http.py "$RUNNER_TEMP/agent/runtime/scripts/"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-provision.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-database-registry-writer.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-provision-database-registry.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-adopt-mutation-fence.py"
+          sudo python3 "$RUNNER_TEMP/agent/runtime/scripts/test-webhook-observe-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-write-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-cell-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-batch-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
@@ -557,6 +575,9 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_backup_restore.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_config.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_observe.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-webhook-observe-control.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-webhook-observe.socket'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-webhook-observe@.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_transition.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_journal.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_webhook_handoff.py'

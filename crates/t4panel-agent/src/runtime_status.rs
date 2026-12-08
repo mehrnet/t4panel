@@ -94,6 +94,11 @@ pub(crate) async fn read(
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
+    let webhook = if crate::lifecycle::authorize(&access, &bot, &headers).is_ok() {
+        crate::runtime_webhook::observe(&bot).await
+    } else {
+        json!({"health":"unknown"})
+    };
     tokio::task::spawn_blocking(move || {
         let tree = access.worktrees.open(&bot).ok().flatten();
         let logs = tree.as_ref().and_then(log_tail);
@@ -118,7 +123,7 @@ pub(crate) async fn read(
             &bot,
         );
         Json(json!({"php":{"health":php},
-            "lifecycle":lifecycle, "webhook":{"health":"unknown"}, "scheduler":scheduler,
+            "lifecycle":lifecycle, "webhook":webhook, "scheduler":scheduler,
             "logs":{"phpErrorTail":logs}}))
     })
     .await

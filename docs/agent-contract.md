@@ -197,6 +197,16 @@ candidate can report every bot in its root-owned roster, but it is not installed
 on Pizza and no live scheduler data has been verified there. See the
 [scheduler candidate](shared-scheduler-pilot.md).
 
+An opt-in observation socket can add `webhook.urlState` (`matching`, `other`,
+or `absent`), `pendingUpdates` and `observedAt` to an approved test bot's owner
+session report. These describe one local Bot API response at the recorded time;
+a matching URL does not establish delivery, ownership, or a drained queue.
+Read grants do not receive these fields. The separate socket checks the agent
+peer, permits only the two test bots and performs only `getWebhookInfo`. It
+never returns a URL or token. Missing, busy, fenced, timed-out, or invalid
+observations remain `unknown`. The socket and protected bot configuration are
+not installed by the agent package and have not been activated on Pizza.
+
 Runtime status also reports `scheduler.enabled` from the root-owned scheduler
 roster (`true`, `false`, or `null` when the roster is missing or invalid).
 `PUT /v1/php/{bot}/scheduler` accepts `{"enabled":true}` or `false` only from
