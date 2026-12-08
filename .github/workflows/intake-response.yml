@@ -1,0 +1,36 @@
+name: Intake response fencing
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_update_server.py'
+      - 'scripts/t4panel_update_intake.py'
+      - 'scripts/test-update-server.py'
+      - '.github/workflows/intake-response.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_update_server.py'
+      - 'scripts/t4panel_update_intake.py'
+      - 'scripts/test-update-server.py'
+      - '.github/workflows/intake-response.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  response:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        python: ['3.11', '3.14']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Repeat the lock-at-response and loopback receiver tests
+        run: |
+          for iteration in $(seq 1 20); do python scripts/test-update-server.py; done

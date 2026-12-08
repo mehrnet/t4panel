@@ -7,8 +7,9 @@ from pathlib import Path
 import socket
 import tempfile
 from threading import Thread
+from unittest.mock import patch
 
-from t4panel_update_server import Server, read_body
+from t4panel_update_server import Handler, Server, read_body
 from t4panel_update_intake import lock as intake_lock, paused, set_paused
 from t4panel_update_store import MAX_PAYLOAD, UpdateStore
 
@@ -42,6 +43,20 @@ def raw(server, headers):
     with socket.create_connection(('127.0.0.1', server.server_port), timeout=5) as connection:
         connection.sendall(('POST /' + BOT + ' HTTP/1.1\r\nHost: localhost\r\n' + headers + '\r\n').encode())
         return connection.recv(1024).split(b'\r\n', 1)[0]
+
+
+def verify_paused_responses_release_lock(server, inbox):
+    original = Handler.reply
+    observed = []
+    def reply(handler, status):
+        if status == 503:
+            with intake_lock(BOT, inbox, exclusive=True, owner=os.geteuid()):
+                observed.append(handler.command)
+        return original(handler, status)
+    with patch.object(Handler, 'reply', reply):
+        assert health(server) == 503
+        assert request(server, b'{"update_id":43}') == 503
+    assert observed == ['GET', 'POST']
 
 
 def run():
@@ -92,8 +107,7 @@ def run():
                 assert not set_paused(BOT, inbox, True, owner=os.geteuid())
                 assert paused(BOT, inbox, owner=os.geteuid())
                 assert not paused('8973044179', inbox, owner=os.geteuid())
-                assert health(server) == 503
-                assert request(server, b'{"update_id":43}') == 503
+                verify_paused_responses_release_lock(server, inbox)
                 assert set_paused(BOT, inbox, False, owner=os.geteuid())
                 assert request(server, b'{"update_id":42}') == 200
                 connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)

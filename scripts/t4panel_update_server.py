@@ -127,15 +127,17 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with intake_lock(bot, self.server.inbox_root, exclusive=False, owner=self.server.owner):
                 if paused(bot, self.server.inbox_root, owner=self.server.owner):
-                    return self.reply(503)
-                store = UpdateStore(bot, self.server.inbox_root, owner=self.server.owner)
-                try:
-                    store.stats()
-                finally:
-                    store.close()
+                    status = 503
+                else:
+                    store = UpdateStore(bot, self.server.inbox_root, owner=self.server.owner)
+                    try:
+                        store.stats()
+                    finally:
+                        store.close()
+                    status = 204
         except (OSError, ValueError, InboxError, IdentityError, sqlite3.Error):
-            return self.reply(503)
-        return self.reply(204)
+            status = 503
+        return self.reply(status)
 
     def do_POST(self):
         match = PATH.fullmatch(self.path)
@@ -161,9 +163,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with intake_lock(match.group(1), self.server.inbox_root, exclusive=False, owner=self.server.owner):
                 if paused(match.group(1), self.server.inbox_root, owner=self.server.owner):
-                    return self.reply(503)
-                status = accept(match.group(1), secrets[0], body, config_root=self.server.config_root,
-                                inbox_root=self.server.inbox_root, owner=self.server.owner)
+                    status = 503
+                else:
+                    status = accept(match.group(1), secrets[0], body, config_root=self.server.config_root,
+                                    inbox_root=self.server.inbox_root, owner=self.server.owner)
         except (OSError, ValueError, InboxError):
             return self.reply(503)
         if status == 200 and self.server.on_accepted is not None:
