@@ -224,7 +224,7 @@ try {
   await client.evaluate("document.querySelector('nav[aria-label=\"Row pagination\"] a[aria-label=\"Next page\"]').click()");
   await until(() => client.evaluate("[...document.querySelectorAll('tbody td')].some(x=>x.textContent.trim()==='second')"), "second row page");
   await client.evaluate("document.querySelector('input[aria-label=\"Select row 1\"]').click()");
-  assert.ok(await client.evaluate("document.querySelector('.database-selection').textContent.includes('2 row(s) selected')"));
+  await until(() => client.evaluate("document.querySelector('.database-selection')?.textContent.includes('2 row(s) selected')"), "cross-page row selection");
   await client.evaluate("document.querySelector('.database-delete-row').click()");
   await until(() => client.evaluate("document.querySelector('.database-selection [role=alert]')?.textContent.includes('before retrying')"), "lost batch response warning");
   const batchCall = await client.evaluate("window.__calls.find(x=>x.path.endsWith('/writes/batch-delete') && x.method==='POST')");
@@ -234,6 +234,12 @@ try {
   assert.equal(await client.evaluate("document.querySelector('.database-delete-row').disabled"), true);
   await client.evaluate("window.__mode='batchDone'; [...document.querySelectorAll('button')].find(x=>x.textContent.includes('Check delete result')).click()");
   await until(() => client.evaluate("!document.querySelector('.database-selection')"), "batch outcome recovery");
+  await until(() => client.evaluate("!!document.querySelector('input[aria-label=\"Select row 1\"]')"), "refreshed rows");
+  await client.evaluate("document.querySelector('input[aria-label=\"Select row 1\"]').click()");
+  await until(() => client.evaluate("document.querySelector('.database-selection')?.textContent.includes('1 row(s) selected')"), "new selection");
+  await client.evaluate("history.pushState(null,'','?table=other&offset=25'); window.dispatchEvent(new PopStateEvent('popstate'))");
+  await until(() => client.evaluate("document.querySelector('.explorer-main h2')?.textContent === 'other'"), "other table");
+  assert.equal(await client.evaluate("!!document.querySelector('.database-selection')"), false);
   await open("8863203143");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), batchOperation);
   await client.evaluate("sessionStorage.removeItem('fixture.trackingMode')");

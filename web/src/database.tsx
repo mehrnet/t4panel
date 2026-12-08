@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { createRead, Explorer, ExplorerEmpty, PageLinks, ReadResult } from "./explorer";
 import { DatabaseSchema } from "./database-schema";
 import { TableLinks } from "./database-table-list";
@@ -136,7 +136,8 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
   const focus: { target?: FocusTarget } = {};
   const [chosen, setChosen] = createSignal(new Map<string, (string | null)[]>());
   const selection: Selection = { rows: chosen, set: (key, row) => setChosen((previous) => { const next = new Map(previous); if (row) next.set(key, row); else next.delete(key); return next; }), clear: () => setChosen(new Map()) };
-  createEffect(on(() => [props.botId, props.table], () => selection.clear(), { defer: true }));
+  const selectionScope = createMemo(() => JSON.stringify([props.botId, props.table]));
+  createEffect(on(selectionScope, () => selection.clear(), { defer: true }));
   const [mode, setMode] = createSignal<"data" | "schema" | "query">("data");
   const features = trackedWriteFeatures(() => props.botId);
   const tracking = () => features("cell"), batchTracking = () => features("batch");
