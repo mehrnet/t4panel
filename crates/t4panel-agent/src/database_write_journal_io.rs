@@ -3,7 +3,7 @@ use rustix::fs::{FlockOperation, OFlags, flock};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
-    os::unix::fs::{MetadataExt, OpenOptionsExt},
+    os::unix::{ffi::OsStrExt, fs::{MetadataExt, OpenOptionsExt}},
     path::PathBuf,
 };
 
@@ -152,5 +152,22 @@ impl Directory {
             }
         }
         Ok(count)
+    }
+
+    pub(crate) fn names(&self, prefix: &str, limit: usize) -> io::Result<Vec<String>> {
+        self.check()?;
+        let mut names = Vec::new();
+        for entry in fs::read_dir(&self.path)? {
+            let name = entry?.file_name();
+            let bytes = name.as_bytes();
+            if bytes.starts_with(prefix.as_bytes()) && bytes.ends_with(b".json") {
+                if names.len() == limit {
+                    return Err(io::ErrorKind::InvalidData.into());
+                }
+                names.push(name.into_string().map_err(|_| io::ErrorKind::InvalidData)?);
+            }
+        }
+        self.check()?;
+        Ok(names)
     }
 }

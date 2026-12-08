@@ -26,6 +26,7 @@ pub(crate) fn routes() -> Router<Arc<Access>> {
             "/v1/database/{bot}/writes/batch-delete",
             post(crate::database_tracked_batch::submit),
         )
+        .route("/v1/database/{bot}/writes/history", get(history))
         .route("/v1/database/{bot}/writes/{operation}", get(status))
 }
 
@@ -111,6 +112,28 @@ pub(crate) async fn status(
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
             .map(|record| Json(record.public()))
             .ok_or(StatusCode::NOT_FOUND)
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+}
+
+async fn history(
+    State(state): State<Arc<Access>>,
+    Path(bot): Path<String>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, StatusCode> {
+    database_query::authorize(&headers, &state, &bot)?;
+    if !state.registry.snapshot()?.connections.contains_key(&bot) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let permit = Arc::clone(&state.journal_reads)
+        .try_acquire_owned()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        let store = state.write_journal.as_ref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+        let ids = store.operation_ids(&bot).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        Ok(Json(serde_json::json!({"botId":bot,"operationIds":ids,"limit":journal::MAX_PER_BOT})))
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?

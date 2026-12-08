@@ -1,5 +1,6 @@
 import { createEffect, createSignal } from "solid-js";
 import { readTrackedWrite, submitTrackedWrite, type TrackedWrite } from "./tracked-write-api";
+import { trackedWriteDiscovery } from "./tracked-write-discovery";
 
 const validId = (id: string) => /^[0-9a-f]{32}$/.test(id);
 const storageKey = (botId: string) => `t4panel.last-write.${botId}`;
@@ -32,6 +33,11 @@ export function trackedWriteState(bot: () => string, onExpired: () => void) {
   const [checking, setChecking] = createSignal(false);
   createEffect(() => { const entries = stored(bot()); setHistory(entries); setId(entries[0] ?? ""); setRecord(undefined); setMessage(""); setChecking(false); });
   function selectId(value: string) { setId(value); setRecord(undefined); setMessage(""); }
+  const discovery = trackedWriteDiscovery(bot, (ids) => {
+    const merged = [...new Set([...ids, ...history()])].slice(0, 512);
+    setHistory(merged);
+    if (!id()) setId(merged[0] ?? "");
+  }, onExpired);
 
   async function submit(sql: string) {
     const botId = bot();
@@ -62,5 +68,5 @@ export function trackedWriteState(bot: () => string, onExpired: () => void) {
       setChecking(false);
     } else if (bot() === botId) setChecking(false);
   }
-  return { id, selectId, history, record, message, checking, submit, check };
+  return { id, selectId, history, record, message, checking, submit, check, discovery };
 }

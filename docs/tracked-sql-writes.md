@@ -39,11 +39,22 @@ The workspace saves up to 512 operation IDs per bot in local storage and
 keeps them available for manual recovery. It does not store SQL or tokens there.
 If local storage is unavailable, copy the displayed ID before leaving the
 page. A missing record or unavailable zone does not prove that a write did not
-run. A different browser or zone needs the operation ID and access to the
-original journal to recover that record. The workspace checks capabilities
+run. A different browser can discover IDs on the original journal; another
+zone needs access to that original journal to recover the record. The workspace checks capabilities
 before writes: older agents use the existing untracked query or cell endpoint.
 An unavailable capability check requires an explicit untracked selection for
 queries and blocks cell edits or batch deletes until capability can be checked.
+
+An owner session can explicitly list up to 512 operation IDs currently visible
+in its bot's journal via `GET /v1/database/{botId}/writes/history` and check
+each result independently. This listing contains no SQL, row values or digests;
+it is sorted by ID, not time. It is an observation of filenames, not a complete
+or atomic history: concurrent writes, incomplete or lost journal state, and
+zone changes can omit records. An absent ID never establishes that an operation
+did not run. An unsafe directory or malformed matching filename makes the list
+unavailable. The listing shares the bounded journal-read pool, and currently
+scans the shared journal directory; its cost and file layout require further
+capacity work before production rollout.
 
 ## Installation and boundaries
 

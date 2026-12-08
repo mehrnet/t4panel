@@ -15,6 +15,11 @@ export function TrackedWriteControls(props: { state: ReturnType<typeof trackedWr
       <button type="button" disabled={state.checking()} onClick={() => void state.check()}>
         {state.checking() ? "Checking…" : "Check result"}
       </button></div>
+    <button type="button" disabled={state.discovery.finding()} onClick={() => void state.discovery.find()}>
+      {state.discovery.finding() ? "Finding…" : "Find IDs on this zone"}
+    </button>
+    <small>An absent ID does not prove a write did not happen.</small>
+    <Show when={state.discovery.message()}><p role="status">{state.discovery.message()}</p></Show>
     <Show when={state.message()}><p role="alert">{state.message()}</p></Show>
     <Show when={state.record()}>{(record) => <p role="status">
       {record().status === "completed" ? `Completed. Affected rows: ${record().affectedRows}.`

@@ -99,6 +99,11 @@ const setup = `
       const body=JSON.parse(init.body);
       return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
     }
+    if (url.pathname.endsWith('/writes/history')) {
+      if (window.__mode === 'old') return new Response('{}', {status:404});
+      if (window.__mode === 'invalidHistory') return Response.json({botId:bot,operationIds:['not-an-id'],limit:512});
+      return Response.json({botId:bot,operationIds:['f'.repeat(32)],limit:512});
+    }
     if (url.pathname.includes('/writes/')) {
       if (window.__mode === 'cellLost' || window.__mode === 'batchLost') return new Response('{}', {status:404});
       return Response.json({botId:bot,operationId:url.pathname.split('/').pop(),status:'completed',affectedRows:window.__mode === 'batchDone' ? 2 : 1});
@@ -243,6 +248,18 @@ try {
   await open("8863203143");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), batchOperation);
   await client.evaluate("sessionStorage.removeItem('fixture.trackingMode')");
+  await client.evaluate("localStorage.removeItem('t4panel.last-write.8863203143')");
+  await open("8863203143");
+  await client.evaluate("[...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");
+  await until(() => client.evaluate("document.querySelector('.tracked-write')?.textContent.includes('Found 1 operation ID(s)')"), "zone operation discovery");
+  assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), 'f'.repeat(32));
+  await client.evaluate("[...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Check result')).click()");
+  await until(() => client.evaluate("document.querySelector('.tracked-write')?.textContent.includes('Affected rows: 1')"), "discovered result recovery");
+  await client.evaluate("window.__mode='invalidHistory'; [...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");
+  await until(() => client.evaluate("document.querySelector('.tracked-write')?.textContent.includes('could not be loaded')"), "invalid history rejection");
+  assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), 'f'.repeat(32));
+  await client.evaluate("window.__mode='old'; [...document.querySelectorAll('.tracked-write button')].find(x=>x.textContent.includes('Find IDs')).click()");
+  await until(() => client.evaluate("document.querySelector('.tracked-write')?.textContent.includes('does not provide saved operation IDs')"), "old history fallback");
   await open("8973044179");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");
   console.log("tracked SQL UI: recovery, lost responses, older zones and bot isolation passed");

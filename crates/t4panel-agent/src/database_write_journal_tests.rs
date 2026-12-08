@@ -194,3 +194,29 @@ fn lost_or_unsafe_initialization_marker_blocks_restart_and_writes() {
     assert!(Store::new(root.clone()).is_err());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn discovery_is_bounded_bot_scoped_and_fails_closed_on_bad_names() {
+    let root = root();
+    let store = Store::new(root.clone()).unwrap();
+    let second = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    store.reserve(BOT, second, "DELETE FROM t").unwrap();
+    store.reserve(BOT, OPERATION, "DELETE FROM t").unwrap();
+    store.reserve("8973044179", second, "DELETE FROM t").unwrap();
+    assert_eq!(store.operation_ids(BOT).unwrap(), vec![OPERATION, second]);
+    assert_eq!(store.operation_ids("8973044179").unwrap(), vec![second]);
+    assert!(store.operation_ids("../8863203143").is_err());
+    let invalid = root.join(format!("{BOT}.invalid.json"));
+    fs::write(&invalid, b"invalid").unwrap();
+    assert!(store.operation_ids(BOT).is_err());
+    assert_eq!(store.operation_ids("8973044179").unwrap(), vec![second]);
+    fs::remove_file(invalid).unwrap();
+    for index in 0..MAX_PER_BOT {
+        fs::write(root.join(format!("{BOT}.{index:032x}.json")), b"invalid").unwrap();
+    }
+    assert!(store.operation_ids(BOT).is_err());
+    fs::remove_file(root.join(".initialized")).unwrap();
+    assert!(store.operation_ids("8973044179").is_err());
+    drop(store);
+    fs::remove_dir_all(root).unwrap();
+}

@@ -104,6 +104,11 @@ def initial_checks(base, first, peer):
     worktrees.expect(code, 200, body)
     assert json.loads(body) == {"botId": PEER, "available": False, "cellAvailable": False, "batchAvailable": False}
     read(base, FIRST, operation, peer, 401)
+    code, body = call(base, 'GET', FIRST, '/history', peer)
+    worktrees.expect(code, 401, body)
+    code, body = call(base, 'GET', FIRST, '/history', first)
+    worktrees.expect(code, 200, body)
+    assert json.loads(body) == {'botId': FIRST, 'operationIds': [], 'limit': 512}
     code, body = call(base, "POST", PEER, "", first, {"operationId": operation, "sql": sql, "confirmWrite": True})
     worktrees.expect(code, 401, body)
     code, body = call(base, "POST", PEER, "", peer, {"operationId": operation, "sql": sql, "confirmWrite": True})
@@ -124,6 +129,13 @@ def exercise(base, root, client, first, peer):
     assert all(code in (202, 503) for code, _ in results), results
     record = await_status(base, operation, first, "completed")
     assert record["affectedRows"] == 1 and query_value(client) == "1"
+    code, raw = call(base, 'GET', FIRST, '/history', first)
+    worktrees.expect(code, 200, raw)
+    assert json.loads(raw)['operationIds'] == [operation]
+    assert sql.encode() not in raw
+    code, raw = call(base, 'GET', PEER, '/history', peer)
+    worktrees.expect(code, 200, raw)
+    assert json.loads(raw)['operationIds'] == []
     code, raw = submit(base, first, operation, "DELETE FROM items")
     worktrees.expect(code, 409, raw)
     assert query_value(client) == "1"
@@ -137,6 +149,8 @@ def exercise(base, root, client, first, peer):
     os.chmod(root / "journal", 0o755)
     try:
         code, raw = submit(base, first, "e" * 32, sql)
+        worktrees.expect(code, 503, raw)
+        code, raw = call(base, 'GET', FIRST, '/history', first)
         worktrees.expect(code, 503, raw)
     finally:
         os.chmod(root / "journal", 0o700)

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{io, path::PathBuf, sync::Mutex};
 
-const MAX_PER_BOT: usize = 512;
+pub(crate) const MAX_PER_BOT: usize = 512;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -96,6 +96,21 @@ impl Store {
             .lock()
             .map_err(|_| io::Error::other("write journal lock"))?;
         self.read_locked(bot, operation)
+    }
+
+    pub(crate) fn operation_ids(&self, bot: &str) -> io::Result<Vec<String>> {
+        if !crate::bot_id::valid(bot) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let prefix = format!("{bot}.");
+        let mut ids = Vec::new();
+        for name in self.directory.names(&prefix, MAX_PER_BOT)? {
+            let operation = name.strip_prefix(&prefix).and_then(|s| s.strip_suffix(".json"))
+                .filter(|s| valid_operation(s)).ok_or(io::ErrorKind::InvalidData)?;
+            ids.push(operation.to_owned());
+        }
+        ids.sort_unstable();
+        Ok(ids)
     }
 
     pub(crate) fn reserve(&self, bot: &str, operation: &str, sql: &str) -> io::Result<Reservation> {

@@ -9,6 +9,7 @@ export type TrackedCellEdit = {
   table: string; column: string; key: string; expected: string | null; value: string | null;
 };
 export type TrackedBatchDelete = { table: string; rows: Record<string, string | null>[] };
+type History = { botId: string; operationIds: string[]; limit: number };
 type Capabilities = { botId: string; available: boolean; cellAvailable?: boolean; batchAvailable?: boolean };
 
 export async function trackedWriteCapabilities(botId: string): Promise<Result<Capabilities>> {
@@ -67,4 +68,16 @@ export async function readTrackedWrite(botId: string, operationId: string): Prom
     headers: { Authorization: "Bearer " + session.data.accessToken }, signal: AbortSignal.timeout(8000),
   });
   return verified(result, botId, operationId);
+}
+
+export async function readTrackedHistory(botId: string): Promise<Result<History>> {
+  const session = await freshSession(botId); if (!session.ok) return session;
+  const result = await request<History>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/history`, {
+    headers: { Authorization: "Bearer " + session.data.accessToken }, signal: AbortSignal.timeout(8000),
+  });
+  if (!result.ok) return result;
+  const data = result.data, ids = data?.operationIds;
+  return data?.botId === botId && data.limit === 512 && Array.isArray(ids) && ids.length <= data.limit &&
+    ids.every((id) => typeof id === "string" && /^[0-9a-f]{32}$/.test(id)) && new Set(ids).size === ids.length
+    ? result : { ok: false, status: 502 };
 }
