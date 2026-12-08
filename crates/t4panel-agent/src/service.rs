@@ -192,6 +192,9 @@ async fn save_file(
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                     Err(StatusCode::CONFLICT)
                 }
+                Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                    Err(StatusCode::FORBIDDEN)
+                }
                 Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
             };
         }

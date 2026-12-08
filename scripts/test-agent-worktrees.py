@@ -15,6 +15,7 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import test_worktree_owner_guard as ownership
 
 def token(claims, key):
     signature = hmac.new(key, claims.encode(), hashlib.sha256).hexdigest()
@@ -105,11 +106,6 @@ def exercise_router_preview(base, bots, grants):
     expect(status, 401, raw)
 
 
-def provision_worktree(parent, bot, runtime):
-    helper = Path(__file__).with_name("provision-worktree-acl.sh")
-    subprocess.run(["bash", str(helper), bot, runtime, str(parent)], check=True)
-
-
 def test_server(binary, parent, bots, runtime_users, agent_user):
     key_bytes = bytes(range(32))
     key_hex = key_bytes.hex()
@@ -158,9 +154,11 @@ def test_server(binary, parent, bots, runtime_users, agent_user):
         late_tree.mkdir()
         (late_tree / "same.txt").write_text("gamma")
         if agent_user:
-            provision_worktree(parent, bots[2], runtime_users[2])
+            ownership.provision_worktree(parent, bots[2], runtime_users[2])
         exercise_reads(base, bots, grants, read_grants)
         exercise_edits(base, bots[0], grants[bots[0]])
+        if agent_user:
+            ownership.exercise(parent, bots[0], grants[bots[0]], base, call, expect)
         exercise_actions(base, bots[0], grants[bots[0]], parent / bots[0])
         exercise_router_preview(base, bots, grants)
         assert (parent / bots[1] / "same.txt").read_text() == "beta"
@@ -227,7 +225,8 @@ def main():
             tree.mkdir()
             (tree / "same.txt").write_text(contents)
             if agent_user:
-                provision_worktree(parent, bot, runtime_users[index])
+                ownership.prepare(tree, agent_user)
+                ownership.provision_worktree(parent, bot, runtime_users[index])
         if agent_user:
             denied = parent / "7654321100"
             denied.mkdir(mode=0o700)

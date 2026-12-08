@@ -34,6 +34,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-tracked-write-http.py" \
              "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" \
              "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" \
+             "$GITHUB_WORKSPACE/scripts/test_worktree_owner_guard.py" \
              "$GITHUB_WORKSPACE/scripts/test-router-policy-api.py" \
              "$GITHUB_WORKSPACE/scripts/test-t4panel-lifecycle.py" runtime/scripts/
           cp "$GITHUB_WORKSPACE/scripts/test-pilot-processes-systemd.py" runtime/scripts/
@@ -151,6 +152,8 @@ jobs:
         run: sudo python3 scripts/test-tracked-row-http.py target/debug/t4panel-agent
       - name: Test durable table imports
         run: sudo python3 scripts/test-tracked-import-http.py target/debug/t4panel-agent
+      - name: Verify atomic file ownership handling
+        run: sudo python3 scripts/test-file-save-ownership.py target/debug/t4panel-agent
       - name: Rehearse journal transfer through real agents and MariaDB
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-write-journal-transfer-http.py target/debug/t4panel-agent
       - name: Rehearse paired database recovery and duplicate-write prevention
@@ -225,7 +228,7 @@ jobs:
           cp scripts/test-scheduler-unit-profile.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-pair-agent.py scripts/test-recovery-pair.py scripts/test-backup-mariadb.py \
              scripts/test-backup-transfer.py scripts/test-tls-fixture.py scripts/test-tracked-write-http.py \
-             scripts/test-mutation-fence-http.py scripts/test-agent-worktrees.py \
+             scripts/test-mutation-fence-http.py scripts/test-agent-worktrees.py scripts/test_worktree_owner_guard.py \
              scripts/test-router-policy-api.py scripts/test-t4panel-lifecycle.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-live-recovery-systemd.py scripts/test-live-recovery-fixture.py scripts/test-live-recovery-boundaries.py scripts/test-live-recovery-coordinated.py scripts/test-live-recovery-cli.py scripts/test-live-recovery-inbox.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-inbox-tls.py scripts/test-recovery-inbox-command.py scripts/test-recovery-inbox-crash.py "$RUNNER_TEMP/agent/runtime/scripts/"
@@ -281,7 +284,7 @@ jobs:
           tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime
           test -f runtime/scripts/t4panel_pilot_sidecar.py
           cp "$GITHUB_WORKSPACE/scripts/test-pilot-sidecar.py" "$GITHUB_WORKSPACE/scripts/test-tracked-write-http.py" \
-             "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" \
+             "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" "$GITHUB_WORKSPACE/scripts/test_worktree_owner_guard.py" \
              "$GITHUB_WORKSPACE/scripts/test-router-policy-api.py" "$GITHUB_WORKSPACE/scripts/test-t4panel-lifecycle.py" runtime/scripts/
           sudo apt-get update -qq
           sudo apt-get install -y -qq mariadb-server
@@ -1000,6 +1003,7 @@ jobs:
           sudo python3 "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           python3 "$GITHUB_WORKSPACE/scripts/test-router-policy-api.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo bash "$GITHUB_WORKSPACE/scripts/test-agent-worktrees-service.sh" "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo python3 "$GITHUB_WORKSPACE/scripts/test-file-save-ownership.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           if readelf -l ./binary/t4panel-agent | grep -q INTERP; then echo 'agent must be statically linked'; exit 1; fi
           docker run --rm --network none -v "$RUNNER_TEMP/agent/binary:/agent:ro" debian:bookworm-slim /agent/t4panel-agent --version
           cargo test --manifest-path extracted/Cargo.toml --workspace --locked

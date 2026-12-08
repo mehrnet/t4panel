@@ -475,6 +475,12 @@ revocation and stale placement fail safely without affecting other bots.
   substitute for provisioning integration.
 - [ ] Verify live edits and OPcache revalidation without per-edit restarts;
   handle external concurrent writers and preserve file permissions safely.
+- [ ] Provide an isolated, narrowly scoped file writer that can preserve the
+  original owner and group when the unprivileged agent cannot. The candidate
+  now refuses such a save instead of silently changing ownership; this is a
+  temporary compatibility limit, not a complete file-management solution.
+  It also checks for observed ownership, mode and metadata changes before the
+  rename. Direct external writers and crashes still need coordinated handling.
 - [x] Add a read-only Git history candidate for the two test bots, with a
   bot-scoped agent route, a capability-limited socket service and a workspace
   dialog. Full [CI run 47759519779](https://github.com/mehrnet/t4panel/actions/runs/47759519779)

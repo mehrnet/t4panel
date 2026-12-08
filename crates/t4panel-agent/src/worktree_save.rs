@@ -1,7 +1,7 @@
 use std::{
     fs::File,
     io::{self, Read, Write},
-    os::unix::fs::MetadataExt,
+    os::unix::fs::{MetadataExt, fchown},
     sync::{
         Mutex,
         atomic::{AtomicU64, Ordering},
@@ -90,6 +90,17 @@ fn write_replacement(
     text: &str,
 ) -> io::Result<()> {
     replacement.write_all(text.as_bytes())?;
+    let created = replacement.metadata()?;
+    if created.uid() != meta.uid() || created.gid() != meta.gid() {
+        fchown(replacement, Some(meta.uid()), Some(meta.gid()))?;
+    }
+    let created = replacement.metadata()?;
+    if created.uid() != meta.uid() || created.gid() != meta.gid() {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "file ownership changed",
+        ));
+    }
     fchmod(replacement, Mode::from_bits_truncate(meta.mode() & 0o777))?;
     let mut acl = [0u8; 16384];
     match fgetxattr(old, "system.posix_acl_access", &mut acl[..]) {
@@ -111,20 +122,31 @@ fn write_replacement(
         ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
     )?);
     let current = current.metadata()?;
-    if current.ino() != meta.ino()
-        || current.mtime_nsec() != meta.mtime_nsec()
-        || current.mtime() != meta.mtime()
-        || current.len() != meta.len()
-    {
+    if !same_version(meta, &current) {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, "file changed"));
     }
     renameat(parent, temp, parent, name)?;
     parent.sync_all()
 }
 
+fn same_version(old: &std::fs::Metadata, current: &std::fs::Metadata) -> bool {
+    old.dev() == current.dev()
+        && old.ino() == current.ino()
+        && old.uid() == current.uid()
+        && old.gid() == current.gid()
+        && old.mode() == current.mode()
+        && old.nlink() == current.nlink()
+        && old.len() == current.len()
+        && old.mtime() == current.mtime()
+        && old.mtime_nsec() == current.mtime_nsec()
+        && old.ctime() == current.ctime()
+        && old.ctime_nsec() == current.ctime_nsec()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn edits_only_the_selected_regular_file_and_rejects_stale_data() {
@@ -141,6 +163,20 @@ mod tests {
             std::fs::read_to_string(dir.join("config.php")).unwrap(),
             "new"
         );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn detects_permission_changes_even_if_contents_are_unchanged() {
+        let dir = std::env::temp_dir().join(format!("t4-save-mode-test-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("config.php");
+        std::fs::write(&path, "old").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let before = std::fs::metadata(&path).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640)).unwrap();
+        let after = std::fs::metadata(&path).unwrap();
+        assert!(!same_version(&before, &after));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

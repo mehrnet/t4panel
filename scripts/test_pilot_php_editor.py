@@ -41,7 +41,7 @@ def reject_invalid_renderer(content, inspection, entry):
 
 
 class Editor:
-    def __init__(self, binary, root, trees, tracked):
+    def __init__(self, binary, root, trees, tracked, user='nobody'):
         self.tracked = tracked
         self.worktrees = tracked.worktrees
         self.grant = tracked.grant(BOT)
@@ -57,7 +57,10 @@ class Editor:
                'T4PANEL_AGENT_FILE_ROOT': str(snapshot), 'T4PANEL_AGENT_WORKTREE_PARENT': str(trees),
                'T4PANEL_AGENT_PILOT_WORKTREE': str(trees / BOT)}
         self.log = tempfile.TemporaryFile()
-        self.process = subprocess.Popen(['/usr/sbin/runuser', '-u', 'nobody', '--', str(binary), 'serve'],
+        command = [str(binary), 'serve']
+        if user is not None:
+            command = ['/usr/sbin/runuser', '-u', user, '--', *command]
+        self.process = subprocess.Popen(command,
                                         env=env, stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True)
         self.base = f'http://127.0.0.1:{port}'
         try:
