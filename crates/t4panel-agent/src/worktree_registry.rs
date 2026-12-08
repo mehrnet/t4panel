@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+use rustix::fs::{Mode, OFlags, ResolveFlags, fgetxattr, openat2};
 
 const MAX_WORKTREES: usize = 512;
 
@@ -55,6 +55,13 @@ impl Registry {
             || meta.mode() & 0o7777 != 0o700
             || meta.dev() != tree.metadata()?.dev()
         {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let mut acl = [0u8; 16384];
+        if !matches!(
+            fgetxattr(&stage, "system.posix_acl_default", &mut acl[..]),
+            Err(rustix::io::Errno::NODATA)
+        ) {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
         Ok(stage)

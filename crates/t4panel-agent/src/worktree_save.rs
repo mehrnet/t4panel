@@ -54,7 +54,7 @@ pub(crate) fn save(
     if bytes != expected.as_bytes() {
         return Ok(false);
     }
-    let (temp, file) = temporary(stage)?;
+    let (temp, file) = temporary(stage, Mode::from_bits_truncate(0o600))?;
     let result = write_replacement(&parent, name, &old, &meta, &file, (stage, &temp), text);
     if result.is_err() {
         let _ = unlinkat(stage, temp.as_str(), AtFlags::empty());
@@ -62,10 +62,10 @@ pub(crate) fn save(
     result.map(|()| true)
 }
 
-fn temporary(stage: &File) -> io::Result<(String, File)> {
+pub(crate) fn temporary(stage: &File, mode: Mode) -> io::Result<(String, File)> {
     for _ in 0..16 {
         let name = format!(
-            ".t4panel-save-{}-{}",
+            ".t4panel-stage-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         );
@@ -73,7 +73,7 @@ fn temporary(stage: &File) -> io::Result<(String, File)> {
             stage,
             name.as_str(),
             OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC,
-            Mode::from_bits_truncate(0o600),
+            mode,
             ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
         ) {
             Ok(file) => return Ok((name, File::from(file))),

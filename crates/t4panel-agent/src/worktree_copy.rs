@@ -93,28 +93,24 @@ fn copy_into(src: &File, mut output: &File, budget: &mut Budget) -> io::Result<(
 fn copy_file(src: &File, dest: &File, name: &str, budget: &mut Budget) -> io::Result<()> {
     copy_into(src, &new_file(dest, name)?, budget)
 }
-pub(crate) fn copy_one(src: &File, dest: &File, target: &str) -> io::Result<()> {
+pub(crate) fn copy_one(src: &File, stage: &File, dest: &File, target: &str) -> io::Result<()> {
     if src.metadata()?.len() > 10 * 1024 * 1024 {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let temp = format!(
-        ".t4panel-copy-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    );
-    let stage = new_file(dest, &temp)?;
+    let (temp, file) = crate::worktree_save::temporary(stage, Mode::from_bits_truncate(0o600))?;
     let mut budget = Budget {
         max_bytes: 10 * 1024 * 1024,
         ..Budget::default()
     };
-    let result = copy_into(src, &stage, &mut budget).and_then(|()| {
-        renameat_with(dest, temp.as_str(), dest, target, RenameFlags::NOREPLACE).map_err(Into::into)
+    let result = copy_into(src, &file, &mut budget).and_then(|()| {
+        renameat_with(stage, temp.as_str(), dest, target, RenameFlags::NOREPLACE).map_err(Into::into)
     });
     if result.is_err() {
-        let _ = unlinkat(dest, temp.as_str(), AtFlags::empty());
+        let _ = unlinkat(stage, temp.as_str(), AtFlags::empty());
     }
     result?;
-    dest.sync_all()
+    dest.sync_all()?;
+    stage.sync_all()
 }
 fn copy_dir(src: &File, dest: &File, budget: &mut Budget, depth: usize) -> io::Result<()> {
     if depth > 64 {
@@ -184,7 +180,7 @@ fn remove_tree(dir: &File) -> io::Result<()> {
     }
     Ok(())
 }
-pub(crate) fn copy(root: &File, source: &str, destination: &str) -> io::Result<()> {
+pub(crate) fn copy(root: &File, stage: &File, source: &str, destination: &str) -> io::Result<()> {
     if destination.starts_with(&format!("{source}/")) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -196,19 +192,20 @@ pub(crate) fn copy(root: &File, source: &str, destination: &str) -> io::Result<(
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     );
-    mkdirat(&dest, temp.as_str(), Mode::from_bits_truncate(0o700))?;
-    let stage = open_dir(&dest, &temp)?;
-    let result = copy_dir(&src, &stage, &mut Budget::default(), 0).and_then(|()| {
-        renameat_with(&dest, temp.as_str(), &dest, target, RenameFlags::NOREPLACE)
+    mkdirat(stage, temp.as_str(), Mode::from_bits_truncate(0o700))?;
+    let staged_dir = open_dir(stage, &temp)?;
+    let result = copy_dir(&src, &staged_dir, &mut Budget::default(), 0).and_then(|()| {
+        renameat_with(stage, temp.as_str(), &dest, target, RenameFlags::NOREPLACE)
             .map_err(Into::into)
     });
     if result.is_err() {
-        let _ = fchmod(&stage, Mode::from_bits_truncate(0o700));
-        let _ = remove_tree(&stage);
-        let _ = unlinkat(&dest, temp.as_str(), AtFlags::REMOVEDIR);
+        let _ = fchmod(&staged_dir, Mode::from_bits_truncate(0o700));
+        let _ = remove_tree(&staged_dir);
+        let _ = unlinkat(stage, temp.as_str(), AtFlags::REMOVEDIR);
     }
     result?;
-    dest.sync_all()
+    dest.sync_all()?;
+    stage.sync_all()
 }
 
 #[cfg(test)]

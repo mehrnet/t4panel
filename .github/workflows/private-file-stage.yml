@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - codex/t4panel-private-file-stage
+      - codex/t4panel-private-action-stage
   workflow_dispatch:
 
 jobs:

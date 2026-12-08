@@ -1,17 +1,16 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use rustix::fs::{
-    AtFlags, Mode, OFlags, RenameFlags, ResolveFlags, mkdirat, openat2, renameat_with, unlinkat,
+    AtFlags, Mode, OFlags, RenameFlags, ResolveFlags, XattrFlags, fchmod, fgetxattr, fsetxattr,
+    mkdirat, openat2, renameat_with, unlinkat,
 };
 use serde::Deserialize;
 use std::{
     fs::File,
     io::{self, Write},
     os::unix::fs::MetadataExt,
-    sync::atomic::{AtomicU64, Ordering},
 };
 
 const LIMIT: usize = 10 * 1024 * 1024;
-static NEXT: AtomicU64 = AtomicU64::new(0);
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Action {
@@ -49,36 +48,39 @@ pub(crate) fn open_file(parent: &File, name: &str) -> io::Result<File> {
     }
     Ok(file)
 }
-fn create(parent: &File, name: &str, bytes: &[u8]) -> io::Result<()> {
+fn inherit_acl(parent: &File, file: &File) -> io::Result<()> {
+    let mut acl = [0u8; 16384];
+    match fgetxattr(parent, "system.posix_acl_default", &mut acl[..]) {
+        Ok(length) => {
+            fsetxattr(file, "system.posix_acl_access", &acl[..length], XattrFlags::empty())?;
+            fchmod(file, Mode::from_bits_truncate(0o660))?;
+            Ok(())
+        }
+        Err(rustix::io::Errno::NODATA) => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+fn create(parent: &File, stage: &File, name: &str, bytes: &[u8]) -> io::Result<()> {
     if bytes.len() > LIMIT {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let temp = format!(
-        ".t4panel-create-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    );
-    let mut file = File::from(openat2(
-        parent,
-        temp.as_str(),
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC,
-        Mode::from_bits_truncate(0o660),
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
-    )?);
+    let (temp, mut file) = crate::worktree_save::temporary(stage, Mode::from_bits_truncate(0o660))?;
     let result = file
         .write_all(bytes)
+        .and_then(|()| inherit_acl(parent, &file))
         .and_then(|()| file.sync_all())
         .and_then(|()| {
-            renameat_with(parent, temp.as_str(), parent, name, RenameFlags::NOREPLACE)
+            renameat_with(stage, temp.as_str(), parent, name, RenameFlags::NOREPLACE)
                 .map_err(Into::into)
         });
     if result.is_err() {
-        let _ = unlinkat(parent, temp.as_str(), AtFlags::empty());
+        let _ = unlinkat(stage, temp.as_str(), AtFlags::empty());
     }
     result?;
-    parent.sync_all()
+    parent.sync_all()?;
+    stage.sync_all()
 }
-pub(crate) fn execute(root: &File, action: Action) -> io::Result<()> {
+pub(crate) fn execute(root: &File, stage: Option<&File>, action: Action) -> io::Result<()> {
     let _guard = crate::worktree_save::LOCK
         .lock()
         .map_err(|_| io::Error::other("file lock unavailable"))?;
@@ -88,7 +90,7 @@ pub(crate) fn execute(root: &File, action: Action) -> io::Result<()> {
             mkdirat(&source, name, Mode::from_bits_truncate(0o770))?;
             source.sync_all()
         }
-        "create" => create(&source, name, &[]),
+        "create" => create(&source, stage.ok_or(io::ErrorKind::NotFound)?, name, &[]),
         "upload" => {
             let raw = action.data.ok_or(io::ErrorKind::InvalidInput)?;
             if raw.len() > LIMIT.div_ceil(3) * 4 {
@@ -97,7 +99,7 @@ pub(crate) fn execute(root: &File, action: Action) -> io::Result<()> {
             let data = STANDARD
                 .decode(raw)
                 .map_err(|_| io::ErrorKind::InvalidInput)?;
-            create(&source, name, &data)
+            create(&source, stage.ok_or(io::ErrorKind::NotFound)?, name, &data)
         }
         "delete_file" => {
             let _file = open_file(&source, name)?;
@@ -107,6 +109,7 @@ pub(crate) fn execute(root: &File, action: Action) -> io::Result<()> {
         "delete_directory" => delete_directory(&source, name),
         "copy_directory" => crate::worktree_copy::copy(
             root,
+            stage.ok_or(io::ErrorKind::NotFound)?,
             &action.path,
             action
                 .destination
@@ -115,6 +118,7 @@ pub(crate) fn execute(root: &File, action: Action) -> io::Result<()> {
         ),
         "move" | "copy" | "move_directory" => transfer(
             root,
+            stage,
             action
                 .destination
                 .as_deref()
@@ -137,11 +141,11 @@ fn delete_directory(source: &File, name: &str) -> io::Result<()> {
     unlinkat(source, name, AtFlags::REMOVEDIR)?;
     source.sync_all()
 }
-fn transfer(root: &File, path: &str, source: &File, name: &str, action: &str) -> io::Result<()> {
+fn transfer(root: &File, stage: Option<&File>, path: &str, source: &File, name: &str, action: &str) -> io::Result<()> {
     let (dest, target) = parent(root, path)?;
     if action == "copy" {
         let file = open_file(source, name)?;
-        crate::worktree_copy::copy_one(&file, &dest, target)
+        crate::worktree_copy::copy_one(&file, stage.ok_or(io::ErrorKind::NotFound)?, &dest, target)
     } else {
         if action == "move_directory" {
             let _dir = openat2(
@@ -188,7 +192,12 @@ pub(crate) async fn handle(
             .open(&bot)
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
             .ok_or(StatusCode::NOT_FOUND)?;
-        execute(&root, action).map_err(|error| match error.kind() {
+        let needs_stage = matches!(action.action.as_str(), "create" | "upload" | "copy" | "copy_directory");
+        let stage = needs_stage
+            .then(|| state.worktrees.staging(&root))
+            .transpose()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        execute(&root, stage.as_ref(), action).map_err(|error| match error.kind() {
             io::ErrorKind::AlreadyExists | io::ErrorKind::DirectoryNotEmpty => StatusCode::CONFLICT,
             io::ErrorKind::InvalidInput => StatusCode::BAD_REQUEST,
             io::ErrorKind::NotFound => StatusCode::NOT_FOUND,
@@ -202,43 +211,5 @@ pub(crate) async fn handle(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn operations_stay_in_tree_and_never_overwrite() {
-        let dir = std::env::temp_dir().join(format!("t4-actions-{}", std::process::id()));
-        std::fs::create_dir(&dir).unwrap();
-        let root = File::open(&dir).unwrap();
-        let act = |action: &str, path: &str, destination: Option<&str>| Action {
-            action: action.into(),
-            path: path.into(),
-            destination: destination.map(str::to_string),
-            data: None,
-        };
-        execute(&root, act("mkdir", "sub", None)).unwrap();
-        execute(&root, act("create", "sub/a", None)).unwrap();
-        let upload = Action {
-            action: "upload".into(),
-            path: "binary".into(),
-            destination: None,
-            data: Some(STANDARD.encode([0, 255, 42])),
-        };
-        execute(&root, upload).unwrap();
-        assert_eq!(std::fs::read(dir.join("binary")).unwrap(), [0, 255, 42]);
-        std::os::unix::fs::symlink("/etc", dir.join("link")).unwrap();
-        assert!(execute(&root, act("create", "link/escape", None)).is_err());
-        assert!(execute(&root, act("create", "sub/a", None)).is_err());
-        execute(&root, act("copy", "sub/a", Some("b"))).unwrap();
-        assert!(execute(&root, act("move", "b", Some("sub/a"))).is_err());
-        assert!(execute(&root, act("create", "../escape", None)).is_err());
-        assert!(execute(&root, act("delete_directory", "sub", None)).is_err());
-        assert!(execute(&root, act("move_directory", "link", Some("linked"))).is_err());
-        assert!(execute(&root, act("move_directory", "sub", Some("sub/nested"))).is_err());
-        execute(&root, act("move_directory", "sub", Some("renamed"))).unwrap();
-        assert!(dir.join("renamed/a").exists());
-        execute(&root, act("move_directory", "renamed", Some("sub"))).unwrap();
-        execute(&root, act("delete_file", "sub/a", None)).unwrap();
-        execute(&root, act("delete_directory", "sub", None)).unwrap();
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+#[path = "worktree_actions_tests.rs"]
+mod tests;

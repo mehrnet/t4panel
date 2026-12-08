@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise private file staging against synthetic unprivileged tenants."""
 import importlib.util
+import base64
 import os
 from pathlib import Path
 import pwd
@@ -18,6 +19,7 @@ SPEC.loader.exec_module(tracked)
 def provision(root):
     parent = root / 'provision'
     parent.mkdir(mode=0o755)
+    subprocess.run(['setfacl', '-m', 'd:u:www-data:rwx', str(parent)], check=True)
     helper = Path(__file__).with_name('provision-file-staging.sh')
     command = ['bash', str(helper), str(parent), 'nobody']
     for _ in range(2):
@@ -25,6 +27,10 @@ def provision(root):
     stage = parent / '.t4panel-agent-staging'
     owner = pwd.getpwnam('nobody')
     assert stage.stat().st_uid == owner.pw_uid and stage.stat().st_mode & 0o7777 == 0o700
+    assert b'default:' not in subprocess.check_output(['getfacl', '-cp', str(stage)])
+    subprocess.run(['setfacl', '-m', 'd:u:www-data:rwx', str(stage)], check=True)
+    assert subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0
+    subprocess.run(['setfacl', '-k', str(stage)], check=True)
     stage.chmod(0o777)
     assert subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0
     assert stage.stat().st_mode & 0o7777 == 0o777
@@ -61,7 +67,42 @@ def reject_unsafe(agent, stage, config):
     stage.chmod(0o777)
     assert agent.save(b'before', b'unsafe-mode') == 503
     stage.chmod(0o700)
+    subprocess.run(['setfacl', '-m', 'd:u:www-data:rwx', str(stage)], check=True)
+    assert agent.save(b'before', b'unsafe-default-acl') == 503
+    subprocess.run(['setfacl', '-k', str(stage)], check=True)
     assert config.read_bytes() == b'before'
+
+
+def action(agent, payload, expected=200):
+    status, body = agent.worktrees.call(agent.base, 'POST', f'/v1/files/{editor.BOT}', agent.grant, payload)
+    agent.worktrees.expect(status, expected, body)
+
+
+def exercise_actions(agent, tree, stage):
+    subprocess.run(['setfacl', '-m', 'd:u:nobody:rwx,d:u:www-data:rwx', str(tree)], check=True)
+    code = 'import os,sys; fd=os.open(sys.argv[1], os.O_WRONLY|os.O_CREAT|os.O_EXCL, 0o660); os.close(fd)'
+    subprocess.run(['/usr/sbin/runuser', '-u', 'nobody', '--', '/usr/bin/python3', '-c', code,
+                    str(tree / 'expected')], check=True)
+    action(agent, {'action': 'create', 'path': 'created'})
+    created, expected = tree / 'created', tree / 'expected'
+    assert created.stat().st_mode & 0o777 == expected.stat().st_mode & 0o777
+    assert os.getxattr(created, 'system.posix_acl_access') == os.getxattr(expected, 'system.posix_acl_access')
+    action(agent, {'action': 'mkdir', 'path': 'folder'})
+    action(agent, {'action': 'upload', 'path': 'folder/data', 'data': base64.b64encode(b'payload').decode()})
+    action(agent, {'action': 'copy', 'path': 'folder/data', 'destination': 'copied'})
+    action(agent, {'action': 'copy_directory', 'path': 'folder', 'destination': 'folder-copy'})
+    assert (tree / 'copied').read_bytes() == (tree / 'folder-copy/data').read_bytes() == b'payload'
+    action(agent, {'action': 'copy', 'path': 'folder/data', 'destination': 'copied'}, 409)
+    assert not list(stage.iterdir())
+    held = stage.with_name('held-stage')
+    stage.rename(held)
+    try:
+        action(agent, {'action': 'create', 'path': 'blocked'}, 503)
+        action(agent, {'action': 'copy', 'path': 'folder/data', 'destination': 'blocked'}, 503)
+        action(agent, {'action': 'copy_directory', 'path': 'folder', 'destination': 'blocked'}, 503)
+        assert not (tree / 'blocked').exists()
+    finally:
+        held.rename(stage)
 
 
 def exercise(binary, root):
@@ -70,7 +111,7 @@ def exercise(binary, root):
     agent = editor.Editor(binary, root, trees, tracked)
     try:
         reject_unsafe(agent, stage, config)
-        decoy = tree / '.t4panel-save-decoy'
+        decoy = tree / '.t4panel-stage-decoy'
         decoy.symlink_to(config)
         denied = subprocess.run(['/usr/sbin/runuser', '-u', 'www-data', '--',
                                  '/usr/bin/python3', '-c', 'import os,sys; os.listdir(sys.argv[1])', str(stage)],
@@ -80,6 +121,7 @@ def exercise(binary, root):
         assert config.read_bytes() == b'after' and decoy.is_symlink()
         assert not list(stage.iterdir())
         assert agent.save(b'before', b'stale') == 409
+        exercise_actions(agent, tree, stage)
     finally:
         agent.close()
 
