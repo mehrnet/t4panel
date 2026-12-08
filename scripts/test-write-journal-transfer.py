@@ -136,6 +136,21 @@ def unsafe_files(root):
     denied(lambda: export(root))
 
 
+def peer_temporary(root, data):
+    def interrupt(stage):
+        if stage == 'marker_sealed':
+            raise RuntimeError('interrupted')
+    denied(lambda: apply(root, data, fault=interrupt))
+    peer_temp = root / f".import-{PEER}-{OPERATION}-{'f' * 32}.tmp"
+    peer_temp.write_bytes(b'peer fixture')
+    peer_temp.chmod(0o600)
+    os.chown(peer_temp, UID, -1)
+    denied(lambda: apply(root, data))
+    assert peer_temp.exists() and (root / PENDING).exists()
+    peer_temp.unlink()
+    assert apply(root, data)['records'] == 2
+
+
 def command_line(root, source):
     bundle = root / 'bundle'
     bundle.mkdir(mode=0o700)
@@ -180,6 +195,7 @@ def main():
         conflicts(journal(root / 'conflict'), data)
         different_pending(journal(root / 'different-pending'), data)
         unsafe_files(journal(root / 'unsafe'))
+        peer_temporary(journal(root / 'peer-temporary'), data)
         command_line(root, source)
     print('offline journal transfer: identity, authentication, interruption and peer isolation passed')
 

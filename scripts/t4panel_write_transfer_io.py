@@ -101,7 +101,7 @@ class Journal:
                 or (named.st_dev, named.st_ino) != (lock.st_dev, lock.st_ino)):
             raise ValueError('journal lock changed')
 
-    def pending(self, operation=None, expected=None):
+    def pending(self, bot=None, operation=None, expected=None):
         try:
             data = read_file(self.directory, PENDING, 0, self.device, 4096, links=(1, 2))
         except FileNotFoundError:
@@ -110,7 +110,7 @@ class Journal:
             raise RuntimeError('a different journal import is incomplete')
         info = os.stat(PENDING, dir_fd=self.directory, follow_symlinks=False)
         if info.st_nlink == 2 and operation is not None:
-            stage = f'.import-marker-{operation}.tmp'
+            stage = f'.import-marker-{bot}-{operation}.tmp'
             other = os.stat(stage, dir_fd=self.directory, follow_symlinks=False)
             if (other.st_dev, other.st_ino) != (info.st_dev, info.st_ino):
                 raise ValueError('invalid linked import marker')
@@ -118,8 +118,8 @@ class Journal:
             os.fsync(self.directory)
         return data
 
-    def prepare_marker(self, operation, data, fault):
-        stage = f'.import-marker-{operation}.tmp'
+    def prepare_marker(self, bot, operation, data, fault):
+        stage = f'.import-marker-{bot}-{operation}.tmp'
         try:
             existing = os.stat(stage, dir_fd=self.directory, follow_symlinks=False)
         except FileNotFoundError:
@@ -186,7 +186,7 @@ class Journal:
 
     def publish(self, bot, operation, item, fault):
         target = f"{bot}.{item['operationId']}.json"
-        temporary = f".import-{operation}-{item['operationId']}.tmp"
+        temporary = f".import-{bot}-{operation}-{item['operationId']}.tmp"
         self.create(temporary, encoded(item), self.owner)
         fault('record_staged')
         os.link(temporary, target, src_dir_fd=self.directory, dst_dir_fd=self.directory, follow_symlinks=False)
@@ -195,14 +195,16 @@ class Journal:
         os.fsync(self.directory)
         fault('record_sealed')
 
-    def clean_temps(self, operation):
-        prefix = f'.import-{operation}-'
+    def clean_temps(self, bot, operation):
+        prefix = f'.import-{bot}-{operation}-'
         names = []
         with scan(self.directory) as entries:
             for entry in entries:
                 name = entry.name
-                if not name.startswith(prefix) or not name.endswith('.tmp'):
+                if not name.startswith('.import-'):
                     continue
+                if not name.startswith(prefix) or not name.endswith('.tmp'):
+                    raise RuntimeError('unclaimed journal import temporary file')
                 item = name[len(prefix):-4]
                 if not OPERATION.fullmatch(item):
                     raise ValueError('invalid import temporary file')

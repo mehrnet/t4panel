@@ -38,11 +38,11 @@ def import_journal(root, owner, data, bot, source, target, epoch, operation, key
     value = wire.decode(data, bot, source, target, epoch, operation, key)
     expected = marker(value)
     with Journal(root, owner) as journal:
-        pending = journal.pending(operation, expected)
+        pending = journal.pending(bot, operation, expected)
         if pending is None:
             plan(journal.records(bot), value['records'])
-            journal.prepare_marker(operation, expected, fault)
-        journal.clean_temps(operation)
+            journal.prepare_marker(bot, operation, expected, fault)
+        journal.clean_temps(bot, operation)
         missing = plan(journal.records(bot), value['records'])
         for item in missing:
             journal.publish(bot, operation, item, fault)
