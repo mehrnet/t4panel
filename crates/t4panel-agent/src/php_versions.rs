@@ -51,17 +51,36 @@ fn installed() -> Vec<Value> {
             if !std::path::Path::new(&fpm).is_file() {
                 return None;
             }
-            let result = Command::new(cli)
-                .args(["-r", "echo PHP_VERSION;"])
-                .output()
-                .ok()?;
-            if !result.status.success() {
-                return None;
-            }
-            let full = String::from_utf8(result.stdout).ok()?;
+            let full = probe(&cli)?;
             Some(json!({"version":version,"fullVersion":full}))
         })
         .collect()
+}
+
+fn probe(cli: &str) -> Option<String> {
+    let mut command = if std::env::var_os("T4PANEL_AGENT_FILE_OWNER_CAPABILITY").is_some() {
+        let mut command = Command::new("/usr/bin/setpriv");
+        command.args([
+            "--no-new-privs",
+            "--inh-caps=-all",
+            "--ambient-caps=-all",
+            cli,
+        ]);
+        command
+    } else {
+        Command::new(cli)
+    };
+    let result = command
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .current_dir("/")
+        .args(["-n", "-r", "echo PHP_VERSION;"])
+        .output()
+        .ok()?;
+    if !result.status.success() {
+        return None;
+    }
+    String::from_utf8(result.stdout).ok()
 }
 pub(crate) async fn read(
     State(state): State<Arc<FileAccess>>,

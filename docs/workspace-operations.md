@@ -13,8 +13,10 @@ for agents without permission to preserve ownership. The optional
 `CAP_CHOWN` while bounding other capabilities. That capability can change the
 owner of any file in the process's writable filesystem scope; it is not a
 per-bot permission. Before using it, verify the actual sandbox, every writable
-mount and tenant ACL, as well as all agent subprocesses. No capability or file
-writer has been activated on Pizza by this candidate.
+mount and tenant ACL, as well as all agent subprocesses. When this drop-in is
+enabled, the PHP version probe requires `/usr/bin/setpriv` to clear ambient and
+inheritable capabilities before executing PHP; it uses no PHP configuration.
+No capability or file writer has been activated on Pizza by this candidate.
 
 The pilot agent exposes `GET /v1/download/{bot}/{path}` for the pilot working
 tree. It returns up to 10 MiB of binary content with attachment and no-cache

@@ -32,11 +32,11 @@ def verify_units():
         assert setting in service.splitlines()
     settings = [line for line in dropin.splitlines() if line and not line.startswith(('#', '['))]
     assert settings == ['CapabilityBoundingSet=', 'CapabilityBoundingSet=CAP_CHOWN',
-                        'AmbientCapabilities=', 'AmbientCapabilities=CAP_CHOWN']
+                        'AmbientCapabilities=', 'AmbientCapabilities=CAP_CHOWN',
+                        'Environment=T4PANEL_AGENT_FILE_OWNER_CAPABILITY=1']
 
 
 def prepare(root):
-    root.mkdir(mode=0o755)
     root.chmod(0o755)
     trees = root / 'trees'
     trees.mkdir(mode=0o755)
@@ -74,7 +74,7 @@ def start(binary, root, trees, snapshot, unit):
     env = {'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}', 'T4PANEL_AGENT_TOKEN': tracked.TOKEN,
            'T4PANEL_AGENT_ZONE': tracked.ZONE, 'T4PANEL_AGENT_GRANT_KEY': tracked.KEY.hex(),
            'T4PANEL_AGENT_FILE_ROOT': str(snapshot), 'T4PANEL_AGENT_WORKTREE_PARENT': str(trees),
-           'T4PANEL_AGENT_DYNAMIC_WORKTREES': '1'}
+           'T4PANEL_AGENT_DYNAMIC_WORKTREES': '1', 'T4PANEL_AGENT_FILE_OWNER_CAPABILITY': '1'}
     args = ['systemd-run', f'--unit={unit}', '--collect', *properties(trees),
             *[f'--setenv={key}={value}' for key, value in env.items()], str(binary), 'serve']
     command(*args)
@@ -116,6 +116,36 @@ def exercise(base, trees):
     assert (trees / PEER / 'config.php').stat().st_uid == 0
 
 
+def prepare_php(trees, prefix, config):
+    cli = prefix / 'php/8.5/usr/bin/php8.5'
+    fpm = prefix / 'php/8.5/usr/sbin/php-fpm8.5'
+    cli.parent.mkdir(parents=True)
+    fpm.parent.mkdir(parents=True)
+    for leaf in (cli.parent, fpm.parent):
+        for directory in (leaf, *leaf.parents):
+            if directory == prefix.parent:
+                break
+            directory.chmod(0o755)
+    report = trees / FIRST / 'php-caps'
+    cli.write_text(f"#!/bin/sh\n/usr/bin/awk '/^Cap(Eff|Amb):/ {{ print $2 }}' /proc/self/status > '{report}'\n"
+                   "printf '8.5.13'\n")
+    cli.chmod(0o755)
+    fpm.write_text('#!/bin/sh\nexit 0\n')
+    fpm.chmod(0o755)
+    (config / 'php-version.env').write_text('T4PANEL_PHP_VERSION=8.5\n')
+    return report
+
+
+def verify_php_probe(base, report):
+    import json
+    status, body = worktrees.call(base, 'GET', f'/v1/php/{FIRST}', tracked.grant(FIRST))
+    worktrees.expect(status, 200, body)
+    data = json.loads(body)
+    assert data['current'] == '8.5'
+    assert {'version': '8.5', 'fullVersion': '8.5.13'} in data['installed']
+    assert [int(value, 16) for value in report.read_text().splitlines()] == [0, 0]
+
+
 def verify_sandbox(trees, sentinel, unit):
     code = ('import errno,os,sys\n'
             'try: os.chown(sys.argv[1], os.geteuid(), os.getegid())\n'
@@ -131,23 +161,31 @@ def main():
         raise SystemExit('requires a disposable root CI runner and agent binary')
     verify_units()
     root = Path('/var/lib') / f't4panel-file-owner-ci-{os.getpid()}'
+    prefix, config = Path('/opt/t4panel'), Path('/etc/t4panel-pizza-pilot')
     unit, probe = f't4panel-file-owner-ci-{os.getpid()}', f't4panel-file-owner-probe-{os.getpid()}'
-    if os.path.lexists(root):
+    if any(os.path.lexists(path) for path in (root, prefix, config)):
         raise RuntimeError('fixture already exists')
+    created = []
     try:
+        for path in (root, prefix, config):
+            path.mkdir(mode=0o755)
+            created.append(path)
+            path.chmod(0o755)
         trees, snapshot, sentinel = prepare(root)
+        report = prepare_php(trees, prefix, config)
         binary = root / 't4panel-agent'
         shutil.copyfile(Path(sys.argv[1]).resolve(), binary)
         binary.chmod(0o755)
         base = start(binary, root, trees, snapshot, unit)
         exercise(base, trees)
+        verify_php_probe(base, report)
         verify_sandbox(trees, sentinel, probe)
     finally:
         subprocess.run(['systemctl', 'stop', unit, probe], stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=15)
-        if root.exists():
-            shutil.rmtree(root)
-    print('confined CAP_CHOWN saves preserve ownership and ACLs; peer and outside-worktree writes denied')
+        for path in reversed(created):
+            shutil.rmtree(path)
+    print('confined CAP_CHOWN saves preserve metadata; peer, host and PHP subprocess escalation denied')
 
 
 if __name__ == '__main__':

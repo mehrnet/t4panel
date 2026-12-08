@@ -4,3 +4,4 @@ CapabilityBoundingSet=
 CapabilityBoundingSet=CAP_CHOWN
 AmbientCapabilities=
 AmbientCapabilities=CAP_CHOWN
+Environment=T4PANEL_AGENT_FILE_OWNER_CAPABILITY=1
