@@ -648,6 +648,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `f999157`, including a running agent that held the journal lock,
   a real MariaDB restore and a duplicate-write retry. This only fences agents
   that open the journal; PHP, cron and external writers remain outside the lock.
+- [ ] Rehearse the paired capture and restore between two independent,
+  network-isolated container zones with separate MariaDB instances. A synthetic
+  two-zone fixture does not establish real Telegram ownership or source drain.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

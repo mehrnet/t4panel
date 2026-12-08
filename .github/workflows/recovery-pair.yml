@@ -7,6 +7,9 @@ on:
       - 'scripts/t4panel_recovery_pair*.py'
       - 'scripts/t4panel_recovery_capture.py'
       - 'scripts/test-recovery-capture.py'
+      - 'scripts/test-recovery-*.py'
+      - 'scripts/test-backup-two-containers.py'
+      - 'scripts/test-backup-two-zone.Dockerfile'
       - 'scripts/*write*transfer*.py'
       - 'scripts/t4panel_backup_*.py'
       - '.github/workflows/recovery-pair.yml'
@@ -16,6 +19,9 @@ on:
       - 'scripts/t4panel_recovery_pair*.py'
       - 'scripts/t4panel_recovery_capture.py'
       - 'scripts/test-recovery-capture.py'
+      - 'scripts/test-recovery-*.py'
+      - 'scripts/test-backup-two-containers.py'
+      - 'scripts/test-backup-two-zone.Dockerfile'
       - 'scripts/*write*transfer*.py'
       - 'scripts/t4panel_backup_*.py'
       - '.github/workflows/recovery-pair.yml'
@@ -55,3 +61,13 @@ jobs:
         run: cargo build --locked -p t4panel-agent
       - name: Verify completed writes remain idempotent after paired restore
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair-agent.py target/debug/t4panel-agent
+
+  two-zones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Transfer and restore the complete pair across isolated zones
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-two-containers.py
