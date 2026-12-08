@@ -9,6 +9,7 @@ import sys
 from t4panel_backup_transfer_auth import identity
 from t4panel_backup_transfer_command import network_socket, read_key
 from t4panel_legacy_transfer_credentials import open_credential, signature, tls_context
+from t4panel_live_recovery import capture_live
 from t4panel_recovery_capture import capture, verify_capture
 from t4panel_recovery_pair import make
 from t4panel_recovery_pair_tls import receive_pair, send_pair, verify_stored
@@ -93,6 +94,15 @@ def capture_source(args):
                    args.journal, user.pw_uid, args.worktree, args.database, args.database_credentials, args.destination)
 
 
+def capture_running(args):
+    user = pwd.getpwnam(args.agent_user)
+    if user.pw_uid == 0:
+        raise ValueError('agent must be unprivileged')
+    return capture_live(args.bot_id, args.source, args.target, args.epoch, args.operation, args.key_file,
+                        args.journal, user.pw_uid, args.worktree, args.database, args.database_credentials,
+                        args.destination, unit=args.agent_unit, expected_agent=args.agent_sha256, fences=args.fences)
+
+
 def argument_parser():
     common = argparse.ArgumentParser(add_help=False)
     for name in ('bot-id', 'source', 'target', 'operation', 'key-file'):
@@ -112,10 +122,15 @@ def argument_parser():
     sender.add_argument('--journal-snapshot')
     receiver = commands.add_parser('receive', parents=[common, network])
     receiver.add_argument('--destination-dir', required=True)
-    source = commands.add_parser('capture', parents=[common])
-    for name in ('journal', 'worktree', 'database', 'database-credentials', 'destination'):
-        source.add_argument('--' + name, required=True)
-    source.add_argument('--agent-user', default='t4panel-agent')
+    for action in ('capture', 'capture-live'):
+        source = commands.add_parser(action, parents=[common])
+        for name in ('journal', 'worktree', 'database', 'database-credentials', 'destination'):
+            source.add_argument('--' + name, required=True)
+        source.add_argument('--agent-user', default='t4panel-agent')
+        if action == 'capture-live':
+            source.add_argument('--agent-unit', choices=('t4panel-agent.service', 't8panel-agent.service'), required=True)
+            source.add_argument('--agent-sha256', required=True)
+            source.add_argument('--fences', required=True)
     verify_source = commands.add_parser('verify-capture', parents=[common])
     verify_source.add_argument('--capture-dir', required=True)
     for action in ('verify', 'import'):
@@ -143,6 +158,8 @@ def main(argv=None):
             result = receive(args, key)
         elif args.command == 'capture':
             result = capture_source(args)
+        elif args.command == 'capture-live':
+            result = capture_running(args)
         elif args.command == 'verify-capture':
             verify_capture(args.capture_dir, args.bot_id, args.source, args.target, args.epoch, args.operation, key)
             result = {'botId': args.bot_id, 'operationId': args.operation, 'verified': True, 'safeToActivate': False}

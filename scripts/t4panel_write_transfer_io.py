@@ -53,6 +53,9 @@ class Journal:
         self.path, self.owner = Path(path), owner
         self.directory = self.lock = None
 
+    def acquire_lock(self):
+        fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
     def __enter__(self):
         if (not self.path.is_absolute() or os.path.realpath(self.path) != str(self.path)
                 or type(self.owner) is not int or self.owner < 0):
@@ -68,7 +71,7 @@ class Journal:
             if (not stat.S_ISREG(lock.st_mode) or lock.st_uid != self.owner or lock.st_dev != self.device
                     or lock.st_nlink != 1 or stat.S_IMODE(lock.st_mode) != 0o600):
                 raise ValueError('unsafe journal lock')
-            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.acquire_lock()
             current = os.stat('.agent.lock', dir_fd=self.directory, follow_symlinks=False)
             if (current.st_dev, current.st_ino) != (lock.st_dev, lock.st_ino):
                 raise ValueError('journal lock changed')

@@ -1,5 +1,28 @@
 # Offline backup and write-journal recovery set
 
+## Experimental bot-fenced capture
+
+The uninstalled `capture-live` variant is limited to the two approved test
+bots. It keeps a compatible shared agent running while taking an exclusive,
+sealed mutation lock for one bot. It checks the systemd invocation, process
+start, unprivileged agent identity, operator-supplied executable SHA-256,
+journal and fence paths, configured seal enforcement, and the agent's actual
+kernel-held journal lock before and during capture. Other bots may continue
+using the agent. The selected bot's cooperating agent writes are blocked until
+the lock is released.
+
+The operator must independently verify that the pinned executable is an
+approved build that enforces those fences. The hash is an operator assertion,
+not an attestation of the source or of all writers. This does not fence PHP,
+cron, direct filesystem or database clients, older/unmanaged agents, or
+Telegram. It neither proves source freshness nor authorizes activation. Do
+not use it on Pizza until the exact services, writer inventory and independent
+source fences have been verified on an isolated zone. On an unexpected process
+change or crash after publication, keep the resulting private output and all
+fences for inspection; do not activate from an ambiguous capture.
+
+## Offline capture and transfer
+
 This is an uninstalled, test-bot-only candidate. It couples an authenticated
 whole-bot backup to a retained SQL-write journal snapshot. Both must come from
 the same already-fenced source; neither the helper nor its receipt proves that

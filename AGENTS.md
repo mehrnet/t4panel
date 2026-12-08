@@ -53,6 +53,11 @@ The paired offline recovery capture and transfer also remain uninstalled. They
 hold the journal lock during a backup and authenticate the backup and retained
 write outcomes together, but do not fence PHP, cron, direct writers or older
 agents. An authenticated pair is not authorization to activate a target.
+The newer bot-fenced capture candidate is also uninstalled. It observes one
+running agent and holds the selected bot's sealed agent-write fence, but the
+operator-supplied executable hash and process checks do not prove that every
+writer or Telegram delivery has drained. Do not use it to bypass the live
+handoff gates or change Pizza's shared services.
 
 The opt-in dynamic database registry, root-only pilot writer and fresh-install
 provisioner are CI candidates and are not recorded as installed on Pizza.

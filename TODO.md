@@ -658,6 +658,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `52e4b0e`, including a dropped connection after backup storage,
   retry, Git and private-file recovery, retained outcomes and peer isolation.
   This synthetic fixture does not establish real Telegram ownership or drain.
+- [ ] Rehearse a bot-fenced capture while the shared agent remains active,
+  verifying its process and journal lock and preserving peer availability.
+  Its agent fence does not cover PHP, cron, direct writers or Telegram.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

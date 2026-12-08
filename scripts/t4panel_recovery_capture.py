@@ -61,7 +61,7 @@ def publish(stage, parent, destination):
 
 
 def capture(bot, source, target, epoch, operation, key_path, journal_path, owner,
-            worktree, database, credentials, destination):
+            worktree, database, credentials, destination, *, open_journal=Journal, before_publish=lambda: None):
     """The caller must fence PHP, cron, direct database and filesystem writers."""
     key = read_key(key_path)
     wire.identity(bot, source, target, epoch, operation, key)
@@ -79,7 +79,7 @@ def capture(bot, source, target, epoch, operation, key_path, journal_path, owner
         stage.mkdir(mode=0o700)
         directory = stage / 'tree'
         directory.mkdir(mode=0o700)
-        with Journal(journal_path, owner) as journal:
+        with open_journal(journal_path, owner) as journal:
             if journal.pending() is not None:
                 raise RuntimeError('a journal import is incomplete')
             records = journal.records(bot)
@@ -92,9 +92,12 @@ def capture(bot, source, target, epoch, operation, key_path, journal_path, owner
             write_file(directory / 'pair.json', receipt)
             if journal.records(bot) != records:
                 raise RuntimeError('journal changed during offline capture')
+            before_publish()
             sync_directory(directory)
             sync_directory(stage)
+            before_publish()
             publish(stage, parent, destination)
+            before_publish()
         return {'botId': bot, 'operationId': operation, 'records': len(records), 'captured': True,
                 'sourceComplete': False, 'safeToActivate': False}
     finally:
