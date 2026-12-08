@@ -96,6 +96,27 @@ separate and requires a fresh ownership and recovery check. At the time of
 that rehearsal the agent had no persistent state; current router policy files
 must be preserved across subsequent upgrades.
 
+## CI artifact upgrade and rollback rehearsal
+
+[Isolated run 48024052042](https://github.com/mehrnet/t4panel/actions/runs/48024052042)
+downloaded and checksum-verified the distinct agent artifacts for `3dd3807`
+and `fcc35dc`. In a network-isolated Debian 12 systemd container, a dedicated
+service identity ran the baseline, the newer candidate and the baseline again.
+Each stage verified the running executable, bot-scoped authorization and a
+saved routing policy. An unresolved synthetic write-journal record survived
+both switches and remained deduplicated; a separate service retained its PID.
+The newer candidate also advertised tracked table imports. No database or live
+bot was contacted by this rehearsal. The baseline was an earlier CI artifact,
+not the installed Pizza binary; this does not establish a safe Pizza rollout.
+
+The manually dispatchable `agent-upgrade-rehearsal.yml` workflow accepts exact
+successful run IDs, commit IDs, archive hashes and tracking-capability flags.
+It verifies both provided hashes and embedded build identities before starting
+the isolated service. Supply independently verified artifact details and
+compare the planned rollout's configuration and persistent state separately;
+this fixture does not test Telegram, database traffic or the installed Pizza
+service.
+
 ## Test-host reassessment
 
 A read-only check on 2026-11-30 found that `5.8.32.19` (`nl.netvps.tr`) is a

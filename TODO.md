@@ -66,6 +66,11 @@ check. Verify actual services, versions, grants and ownership before acting.
 - [x] Rehearse the exact latest static CI candidate through install, feature
   checks and rollback on isolated infrastructure. The current candidate was
   not activated on Pizza; see the [latest rehearsal](docs/agent-upgrade.md#exact-latest-ci-candidate-rehearsal).
+- [x] Rehearse distinct verified CI agent artifacts through systemd upgrade
+  and rollback while retaining an unresolved write journal and routing policy.
+  [Isolated run 48024052042](https://github.com/mehrnet/t4panel/actions/runs/48024052042)
+  covered `3dd3807` → `fcc35dc` → `3dd3807`, authorization and a peer service.
+  The baseline was not Pizza's installed executable; live rollout is separate.
 - [ ] Deploy and verify the agent changes for table search and schema metadata
   through a scoped rollout. These changes are not recorded as active on Pizza.
 - [x] Add machine-readable agent build identity and verify the revision and
