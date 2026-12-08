@@ -10,6 +10,7 @@ use tokio::sync::oneshot;
 pub(crate) enum Work {
     Query(String),
     Cell(crate::database_edit::Edit),
+    Row(crate::database_rows::Change),
     Batch(crate::database_rows_batch::Batch),
     Import(crate::database_import::Import),
 }
@@ -22,6 +23,10 @@ impl Work {
             Self::Cell(edit) => Ok(format!(
                 "t4panel-cell-v1:{}",
                 serde_json::to_string(edit).map_err(|_| StatusCode::BAD_REQUEST)?
+            )),
+            Self::Row(change) => Ok(format!(
+                "t4panel-row-v1:{}",
+                serde_json::to_string(change).map_err(|_| StatusCode::BAD_REQUEST)?
             )),
             Self::Batch(batch) => Ok(format!(
                 "t4panel-batch-v1:{}",
@@ -44,6 +49,10 @@ impl Work {
                 .get("affectedRows")?
                 .as_u64(),
             Self::Cell(edit) => crate::database_edit::apply(db, edit).await.ok(),
+            Self::Row(change) => crate::database_rows::apply_tracked(db, change)
+                .await
+                .ok()
+                .map(|()| 1),
             Self::Batch(batch) => crate::database_rows_batch::delete(db, batch)
                 .await
                 .ok()

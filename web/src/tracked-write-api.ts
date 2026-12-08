@@ -10,7 +10,7 @@ export type TrackedCellEdit = {
 };
 export type TrackedBatchDelete = { table: string; rows: Record<string, string | null>[] };
 type History = { botId: string; operationIds: string[]; limit: number };
-type Capabilities = { botId: string; available: boolean; cellAvailable?: boolean; batchAvailable?: boolean; importAvailable?: boolean };
+type Capabilities = { botId: string; available: boolean; cellAvailable?: boolean; batchAvailable?: boolean; importAvailable?: boolean; rowAvailable?: boolean };
 
 export async function trackedWriteCapabilities(botId: string): Promise<Result<Capabilities>> {
   const session = await freshSession(botId); if (!session.ok) return session;
@@ -21,7 +21,8 @@ export async function trackedWriteCapabilities(botId: string): Promise<Result<Ca
     (result.data.cellAvailable !== undefined && typeof result.data.cellAvailable !== "boolean") ||
     (result.data.batchAvailable !== undefined && typeof result.data.batchAvailable !== "boolean") ||
     (result.data.importAvailable !== undefined && typeof result.data.importAvailable !== "boolean") ||
-    ((result.data.cellAvailable === true || result.data.batchAvailable === true || result.data.importAvailable === true) && !result.data.available))
+    (result.data.rowAvailable !== undefined && typeof result.data.rowAvailable !== "boolean") ||
+    ((result.data.cellAvailable === true || result.data.batchAvailable === true || result.data.importAvailable === true || result.data.rowAvailable === true) && !result.data.available))
     ? { ok: false, status: 502 } : result;
 }
 

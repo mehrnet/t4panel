@@ -4,7 +4,7 @@ use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode, header},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{Connection, MySqlConnection};
 use std::{
@@ -13,7 +13,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Change {
     pub(crate) action: String,
@@ -80,8 +80,27 @@ pub(crate) async fn handle(
 }
 
 async fn apply(db: &mut MySqlConnection, change: &Change) -> Result<(), StatusCode> {
+    apply_inner(db, change, false).await
+}
+
+pub(crate) async fn apply_tracked(
+    db: &mut MySqlConnection,
+    change: &Change,
+) -> Result<(), StatusCode> {
+    apply_inner(db, change, true).await
+}
+
+async fn apply_inner(
+    db: &mut MySqlConnection,
+    change: &Change,
+    require_innodb: bool,
+) -> Result<(), StatusCode> {
     crate::database_edit::strict_writes(db).await?;
-    let (columns, primary) = table_layout(db, &change.table).await?;
+    let mut tx = db.begin().await.map_err(db_error)?;
+    if require_innodb {
+        require_transactional_table(&mut tx, &change.table).await?;
+    }
+    let (columns, primary) = table_layout(&mut tx, &change.table).await?;
     if change.values.keys().any(|key| !columns.contains(key)) {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -99,12 +118,25 @@ async fn apply(db: &mut MySqlConnection, change: &Change) -> Result<(), StatusCo
     {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
-    let mut tx = db.begin().await.map_err(db_error)?;
     let affected = run_change(&mut tx, change).await?;
     if affected != 1 {
         return Err(StatusCode::CONFLICT);
     }
     tx.commit().await.map_err(db_error)?;
+    Ok(())
+}
+
+async fn require_transactional_table(db: &mut MySqlConnection, table: &str) -> Result<(), StatusCode> {
+    // Keep a metadata lock until commit so the checked table cannot change engines.
+    sqlx::query(&format!("SELECT * FROM {} LIMIT 0", quote_identifier(table)))
+        .execute(&mut *db)
+        .await
+        .map_err(db_error)?;
+    let engine: Option<String> = sqlx::query_scalar("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND BINARY TABLE_NAME=? AND TABLE_TYPE='BASE TABLE'")
+        .bind(table).fetch_optional(&mut *db).await.map_err(db_error)?.flatten();
+    if !engine.is_some_and(|value| value.eq_ignore_ascii_case("innodb")) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
     Ok(())
 }
 

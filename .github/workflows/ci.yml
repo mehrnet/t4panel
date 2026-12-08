@@ -147,6 +147,8 @@ jobs:
         run: sudo python3 scripts/test-tracked-cell-http.py target/debug/t4panel-agent
       - name: Test durable batch deletes
         run: sudo python3 scripts/test-tracked-batch-http.py target/debug/t4panel-agent
+      - name: Test durable single-row writes
+        run: sudo python3 scripts/test-tracked-row-http.py target/debug/t4panel-agent
       - name: Test durable table imports
         run: sudo python3 scripts/test-tracked-import-http.py target/debug/t4panel-agent
       - name: Rehearse journal transfer through real agents and MariaDB
@@ -245,6 +247,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-pilot-php-config-reload.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-cell-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-batch-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo python3 scripts/test-tracked-row-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-import-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 scripts/test-write-journal-transfer-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-recovery-pair-agent.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"

@@ -2,7 +2,8 @@
 
 The opt-in agent candidate accepts confirmed `INSERT`, `UPDATE` and `DELETE`
 queries at `POST /v1/database/{botId}/writes`, optimistic inline cell edits
-at `POST /v1/database/{botId}/writes/cell`, confirmed batch deletes at
+at `POST /v1/database/{botId}/writes/cell`, confirmed single-row changes at
+`POST /v1/database/{botId}/writes/row`, confirmed batch deletes at
 `POST /v1/database/{botId}/writes/batch-delete`, and confirmed single-table
 imports at `POST /v1/database/{botId}/writes/table-import`. The browser generates a random
 32-character lowercase hexadecimal operation ID before submitting. The agent
@@ -13,7 +14,8 @@ and statement returns the existing record without executing again. Reusing the
 ID with a different statement, cell edit, selected rows, or operation type returns a conflict.
 The journal stores a SHA-256 digest, not the statement, cell values or database
 credentials. An edit's digest covers its typed table, column, key, expected
-value and replacement value. A batch digest includes the table and all selected
+value and replacement value. A single-row digest includes its action, table
+and values. A batch digest includes the table and all selected
 row values; its explicit confirmation is checked before reserving an ID. An
 import digest includes the table and exact export content without storing them.
 
@@ -36,6 +38,18 @@ Tracked batch deletion uses the existing InnoDB transaction and stale-row
 checks. A database error or lost commit response remains indeterminate; inspect
 the rows and trigger side effects before retrying. Rows selected across pages
 remain part of one request.
+
+API clients can discover `rowAvailable` in the capabilities response, then
+submit `{ "operationId": "…", "confirmWrite": true, "change": { "action":
+"insert" | "delete", "table": "…", "values": { "column": "value" } } }`.
+Column values are strings or null. Deletes require the complete previously
+observed row, including its non-null primary key. The tracked operation only
+attempts base tables using InnoDB and holds a table metadata lock while
+checking the engine and writing. An error is recorded as indeterminate;
+inspect the row and any triggers before deciding what to do. Triggers may
+modify nontransactional tables or external systems, so an InnoDB table alone
+does not guarantee that all side effects can be rolled back. This API does not
+restore the removed Add row control in the workspace.
 
 A tracked import retains the existing preview, integrity and table-schema
 checks. A completed record counts rows after the import transaction received a
@@ -107,7 +121,7 @@ metadata change or failed journal mutation; the first reservation after restart
 still scans the shared directory. This is a performance optimization, not a
 proof against lost records or a replacement for exclusive journal ownership.
 
-The journal covers tracked SQL queries, inline cell edits, batch deletes and table imports
+The journal covers tracked SQL queries, inline cell edits, single-row changes, batch deletes and table imports
 submitted through the new endpoints. Existing query, inline-cell, row, batch-delete and table-import
 endpoints do not gain tracked outcomes from it. Existing database permissions, bot session checks and the
 optional mutation fence still apply. The fence is held through execution when

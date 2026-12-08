@@ -26,6 +26,7 @@ mod database_tracked_batch;
 mod database_tracked_cell;
 mod database_tracked_import;
 mod database_tracked_query;
+mod database_tracked_row;
 mod database_tracked_run;
 mod database_write_journal;
 mod database_write_journal_counts;

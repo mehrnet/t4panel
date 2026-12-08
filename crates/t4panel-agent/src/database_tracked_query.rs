@@ -25,6 +25,10 @@ pub(crate) fn routes(access: Arc<Access>) -> Router<Arc<Access>> {
             post(crate::database_tracked_cell::submit),
         )
         .route(
+            "/v1/database/{bot}/writes/row",
+            post(crate::database_tracked_row::submit),
+        )
+        .route(
             "/v1/database/{bot}/writes/batch-delete",
             post(crate::database_tracked_batch::submit),
         )
@@ -54,7 +58,7 @@ pub(crate) async fn capabilities(
     let available = state.write_journal.is_some() && registry.editable_bots.contains(&bot);
     Ok(Json(
         serde_json::json!({"botId": bot, "available": available, "cellAvailable": available,
-            "batchAvailable": available, "importAvailable": available}),
+            "batchAvailable": available, "importAvailable": available, "rowAvailable": available}),
     ))
 }
 
