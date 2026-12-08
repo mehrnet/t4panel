@@ -95,6 +95,7 @@ def exercise(base, path, locks, vault, socket, client):
     panel = record(vault, FIRST, 'panel')
     check_access(panel)
     reject(lambda: create(FIRST, 'panel'), FileExistsError)
+    rebind_and_rollback(base, path, locks, socket, panel, first, peer)
     stale = vault / f'{FIRST}.runtime.ready'
     stale.write_bytes(b'stale')
     reject(lambda: create(FIRST, 'runtime'), FileExistsError)
@@ -111,6 +112,22 @@ def exercise(base, path, locks, vault, socket, client):
     assert path.read_bytes() == before
     DYNAMIC.request(base, FIRST, first)
     DYNAMIC.request(base, PEER, peer)
+
+
+def rebind_and_rollback(base, path, locks, socket, panel, first, peer):
+    old = DYNAMIC.binding(FIRST, socket)
+    new = {**old, 'username': panel['username'], 'password': panel['password']}
+    DYNAMIC.update_binding(FIRST, old, new, path=path, fences=locks)
+    ACCOUNT.sql.command(socket, "REVOKE ALL PRIVILEGES ON `fence\\_test`.* FROM 'fence'@'localhost'")
+    DYNAMIC.request(base, FIRST, first)
+    DYNAMIC.request(base, PEER, peer)
+    ACCOUNT.sql.command(socket, "GRANT ALL PRIVILEGES ON `fence\\_test`.* TO 'fence'@'localhost'")
+    DYNAMIC.update_binding(FIRST, new, old, path=path, fences=locks)
+    ACCOUNT.sql.command(socket, f"REVOKE ALL PRIVILEGES ON `fence\\_test`.* FROM '{panel['username']}'@'localhost'")
+    DYNAMIC.request(base, FIRST, first)
+    DYNAMIC.request(base, PEER, peer)
+    ACCOUNT.sql.command(socket, f"GRANT ALL PRIVILEGES ON `fence\\_test`.* TO '{panel['username']}'@'localhost'")
+    check_access(panel)
 
 
 def incomplete_public_grant(create, vault, client):

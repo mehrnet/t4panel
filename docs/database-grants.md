@@ -24,6 +24,9 @@ all consumers have been inspected. The helper does not perform rebinding,
 revoke old grants, fence PHP or cron, or prove that a database mapping is the
 only route to the server or that the current socket is the originally intended
 server. The protected registry and local database server remain trusted inputs.
+The ready receipt describes a point-in-time check: revalidate grants before
+using a prepared account. A registry edit alone does not establish that a live
+agent has loaded it or provide an automated rollback.
 
 The uninstalled agent candidate checks grants on each new panel connection.
 It accepts exact database-level grants and exact table-level grants for the
