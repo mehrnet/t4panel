@@ -15,7 +15,7 @@ def verify(base, trees, pid, worktrees, tracked, bot):
     grant = tracked.grant(bot)
     path = f'/v1/files/{bot}/config.php'
     status, body = worktrees.call(base, 'GET', path, grant)
-    worktrees.expect(status, 200, body)
+    worktrees.expect(status, 404, body)
     status, body = worktrees.call(base, 'PUT', path, grant, {'expected': 'changed', 'text': 'unsafe'})
     worktrees.expect(status, 503, body)
     status, body = worktrees.call(base, 'POST', f'/v1/files/{bot}', grant,

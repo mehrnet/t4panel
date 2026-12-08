@@ -16,7 +16,9 @@ worktree parent in its systemd configuration, as illustrated by
 `t4panel-agent-file-staging.conf.example`. Replace `/t4panel` with the actual
 parent where necessary. Separate writable bind mounts for each bot tree and
 the staging directory are not sufficient: an atomic rename cannot cross those
-mount boundaries, even when both paths have the same filesystem device.
+mount boundaries, even when both paths have the same filesystem device. The
+agent also rejects mount crossings while opening bot trees, so this layout can
+make reads unavailable or prevent a static mapping from starting.
 Granting the parent widens the service's writable mount scope; review the
 agent's Unix permissions, tenant ACLs, subprocesses and optional capabilities
 before using it. The recorded Pizza agent currently has separate writable paths

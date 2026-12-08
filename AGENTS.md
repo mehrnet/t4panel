@@ -28,6 +28,7 @@ before upgrading an agent; saves, uploads and copies fail closed without it.
 The candidate also requires the staging directory and bot trees to share one
 mount inside the agent's systemd sandbox. Separate `ReadWritePaths` binds for
 the pilot tree and staging directory cannot provide atomic renames. The
+agent also refuses mount crossings when opening a bot root. The
 example shared-parent drop-in widens the agent's writable filesystem scope;
 review DAC, ACLs and capabilities before any isolated rehearsal or rollout.
 The optional `CAP_CHOWN` drop-in applies to the agent's entire writable scope
