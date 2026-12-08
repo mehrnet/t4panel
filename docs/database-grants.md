@@ -27,6 +27,9 @@ server. The protected registry and local database server remain trusted inputs.
 The ready receipt describes a point-in-time check: revalidate grants before
 using a prepared account. A registry edit alone does not establish that a live
 agent has loaded it or provide an automated rollback.
+Account creation supplies a precomputed native password hash to MariaDB rather
+than the plaintext password. Database and audit logs can still contain sensitive
+hashes or account metadata; assess and protect those logs before live use.
 
 The uninstalled agent candidate checks grants on each new panel connection.
 It accepts exact database-level grants and exact table-level grants for the

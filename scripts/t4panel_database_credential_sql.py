@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Create and verify one narrowly scoped MariaDB account, without logging secrets."""
+import hashlib
 import os
 import resource
 import subprocess
@@ -43,7 +44,9 @@ def exists(socket, database):
 
 def create(socket, database, user, password):
     escaped = database.replace('_', '\\_')
-    command(socket, f"CREATE USER '{user}'@'localhost' IDENTIFIED BY '{password}';")
+    first = hashlib.sha1(password.encode()).digest()
+    native_hash = '*' + hashlib.sha1(first).hexdigest().upper()
+    command(socket, f"CREATE USER '{user}'@'localhost' IDENTIFIED BY PASSWORD '{native_hash}';")
     command(socket, f"GRANT ALL PRIVILEGES ON `{escaped}`.* TO '{user}'@'localhost';")
 
 

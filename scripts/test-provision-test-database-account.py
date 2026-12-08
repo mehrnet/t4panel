@@ -63,6 +63,7 @@ def exercise(base, path, locks, vault, socket, client):
     DYNAMIC.request(base, PEER, peer)
     def create(bot, purpose):
         return ACCOUNT.provision(bot, purpose, path=path, fences=locks, vault=vault)
+    ACCOUNT.sql.command(socket, "SET GLOBAL log_output='TABLE'; SET GLOBAL general_log=ON")
     reject(lambda: create('1', 'panel'), ValueError)
     reject(lambda: create(FIRST, 'unknown'), ValueError)
     with (locks / f'{FIRST}.lock').open('r') as held:
@@ -105,6 +106,8 @@ def exercise(base, path, locks, vault, socket, client):
     runtime = record(vault, FIRST, 'runtime')
     assert panel['username'] != runtime['username'] and panel['password'] != runtime['password']
     check_access(runtime)
+    logged = ACCOUNT.sql.command(socket, "SELECT argument FROM mysql.general_log WHERE command_type='Query'")
+    assert all(entry['password'] not in line for entry in (panel, runtime) for line in logged)
     assert path.read_bytes() == before
     DYNAMIC.request(base, FIRST, first)
     DYNAMIC.request(base, PEER, peer)
