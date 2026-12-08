@@ -40,7 +40,7 @@ impl Registry {
         !self.roots.is_empty() || self.dynamic_parent.is_some()
     }
 
-    pub(crate) fn staging(&self, tree: &File) -> io::Result<File> {
+    fn staging_root(&self, tree: &File) -> io::Result<File> {
         let parent = self
             .staging_parent
             .as_ref()
@@ -74,6 +74,23 @@ impl Registry {
         ) {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
+        Ok(stage)
+    }
+
+    pub(crate) fn staging_ready(&self, tree: &File) -> io::Result<()> {
+        let stage = self.staging_root(tree)?;
+        let instance = self
+            .staging_instance
+            .lock()
+            .map_err(|_| io::Error::other("staging lock unavailable"))?;
+        if let Some(instance) = instance.as_ref() {
+            instance.open(&stage)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn staging(&self, tree: &File) -> io::Result<File> {
+        let stage = self.staging_root(tree)?;
         let mut instance = self
             .staging_instance
             .lock()

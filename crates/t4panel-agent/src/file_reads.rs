@@ -37,7 +37,7 @@ async fn read(
     tokio::task::spawn_blocking(move || {
         if let Some(tree) = state.worktrees.open(&bot)? {
             let mut result = crate::worktree::read(&tree, path.as_deref())?;
-            let staging_ready = owner && state.worktrees.staging(&tree).is_ok();
+            let staging_ready = owner && state.worktrees.staging_ready(&tree).is_ok();
             if path.is_some() {
                 result["editable"] = json!(staging_ready && result["editable"] == true);
                 result["editingUnavailable"] = json!(owner && !staging_ready);

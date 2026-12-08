@@ -12,6 +12,7 @@ on:
       - codex/t4panel-file-readiness
       - codex/t4panel-mixed-mount-rehearsal
       - codex/t4panel-staging-recovery
+      - codex/t4panel-stage-readiness
   workflow_dispatch:
 
 jobs:

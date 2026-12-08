@@ -26,6 +26,7 @@ def open_editor(binary, root, trees, name, create_stage=False):
 def initialize(agent):
     status, body = agent.worktrees.call(agent.base, 'GET', agent.path, agent.grant)
     agent.worktrees.expect(status, 200, body)
+    assert agent.save(b'before', b'before') == 200
 
 
 def instance(stage, previous):

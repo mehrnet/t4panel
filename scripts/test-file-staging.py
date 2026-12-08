@@ -157,6 +157,14 @@ def exercise(binary, root):
     agent = editor.Editor(binary, root, trees, tracked)
     try:
         check_readiness(agent, agent.grant, writable=True, unavailable=False)
+        assert not list(stage.iterdir()), 'file reads must not create staging instances'
+        stale = stage / ('.t4panel-run-v1-9-' + '0' * 32 + '-' + '0' * 16)
+        stale.mkdir(mode=0o700)
+        owner = pwd.getpwnam('nobody')
+        os.chown(stale, owner.pw_uid, owner.pw_gid)
+        (stale / 'partial').write_text('uncommitted')
+        check_readiness(agent, agent.grant, writable=True, unavailable=False)
+        assert (stale / 'partial').read_text() == 'uncommitted'
         expires = int(time.time()) + 25
         read_grant = agent.worktrees.token(f'v1:{editor.BOT}:{tracked.ZONE}:files:{expires}', tracked.KEY)
         check_readiness(agent, read_grant, writable=False, unavailable=False)
@@ -168,6 +176,7 @@ def exercise(binary, root):
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         assert denied.returncode != 0
         assert agent.save(b'before', b'after') == 200
+        assert not stale.exists(), 'a staged mutation should reclaim the abandoned instance'
         assert config.read_bytes() == b'after' and decoy.is_symlink()
         staging_mounts.assert_idle(stage)
         assert agent.save(b'before', b'stale') == 409
