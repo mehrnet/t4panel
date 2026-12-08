@@ -25,6 +25,9 @@ manager's view independent of the public policy.
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.
+The newer staging recovery candidate locks an instance per agent registry and
+reclaims only bounded, recognized, unlocked instances; it leaves legacy and
+unknown files untouched. Do not equate this with a fence for external writers.
 The candidate also requires the staging directory and bot trees to share one
 mount inside the agent's systemd sandbox. Separate `ReadWritePaths` binds for
 the pilot tree and staging directory cannot provide atomic renames. The

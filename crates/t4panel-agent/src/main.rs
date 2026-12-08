@@ -62,6 +62,8 @@ mod worktree_copy_metadata;
 mod worktree_lock;
 mod worktree_registry;
 mod worktree_save;
+mod worktree_stage;
+mod worktree_stage_cleanup;
 mod worktree_xattr;
 
 use std::process::ExitCode;

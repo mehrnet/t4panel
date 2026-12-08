@@ -5,6 +5,12 @@ from pathlib import Path
 import subprocess
 
 
+def assert_idle(stage):
+    for instance in stage.iterdir():
+        assert instance.name.startswith('.t4panel-run-v1-')
+        assert not instance.is_symlink() and instance.is_dir() and not list(instance.iterdir())
+
+
 def verify(base, trees, pid, worktrees, tracked, bot):
     stage = trees / '.t4panel-agent-staging'
     tree = trees / bot
@@ -25,7 +31,8 @@ def verify(base, trees, pid, worktrees, tracked, bot):
                                   {'action': 'create', 'path': 'blocked'})
     worktrees.expect(status, 503, body)
     assert (tree / 'config.php').read_text() == 'changed'
-    assert not (tree / 'blocked').exists() and not list(stage.iterdir())
+    assert not (tree / 'blocked').exists()
+    assert_idle(stage)
 
 
 def verify_mixed(binary, root, trees, snapshot, start, command, worktrees, tracked, bot):
@@ -60,7 +67,7 @@ def verify_mixed(binary, root, trees, snapshot, start, command, worktrees, track
         status, body = worktrees.call(base, 'PUT', f'/v1/files/{tracked.PEER}/config.php', grant,
                                       {'expected': 'peer-changed', 'text': 'unsafe'})
         worktrees.expect(status, 401, body)
-        assert not list(stage.iterdir())
+        assert_idle(stage)
     finally:
         subprocess.run(['systemctl', 'stop', unit], stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=15, check=False)

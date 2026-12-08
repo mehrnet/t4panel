@@ -12,6 +12,7 @@ import sys
 import time
 
 import test_pilot_php_editor as editor
+import test_file_staging_mounts as staging_mounts
 
 SPEC = importlib.util.spec_from_file_location('tracked', Path(__file__).with_name('test-tracked-write-http.py'))
 tracked = importlib.util.module_from_spec(SPEC)
@@ -138,7 +139,7 @@ def exercise_actions(agent, tree, stage):
     status, body = agent.worktrees.call(agent.base, 'POST', f'/v1/files/{peer}', agent.grant,
                                         {'action': 'create', 'path': 'blocked'})
     agent.worktrees.expect(status, 401, body)
-    assert not list(stage.iterdir())
+    staging_mounts.assert_idle(stage)
     held = stage.with_name('held-stage')
     stage.rename(held)
     try:
@@ -168,7 +169,7 @@ def exercise(binary, root):
         assert denied.returncode != 0
         assert agent.save(b'before', b'after') == 200
         assert config.read_bytes() == b'after' and decoy.is_symlink()
-        assert not list(stage.iterdir())
+        staging_mounts.assert_idle(stage)
         assert agent.save(b'before', b'stale') == 409
         exercise_actions(agent, tree, stage)
     finally:

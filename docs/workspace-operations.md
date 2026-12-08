@@ -16,6 +16,16 @@ An owner can still view files when staging is unavailable; the candidate
 reports editing unavailable until the staging checks pass. This does not
 guarantee that a particular file's permissions permit an edit or copy.
 
+Each newer agent registry uses a versioned private staging instance, locked
+for the lifetime of the registry and its outstanding requests. When an instance
+is first created, the candidate attempts to reclaim at most two recognized,
+unlocked abandoned instances, scanning at most 64 root entries and removing at
+most 1,024 entries in total. It never follows symlinks or crosses mounts.
+An incomplete cleanup can continue on a later agent start. Older staging files
+and unrecognized entries are intentionally left alone; they require a separate
+reviewed recovery procedure. These locks coordinate only agents using this
+versioned instance protocol and do not fence PHP or other file writers.
+
 With `ProtectSystem=strict`, grant the service write access to the common
 worktree parent in its systemd configuration, as illustrated by
 `t4panel-agent-file-staging.conf.example`. Replace `/t4panel` with the actual

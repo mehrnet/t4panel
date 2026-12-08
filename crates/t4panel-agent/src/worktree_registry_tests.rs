@@ -95,6 +95,7 @@ fn dynamic_registry_discovers_a_later_bot_directory() {
         roots: HashMap::new(),
         dynamic_parent: Some(open_parent(&parent).unwrap()),
         staging_parent: Some(open_parent(&parent).unwrap()),
+        staging_instance: Mutex::new(None),
     };
     let bot = "7654321098";
     fs::create_dir(parent.join(bot)).unwrap();

@@ -499,7 +499,8 @@ revocation and stale placement fail safely without affecting other bots.
   provision its agent-only same-filesystem directory before any rollout.
   It covers saves, creates, uploads and copies; a tenant-controlled destination
   and direct rename/delete operations still require concurrency coordination.
-  Crash leftovers in the private directory need a bounded cleanup procedure.
+  A candidate now bounds cleanup of abandoned versioned staging instances;
+  legacy and unrecognized leftovers still need a separate recovery procedure.
   The recorded Pizza agent uses `ProtectSystem=strict` with a writable bind
   for the pilot tree only. The candidate now checks mount IDs because a
   separately writable staging bind cannot be atomically renamed into that tree.

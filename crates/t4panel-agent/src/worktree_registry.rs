@@ -4,6 +4,7 @@ use std::{
     io,
     os::unix::fs::MetadataExt,
     path::Path,
+    sync::Mutex,
 };
 
 use rustix::fs::{AtFlags, Mode, OFlags, ResolveFlags, StatxFlags, fgetxattr, openat2, statx};
@@ -14,6 +15,7 @@ pub(crate) struct Registry {
     roots: HashMap<String, File>,
     dynamic_parent: Option<File>,
     staging_parent: Option<File>,
+    staging_instance: Mutex<Option<crate::worktree_stage::Instance>>,
 }
 
 impl Registry {
@@ -72,7 +74,17 @@ impl Registry {
         ) {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
-        Ok(stage)
+        let mut instance = self
+            .staging_instance
+            .lock()
+            .map_err(|_| io::Error::other("staging lock unavailable"))?;
+        if instance.is_none() {
+            *instance = Some(crate::worktree_stage::Instance::create(&stage)?);
+        }
+        instance
+            .as_ref()
+            .ok_or(io::ErrorKind::NotFound)?
+            .open(&stage)
     }
 }
 
@@ -110,6 +122,7 @@ pub(crate) fn from_env() -> io::Result<Registry> {
         roots,
         dynamic_parent,
         staging_parent,
+        staging_instance: Mutex::new(None),
     })
 }
 

@@ -143,12 +143,12 @@ def exercise(base, trees):
         assert editor.metadata(source) == editor.metadata(copy)
     status, body = worktrees.call(base, 'POST', f'/v1/files/{FIRST}', first, payload)
     worktrees.expect(status, 409, body)
-    assert not list((trees / '.t4panel-agent-staging').iterdir())
+    staging_mounts.assert_idle(trees / '.t4panel-agent-staging')
     status, body = worktrees.call(base, 'POST', f'/v1/files/{FIRST}', first,
                                   {'action': 'copy_directory', 'path': 'readonly', 'destination': 'blocked-copy'})
     worktrees.expect(status, 403, body)
     assert not (trees / FIRST / 'blocked-copy').exists()
-    assert not list((trees / '.t4panel-agent-staging').iterdir())
+    staging_mounts.assert_idle(trees / '.t4panel-agent-staging')
     status, body = worktrees.call(base, 'PUT', f'/v1/files/{PEER}/config.php', first,
                                   {'expected': 'peer', 'text': 'wrong'})
     worktrees.expect(status, 401, body)
