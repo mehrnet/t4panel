@@ -66,6 +66,7 @@ def reject_unsafe(agent, stage, config):
     held.rename(stage)
     stage.chmod(0o777)
     assert agent.save(b'before', b'unsafe-mode') == 503
+    action(agent, {'action': 'create', 'path': 'blocked'}, 503)
     stage.chmod(0o700)
     subprocess.run(['setfacl', '-m', 'd:u:www-data:rwx', str(stage)], check=True)
     assert agent.save(b'before', b'unsafe-default-acl') == 503
@@ -93,6 +94,14 @@ def exercise_actions(agent, tree, stage):
     action(agent, {'action': 'copy_directory', 'path': 'folder', 'destination': 'folder-copy'})
     assert (tree / 'copied').read_bytes() == (tree / 'folder-copy/data').read_bytes() == b'payload'
     action(agent, {'action': 'copy', 'path': 'folder/data', 'destination': 'copied'}, 409)
+    (tree / 'folder/link').symlink_to('/etc/passwd')
+    action(agent, {'action': 'copy_directory', 'path': 'folder', 'destination': 'unsafe-copy'}, 503)
+    assert not (tree / 'unsafe-copy').exists()
+    (tree / 'folder/link').unlink()
+    peer = '8973044179'
+    status, body = agent.worktrees.call(agent.base, 'POST', f'/v1/files/{peer}', agent.grant,
+                                        {'action': 'create', 'path': 'blocked'})
+    agent.worktrees.expect(status, 401, body)
     assert not list(stage.iterdir())
     held = stage.with_name('held-stage')
     stage.rename(held)

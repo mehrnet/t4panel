@@ -482,6 +482,20 @@ revocation and stale placement fail safely without affecting other bots.
   its complete writable filesystem scope, tenant ACLs and subprocesses must
   be assessed before use. Direct external writers and crashes still need
   coordinated handling. Do not change Pizza's shared agent for this rehearsal.
+  The exact `48592ac` candidate passed full
+  [CI run 48106727942](https://github.com/mehrnet/t4panel/actions/runs/48106727942),
+  all six artifact checksums and isolated upgrade/rollback
+  [run 48111700792](https://github.com/mehrnet/t4panel/actions/runs/48111700792).
+  A temporary loopback sidecar on Pizza then saved a synthetic file owned by
+  the authorized test-bot identity, preserving owner, group, mode and ACL and
+  denying a peer grant. The existing services and test-bot config were
+  unchanged. The sidecar was removed; it was not a live-agent upgrade or a
+  test of concurrent tenant processes.
+- [ ] Rehearse the private staging candidate with real tenant permissions and
+  provision its agent-only same-filesystem directory before any rollout.
+  It covers saves, creates, uploads and copies; a tenant-controlled destination
+  and direct rename/delete operations still require concurrency coordination.
+  Crash leftovers in the private directory need a bounded cleanup procedure.
 - [x] Add a read-only Git history candidate for the two test bots, with a
   bot-scoped agent route, a capability-limited socket service and a workspace
   dialog. Full [CI run 47759519779](https://github.com/mehrnet/t4panel/actions/runs/47759519779)
