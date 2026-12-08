@@ -51,6 +51,13 @@ An isolated test also exercises a synthetic runtime configuration through a
 real PHP-FPM pool and the corresponding CLI when changing accounts and rolling
 back. That fixture does not establish that a customer's PHP configuration can
 be changed automatically or that a live worker has released its old credential.
+The uninstalled PHP credential renderer only constructs a replacement in
+memory, using validated token offsets and the prepared runtime account. It
+does not publish the file or fence any other writer.
+An isolated editor rehearsal also uses the agent's existing compare-and-swap
+file API to reject stale and concurrent UI edits, and checks file ACLs and
+the PHP-FPM/CLI result. This does not fence direct filesystem writers or prove
+that the currently installed live agent has the same behavior.
 An OPcache-enabled rehearsal found that a rapid PHP config replacement may
 continue using the previous credentials. Invalidating the affected script in
 the same FPM pool is tested separately; the test-only invalidation script is not
