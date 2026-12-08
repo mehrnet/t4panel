@@ -73,9 +73,18 @@ check. Verify actual services, versions, grants and ownership before acting.
   The baseline was not Pizza's installed executable; live rollout is separate.
 - [ ] Deploy and verify the agent changes for table search and schema metadata
   through a scoped rollout. These changes are not recorded as active on Pizza.
-- [ ] Rehearse a temporary loopback-only read-only agent for `8863203143`
+- [x] Rehearse a temporary loopback-only read-only agent for `8863203143`
   without restarting the shared Pizza agent or changing the test-bot runtime.
-  This does not deploy the candidate or establish migration readiness.
+  On 2026-12-08 the exact `5ce5db4` agent from
+  [CI run 48035932389](https://github.com/mehrnet/t4panel/actions/runs/48035932389)
+  passed authentication, peer denial, test-bot table search and one table's
+  schema-metadata checks with write features disabled. The existing agent PID
+  and the three observed test-bot unit states remained unchanged; the sidecar
+  and staged binary were removed. The helper at `d1f8acf` passed restricted
+  MariaDB and disposable systemd tests in
+  [run 48040575524](https://github.com/mehrnet/t4panel/actions/runs/48040575524).
+  The existing database account's underlying grants were not independently
+  audited. This is not a deployment, browser test, or migration-readiness proof.
 - [x] Add machine-readable agent build identity and verify the revision and
   target in the CI-packaged binary; continue to verify artifact hashes.
 - [x] A shared scheduler pilot exists with a selected-PHP CLI runner, UTC

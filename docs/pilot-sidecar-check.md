@@ -24,3 +24,21 @@ same. A successful result is a point-in-time read-only check, not a deployment,
 proof of write isolation, proof of bot health, or a scheduler or Telegram
 handoff. Never use it to inspect a customer bot or enable this listener for
 browser traffic.
+
+## 2026-12-08 test-bot observation
+
+The exact `5ce5db418a4613486bccb2a03d7670c09a6f4ade` agent from successful
+[CI run 48035932389](https://github.com/mehrnet/t4panel/actions/runs/48035932389)
+was staged temporarily on Pizza. Its archive SHA-256 was
+`b61e26fa49b558c61fd9ff00a57956067aec8e4df652271696abd7d4ca50eeaf` and its
+extracted executable SHA-256 was
+`066a63edfc0b47aa326503a999621b19fd1416b03c6bac8f65773357c834a744`.
+The `d1f8acf` helper had passed disposable systemd and restricted-MariaDB
+[run 48040575524](https://github.com/mehrnet/t4panel/actions/runs/48040575524).
+On the live test-bot binding, the sidecar confirmed authenticated and denied
+requests, no peer binding, disabled tracked-write features, table search and
+one table's schema metadata. The existing agent PID and observed test-bot unit
+states did not change; the temporary process and binary were removed. No
+Telegram request or mutation was made. The live account's underlying database
+grants were not independently audited. This observation does not activate the
+candidate or verify the browser, scheduler handoff or bot health.
