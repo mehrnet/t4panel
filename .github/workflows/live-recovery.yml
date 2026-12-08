@@ -6,6 +6,9 @@ on:
       - 'scripts/t4panel_live_*.py'
       - 'scripts/test-live-recovery-*.py'
       - 'scripts/t4panel_recovery_capture.py'
+      - 'scripts/t4panel_coordinated_recovery.py'
+      - 'scripts/t4panel_lifecycle.py'
+      - 'scripts/t4panel_update_intake.py'
       - 'scripts/t4panel_write_transfer_io.py'
       - 'scripts/transfer-recovery-pair.py'
       - '.github/workflows/live-recovery.yml'
@@ -14,6 +17,9 @@ on:
       - 'scripts/t4panel_live_*.py'
       - 'scripts/test-live-recovery-*.py'
       - 'scripts/t4panel_recovery_capture.py'
+      - 'scripts/t4panel_coordinated_recovery.py'
+      - 'scripts/t4panel_lifecycle.py'
+      - 'scripts/t4panel_update_intake.py'
       - 'scripts/t4panel_write_transfer_io.py'
       - 'scripts/transfer-recovery-pair.py'
       - '.github/workflows/live-recovery.yml'
@@ -36,3 +42,5 @@ jobs:
         run: cargo build --locked -p t4panel-agent
       - name: Rehearse target-only capture with the real agent and systemd
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-systemd.py target/debug/t4panel-agent
+      - name: Rehearse runtime-coordinated capture and peer availability
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-coordinated.py target/debug/t4panel-agent

@@ -103,6 +103,27 @@ def capture_running(args):
                         args.destination, unit=args.agent_unit, expected_agent=args.agent_sha256, fences=args.fences)
 
 
+def capture_coordinated(args):
+    import importlib.util
+    from pathlib import Path
+    from t4panel_coordinated_recovery import capture_stopped
+    from t4panel_lifecycle import Manager, Readiness
+    user = pwd.getpwnam(args.agent_user)
+    if user.pw_uid == 0:
+        raise ValueError('agent must be unprivileged')
+    path = Path(__file__).with_name('public-router-readiness.py')
+    spec = importlib.util.spec_from_file_location('t4panel_recovery_readiness', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    config = module.load_inventory().checked_config(module.CONFIG)
+    manager = Manager(Readiness(module, config))
+    return capture_stopped(manager, args.bot_id, args.source, args.target, args.epoch, args.operation,
+                           args.key_file, args.journal, user.pw_uid, args.worktree, args.database,
+                           args.database_credentials, args.destination, unit=args.agent_unit,
+                           expected_agent=args.agent_sha256, fences=args.fences, gate_root=args.gate_root,
+                           inbox_root=args.inbox_root, epoch_root=args.epoch_root)
+
+
 def argument_parser():
     common = argparse.ArgumentParser(add_help=False)
     for name in ('bot-id', 'source', 'target', 'operation', 'key-file'):
@@ -122,15 +143,18 @@ def argument_parser():
     sender.add_argument('--journal-snapshot')
     receiver = commands.add_parser('receive', parents=[common, network])
     receiver.add_argument('--destination-dir', required=True)
-    for action in ('capture', 'capture-live'):
+    for action in ('capture', 'capture-live', 'capture-coordinated'):
         source = commands.add_parser(action, parents=[common])
         for name in ('journal', 'worktree', 'database', 'database-credentials', 'destination'):
             source.add_argument('--' + name, required=True)
         source.add_argument('--agent-user', default='t4panel-agent')
-        if action == 'capture-live':
+        if action != 'capture':
             source.add_argument('--agent-unit', choices=('t4panel-agent.service', 't8panel-agent.service'), required=True)
             source.add_argument('--agent-sha256', required=True)
             source.add_argument('--fences', required=True)
+        if action == 'capture-coordinated':
+            for name in ('gate-root', 'inbox-root', 'epoch-root'):
+                source.add_argument('--' + name, required=True)
     verify_source = commands.add_parser('verify-capture', parents=[common])
     verify_source.add_argument('--capture-dir', required=True)
     for action in ('verify', 'import'):
@@ -160,6 +184,8 @@ def main(argv=None):
             result = capture_source(args)
         elif args.command == 'capture-live':
             result = capture_running(args)
+        elif args.command == 'capture-coordinated':
+            result = capture_coordinated(args)
         elif args.command == 'verify-capture':
             verify_capture(args.capture_dir, args.bot_id, args.source, args.target, args.epoch, args.operation, key)
             result = {'botId': args.bot_id, 'operationId': args.operation, 'verified': True, 'safeToActivate': False}

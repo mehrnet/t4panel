@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Capture a stopped test bot under cooperating runtime and agent fences."""
+import json
+import os
+from pathlib import Path
+import stat
+
+import t4panel_scheduler_cgroup as cgroup
+from t4panel_access_epoch import _directory as epoch_directory, _read as read_epoch
+from t4panel_backup_transfer_command import read_key
+from t4panel_lifecycle import checked_bot
+from t4panel_live_recovery import capture_live, verify_fence_root
+from t4panel_migration_attestation import _read_fence
+from t4panel_scheduler_control import control_lock
+from t4panel_update_intake import lock as intake_lock, paused
+from t4panel_webhook_config import unique_fields
+from t4panel_write_transfer_format import identity
+
+
+def checked_file(path, owner, mode, limit):
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != mode or info.st_size > limit):
+            raise ValueError('unsafe source fence file')
+        content = os.read(descriptor, limit + 1)
+        after, current = os.fstat(descriptor), path.lstat()
+        stamp = lambda item: (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+        if len(content) != info.st_size or stamp(info) != stamp(after) or stamp(info) != stamp(current):
+            raise ValueError('source fence changed while reading')
+        return content
+    finally:
+        os.close(descriptor)
+
+
+def check_prepared(manager, bot, source, target, epoch, operation, gate_root, inbox_root, epoch_root):
+    state = manager.state(bot)
+    if state['state'] != 'stopped' or not state['draining'] or state['publicRoute'] != 'disabled':
+        raise RuntimeError('source runtime is not stopped and fenced')
+    _read_fence(manager, bot, epoch, operation)
+    intent = manager.state_root / (bot + '.migration-intent')
+    observed = json.loads(checked_file(intent, manager.root_uid, 0o600, 4096), object_pairs_hook=unique_fields)
+    expected = {'schema': 1, 'botId': bot, 'source': source, 'target': target, 'epoch': epoch,
+                'expectedEpoch': epoch - 1, 'operation': operation}
+    if (not isinstance(observed, dict) or observed != expected or type(observed.get('schema')) is not int
+            or type(observed.get('epoch')) is not int or type(observed.get('expectedEpoch')) is not int):
+        raise ValueError('source intent does not match the capture')
+    gate_root = Path(gate_root)
+    info = gate_root.lstat()
+    if (not gate_root.is_absolute() or os.path.realpath(gate_root) != str(gate_root)
+            or not stat.S_ISDIR(info.st_mode) or info.st_uid != manager.root_uid or info.st_mode & 0o022):
+        raise ValueError('unsafe access gate directory')
+    checked_file(gate_root / (bot + '.denied'), manager.root_uid, 0o644, 0)
+    epoch_root = epoch_directory(epoch_root, manager.root_uid)
+    if read_epoch(epoch_root / (bot + '.epoch'), manager.root_uid) != epoch:
+        raise RuntimeError('source epoch changed')
+    if not paused(bot, inbox_root, owner=manager.root_uid):
+        raise RuntimeError('source intake is not paused')
+
+
+def check_held(path, descriptor, owner):
+    opened, current = os.fstat(descriptor), Path(path).lstat()
+    if (not stat.S_ISREG(opened.st_mode) or opened.st_uid != owner or opened.st_nlink != 1
+            or opened.st_mode & 0o022 or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)):
+        raise ValueError('held source lock was replaced')
+
+
+def check_locks(manager, bot, state_fd, runtime_locks, intake_fd, inbox_root):
+    verify_fence_root(manager.state_root, state_fd)
+    runtime, _gid = manager._runtime_directory(bot)
+    paths = (manager.scheduler_lock_root / f't4panel-{bot}-php.lock', runtime / 'execution.lock',
+             Path(inbox_root) / f'intake-{bot}.lock')
+    for path, descriptor in zip(paths, (*runtime_locks, intake_fd), strict=True):
+        check_held(path, descriptor, manager.root_uid)
+    if cgroup.active(bot):
+        raise RuntimeError('scheduler descendants are still running')
+
+
+def capture_stopped(manager, bot, source, target, epoch, operation, key_path, journal, owner,
+                    worktree, database, credentials, destination, *, unit, expected_agent,
+                    fences, gate_root, inbox_root, epoch_root):
+    """Retain local locks; external writers and Telegram remain unverified."""
+    checked_bot(bot)
+    key = read_key(key_path)
+    identity(bot, source, target, epoch, operation, key)
+    if os.geteuid() != 0 or manager.root_uid != 0 or epoch < 2:
+        raise ValueError('coordinated capture requires a root-owned prepared source')
+    roots = {'T4PANEL_AGENT_ACCESS_GATE_ROOT': gate_root, 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT': epoch_root}
+    state_fd = os.open(manager.state_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        verify_fence_root(manager.state_root, state_fd)
+        with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
+            lock = manager._operation_lock(bot, blocking=False)
+            try:
+                with manager._wait_for_drain(bot, 0) as runtime, \
+                        intake_lock(bot, inbox_root, exclusive=True, owner=manager.root_uid) as intake:
+                    def verify():
+                        check_locks(manager, bot, state_fd, runtime, intake, inbox_root)
+                        check_prepared(manager, bot, source, target, epoch, operation, gate_root, inbox_root, epoch_root)
+                    verify()
+                    result = capture_live(bot, source, target, epoch, operation, key_path, journal, owner,
+                                          worktree, database, credentials, destination, unit=unit,
+                                          expected_agent=expected_agent, fences=fences, required_roots=roots,
+                                          before_publish=verify)
+                    result['localFencesHeldDuringCapture'] = True
+                    return result
+            finally:
+                os.close(lock)
+    finally:
+        os.close(state_fd)

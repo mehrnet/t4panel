@@ -36,7 +36,7 @@ def fences(root):
         PROVISION.provision(bot, root=root, group=group, sealed=True)
 
 
-def configure(root, socket_path):
+def configure(root, socket_path, access_roots=False):
     with socket.socket() as reservation:
         reservation.bind(('127.0.0.1', 0))
         port = reservation.getsockname()[1]
@@ -48,6 +48,9 @@ def configure(root, socket_path):
                TRACKED.FIRST: [str(socket_path), 'fence_test', 'fence', 'fixture'],
                TRACKED.PEER: [str(socket_path), 'peer_test', 'peer', 'fixture']}, separators=(',', ':')),
            'T4PANEL_AGENT_DATABASE_EDIT_BOTS': json.dumps([TRACKED.FIRST, TRACKED.PEER], separators=(',', ':'))}
+    if access_roots:
+        env.update({'T4PANEL_AGENT_ACCESS_GATE_ROOT': str(root / 'gate'),
+                    'T4PANEL_AGENT_ACCESS_EPOCH_ROOT': str(root / 'epochs')})
     path = root / 'agent.env'
     path.write_text(''.join(f"{key}='{value}'\n" for key, value in env.items()))
     path.chmod(0o600)
@@ -68,11 +71,11 @@ def wait_ready(port):
 
 
 @contextmanager
-def agent(root, binary, socket_path):
+def agent(root, binary, socket_path, access_roots=False):
     existing = command('show', UNIT, '--property=LoadState', '--value', check=False)
     if os.path.lexists(UNIT_PATH) or (existing.returncode == 0 and existing.stdout.strip() != 'not-found'):
         raise RuntimeError('refusing to replace an existing agent service')
-    port, env = configure(root, socket_path)
+    port, env = configure(root, socket_path, access_roots)
     UNIT_PATH.write_text(f'[Unit]\nDescription=Disposable test agent\n[Service]\nUser=nobody\n'
                          f'EnvironmentFile={env}\nExecStart={binary} serve\n')
     UNIT_PATH.chmod(0o644)

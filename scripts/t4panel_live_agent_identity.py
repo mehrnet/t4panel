@@ -43,7 +43,7 @@ def process_start(pid):
     return int(tail[1].split()[19])
 
 
-def process_environment(pid, journal, fences):
+def process_environment(pid, journal, fences, required_roots=None):
     with open(f'/proc/{pid}/environ', 'rb') as source:
         raw = source.read(256 * 1024 + 1)
     if len(raw) > 256 * 1024:
@@ -51,6 +51,15 @@ def process_environment(pid, journal, fences):
     needed = {b'T4PANEL_AGENT_WRITE_JOURNAL': os.fsencode(journal),
               b'T4PANEL_AGENT_MUTATION_FENCE_ROOT': os.fsencode(fences),
               b'T4PANEL_AGENT_MUTATION_FENCE_SEALS': b'1'}
+    roots = required_roots or {}
+    allowed = {'T4PANEL_AGENT_ACCESS_GATE_ROOT', 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT'}
+    if not set(roots).issubset(allowed):
+        raise ValueError('unsupported agent root requirement')
+    for key, path in roots.items():
+        path = Path(path)
+        if not path.is_absolute() or os.path.realpath(path) != str(path):
+            raise ValueError('unsafe required agent root')
+        needed[key.encode('ascii')] = os.fsencode(path)
     found = {}
     for item in raw.split(b'\x00'):
         if b'=' not in item:
@@ -65,7 +74,7 @@ def process_environment(pid, journal, fences):
     command = Path(f'/proc/{pid}/cmdline').read_bytes().rstrip(b'\x00').split(b'\x00')
     if len(command) != 2 or command[1] != b'serve':
         raise RuntimeError('agent is not running its server')
-    for path in (journal, fences):
+    for path in (journal, fences, *roots.values()):
         host, process = os.stat(path), os.stat(f'/proc/{pid}/root' + os.fspath(path))
         if (host.st_dev, host.st_ino) != (process.st_dev, process.st_ino):
             raise RuntimeError('agent directory differs from the host')
@@ -115,10 +124,11 @@ def lock_holder(pid, lock):
 
 
 class AgentIdentity:
-    def __init__(self, unit, expected, journal, fences, owner):
+    def __init__(self, unit, expected, journal, fences, owner, required_roots=None):
         if os.geteuid() != 0 or type(owner) is not int or owner <= 0:
             raise PermissionError('agent observation requires root and an unprivileged agent')
         self.unit, self.journal, self.fences, self.owner = unit, Path(journal), Path(fences), owner
+        self.required_roots = dict(required_roots or {})
         self.pid, self.invocation = unit_state(unit)
         self.started = process_start(self.pid)
         self.executable = executable(self.pid, expected)
@@ -132,7 +142,7 @@ class AgentIdentity:
         stamp = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
         if stamp != self.executable:
             raise RuntimeError('running agent executable changed')
-        process_environment(self.pid, self.journal, self.fences)
+        process_environment(self.pid, self.journal, self.fences, self.required_roots)
         lock_holder(self.pid, lock)
         if unit_state(self.unit) != (self.pid, self.invocation) or process_start(self.pid) != self.started:
             raise RuntimeError('running agent changed')

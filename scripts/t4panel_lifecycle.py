@@ -225,7 +225,7 @@ class Manager:
                 if time.monotonic() >= deadline:
                     raise TimeoutError("bot cron descendants are still draining")
                 self.sleeper(0.05)
-            yield
+            yield tuple(held)
         finally:
             for fd in reversed(held):
                 try:

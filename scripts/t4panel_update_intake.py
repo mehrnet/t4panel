@@ -20,7 +20,7 @@ def lock(bot, root, *, exclusive, owner=0):
                 or stat.S_IMODE(info.st_mode) != 0o600):
             raise ValueError('unsafe update intake lock')
         fcntl.flock(fd, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
-        yield
+        yield fd
     finally:
         os.close(fd)
 
