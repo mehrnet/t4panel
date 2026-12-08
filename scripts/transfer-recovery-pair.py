@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Transfer or verify a test bot's offline recovery set without activation."""
+import argparse
+import json
+import os
+import pwd
+import sys
+
+from t4panel_backup_transfer_auth import identity
+from t4panel_backup_transfer_command import network_socket, read_key
+from t4panel_legacy_transfer_credentials import open_credential, signature, tls_context
+from t4panel_recovery_pair_tls import receive_pair, send_pair, verify_stored
+from t4panel_write_transfer import import_journal
+from t4panel_write_transfer_format import MAX_BYTES
+from t4panel_write_transfer_services import require_stopped
+
+APPROVED = {'8863203143', '8973044179'}
+
+
+def load_snapshot(path):
+    descriptor, before = open_credential(path)
+    try:
+        data = os.read(descriptor, MAX_BYTES + 1)
+        if len(data) != os.fstat(descriptor).st_size or signature(os.fstat(descriptor)) != before:
+            raise ValueError('snapshot changed while reading')
+        if not data or len(data) > MAX_BYTES:
+            raise ValueError('invalid snapshot size')
+        return data
+    finally:
+        os.close(descriptor)
+
+
+def transmit(args, key):
+    if not 1 <= args.port <= 65535 or not args.server_name:
+        raise ValueError('invalid target address')
+    snapshot = load_snapshot(args.journal_snapshot)
+    context = tls_context(args.ca, args.certificate, args.private_key, server=False)
+    with network_socket(args.address) as connection:
+        connection.settimeout(min(args.timeout, 15))
+        connection.connect((args.address, args.port))
+        with context.wrap_socket(connection, server_hostname=args.server_name) as secure:
+            return send_pair(secure, args.bundle_dir, snapshot, args.bot_id, args.source, args.target,
+                             args.epoch, args.operation, key, args.peer_sha256, timeout=args.timeout)
+
+
+def receive(args, key):
+    if not 0 <= args.port <= 65535:
+        raise ValueError('invalid listen port')
+    context = tls_context(args.ca, args.certificate, args.private_key, server=True)
+    with network_socket(args.address) as listener:
+        listener.settimeout(args.timeout)
+        listener.bind((args.address, args.port))
+        listener.listen(1)
+        print(json.dumps({'listening': True, 'port': listener.getsockname()[1], 'safeToActivate': False}), flush=True)
+        connection, _peer_address = listener.accept()
+        with connection:
+            connection.settimeout(min(args.timeout, 15))
+            with context.wrap_socket(connection, server_side=True) as secure:
+                return receive_pair(secure, args.destination_dir, args.bot_id, args.source, args.target,
+                                    args.epoch, args.operation, key, args.peer_sha256, timeout=args.timeout)
+
+
+def inspect(args, key):
+    result, snapshot = verify_stored(args.destination_dir, args.bot_id, args.source, args.target,
+                                     args.epoch, args.operation, key)
+    if args.command == 'verify':
+        return result
+    user = pwd.getpwnam(args.agent_user)
+    if user.pw_uid == 0:
+        raise ValueError('agent must be unprivileged')
+    require_stopped()
+    return import_journal(args.journal, user.pw_uid, snapshot, args.bot_id, args.source, args.target,
+                          args.epoch, args.operation, key)
+
+
+def argument_parser():
+    common = argparse.ArgumentParser(add_help=False)
+    for name in ('bot-id', 'source', 'target', 'operation', 'key-file'):
+        common.add_argument('--' + name, required=True)
+    common.add_argument('--epoch', type=int, required=True)
+    network = argparse.ArgumentParser(add_help=False)
+    for name in ('ca', 'certificate', 'private-key', 'peer-sha256', 'address'):
+        network.add_argument('--' + name, required=True)
+    network.add_argument('--port', type=int, required=True)
+    network.add_argument('--timeout', type=int, default=300)
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    sender = commands.add_parser('send', parents=[common, network])
+    sender.add_argument('--server-name', required=True)
+    sender.add_argument('--bundle-dir', required=True)
+    sender.add_argument('--journal-snapshot', required=True)
+    receiver = commands.add_parser('receive', parents=[common, network])
+    receiver.add_argument('--destination-dir', required=True)
+    for action in ('verify', 'import'):
+        command = commands.add_parser(action, parents=[common])
+        command.add_argument('--destination-dir', required=True)
+        if action == 'import':
+            command.add_argument('--journal', required=True)
+            command.add_argument('--agent-user', default='t4panel-agent')
+    return parser
+
+
+def main(argv=None):
+    parser = argument_parser()
+    args = parser.parse_args(argv)
+    if os.geteuid() != 0 or args.bot_id not in APPROVED:
+        parser.error('requires root and an approved test bot')
+    try:
+        key = read_key(args.key_file)
+        identity(args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+        if args.command in ('send', 'receive') and not 1 <= args.timeout <= 900:
+            raise ValueError('invalid timeout')
+        if args.command == 'send':
+            result = transmit(args, key)
+        elif args.command == 'receive':
+            result = receive(args, key)
+        else:
+            result = inspect(args, key)
+        print(json.dumps(result, separators=(',', ':')), flush=True)
+        return 0
+    except Exception:
+        print('recovery set operation failed; keep both bots fenced and inspect the protected state', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -1,0 +1,35 @@
+name: Offline recovery set
+
+on:
+  push:
+    paths:
+      - 'scripts/*recovery-pair*.py'
+      - 'scripts/t4panel_recovery_pair*.py'
+      - 'scripts/*write*transfer*.py'
+      - 'scripts/t4panel_backup_*.py'
+      - '.github/workflows/recovery-pair.yml'
+  pull_request:
+    paths:
+      - 'scripts/*recovery-pair*.py'
+      - 'scripts/t4panel_recovery_pair*.py'
+      - 'scripts/*write*transfer*.py'
+      - 'scripts/t4panel_backup_*.py'
+      - '.github/workflows/recovery-pair.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install disposable MariaDB
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
+      - name: Verify authentication and interrupted transfers
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair.py
+      - name: Restore paired data into disposable MariaDB
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair-mariadb.py

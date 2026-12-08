@@ -621,6 +621,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
+- [ ] Rehearse an authenticated offline recovery set that couples a backup to
+  retained SQL-write outcomes for the same bot and transfer operation. This
+  candidate does not prove source drain, snapshot freshness or safe activation.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run

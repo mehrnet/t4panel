@@ -1,0 +1,41 @@
+# Offline backup and write-journal recovery set
+
+This is an uninstalled, test-bot-only candidate. It couples an authenticated
+whole-bot backup to a retained SQL-write journal snapshot. Both must come from
+the same already-fenced source; neither the helper nor its receipt proves that
+the source was drained, that snapshots are contemporaneous, or that a target
+may start. Do not stop Pizza's shared agent to use it.
+
+The pair receipt authenticates the backup tag and exact journal bytes together
+with the bot, source and target zones, ownership epoch and transfer operation.
+It uses the same protected, shared 32–64 byte key as the existing backup and
+journal transfer. It is not an independent zone signature. Pinned mutual TLS
+encrypts transport; stored files remain unencrypted and must stay in root-only
+directories. No credentials or journal records are printed by the command.
+
+After separately preparing a whole-bot bundle and an offline journal snapshot,
+run `transfer-recovery-pair.py receive --help` on the target and
+`transfer-recovery-pair.py send --help` on the source. Both sides require the
+same bot, zones, epoch, operation and key, as well as mutually authenticated
+certificates and pinned peer fingerprints. The sender prints `stored` only
+after a second receipt confirms the complete pair. The first, internal receipt
+confirms only the backup; an interrupted transfer can leave that backup in
+place. Retry with the identical inputs. A different backup or journal for the
+same operation is rejected rather than overwritten.
+
+Before using a transferred set, run `transfer-recovery-pair.py verify` with
+the target directory and matching identity. It rechecks the full backup,
+transfer metadata, pair signature and journal snapshot. The existing standalone
+backup restore tool does not enforce this pairing; the operator or future
+coordinator must run verification before restoring or importing. The `import`
+subcommand verifies the pair again, refuses known active agents, and imports
+the journal into an initialized, stopped target agent's journal. It does not
+restore the database or working tree, establish that they were restored, start
+services or authorize activation. Each result has `safeToActivate: false`.
+
+The incomplete-import marker blocks a compatible agent only when it opens that
+journal. Older agents, agents configured without that journal, unmanaged
+writers and services starting after the point-in-time check require an
+independent start fence. Rehearse restore and failure recovery on isolated
+infrastructure; the live ownership, pending Telegram updates, external writers,
+source freshness and rollback gates remain open.

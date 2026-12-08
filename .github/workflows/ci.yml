@@ -494,6 +494,9 @@ jobs:
         run: |
           sudo python3 scripts/test-backup-transfer.py
           sudo python3 scripts/test-backup-transfer-command.py
+      - name: Test paired backup and write-journal transfer
+        timeout-minutes: 3
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair.py
       - name: Test isolated Telegram Bot API state snapshots
         run: python3 scripts/test-telegram-state-snapshot.py
       - name: Test Telegram state service identity isolation
@@ -574,6 +577,9 @@ jobs:
       - name: Restore a transferred backup into an isolated MariaDB instance
         timeout-minutes: 3
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-transfer-mariadb.py
+      - name: Restore a paired backup and write journal into isolated MariaDB
+        timeout-minutes: 3
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-pair-mariadb.py
       - name: Verify agent bundles
         env:
           T4PANEL_AGENT_TARGET: x86_64-unknown-linux-musl
@@ -717,6 +723,9 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-backup-transfer.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-transfer-command.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-transfer-mariadb.py" \
+             "$GITHUB_WORKSPACE/scripts/test-write-journal-transfer.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-pair.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-pair-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-mounts.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-sql-races.py" \
              "$GITHUB_WORKSPACE/scripts/test-telegram-state-snapshot.py" \
@@ -732,6 +741,8 @@ jobs:
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-transfer.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-transfer-command.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-transfer-mariadb.py
+          sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-recovery-pair.py
+          sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-recovery-pair-mariadb.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-snapshot.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-tls.py
           sudo env PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-telegram-state-install.py

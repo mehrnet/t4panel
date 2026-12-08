@@ -123,9 +123,12 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
   scripts/t4panel_backup_sql.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
   scripts/t4panel_backup_transfer.py scripts/t4panel_backup_transfer_auth.py scripts/t4panel_backup_transfer_command.py \
+  scripts/t4panel_recovery_pair.py scripts/t4panel_recovery_pair_tls.py scripts/transfer-recovery-pair.py \
+  scripts/t4panel_write_transfer.py scripts/t4panel_write_transfer_format.py \
+  scripts/t4panel_write_transfer_io.py scripts/t4panel_write_transfer_services.py \
   scripts/t4panel_legacy_transfer_credentials.py \
   scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py scripts/t4panel_webhook_config.py \
   scripts/t4panel_telegram_state_install.py scripts/t4panel_telegram_install_journal.py scripts/t4panel_telegram_install_paths.py \
   scripts/t4panel_telegram_install_inspect.py \
-  docs/offline-backup-candidate.md docs/telegram-state-install.md
+  docs/offline-backup-candidate.md docs/recovery-set.md docs/telegram-state-install.md
 (cd "$output" && sha256sum "$backup_archive" > "$backup_archive.sha256")
