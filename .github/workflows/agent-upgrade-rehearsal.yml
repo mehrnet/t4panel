@@ -1,0 +1,99 @@
+name: Isolated agent upgrade and rollback
+
+on:
+  push:
+    branches: [codex/t4panel-upgrade-rehearsal]
+  workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Successful baseline CI run ID
+        required: true
+      baseline_revision:
+        description: Baseline 40-character commit
+        required: true
+      baseline_sha256:
+        description: Baseline agent archive SHA-256
+        required: true
+      candidate_run:
+        description: Successful candidate CI run ID
+        required: true
+      candidate_revision:
+        description: Candidate 40-character commit
+        required: true
+      candidate_sha256:
+        description: Candidate agent archive SHA-256
+        required: true
+      candidate_import:
+        description: Candidate advertises tracked table import
+        type: boolean
+        default: true
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  BASELINE_RUN: ${{ inputs.baseline_run || '48007573640' }}
+  BASELINE_REVISION: ${{ inputs.baseline_revision || 'ea48630a6a42255ddfe81151e2d61beadf98f3b0' }}
+  BASELINE_SHA256: ${{ inputs.baseline_sha256 || '517bfea4731787bf8d6c072f8c626de8ecbee3bc68824ea30cff961e9eab3c08' }}
+  CANDIDATE_RUN: ${{ inputs.candidate_run || '48014085696' }}
+  CANDIDATE_REVISION: ${{ inputs.candidate_revision || '3dd380721964f9d4e666cdf428c56bf5899cbe50' }}
+  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || 'b5ffa9b5fcbf330cb5f561853967782babf5cc216e3856c19767dc5679709154' }}
+  CANDIDATE_IMPORT: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate_import && 'true' || 'false' }}
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Validate artifact references
+        shell: bash
+        run: |
+          [[ "$BASELINE_RUN" =~ ^[0-9]+$ && "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$BASELINE_REVISION" =~ ^[0-9a-f]{40}$ && "$CANDIDATE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BASELINE_SHA256" =~ ^[0-9a-f]{64}$ && "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BASELINE_REVISION" != "$CANDIDATE_REVISION" ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ env.BASELINE_REVISION }}
+          path: ${{ runner.temp }}/baseline-artifact
+          run-id: ${{ env.BASELINE_RUN }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ env.CANDIDATE_REVISION }}
+          path: ${{ runner.temp }}/candidate-artifact
+          run-id: ${{ env.CANDIDATE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Verify and unpack both exact archives
+        shell: bash
+        run: |
+          for kind in baseline candidate; do
+            archive="$(find "$RUNNER_TEMP/$kind-artifact" -name 't4panel-agent-[0-9]*-x86_64-unknown-linux-musl.tar.gz' -print)"
+            [[ -f "$archive" ]]
+            if [[ "$kind" = baseline ]]; then expected="$BASELINE_SHA256"; else expected="$CANDIDATE_SHA256"; fi
+            printf '%s  %s\n' "$expected" "$archive" | sha256sum --check
+            mkdir "$RUNNER_TEMP/$kind-binary"
+            tar -xzf "$archive" -C "$RUNNER_TEMP/$kind-binary"
+          done
+      - name: Build Debian 12 systemd fixture
+        run: docker build -f scripts/t4panel-bookworm-compat.Dockerfile -t t4panel-upgrade:ci .
+      - name: Rehearse upgrade and rollback without networking
+        shell: bash
+        run: |
+          task_container="$(docker run -d --privileged --cgroupns=private --network none \
+            --tmpfs /run --tmpfs /run/lock --tmpfs /tmp -e container=docker -e GITHUB_ACTIONS=true \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/baseline-binary:/baseline:ro" \
+            -v "$RUNNER_TEMP/candidate-binary:/candidate:ro" t4panel-upgrade:ci /lib/systemd/systemd)"
+          trap 'docker logs "$task_container" || true; docker rm -f "$task_container" >/dev/null' EXIT
+          for attempt in $(seq 1 45); do
+            task_state="$(docker exec "$task_container" systemctl is-system-running 2>/dev/null || true)"
+            if [ "$task_state" = running ] || [ "$task_state" = degraded ]; then break; fi
+            sleep 1
+          done
+          [[ "$task_state" = running || "$task_state" = degraded ]]
+          docker exec "$task_container" python3 /src/scripts/test-agent-upgrade-systemd.py \
+            /baseline/t4panel-agent /candidate/t4panel-agent "$BASELINE_REVISION" "$CANDIDATE_REVISION" "$CANDIDATE_IMPORT"
