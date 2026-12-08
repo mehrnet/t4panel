@@ -13,7 +13,7 @@ async function runtimeReport(botId: string) {
       redirect: "error", signal: AbortSignal.timeout(15000),
     });
     const report = await readRuntimeReport(response, botId);
-    return currentSession()?.botId === botId ? report : undefined;
+    return currentSession() === session ? report : undefined;
   } catch { return undefined; }
 }
 

@@ -68,4 +68,9 @@ test('bounds and validates streamed response bodies', async () => {
   const oversized = new Response('x'.repeat(131073));
   assert.equal(await readRuntimeReport(oversized, '12345'), undefined);
   assert.equal(await readRuntimeReport(new Response(Uint8Array.from([0xff])), '12345'), undefined);
+  let cancelled = false;
+  const stream = new ReadableStream({ cancel() { cancelled = true; } });
+  const declared = new Response(stream, { headers: { 'content-length': '131073' } });
+  assert.equal(await readRuntimeReport(declared, '12345'), undefined);
+  assert.equal(cancelled, true);
 });

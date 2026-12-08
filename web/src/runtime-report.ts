@@ -58,9 +58,16 @@ export function parseRuntimeReport(value: unknown, botId: string): Report | unde
 }
 
 export async function readRuntimeReport(response: Response, botId: string): Promise<Report | undefined> {
-  if (!response.ok || !response.body) return undefined;
+  if (!response.ok) {
+    if (response.body) void response.body.cancel().catch(() => undefined);
+    return undefined;
+  }
+  if (!response.body) return undefined;
   const declared = response.headers.get("content-length");
-  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > MAX_BYTES)) return undefined;
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > MAX_BYTES)) {
+    void response.body.cancel().catch(() => undefined);
+    return undefined;
+  }
   const reader = response.body.getReader(), chunks: Uint8Array[] = [];
   let size = 0, complete = false;
   try {
