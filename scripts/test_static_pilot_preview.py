@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 from unittest import mock
+from test_static_pilot_snapshot import exercise as snapshot_exercise
 
 BOT = '8863203143'
 SPEC = importlib.util.spec_from_file_location('pilot_fpm_fixture', Path(__file__).with_name('test-pilot-fpm-systemd.py'))
@@ -78,6 +79,7 @@ def database_probe(digest, root, vault):
         finally:
             receipt.write_bytes(before)
         assert not list(FPM.RUNTIME.parent.glob('.t4panel-db-probe-*.php'))
+        snapshot_exercise(digest, Path('/t4panel') / BOT, vault)
     finally:
         FPM.cleanup(existing_tree=True)
 

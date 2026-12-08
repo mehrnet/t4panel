@@ -29,6 +29,15 @@ consumers have drained.
 The check trusts the selected PHP pool and its loaded configuration to handle
 the request; file and process checks do not prove which FPM settings are loaded.
 
+The separate uninstalled `snapshot-static-pilot-config.py` candidate writes a
+point-in-time preimage of the test pilot's `config.php`, its ownership, mode and
+bounded extended attributes into the existing root-only credential vault. The
+record can contain bot tokens and other secrets. Its receipt detects accidental
+changes, not a malicious root user; partial files must be retained for operator
+inspection. The helper does not change or restore the config, fence writers,
+drain requests or establish a complete bot backup. A snapshot alone does not
+authorize a credential switch.
+
 The uninstalled `t4panel_pilot_processes.py` candidate reports aggregate
 process counts for only the test-pilot Unix identity, grouped by the pilot's
 PHP, webhook and cron cgroups. Unclassified processes are counted separately.
