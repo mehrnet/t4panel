@@ -60,6 +60,10 @@ bot as the target design. The experimental shared scheduler is not activated;
 follow `docs/shared-scheduler-pilot.md` and do not start it alongside an active
 legacy timer for the same bot.
 
+The test-bot webhook observation socket is an uninstalled candidate. Its
+reported URL state and pending count are only a point-in-time local Bot API
+observation; they do not prove delivery, ownership, or a drained queue.
+
 ## Live safety
 
 Only `8863203143` (@aex_test_2_bot) and `8973044179` (@aex_test_1_bot) may be

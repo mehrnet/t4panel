@@ -904,6 +904,16 @@ package upgrade plus recovery from a failed schema change.
   systemd unit state as the product's bot health model. PHP and scheduler
   observations are bot-scoped and CI-verified; webhook health remains unknown
   until the shared runtime manager can report actual local Bot API ownership.
+- [x] Add an opt-in, owner-scoped observation of a test bot's local webhook
+  URL state and pending-update count without exposing its URL or token. Full
+  [CI run 48004106927](https://github.com/mehrnet/t4panel/actions/runs/48004106927)
+  passed for `4ad34c77f5f181e1d086d64656cdec0cb73bbcd8`, including synthetic
+  local Bot API, bot and peer authorization, browser fallback, and Debian 12
+  systemd socket and timeout checks. All six artifact checksums verified; the
+  runtime archive SHA-256 is
+  `49021de096e1edd8c2e792e1e512790c98d2654ab2c17539106e2aefa7bff84d`.
+  A matching URL does not establish delivery or ownership. The observer is not
+  installed on Pizza and the complete telemetry and runtime handoff remain open.
 - [ ] Load-test the shared services with representative tenant and cron counts
   on isolated infrastructure, and establish resource and latency thresholds.
 
