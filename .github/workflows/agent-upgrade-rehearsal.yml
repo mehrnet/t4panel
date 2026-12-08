@@ -71,6 +71,18 @@ jobs:
           [[ "$BASELINE_REVISION" =~ ^[0-9a-f]{40}$ && "$CANDIDATE_REVISION" =~ ^[0-9a-f]{40}$ ]]
           [[ "$BASELINE_SHA256" =~ ^[0-9a-f]{64}$ && "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]]
           [[ "$BASELINE_REVISION" != "$CANDIDATE_REVISION" ]]
+      - name: Verify both artifacts come from successful CI runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for kind in baseline candidate; do
+            if [[ "$kind" = baseline ]]; then run="$BASELINE_RUN"; revision="$BASELINE_REVISION";
+            else run="$CANDIDATE_RUN"; revision="$CANDIDATE_REVISION"; fi
+            actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+            expected="$(printf 'CI\tcompleted\tsuccess\t%s' "$revision")"
+            [[ "$actual" = "$expected" ]]
+          done
       - uses: actions/download-artifact@v4
         with:
           name: t4panel-agent-${{ env.BASELINE_REVISION }}

@@ -586,9 +586,15 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   synthetic peer files, that runner measured a 29.4 ms cold reservation,
   0.36 ms warm median and 0.49 ms warm p95. This is not a production benchmark.
   History discovery and the first scan remain dependent on directory size.
-- [ ] Rehearse an authenticated, resumable offline transfer of retained SQL
-  write journal records. It must not be used to stop Pizza's shared agent;
-  coordinated per-bot live migration remains separate work.
+- [x] Add an authenticated, resumable offline transfer candidate for retained
+  SQL write records. The focused [run 48031637792](https://github.com/mehrnet/t4panel/actions/runs/48031637792)
+  passed interruption, authentication and known-service checks for `1b029d7`;
+  the real-agent and disposable MariaDB step in
+  [run 48030465677](https://github.com/mehrnet/t4panel/actions/runs/48030465677)
+  also passed after an abrupt import-process exit. These are isolated tests; the
+  helper remains uninstalled, and the latter full run was cancelled after the
+  focused step. Do not stop Pizza's shared agent to use it. A per-bot live
+  transfer, independent start fence and proof of source freshness remain open.
 - [x] Let owners discover their bot's retained write operation IDs on the zone
   and recover results from another browser. Full
   [CI run 48007573640](https://github.com/mehrnet/t4panel/actions/runs/48007573640)
