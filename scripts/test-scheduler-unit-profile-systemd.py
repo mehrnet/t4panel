@@ -59,6 +59,7 @@ def exercise_profile(timer_hash, candidate_hash, observed):
     path = DROPINS / 'second.conf'
     write(path, b'[Service]\nPrivateTmp=no\n')
     command('systemctl', 'daemon-reload')
+    assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
     write(path, b'[Service]\nPrivateTmp=yes\n')
     assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
     reload_state = command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload')
@@ -81,7 +82,7 @@ def run():
     if any(os.path.lexists(path) for path in paths):
         raise RuntimeError('refusing to overwrite an existing unit')
     timer = f'[Timer]\nOnCalendar=hourly\nUnit={SERVICE}\n'.encode()
-    candidate = b'[Service]\nType=oneshot\nExecStart=/bin/true\n'
+    candidate = b'[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\n'
     observed = candidate + b'# alternate profile\n'
     peer = b'[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\n'
     try:
@@ -90,12 +91,13 @@ def run():
         write(ROOT / PEER, peer)
         command('systemctl', 'daemon-reload')
         command('systemctl', 'start', PEER)
+        command('systemctl', 'start', SERVICE)
         profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
                        handoff.runner_digest, handoff.systemctl)
         exercise_profile(timer_hash, candidate_hash, observed)
         print('systemd unit profiles, stale reload, extra drop-in and peer isolation passed')
     finally:
-        subprocess.run(['systemctl', 'stop', PEER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(['systemctl', 'stop', SERVICE, PEER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for path in paths[:3]:
             path.unlink(missing_ok=True)
         shutil.rmtree(DROPINS, ignore_errors=True)
