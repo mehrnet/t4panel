@@ -50,7 +50,7 @@ def require_empty_runner(existing_tree=False, relocated=False):
         raise RuntimeError('refusing to replace an existing service')
 
 
-def setup(root, existing_tree=False, relocated=False):
+def setup(root, existing_tree=False, relocated=False, mysql=False):
     command('useradd', '--system', '--no-create-home', '--user-group', USER)
     account = pwd.getpwnam(USER)
     if not existing_tree:
@@ -81,8 +81,9 @@ php_admin_flag[opcache.enable] = off
     if not candidates:
         raise RuntimeError('PHP-FPM not installed')
     binary = RELOCATED.prepare(candidates[-1]) if relocated else candidates[-1]
+    options = ['-d', 'extension=mysqlnd', '-d', 'extension=mysqli'] if mysql else []
     command('systemd-run', '--unit=' + UNIT.removesuffix('.service'), '--property=User=' + USER,
-            '--property=Group=' + USER, '--property=Type=exec', str(binary), '-n', '-F', '-y', str(config))
+            '--property=Group=' + USER, '--property=Type=exec', str(binary), '-n', *options, '-F', '-y', str(config))
     for _ in range(100):
         if (RUNTIME / 'web.sock').exists():
             return

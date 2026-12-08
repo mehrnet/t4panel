@@ -44,6 +44,33 @@ def selected_preview(digest, root):
         FPM.cleanup(existing_tree=True)
 
 
+def database_probe(digest, root, vault):
+    FPM.require_empty_runner(existing_tree=True)
+    try:
+        FPM.setup(root, existing_tree=True, mysql=True)
+        helper = Path(__file__).with_name('probe-static-pilot-fpm-database.py')
+        command = [sys.executable, str(helper), digest]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=40)
+        assert result.returncode == 0 and not result.stderr
+        data = json.loads(result.stdout)
+        assert data['botId'] == BOT and data['connected'] and not data['runtimeChanged']
+        assert not data['credentialAttached'] and data['phpVersion'].startswith(('7.4.', '8.'))
+        assert not list(FPM.RUNTIME.glob('.t4panel-db-probe-*.php'))
+        denied = subprocess.run(command[:-1] + ['0' * 64], capture_output=True, text=True, timeout=40)
+        assert denied.returncode != 0 and not denied.stdout
+        receipt = vault / f'{BOT}.runtime.ready'
+        before = receipt.read_bytes()
+        try:
+            receipt.write_text('{}')
+            denied = subprocess.run(command, capture_output=True, text=True, timeout=40)
+            assert denied.returncode != 0 and not denied.stdout
+        finally:
+            receipt.write_bytes(before)
+        assert not list(FPM.RUNTIME.glob('.t4panel-db-probe-*.php'))
+    finally:
+        FPM.cleanup(existing_tree=True)
+
+
 def exercise(digest, tree, vault, marker, root):
     config = tree / 'config.php'
     original = config.read_bytes()
@@ -71,4 +98,5 @@ def exercise(digest, tree, vault, marker, root):
         config.write_bytes(original)
     assert not marker.exists() and config.read_bytes() == original
     selected_preview(digest, root)
+    database_probe(digest, root, vault)
     assert not marker.exists() and config.read_bytes() == original

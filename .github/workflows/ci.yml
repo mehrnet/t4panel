@@ -41,7 +41,7 @@ jobs:
           mkdir -p runtime/deploy/pizza-pilot
           cp "$GITHUB_WORKSPACE/deploy/pizza-pilot/bootstrap.php" runtime/deploy/pizza-pilot/
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mariadb-server php-cli php-common php-fpm procps
+          sudo apt-get install -y -qq mariadb-server php-cli php-common php-fpm php-mysql procps
       - name: Exercise packaged static pilot preparation
         run: sudo env GITHUB_ACTIONS=true T4PANEL_TEST_REVISION="$GITHUB_SHA" python3 "$RUNNER_TEMP/agent/runtime/scripts/test-static-pilot-credentials.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
       - name: Exercise packaged test-pilot process observation
@@ -268,7 +268,7 @@ jobs:
           cp scripts/test-recovery-full-restore.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-provision-test-database-account.py scripts/test-dynamic-database-registry-http.py \
              scripts/test_dynamic_database_adoption.py scripts/test-database-runtime-php.py scripts/test-pilot-php-config-reload.py "$RUNNER_TEMP/agent/runtime/scripts/"
-          cp scripts/test_pilot_php_editor.py scripts/test_pilot_opcache_failures.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test_pilot_php_editor.py scripts/test_pilot_opcache_failures.py scripts/test_pilot_fpm_database.py "$RUNNER_TEMP/agent/runtime/scripts/"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-provision.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-transfer.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-database-registry-writer.py"

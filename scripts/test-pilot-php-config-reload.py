@@ -13,6 +13,7 @@ import t4panel_pilot_opcache as OPCACHE
 import t4panel_pilot_php_preview as PREVIEW
 import test_pilot_php_editor as EDITOR
 import test_pilot_opcache_failures as FAILURES
+import test_pilot_fpm_database as FPM_DATABASE
 
 
 def load(name, filename):
@@ -133,6 +134,7 @@ def exercise(root, socket, path, locks, vault, binary):
     fpm = RUNTIME.fpm_start(root, endpoint, fpm_binary, directives)
     editor = None
     try:
+        FPM_DATABASE.exercise(endpoint, tree, fpm, fresh)
         editor = EDITOR.Editor(binary, root, trees, TRACKED)
         FAILURES.exercise(endpoint, tree)
         editor.concurrent_edits(original, tree / 'config.php')

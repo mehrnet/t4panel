@@ -16,6 +16,16 @@ An invalidation is not a credential switch or permission to revoke an account.
 Do not install or run the candidate on the live zone until its exact artifact
 and a complete recoverable switch have been rehearsed independently.
 
+The separate uninstalled `probe-static-pilot-fpm-database.py` candidate checks
+the staged runtime account through the same selected FPM pool. It rechecks the
+protected credential, configuration, selected runtime and agent identities,
+then performs only a connection and `SELECT DATABASE(), CURRENT_USER()`.
+Its short-lived PHP script contains no credential; the bounded request body
+crosses only the local FastCGI socket. Success does not attach an account or
+establish that concurrent workers and other database consumers have drained.
+The check trusts the selected PHP pool and its loaded configuration to handle
+the request; file and process checks do not prove which FPM settings are loaded.
+
 The uninstalled `t4panel_pilot_processes.py` candidate reports aggregate
 process counts for only the test-pilot Unix identity, grouped by the pilot's
 PHP, webhook and cron cgroups. Unclassified processes are counted separately.

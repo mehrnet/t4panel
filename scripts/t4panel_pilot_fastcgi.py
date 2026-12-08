@@ -21,16 +21,21 @@ def read(connection, size, deadline):
     return bytes(data)
 
 
-def call(socket_path, filename):
-    params = {'GATEWAY_INTERFACE': 'CGI/1.1', 'REQUEST_METHOD': 'GET', 'SERVER_PROTOCOL': 'HTTP/1.1',
+def call(socket_path, filename, body=None):
+    if body is not None and (not isinstance(body, bytes) or len(body) > 8192):
+        raise ValueError('invalid FPM request body')
+    params = {'GATEWAY_INTERFACE': 'CGI/1.1', 'REQUEST_METHOD': 'POST' if body is not None else 'GET',
+              'SERVER_PROTOCOL': 'HTTP/1.1',
               'REDIRECT_STATUS': '200', 'REQUEST_URI': '/t4panel-opcache-probe',
               'SCRIPT_NAME': '/t4panel-opcache-probe.php', 'SCRIPT_FILENAME': str(filename), 'QUERY_STRING': ''}
+    if body is not None:
+        params.update({'CONTENT_TYPE': 'application/json', 'CONTENT_LENGTH': str(len(body))})
     encoded = bytearray()
     for key, value in params.items():
         name, item = key.encode(), value.encode()
         encoded.extend(_length(len(name)) + _length(len(item)) + name + item)
     payload = (_record(1, struct.pack('!HB5s', 1, 0, bytes(5))) + _record(4, bytes(encoded))
-               + _record(4, b'') + _record(5, b''))
+               + _record(4, b'') + (_record(5, body) if body else b'') + _record(5, b''))
     output, errors, received = bytearray(), bytearray(), 0
     deadline = time.monotonic() + 5
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
