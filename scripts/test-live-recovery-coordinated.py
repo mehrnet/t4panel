@@ -98,9 +98,29 @@ def reject_shared_lock(path):
     raise AssertionError('runtime lock was not held during capture')
 
 
-def run_capture(manager, root, base, binary_hash, paths, name, *, remove_gate=False):
+def check_capture_result(result, paths, name, changed):
+    assert len(result) == 1
+    if changed:
+        if changed == 'gate':
+            assert isinstance(result[0], FileNotFoundError)
+        else:
+            assert isinstance(result[0], ValueError) and str(result[0]) == 'held source lock was replaced'
+        assert not (paths[3] / name).exists()
+        return
+    if isinstance(result[0], Exception):
+        raise result[0]
+    assert result[0]['captured'] and result[0]['localFencesHeldDuringCapture']
+    assert not result[0]['sourceComplete'] and not result[0]['safeToActivate']
+    snapshot, _ = verify_capture(paths[3] / name, BOT, PAIR.SOURCE, PAIR.TARGET,
+                                  PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
+    assert [entry['operationId'] for entry in json.loads(snapshot)['records']] == ['d' * 32]
+
+
+def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None):
     started, release, result = Event(), Event(), []
     original = LIVE.live.capture.backup.create
+    scheduler = manager.scheduler_lock_root / f't4panel-{BOT}-php.lock'
+    previous = scheduler.with_suffix('.previous')
     def held(*args, **kwargs):
         started.set()
         if not release.wait(15):
@@ -125,26 +145,23 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, remove_gate=Fa
             reject_shared_lock(manager.runtime_root / BOT / 'execution.lock')
             code, body = TRACKED.call(base, 'GET', BOT, '', grant(BOT, 2))
             TRACKED.worktrees.expect(code, 401, body)
-            if remove_gate:
+            if changed == 'gate':
                 (root / 'gate' / (BOT + '.denied')).unlink()
+            elif changed == 'scheduler':
+                scheduler.rename(previous)
+                scheduler.touch(mode=0o600)
             else:
                 peer_write(base)
         finally:
             release.set()
             thread.join(timeout=30)
-            if remove_gate:
+            if changed == 'gate' and not (root / 'gate' / (BOT + '.denied')).exists():
                 set_denied(BOT, root / 'gate', True)
-    assert not thread.is_alive() and len(result) == 1
-    if remove_gate:
-        assert isinstance(result[0], FileNotFoundError) and not (paths[3] / name).exists()
-        return
-    if isinstance(result[0], Exception):
-        raise result[0]
-    assert result[0]['captured'] and result[0]['localFencesHeldDuringCapture']
-    assert not result[0]['sourceComplete'] and not result[0]['safeToActivate']
-    snapshot, _ = verify_capture(paths[3] / name, BOT, PAIR.SOURCE, PAIR.TARGET,
-                                  PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
-    assert [entry['operationId'] for entry in json.loads(snapshot)['records']] == ['d' * 32]
+            elif changed == 'scheduler' and previous.exists():
+                scheduler.unlink(missing_ok=True)
+                previous.rename(scheduler)
+    assert not thread.is_alive()
+    check_capture_result(result, paths, name, changed)
 
 
 def main():
@@ -178,7 +195,8 @@ def main():
                         root / 'gate', root / 'fences', root / 'inbox', root / 'epochs', 1)
                 reject_preconditions(manager, root, digest, paths)
                 run_capture(manager, root, base, digest, paths, 'good')
-                run_capture(manager, root, base, digest, paths, 'changed-gate', remove_gate=True)
+                run_capture(manager, root, base, digest, paths, 'changed-gate', changed='gate')
+                run_capture(manager, root, base, digest, paths, 'changed-scheduler', changed='scheduler')
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
         finally:
             database.terminate()
