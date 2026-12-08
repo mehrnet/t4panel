@@ -546,6 +546,15 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   checked revoked credentials, a fresh runtime account, rollback and an active
   peer using disposable MariaDB. This test does not update a real bot's PHP
   configuration, prove the old workers drained, or contact Telegram.
+- [x] Rehearse a PHP config credential replacement with OPcache enabled on
+  PHP 8.2 and 8.5. [Run 48070121197](https://github.com/mehrnet/t4panel/actions/runs/48070121197)
+  exercised tokenized field replacement, a targeted invalidation in the same
+  FPM pool and rollback with synthetic credentials. A previous run observed a
+  stale cached config after a rapid replacement. On 2026-12-08, a temporary
+  local probe of the running `8863203143` FPM worker reported PHP 8.5 with
+  OPcache disabled; it contacted no Telegram API, left the service PID intact
+  and removed the probe. These are point-in-time observations, not a deployed
+  cache-control endpoint or a safe live switch.
 - [x] Allow an explicitly scoped list of writable bot databases while retaining
   bot-scoped sessions and distinct database grants. Full
   [CI run 47869484990](https://github.com/mehrnet/t4panel/actions/runs/47869484990)
