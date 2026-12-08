@@ -92,12 +92,16 @@ def receive_set(sock, destination, bot, source, target, epoch, operation, key, p
             return {'botId': bot, 'operationId': operation, 'path': str(final), 'stored': True,
                     'reused': True, 'safeToActivate': False}
         stage, tree = prepare_stage(root, bot, operation, receipt)
+        fault('stage_prepared')
         send(sock, b'\x01', until)
-        for path, limit in components(bot):
+        for index, (path, limit) in enumerate(components(bot)):
             receive_file(sock, tree / path, limit, until)
+            if index == 0:
+                fault('first_component')
         verify_set(tree, bot, source, target, epoch, operation, key)
         for path in (tree / 'recovery' / 'backup', tree / 'recovery', tree / 'inbox', tree, stage):
             _sync(path)
+        fault('before_publish')
         publish(stage, root, final)
         fault('after_publish')
         send(sock, b'\x03', until)

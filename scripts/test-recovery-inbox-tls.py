@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Exercise complete-set mTLS storage, interruption, replay and isolation."""
 import importlib.util
+import json
 import os
 from pathlib import Path
+import selectors
 import shutil
+import socket
 import struct
+import subprocess
+import sys
 import tempfile
 from unittest.mock import patch
 
@@ -133,6 +138,45 @@ def stale_stage(server, client, pins, destination, source_set):
     assert not stage.exists() and peer_stage.exists()
 
 
+def crash_at(server, client, pins, root, source_set, boundary):
+    destination = root / ('crash-' + boundary)
+    destination.mkdir(mode=0o700)
+    peer_stage = destination / f'.incoming-recovery-inbox-{PEER}-{OPERATION}-{("d" * 32)}'
+    peer_stage.mkdir(mode=0o700)
+    certs = root / 'certs'
+    helper = Path(__file__).with_name('test-recovery-inbox-crash.py')
+    args = [sys.executable, str(helper), str(destination), str(certs / 'ca.pem'), str(certs / 'server.pem'),
+            str(certs / 'server.key'), pins[1], boundary]
+    process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    selector = selectors.DefaultSelector()
+    try:
+        selector.register(process.stdout, selectors.EVENT_READ)
+        if not selector.select(15):
+            raise RuntimeError('crash fixture did not report readiness')
+        port = json.loads(process.stdout.readline())['port']
+        try:
+            with socket.create_connection(('127.0.0.1', port), timeout=10) as connection:
+                with client.wrap_socket(connection, server_hostname='zone.test') as secure:
+                    transport.send_set(secure, source_set, BOT, SOURCE, TARGET, EPOCH, OPERATION,
+                                       KEY, pins[0], timeout=10)
+        except (OSError, EOFError, RuntimeError):
+            pass
+        else:
+            raise AssertionError('crashed receiver acknowledged the transfer')
+        assert process.wait(timeout=15) == 73
+    finally:
+        selector.close()
+        if process.poll() is None:
+            process.kill()
+        process.communicate(timeout=10)
+    final = destination / f'recovery-inbox-{BOT}-{OPERATION}'
+    assert final.exists() == (boundary == 'after_publish')
+    assert any(path.name.startswith(f'.incoming-recovery-inbox-{BOT}-{OPERATION}-') for path in destination.iterdir())
+    stored(exchange(server, client, pins, destination, source_set), reused=boundary == 'after_publish')
+    assert peer_stage.is_dir()
+    assert not any(path.name.startswith(f'.incoming-recovery-inbox-{BOT}-{OPERATION}-') for path in destination.iterdir())
+
+
 def run():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner')
@@ -143,6 +187,8 @@ def run():
         for item in names:
             (root / item).mkdir(mode=0o700)
         server, client, pins = TLS.certificates(root / 'certs')
+        for path in (root / 'certs').iterdir():
+            path.chmod(0o600)
         final = stored(exchange(server, client, pins, root / 'destination', source_set))
         assert stored(exchange(server, client, pins, root / 'destination', source_set), reused=True) == final
         sent, received = exchange(server, client, pins, root / 'destination', other)
@@ -156,6 +202,8 @@ def run():
         unsafe.symlink_to('/tmp')
         sent, received = exchange(server, client, pins, root / 'unsafe', source_set)
         assert isinstance(sent, Exception) and isinstance(received, Exception) and unsafe.is_symlink()
+        for boundary in ('stage_prepared', 'first_component', 'before_publish', 'after_publish'):
+            crash_at(server, client, pins, root, source_set, boundary)
     print('recovery and inbox mTLS transfer passed interruption, replay, tampering and peer checks')
 
 
