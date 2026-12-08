@@ -7,6 +7,7 @@ on:
       - codex/t4panel-private-action-stage
       - codex/t4panel-per-bot-file-locks
       - codex/t4panel-copy-attributes
+      - codex/t4panel-copy-ownership
   workflow_dispatch:
 
 jobs:

@@ -58,6 +58,7 @@ mod update_control;
 mod worktree;
 mod worktree_actions;
 mod worktree_copy;
+mod worktree_copy_metadata;
 mod worktree_lock;
 mod worktree_registry;
 mod worktree_save;

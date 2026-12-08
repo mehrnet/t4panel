@@ -142,12 +142,15 @@ file has unsaved changes.
 The file manager also supports copying folders, with a 50 MiB / 10,000-entry
 limit. The operation stages the copy before publishing it and rejects symbolic
 links, hard-linked files, mount crossings and changes observed during copying.
-It preserves file modes and POSIX ACLs, but not original ownership or arbitrary
-extended attributes. Directories without owner read/write/execute permissions
-are rejected. This is a file operation, not a consistent bot backup.
+The newer uninstalled candidate preserves original ownership, ordinary modes,
+POSIX ACLs and bounded `user.*` attributes, and rejects special permission
+bits or visible unsupported attribute namespaces. It rejects a copy if the
+agent cannot preserve metadata. Directories without owner read/write/execute
+permissions are rejected. This is a file operation, not a consistent bot backup.
 
 Single-file copies are limited to 10 MiB. They are staged before publication,
-do not overwrite existing paths, and preserve file modes and POSIX access ACLs.
+do not overwrite existing paths, and the newer candidate also preserves source
+ownership, ordinary mode, POSIX access ACL and bounded `user.*` attributes.
 Symbolic links, hard links, and source changes detected during a copy are
 rejected. Ownership and other extended attributes are not preserved.
 

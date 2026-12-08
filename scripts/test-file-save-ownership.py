@@ -40,6 +40,10 @@ def unprivileged(binary, root):
     agent = editor.Editor(binary, root, trees, tracked)
     try:
         assert agent.save(b'before', b'denied') == 403
+        status, body = agent.worktrees.call(agent.base, 'POST', f'/v1/files/{editor.BOT}', agent.grant,
+                                            {'action': 'copy', 'path': 'config.php', 'destination': 'copy.php'})
+        agent.worktrees.expect(status, 403, body)
+        assert not (config.parent / 'copy.php').exists()
         assert editor.metadata(config) == before and config.stat().st_ino == inode
         assert config.read_bytes() == b'before' and not list(config.parent.glob('.t4panel-save-*'))
         assert os.getxattr(config, 'user.t4panel-binary') == b'\x00metadata\xff'

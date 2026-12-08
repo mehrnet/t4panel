@@ -1,12 +1,9 @@
 use crate::worktree_actions::parent;
-use rustix::fs::{
-    AtFlags, Dir, Mode, OFlags, RenameFlags, ResolveFlags, XattrFlags, fchmod, fgetxattr,
-    fremovexattr, fsetxattr, mkdirat, openat2, renameat_with, unlinkat,
-};
+use rustix::fs::{AtFlags, Dir, Mode, OFlags, RenameFlags, ResolveFlags, fchmod, mkdirat, openat2, renameat_with, unlinkat};
 use std::{
     fs::File,
     io::{self, Read, Write},
-    os::unix::fs::MetadataExt,
+    os::unix::fs::{MetadataExt, fchown},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -36,42 +33,6 @@ fn open_dir(dir: &File, name: &str) -> io::Result<File> {
         ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
     )?))
 }
-fn copy_xattrs(src: &File, dest: &File, directory: bool) -> io::Result<()> {
-    let read: fn(&File) -> io::Result<crate::worktree_xattr::Attributes> = if directory {
-        crate::worktree_xattr::read_directory
-    } else {
-        crate::worktree_xattr::read
-    };
-    let user_attributes = read(src)?;
-    crate::worktree_xattr::write(dest, &user_attributes)?;
-    if read(dest)? != user_attributes {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "file attributes changed",
-        ));
-    }
-    fchmod(
-        dest,
-        Mode::from_bits_truncate(src.metadata()?.mode() & 0o777),
-    )?;
-    let attrs: &[&str] = if directory {
-        &["system.posix_acl_access", "system.posix_acl_default"]
-    } else {
-        &["system.posix_acl_access"]
-    };
-    for name in attrs {
-        let mut bytes = [0u8; 16384];
-        match fgetxattr(src, *name, &mut bytes[..]) {
-            Ok(length) => fsetxattr(dest, *name, &bytes[..length], XattrFlags::empty())?,
-            Err(rustix::io::Errno::NODATA) => match fremovexattr(dest, *name) {
-                Ok(()) | Err(rustix::io::Errno::NODATA) => {}
-                Err(error) => return Err(error.into()),
-            },
-            Err(error) => return Err(error.into()),
-        }
-    }
-    Ok(())
-}
 fn changed(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool {
     before.ino() != after.ino()
         || before.len() != after.len()
@@ -91,6 +52,9 @@ fn new_file(dest: &File, name: &str) -> io::Result<File> {
 }
 fn copy_into(src: &File, mut output: &File, budget: &mut Budget) -> io::Result<()> {
     let meta = src.metadata()?;
+    if meta.mode() & 0o7000 != 0 {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
     if meta.nlink() != 1 || budget.bytes.saturating_add(meta.len()) > budget.max_bytes {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -100,7 +64,7 @@ fn copy_into(src: &File, mut output: &File, budget: &mut Budget) -> io::Result<(
     }
     budget.bytes += count;
     output.flush()?;
-    copy_xattrs(src, output, false)?;
+    crate::worktree_copy_metadata::apply(src, output, false)?;
     if changed(&meta, &src.metadata()?) {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
     }
@@ -134,7 +98,7 @@ fn copy_dir(src: &File, dest: &File, budget: &mut Budget, depth: usize) -> io::R
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let before = src.metadata()?;
-    if before.mode() & 0o700 != 0o700 {
+    if before.mode() & 0o700 != 0o700 || before.mode() & 0o7000 != 0 {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
     for entry in Dir::read_from(src)? {
@@ -171,11 +135,26 @@ fn copy_dir(src: &File, dest: &File, budget: &mut Budget, depth: usize) -> io::R
     if changed(&before, &src.metadata()?) {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
     }
-    copy_xattrs(src, dest, true)?;
+    crate::worktree_copy_metadata::apply(src, dest, true)?;
     if changed(&before, &src.metadata()?) {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
     }
     dest.sync_all()
+}
+fn make_removable(dir: &File) -> io::Result<()> {
+    match fchmod(dir, Mode::from_bits_truncate(0o700)) {
+        Ok(()) => Ok(()),
+        Err(rustix::io::Errno::PERM | rustix::io::Errno::ACCES) => {
+            fchown(
+                dir,
+                Some(rustix::process::geteuid().as_raw()),
+                Some(rustix::process::getegid().as_raw()),
+            )?;
+            fchmod(dir, Mode::from_bits_truncate(0o700))?;
+            Ok(())
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 fn remove_tree(dir: &File) -> io::Result<()> {
     for entry in Dir::read_from(dir)? {
@@ -189,7 +168,7 @@ fn remove_tree(dir: &File) -> io::Result<()> {
         }
         match open_dir(dir, name) {
             Ok(child) => {
-                fchmod(&child, Mode::from_bits_truncate(0o700))?;
+                make_removable(&child)?;
                 remove_tree(&child)?;
                 unlinkat(dir, name, AtFlags::REMOVEDIR)?;
             }
@@ -219,7 +198,7 @@ pub(crate) fn copy(root: &File, stage: &File, source: &str, destination: &str) -
             .map_err(Into::into)
     });
     if result.is_err() {
-        let _ = fchmod(&staged_dir, Mode::from_bits_truncate(0o700));
+        let _ = make_removable(&staged_dir);
         let _ = remove_tree(&staged_dir);
         let _ = unlinkat(stage, temp.as_str(), AtFlags::REMOVEDIR);
     }

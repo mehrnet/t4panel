@@ -1,4 +1,5 @@
 use super::*;
+use rustix::fs::fgetxattr;
 use std::os::unix::fs::PermissionsExt;
 
 #[test]
@@ -39,6 +40,9 @@ fn single_file_copy_preserves_mode_and_rejects_unsafe_sources() {
         0o640
     );
     assert!(copy_one(&source, &root, &root, "copy").is_err());
+    std::fs::set_permissions(dir.join("source"), std::fs::Permissions::from_mode(0o4640)).unwrap();
+    assert!(copy_one(&source, &root, &root, "special-copy").is_err());
+    std::fs::set_permissions(dir.join("source"), std::fs::Permissions::from_mode(0o640)).unwrap();
     std::fs::hard_link(dir.join("source"), dir.join("hardlink")).unwrap();
     assert!(copy_one(&source, &root, &root, "hard-copy").is_err());
     assert!(!dir.join("hard-copy").exists());

@@ -50,6 +50,13 @@ def prepare(root):
         path.chmod(0o640)
         command('setfacl', '-m', 'u:nobody:rwx', str(tree))
         command('setfacl', '-m', 'u:nobody:rw,u:www-data:rw', str(path))
+    source = trees / FIRST / 'source'
+    (source / 'nested').mkdir(parents=True, mode=0o750)
+    (source / 'nested/data').write_text('nested')
+    for path in (source, source / 'nested'):
+        path.chmod(0o750)
+        command('setfacl', '-m', 'u:nobody:rx', str(path))
+    command('setfacl', '-m', 'u:nobody:r', str(source / 'nested/data'))
     (trees / FIRST / 'peer-link').symlink_to(trees / PEER / 'config.php')
     snapshot = root / 'snapshot'
     snapshot.mkdir(mode=0o755)
@@ -112,6 +119,20 @@ def exercise(base, trees):
     worktrees.expect(status, 200, body)
     assert editor.metadata(path) == before and path.read_text() == 'changed'
     assert os.getxattr(path, 'user.t4panel-test') == b'\x00fixture\xff'
+    status, body = worktrees.call(base, 'POST', f'/v1/files/{FIRST}', first,
+                                  {'action': 'copy', 'path': 'config.php', 'destination': 'copied.php'})
+    worktrees.expect(status, 200, body)
+    copied = trees / FIRST / 'copied.php'
+    assert editor.metadata(copied) == before and os.getxattr(copied, 'user.t4panel-test') == b'\x00fixture\xff'
+    payload = {'action': 'copy_directory', 'path': 'source', 'destination': 'source-copy'}
+    status, body = worktrees.call(base, 'POST', f'/v1/files/{FIRST}', first, payload)
+    worktrees.expect(status, 200, body)
+    for relative in ('', 'nested', 'nested/data'):
+        source, copy = trees / FIRST / 'source' / relative, trees / FIRST / 'source-copy' / relative
+        assert editor.metadata(source) == editor.metadata(copy)
+    status, body = worktrees.call(base, 'POST', f'/v1/files/{FIRST}', first, payload)
+    worktrees.expect(status, 409, body)
+    assert not list((trees / '.t4panel-agent-staging').iterdir())
     status, body = worktrees.call(base, 'PUT', f'/v1/files/{PEER}/config.php', first,
                                   {'expected': 'peer', 'text': 'wrong'})
     worktrees.expect(status, 401, body)
