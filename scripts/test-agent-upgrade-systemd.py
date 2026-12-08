@@ -5,12 +5,14 @@ import hmac
 import json
 import os
 from pathlib import Path
+import pwd
 import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -22,6 +24,7 @@ PEER_UNIT = f't4panel-upgrade-fixture-{os.getpid()}-peer.service'
 PEER_PATH = Path('/etc/systemd/system') / PEER_UNIT
 STATE = f't4panel-upgrade-fixture-{os.getpid()}'
 STATE_ROOT = Path('/var/lib') / STATE
+USER = f't4up{os.getpid()}'
 
 
 def command(*args):
@@ -31,6 +34,21 @@ def command(*args):
 def digest(path):
     with open(path, 'rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+@contextmanager
+def isolated_identity():
+    try:
+        pwd.getpwnam(USER)
+    except KeyError:
+        pass
+    else:
+        raise RuntimeError('refusing to reuse an existing fixture user')
+    command('useradd', '--system', '--no-create-home', '--user-group', USER)
+    try:
+        yield
+    finally:
+        subprocess.run(['userdel', USER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def session(bot):
@@ -74,7 +92,7 @@ def configure(root):
     env.chmod(0o600)
     unit = Path('/src/deploy/t4panel-agent.service').read_text()
     replacements = {
-        'User=t4panel-agent': 'User=nobody', 'Group=t4panel-agent': 'Group=nogroup',
+        'User=t4panel-agent': f'User={USER}', 'Group=t4panel-agent': f'Group={USER}',
         '/etc/t4panel-agent/agent.env': str(env),
         '/opt/t4panel-agent/current/t4panel-agent': str(root / 'current' / 't4panel-agent'),
         '/var/lib/t4panel-agent/router-policies': str(STATE_ROOT / 'policies'),
@@ -112,6 +130,8 @@ def ready(base, expected):
     pid = command('systemctl', 'show', UNIT, '--property=MainPID', '--value')
     assert pid.isdecimal() and int(pid) > 1
     assert digest(f'/proc/{pid}/exe') == digest(expected / 't4panel-agent')
+    status = Path(f'/proc/{pid}/status').read_text()
+    assert f'Uid:\t{pwd.getpwnam(USER).pw_uid}\t' in status
     assert call(base, 'GET', '/v1/capabilities')[0] == 401
     assert call(base, 'GET', f'/v1/read-access/{PEER}/files', session(BOT))[0] == 401
     status, body, _ = call(base, 'GET', f'/v1/files/{BOT}/fixture.txt', session(BOT))
@@ -137,7 +157,7 @@ def capabilities(base, expected_import):
     assert call(base, 'GET', f'/v1/database/{BOT}/writes', session(PEER))[0] == 401
 
 
-def run(baseline, candidate, baseline_revision, candidate_revision, candidate_import):
+def run(baseline, candidate, baseline_revision, candidate_revision, baseline_import, candidate_import):
     if os.geteuid() != 0 or os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('container') != 'docker':
         raise RuntimeError('requires an isolated GitHub Actions systemd container')
     if any(os.path.lexists(path) for path in (UNIT_PATH, PEER_PATH, STATE_ROOT)):
@@ -146,7 +166,7 @@ def run(baseline, candidate, baseline_revision, candidate_revision, candidate_im
         info = json.loads(command(str(artifact), '--build-info'))
         assert info['revision'] == revision and info['target'] == 'x86_64-unknown-linux-musl'
     assert baseline_revision != candidate_revision and digest(baseline) != digest(candidate)
-    with tempfile.TemporaryDirectory(prefix='t4panel-upgrade-', dir='/run') as name:
+    with isolated_identity(), tempfile.TemporaryDirectory(prefix='t4panel-upgrade-', dir='/opt') as name:
         root = Path(name); root.chmod(0o755)
         releases = []
         for index, artifact in enumerate((baseline, candidate)):
@@ -159,11 +179,11 @@ def run(baseline, candidate, baseline_revision, candidate_revision, candidate_im
             command('systemctl', 'daemon-reload')
             command('systemctl', 'start', PEER_UNIT)
             peer_pid = command('systemctl', 'show', PEER_UNIT, '--property=MainPID', '--value')
-            switch(root, releases[0]); ready(base, releases[0]); capabilities(base, False)
+            switch(root, releases[0]); ready(base, releases[0]); capabilities(base, baseline_import)
             assert policy(base, save=True) == ['/private']
             switch(root, releases[1]); ready(base, releases[1]); capabilities(base, candidate_import)
             assert policy(base) == ['/private']
-            switch(root, releases[0]); ready(base, releases[0]); capabilities(base, False)
+            switch(root, releases[0]); ready(base, releases[0]); capabilities(base, baseline_import)
             assert policy(base) == ['/private']
             assert command('systemctl', 'show', PEER_UNIT, '--property=MainPID', '--value') == peer_pid
             command('systemctl', 'is-active', '--quiet', PEER_UNIT)
@@ -182,6 +202,6 @@ def run(baseline, candidate, baseline_revision, candidate_revision, candidate_im
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 6 or sys.argv[5] not in ('true', 'false'):
-        raise SystemExit('usage: test-agent-upgrade-systemd.py BASELINE CANDIDATE BASELINE_REVISION CANDIDATE_REVISION CANDIDATE_IMPORT')
-    run(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5] == 'true')
+    if len(sys.argv) != 7 or any(value not in ('true', 'false') for value in sys.argv[5:]):
+        raise SystemExit('usage: test-agent-upgrade-systemd.py BASELINE CANDIDATE BASELINE_REVISION CANDIDATE_REVISION BASELINE_IMPORT CANDIDATE_IMPORT')
+    run(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5] == 'true', sys.argv[6] == 'true')
