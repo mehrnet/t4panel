@@ -117,11 +117,15 @@ def capture_coordinated(args):
     spec.loader.exec_module(module)
     config = module.load_inventory().checked_config(module.CONFIG)
     manager = Manager(Readiness(module, config))
-    return capture_stopped(manager, args.bot_id, args.source, args.target, args.epoch, args.operation,
-                           args.key_file, args.journal, user.pw_uid, args.worktree, args.database,
-                           args.database_credentials, args.destination, unit=args.agent_unit,
-                           expected_agent=args.agent_sha256, fences=args.fences, gate_root=args.gate_root,
-                           inbox_root=args.inbox_root, epoch_root=args.epoch_root)
+    operation = capture_stopped
+    if args.command == 'capture-with-inbox':
+        from t4panel_recovery_inbox import capture_with_inbox
+        operation = capture_with_inbox
+    return operation(manager, args.bot_id, args.source, args.target, args.epoch, args.operation,
+                     args.key_file, args.journal, user.pw_uid, args.worktree, args.database,
+                     args.database_credentials, args.destination, unit=args.agent_unit,
+                     expected_agent=args.agent_sha256, fences=args.fences, gate_root=args.gate_root,
+                     inbox_root=args.inbox_root, epoch_root=args.epoch_root)
 
 
 def argument_parser():
@@ -143,7 +147,7 @@ def argument_parser():
     sender.add_argument('--journal-snapshot')
     receiver = commands.add_parser('receive', parents=[common, network])
     receiver.add_argument('--destination-dir', required=True)
-    for action in ('capture', 'capture-live', 'capture-coordinated'):
+    for action in ('capture', 'capture-live', 'capture-coordinated', 'capture-with-inbox'):
         source = commands.add_parser(action, parents=[common])
         for name in ('journal', 'worktree', 'database', 'database-credentials', 'destination'):
             source.add_argument('--' + name, required=True)
@@ -152,11 +156,13 @@ def argument_parser():
             source.add_argument('--agent-unit', choices=('t4panel-agent.service', 't8panel-agent.service'), required=True)
             source.add_argument('--agent-sha256', required=True)
             source.add_argument('--fences', required=True)
-        if action == 'capture-coordinated':
+        if action in ('capture-coordinated', 'capture-with-inbox'):
             for name in ('gate-root', 'inbox-root', 'epoch-root'):
                 source.add_argument('--' + name, required=True)
     verify_source = commands.add_parser('verify-capture', parents=[common])
     verify_source.add_argument('--capture-dir', required=True)
+    verify_inbox = commands.add_parser('verify-with-inbox', parents=[common])
+    verify_inbox.add_argument('--capture-dir', required=True)
     for action in ('verify', 'import'):
         command = commands.add_parser(action, parents=[common])
         command.add_argument('--destination-dir', required=True)
@@ -184,8 +190,12 @@ def main(argv=None):
             result = capture_source(args)
         elif args.command == 'capture-live':
             result = capture_running(args)
-        elif args.command == 'capture-coordinated':
+        elif args.command in ('capture-coordinated', 'capture-with-inbox'):
             result = capture_coordinated(args)
+        elif args.command == 'verify-with-inbox':
+            from t4panel_recovery_inbox import verify_set
+            result = verify_set(args.capture_dir, args.bot_id, args.source, args.target,
+                                args.epoch, args.operation, key)
         elif args.command == 'verify-capture':
             verify_capture(args.capture_dir, args.bot_id, args.source, args.target, args.epoch, args.operation, key)
             result = {'botId': args.bot_id, 'operationId': args.operation, 'verified': True, 'safeToActivate': False}

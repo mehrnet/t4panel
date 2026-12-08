@@ -16,6 +16,7 @@ from t4panel_access_epoch import set_epoch
 from t4panel_lifecycle import Manager, Readiness
 from t4panel_recovery_capture import verify_capture
 from t4panel_source_fence import prepare
+from t4panel_update_store import UpdateStore
 
 
 def load(name, filename):
@@ -89,15 +90,36 @@ def isolated_runtime(root):
         subprocess.run(['groupdel', GROUP], check=True)
 
 
-def command(root, paths, binary_hash, destination, operation):
+def command(root, paths, binary_hash, destination, operation, action='capture-coordinated'):
     tree, credentials, key, private = paths
-    return [sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py')), 'capture-coordinated',
+    return [sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py')), action,
             '--bot-id', BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET, '--epoch', str(PAIR.EPOCH),
             '--operation', operation, '--key-file', str(key), '--journal', str(root / 'journal'),
             '--agent-user', 'nobody', '--worktree', str(tree), '--database', 'fence_test',
             '--database-credentials', str(credentials), '--destination', str(private / destination),
             '--agent-unit', FIXTURE.UNIT, '--agent-sha256', binary_hash, '--fences', str(root / 'fences'),
             '--gate-root', str(root / 'gate'), '--inbox-root', str(root / 'inbox'), '--epoch-root', str(root / 'epochs')]
+
+
+def exercise_commands(root, paths, digest):
+    bad = subprocess.run(command(root, paths, digest, 'bad', 'a' * 32), capture_output=True, text=True)
+    assert bad.returncode != 0 and not (paths[3] / 'bad').exists()
+    good = subprocess.run(command(root, paths, digest, 'good', PAIR.OPERATION),
+                          capture_output=True, text=True, timeout=60, check=True)
+    result = json.loads(good.stdout)
+    assert result['captured'] and result['localFencesHeldDuringCapture']
+    assert not result['sourceComplete'] and not result['safeToActivate']
+    verify_capture(paths[3] / 'good', BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
+    full = subprocess.run(command(root, paths, digest, 'full', PAIR.OPERATION, 'capture-with-inbox'),
+                          capture_output=True, text=True, timeout=60, check=True)
+    result = json.loads(full.stdout)
+    assert result['captured'] and result['inboxIncluded'] and not result['safeToActivate']
+    verify = [sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py')), 'verify-with-inbox',
+              '--bot-id', BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET,
+              '--epoch', str(PAIR.EPOCH), '--operation', PAIR.OPERATION, '--key-file', str(paths[2]),
+              '--capture-dir', str(paths[3] / 'full')]
+    report = subprocess.run(verify, capture_output=True, text=True, timeout=60, check=True)
+    assert json.loads(report.stdout)['inboxTotal'] == 1
 
 
 def main():
@@ -116,20 +138,19 @@ def main():
             (root / directory).mkdir(mode=0o755)
         for bot in (BOT, PEER):
             set_epoch(bot, root / 'epochs', None, 1)
+        UpdateStore.provision(BOT, root / 'inbox')
+        store = UpdateStore(BOT, root / 'inbox')
+        try:
+            store.enqueue({'update_id': 42})
+        finally:
+            store.close()
         database, socket, _client = TRACKED.fixture.start_database(root)
         try:
             paths = LIVE.inputs(root, socket)
             with isolated_runtime(root) as manager, FIXTURE.agent(root, binary, socket, access_roots=True):
                 prepare(manager, BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY,
                         root / 'gate', root / 'fences', root / 'inbox', root / 'epochs', 1)
-                bad = subprocess.run(command(root, paths, digest, 'bad', 'a' * 32), capture_output=True, text=True)
-                assert bad.returncode != 0 and not (paths[3] / 'bad').exists()
-                good = subprocess.run(command(root, paths, digest, 'good', PAIR.OPERATION),
-                                      capture_output=True, text=True, timeout=60, check=True)
-                result = json.loads(good.stdout)
-                assert result['captured'] and result['localFencesHeldDuringCapture']
-                assert not result['sourceComplete'] and not result['safeToActivate']
-                verify_capture(paths[3] / 'good', BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
+                exercise_commands(root, paths, digest)
         finally:
             database.terminate()
             database.wait(timeout=15)

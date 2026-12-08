@@ -7,6 +7,7 @@ on:
       - 'scripts/test-live-recovery-*.py'
       - 'scripts/t4panel_recovery_capture.py'
       - 'scripts/t4panel_coordinated_recovery.py'
+      - 'scripts/t4panel_recovery_inbox.py'
       - 'scripts/t4panel_lifecycle.py'
       - 'scripts/t4panel_update_intake.py'
       - 'scripts/t4panel_write_transfer_io.py'
@@ -18,6 +19,7 @@ on:
       - 'scripts/test-live-recovery-*.py'
       - 'scripts/t4panel_recovery_capture.py'
       - 'scripts/t4panel_coordinated_recovery.py'
+      - 'scripts/t4panel_recovery_inbox.py'
       - 'scripts/t4panel_lifecycle.py'
       - 'scripts/t4panel_update_intake.py'
       - 'scripts/t4panel_write_transfer_io.py'
@@ -44,5 +46,7 @@ jobs:
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-systemd.py target/debug/t4panel-agent
       - name: Rehearse runtime-coordinated capture and peer availability
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-coordinated.py target/debug/t4panel-agent
+      - name: Capture the recovery set with queued and uncertain updates
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-inbox.py target/debug/t4panel-agent
       - name: Exercise the actual coordinated capture command
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-cli.py target/debug/t4panel-agent

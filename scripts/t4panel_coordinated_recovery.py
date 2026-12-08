@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import stat
+from types import SimpleNamespace
 
 import t4panel_scheduler_cgroup as cgroup
 from t4panel_access_epoch import _directory as epoch_directory, _read as read_epoch
@@ -12,7 +13,9 @@ from t4panel_lifecycle import checked_bot
 from t4panel_live_recovery import capture_live, verify_fence_root
 from t4panel_migration_attestation import _read_fence
 from t4panel_scheduler_control import control_lock
+from t4panel_update_dispatch import _lock as dispatch_lock
 from t4panel_update_intake import lock as intake_lock, paused
+from t4panel_update_store import _root as inbox_directory
 from t4panel_webhook_config import unique_fields
 from t4panel_write_transfer_format import identity
 
@@ -66,12 +69,12 @@ def check_held(path, descriptor, owner):
         raise ValueError('held source lock was replaced')
 
 
-def check_locks(manager, bot, state_fd, runtime_locks, intake_fd, inbox_root):
+def check_locks(manager, bot, state_fd, runtime_locks, intake_fd, dispatch_fd, inbox_root):
     verify_fence_root(manager.state_root, state_fd)
     runtime, _gid = manager._runtime_directory(bot)
     paths = (manager.scheduler_lock_root / f't4panel-{bot}-php.lock', runtime / 'execution.lock',
-             Path(inbox_root) / f'intake-{bot}.lock')
-    for path, descriptor in zip(paths, (*runtime_locks, intake_fd), strict=True):
+             Path(inbox_root) / f'intake-{bot}.lock', Path(inbox_root) / f'dispatch-{bot}.lock')
+    for path, descriptor in zip(paths, (*runtime_locks, intake_fd, dispatch_fd), strict=True):
         check_held(path, descriptor, manager.root_uid)
     if cgroup.active(bot):
         raise RuntimeError('scheduler descendants are still running')
@@ -79,7 +82,7 @@ def check_locks(manager, bot, state_fd, runtime_locks, intake_fd, inbox_root):
 
 def capture_stopped(manager, bot, source, target, epoch, operation, key_path, journal, owner,
                     worktree, database, credentials, destination, *, unit, expected_agent,
-                    fences, gate_root, inbox_root, epoch_root):
+                    fences, gate_root, inbox_root, epoch_root, after_capture=lambda _result: None):
     """Retain local locks; external writers and Telegram remain unverified."""
     checked_bot(bot)
     key = read_key(key_path)
@@ -87,24 +90,32 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
     if os.geteuid() != 0 or manager.root_uid != 0 or epoch < 2:
         raise ValueError('coordinated capture requires a root-owned prepared source')
     roots = {'T4PANEL_AGENT_ACCESS_GATE_ROOT': gate_root, 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT': epoch_root}
+    inbox_root = inbox_directory(inbox_root, manager.root_uid)
     state_fd = os.open(manager.state_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         verify_fence_root(manager.state_root, state_fd)
         with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
             lock = manager._operation_lock(bot, blocking=False)
             try:
-                with manager._wait_for_drain(bot, 0) as runtime, \
-                        intake_lock(bot, inbox_root, exclusive=True, owner=manager.root_uid) as intake:
-                    def verify():
-                        check_locks(manager, bot, state_fd, runtime, intake, inbox_root)
-                        check_prepared(manager, bot, source, target, epoch, operation, gate_root, inbox_root, epoch_root)
-                    verify()
-                    result = capture_live(bot, source, target, epoch, operation, key_path, journal, owner,
-                                          worktree, database, credentials, destination, unit=unit,
-                                          expected_agent=expected_agent, fences=fences, required_roots=roots,
-                                          before_publish=verify)
-                    result['localFencesHeldDuringCapture'] = True
-                    return result
+                with manager._wait_for_drain(bot, 0) as runtime:
+                    dispatch = dispatch_lock(SimpleNamespace(root=inbox_root, bot=bot, owner=manager.root_uid))
+                    if dispatch is None:
+                        raise RuntimeError('update dispatcher is busy')
+                    try:
+                        with intake_lock(bot, inbox_root, exclusive=True, owner=manager.root_uid) as intake:
+                            def verify():
+                                check_locks(manager, bot, state_fd, runtime, intake, dispatch, inbox_root)
+                                check_prepared(manager, bot, source, target, epoch, operation,
+                                               gate_root, inbox_root, epoch_root)
+                            verify()
+                            result = capture_live(bot, source, target, epoch, operation, key_path, journal, owner,
+                                                  worktree, database, credentials, destination, unit=unit,
+                                                  expected_agent=expected_agent, fences=fences, required_roots=roots,
+                                                  before_publish=verify, after_capture=after_capture)
+                            result['localFencesHeldDuringCapture'] = True
+                            return result
+                    finally:
+                        os.close(dispatch)
             finally:
                 os.close(lock)
     finally:

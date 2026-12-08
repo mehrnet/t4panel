@@ -61,7 +61,8 @@ def publish(stage, parent, destination):
 
 
 def capture(bot, source, target, epoch, operation, key_path, journal_path, owner,
-            worktree, database, credentials, destination, *, open_journal=Journal, before_publish=lambda: None):
+            worktree, database, credentials, destination, *, open_journal=Journal, before_publish=lambda: None,
+            after_capture=lambda _result: None):
     """The caller must fence PHP, cron, direct database and filesystem writers."""
     key = read_key(key_path)
     wire.identity(bot, source, target, epoch, operation, key)
@@ -98,8 +99,12 @@ def capture(bot, source, target, epoch, operation, key_path, journal_path, owner
             before_publish()
             publish(stage, parent, destination)
             before_publish()
-        return {'botId': bot, 'operationId': operation, 'records': len(records), 'captured': True,
-                'sourceComplete': False, 'safeToActivate': False}
+            os.rmdir(stage)
+            result = {'botId': bot, 'operationId': operation, 'records': len(records), 'captured': True,
+                      'sourceComplete': False, 'safeToActivate': False}
+            after_capture(result)
+            before_publish()
+        return result
     finally:
         if stage.is_dir():
             shutil.rmtree(stage)
