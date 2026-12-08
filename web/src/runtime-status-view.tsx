@@ -30,13 +30,13 @@ function SchedulerMetrics(props: { scheduler: Report["scheduler"] }) {
     <div><dt>Last cron result</dt><dd>{props.scheduler.exitCode === 75 ? "Skipped or exited 75" : props.scheduler.exitCode == null ? "Not reported" : props.scheduler.exitCode === 0 ? "Succeeded" : `Failed (${props.scheduler.exitCode})`}</dd></div>
     <Show when={props.scheduler.attempts != null}>
       <div><dt>Cron attempts</dt><dd>{props.scheduler.attempts}</dd></div>
-      <div><dt>Cron successes</dt><dd>{props.scheduler.succeeded}</dd></div>
-      <div><dt>Cron failures</dt><dd>{props.scheduler.failed}</dd></div>
-      <div><dt>Skipped or exit 75</dt><dd>{props.scheduler.skippedOrExit75}</dd></div>
-      <div><dt>Skipped while running</dt><dd>{props.scheduler.overlapSkips}</dd></div>
+      <div><dt>Cron successes</dt><dd>{props.scheduler.succeeded ?? "Not reported"}</dd></div>
+      <div><dt>Cron failures</dt><dd>{props.scheduler.failed ?? "Not reported"}</dd></div>
+      <div><dt>Skipped or exit 75</dt><dd>{props.scheduler.skippedOrExit75 ?? "Not reported"}</dd></div>
+      <div><dt>Skipped while running</dt><dd>{props.scheduler.overlapSkips ?? "Not reported"}</dd></div>
       <div><dt>Skipped at zone capacity</dt><dd>{props.scheduler.capacitySkips ?? "Not reported"}</dd></div>
       <div><dt>Combined while waiting for capacity</dt><dd>{props.scheduler.capacityCoalesced ?? "Not reported"}</dd></div>
-      <div><dt>Tracking interrupted by restart</dt><dd>{props.scheduler.interrupted}</dd></div>
+      <div><dt>Tracking interrupted by restart</dt><dd>{props.scheduler.interrupted ?? "Not reported"}</dd></div>
     </Show>
   </Show>;
 }

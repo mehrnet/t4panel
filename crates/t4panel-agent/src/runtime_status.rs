@@ -122,7 +122,7 @@ pub(crate) async fn read(
             &std::path::Path::new("/var/lib/t4panel-lifecycle").join(format!("{bot}.json")),
             &bot,
         );
-        Json(json!({"php":{"health":php},
+        Json(json!({"botId":bot,"php":{"health":php},
             "lifecycle":lifecycle, "webhook":webhook, "scheduler":scheduler,
             "logs":{"phpErrorTail":logs}}))
     })

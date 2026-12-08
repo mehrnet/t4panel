@@ -1,6 +1,7 @@
 import { createResource, Show } from "solid-js";
-import { freshSession } from "./api";
-import { RuntimeStatusView, type Report } from "./runtime-status-view";
+import { currentSession, freshSession } from "./api";
+import { readRuntimeReport } from "./runtime-report";
+import { RuntimeStatusView } from "./runtime-status-view";
 
 async function runtimeReport(botId: string) {
   const result = await freshSession(botId);
@@ -11,7 +12,8 @@ async function runtimeReport(botId: string) {
       headers: { Authorization: "Bearer " + session.accessToken }, cache: "no-store",
       redirect: "error", signal: AbortSignal.timeout(15000),
     });
-    return response.ok ? await response.json() as Report : undefined;
+    const report = await readRuntimeReport(response, botId);
+    return currentSession()?.botId === botId ? report : undefined;
   } catch { return undefined; }
 }
 

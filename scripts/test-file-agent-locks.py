@@ -131,6 +131,12 @@ def exercise(binary, root):
     try:
         second = Agent(binary, root, trees, 'dynamic-snapshot', dynamic=True)
         try:
+            path = f'/v1/php/{tracked.FIRST}/runtime'
+            status, body = tracked.worktrees.call(first.base, 'GET', path, tracked.grant(tracked.FIRST))
+            tracked.worktrees.expect(status, 200, body)
+            assert json.loads(body)['botId'] == tracked.FIRST
+            status, body = tracked.worktrees.call(first.base, 'GET', path, tracked.grant(tracked.PEER))
+            tracked.worktrees.expect(status, 401, body)
             locked_requests((first, second), trees)
             crashed_holder_releases(first, trees / tracked.FIRST)
             racing_saves((first, second), trees / tracked.FIRST)

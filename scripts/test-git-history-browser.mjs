@@ -83,9 +83,11 @@ const setup = `
     if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
     window.__calls.push(url.pathname + url.search);
     if (url.pathname.endsWith('/runtime')) {
+      if (window.__mode === 'malformed-health') return Response.json({lifecycle:null});
       const webhook=window.__mode === 'webhook-new'
         ? {health:'unknown',urlState:'matching',pendingUpdates:3,observedAt:100} : {health:'unknown'};
-      return Response.json({lifecycle:{state:'unknown',canChange:false},php:{health:'unknown'},
+      return Response.json({...(window.__mode === 'wrong-health-bot' ? {botId:'12345'} : {}),
+        lifecycle:{state:'unknown',canChange:false},php:{health:'unknown'},
         webhook,scheduler:{health:'unknown'},logs:{phpErrorTail:null}});
     }
     const parts = url.pathname.split('/');
@@ -172,6 +174,11 @@ try {
   assert.ok(observation.includes('Webhook deliveryunknown'));
   assert.ok(observation.includes('Local webhook URLmatching'));
   assert.ok(observation.includes('Local pending updates3'));
+  for (const mode of ['malformed-health', 'wrong-health-bot']) {
+    await client.evaluate(`window.__mode='${mode}'; [...document.querySelectorAll('button')].find(x => x.textContent === 'Refresh').click()`);
+    await until(() => client.evaluate("document.body.textContent.includes('Bot health is unavailable.')"), mode);
+    assert.equal(await client.evaluate("document.body.textContent.includes('Start bot')"), false);
+  }
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
   await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]')"), "file editor");
   await client.evaluate("document.querySelector('.cm-content').focus()");

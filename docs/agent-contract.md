@@ -197,6 +197,13 @@ candidate can report every bot in its root-owned roster, but it is not installed
 on Pizza and no live scheduler data has been verified there. See the
 [scheduler candidate](shared-scheduler-pilot.md).
 
+Newer reports include `botId`. The workspace accepts older responses without
+it but rejects a present ID that does not match the requested bot. It bounds
+the response and validates health, lifecycle, timestamps and counters before
+displaying them. Malformed or unavailable responses do not enable controls.
+This validation does not establish that a reported process is healthy or that
+delivery and pending-update state have been drained.
+
 An opt-in observation socket can add `webhook.urlState` (`matching`, `other`,
 or `absent`), `pendingUpdates` and `observedAt` to an approved test bot's owner
 session report. These describe one local Bot API response at the recorded time;
