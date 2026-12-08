@@ -9,8 +9,8 @@ use std::{
 };
 
 use rustix::fs::{
-    AtFlags, Mode, OFlags, ResolveFlags, XattrFlags, fchmod, fgetxattr, fsetxattr, openat2,
-    renameat, unlinkat,
+    AtFlags, Mode, OFlags, ResolveFlags, XattrFlags, fchmod, fgetxattr, fremovexattr, fsetxattr,
+    openat2, renameat, unlinkat,
 };
 
 pub(crate) static LOCK: Mutex<()> = Mutex::new(());
@@ -90,29 +90,7 @@ fn write_replacement(
     text: &str,
 ) -> io::Result<()> {
     replacement.write_all(text.as_bytes())?;
-    let created = replacement.metadata()?;
-    if created.uid() != meta.uid() || created.gid() != meta.gid() {
-        fchown(replacement, Some(meta.uid()), Some(meta.gid()))?;
-    }
-    let created = replacement.metadata()?;
-    if created.uid() != meta.uid() || created.gid() != meta.gid() {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "file ownership changed",
-        ));
-    }
-    fchmod(replacement, Mode::from_bits_truncate(meta.mode() & 0o777))?;
-    let mut acl = [0u8; 16384];
-    match fgetxattr(old, "system.posix_acl_access", &mut acl[..]) {
-        Ok(length) => fsetxattr(
-            replacement,
-            "system.posix_acl_access",
-            &acl[..length],
-            XattrFlags::empty(),
-        )?,
-        Err(rustix::io::Errno::NODATA) => {}
-        Err(error) => return Err(error.into()),
-    }
+    preserve_metadata(old, meta, replacement)?;
     replacement.sync_all()?;
     let current = File::from(openat2(
         parent,
@@ -127,6 +105,48 @@ fn write_replacement(
     }
     renameat(parent, temp, parent, name)?;
     parent.sync_all()
+}
+
+fn preserve_metadata(old: &File, meta: &std::fs::Metadata, replacement: &File) -> io::Result<()> {
+    let access = read_acl(old)?;
+    fchmod(replacement, Mode::from_bits_truncate(meta.mode() & 0o777))?;
+    set_acl(replacement, access.as_deref())?;
+    let created = replacement.metadata()?;
+    if created.uid() != meta.uid() || created.gid() != meta.gid() {
+        fchown(replacement, Some(meta.uid()), Some(meta.gid()))?;
+    }
+    let created = replacement.metadata()?;
+    if created.uid() != meta.uid()
+        || created.gid() != meta.gid()
+        || created.mode() & 0o777 != meta.mode() & 0o777
+        || read_acl(replacement)? != access
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "file metadata could not be preserved",
+        ));
+    }
+    Ok(())
+}
+
+fn read_acl(file: &File) -> io::Result<Option<Vec<u8>>> {
+    let mut acl = [0u8; 16384];
+    match fgetxattr(file, "system.posix_acl_access", &mut acl[..]) {
+        Ok(length) => Ok(Some(acl[..length].to_vec())),
+        Err(rustix::io::Errno::NODATA) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn set_acl(file: &File, access: Option<&[u8]>) -> io::Result<()> {
+    match access {
+        Some(acl) => fsetxattr(file, "system.posix_acl_access", acl, XattrFlags::empty())?,
+        None => match fremovexattr(file, "system.posix_acl_access") {
+            Ok(()) | Err(rustix::io::Errno::NODATA) => (),
+            Err(error) => return Err(error.into()),
+        },
+    }
+    Ok(())
 }
 
 fn same_version(old: &std::fs::Metadata, current: &std::fs::Metadata) -> bool {

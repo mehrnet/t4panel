@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Exercise atomic owner-preserving saves with disposable local agents."""
 import importlib.util
+import errno
 import os
 from pathlib import Path
 import pwd
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -44,6 +46,12 @@ def unprivileged(binary, root):
         assert agent.save(b'before', b'after') == 200
         assert editor.metadata(config) == before and config.read_bytes() == b'after'
         assert agent.save(b'before', b'stale') == 409
+        subprocess.run(['setfacl', '-m', 'd:u:www-data:rwX', str(config.parent)], check=True)
+        subprocess.run(['setfacl', '-b', str(config)], check=True)
+        config.chmod(0o600)
+        assert access_acl(config) is None
+        assert agent.save(b'after', b'no-inherited-acl') == 200
+        assert access_acl(config) is None and config.stat().st_mode & 0o777 == 0o600
     finally:
         agent.close()
 
@@ -62,6 +70,15 @@ def privileged(binary, root):
         agent.close()
 
 
+def access_acl(path):
+    try:
+        return os.getxattr(path, 'system.posix_acl_access')
+    except OSError as error:
+        if error.errno == errno.ENODATA:
+            return None
+        raise
+
+
 def main():
     if os.geteuid() != 0 or len(sys.argv) != 2:
         raise SystemExit('requires root and a disposable agent binary')
@@ -69,8 +86,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix='t4panel-file-owner-') as directory:
         root = Path(directory)
         root.chmod(0o755)
-        unprivileged(binary, root / 'unprivileged')
-        privileged(binary, root / 'privileged')
+        copied = root / 't4panel-agent'
+        shutil.copyfile(binary, copied)
+        copied.chmod(0o755)
+        unprivileged(copied, root / 'unprivileged')
+        privileged(copied, root / 'privileged')
     print('file saves preserve owner, group, ACL and mode or fail without changing the original')
 
 
