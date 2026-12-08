@@ -77,6 +77,12 @@ def validate_snapshot(source):
     denied(lambda: wire.decode(data + b' ' * wire.MAX_BYTES, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY))
     duplicate = data.replace(b'{"botId":', b'{"botId":"duplicate","botId":', 1)
     denied(lambda: wire.decode(duplicate, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY))
+    one = entry(BOT, '1' * 32, 'completed', 1)
+    denied(lambda: wire.build(BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, [one, one]))
+    denied(lambda: wire.build(BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY,
+                              [entry(BOT, f'{index:032x}', 'completed', 1) for index in range(513)]))
+    denied(lambda: wire.build(BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY,
+                              [entry(BOT, '1' * 32, 'completed', True)]))
     return data
 
 
@@ -102,6 +108,32 @@ def conflicts(root, data):
     denied(lambda: apply(root, data))
     assert not (root / PENDING).exists()
     assert json.loads((root / f"{BOT}.{'1' * 32}.json").read_bytes())['affectedRows'] == 99
+
+
+def different_pending(root, data):
+    def interrupt(stage):
+        if stage == 'marker_sealed':
+            raise RuntimeError('interrupted')
+    denied(lambda: apply(root, data, fault=interrupt))
+    original = json.loads(data)
+    original['records'][0]['digest'] = 'f' * 64
+    changed = wire.build(BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, original['records'])
+    denied(lambda: apply(root, wire.encoded(changed)))
+    assert (root / PENDING).exists()
+    assert apply(root, data)['records'] == 2
+
+
+def unsafe_files(root):
+    (root / '.agent.lock').unlink()
+    (root / '.agent.lock').symlink_to('/etc/passwd')
+    denied(lambda: export(root))
+    (root / '.agent.lock').unlink()
+    path = root / '.agent.lock'
+    path.touch(mode=0o600)
+    os.chown(path, UID, -1)
+    record_path = root / f"{BOT}.{'1' * 32}.json"
+    record_path.symlink_to('/etc/passwd')
+    denied(lambda: export(root))
 
 
 def command_line(root, source):
@@ -146,6 +178,8 @@ def main():
                                        'record_linked', 'record_sealed', 'before_complete', 'marker_removed')):
             interruption(journal(root / f'target-{index}'), data, stage)
         conflicts(journal(root / 'conflict'), data)
+        different_pending(journal(root / 'different-pending'), data)
+        unsafe_files(journal(root / 'unsafe'))
         command_line(root, source)
     print('offline journal transfer: identity, authentication, interruption and peer isolation passed')
 
