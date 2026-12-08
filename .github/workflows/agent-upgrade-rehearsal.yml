@@ -18,6 +18,10 @@ on:
         description: Baseline advertises tracked table import
         type: boolean
         default: false
+      baseline_guard:
+        description: Baseline rejects incomplete write-journal imports
+        type: boolean
+        default: false
       candidate_run:
         description: Successful candidate CI run ID
         required: true
@@ -31,6 +35,10 @@ on:
         description: Candidate advertises tracked table import
         type: boolean
         default: true
+      candidate_guard:
+        description: Candidate rejects incomplete write-journal imports
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -41,10 +49,12 @@ env:
   BASELINE_REVISION: ${{ inputs.baseline_revision || '3dd380721964f9d4e666cdf428c56bf5899cbe50' }}
   BASELINE_SHA256: ${{ inputs.baseline_sha256 || 'b5ffa9b5fcbf330cb5f561853967782babf5cc216e3856c19767dc5679709154' }}
   BASELINE_IMPORT: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline_import && 'true' || 'false' }}
+  BASELINE_GUARD: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline_guard && 'true' || 'false' }}
   CANDIDATE_RUN: ${{ inputs.candidate_run || '48017185227' }}
   CANDIDATE_REVISION: ${{ inputs.candidate_revision || 'fcc35dcdb4a368563f0df025b5eab3ff7e4bb025' }}
   CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || 'cfd94ad6a6fabd5f2d40538385335f14a33212e3427c2e90d45ffc187ebb569b' }}
   CANDIDATE_IMPORT: ${{ github.event_name == 'workflow_dispatch' && (inputs.candidate_import && 'true' || 'false') || 'true' }}
+  CANDIDATE_GUARD: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate_guard && 'true' || 'false' }}
 
 jobs:
   upgrade:
@@ -102,3 +112,5 @@ jobs:
           [[ "$task_state" = running || "$task_state" = degraded ]]
           docker exec "$task_container" python3 /src/scripts/test-agent-upgrade-systemd.py \
             /baseline/t4panel-agent /candidate/t4panel-agent "$BASELINE_REVISION" "$CANDIDATE_REVISION" "$BASELINE_IMPORT" "$CANDIDATE_IMPORT"
+          docker exec "$task_container" python3 /src/scripts/test-write-journal-transfer-compat.py \
+            /baseline/t4panel-agent /candidate/t4panel-agent "$BASELINE_GUARD" "$CANDIDATE_GUARD"

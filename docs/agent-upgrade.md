@@ -110,7 +110,8 @@ bot was contacted by this rehearsal. The baseline was an earlier CI artifact,
 not the installed Pizza binary; this does not establish a safe Pizza rollout.
 
 The manually dispatchable `agent-upgrade-rehearsal.yml` workflow accepts exact
-successful run IDs, commit IDs, archive hashes and tracking-capability flags.
+successful run IDs, commit IDs, archive hashes, tracking-capability flags and
+incomplete-import guard flags.
 It verifies both provided hashes and embedded build identities before starting
 the isolated service. Supply independently verified artifact details and
 compare the planned rollout's configuration and persistent state separately;
