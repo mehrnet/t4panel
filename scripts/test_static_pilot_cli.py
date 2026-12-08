@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import sys
 
+from test_static_pilot_record import exercise
+
 BOT = '8863203143'
 
 
@@ -37,6 +39,12 @@ def command_preflight(digest, root, socket_path, sql, write_config, config_fixtu
                                               'attached': False, 'staticPilot': True, 'runtimeChanged': False}
         assert not created.stderr and (vault / f'{BOT}.panel.ready').is_file()
         assert sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == [str(int(before_users[0]) + 1)]
+        created = subprocess.run(command[:2] + ['--purpose', 'runtime', digest], capture_output=True,
+                                 text=True, timeout=30, check=True)
+        assert json.loads(created.stdout) == {'botId': BOT, 'purpose': 'runtime', 'created': True,
+                                              'attached': False, 'staticPilot': True, 'runtimeChanged': False}
+        assert sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == [str(int(before_users[0]) + 2)]
+        exercise(digest, vault, socket_path, sql)
     finally:
         shutil.rmtree(trees)
         if vault.exists():

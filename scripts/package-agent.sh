@@ -57,6 +57,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_database_credential_sql.py scripts/provision-test-database-account.py \
   scripts/t4panel_pilot_static_identity.py scripts/t4panel_pilot_php_config.py scripts/t4panel-pilot-config-tokens.php \
   scripts/t4panel_pilot_fpm_identity.py scripts/t4panel_pilot_fastcgi.py scripts/t4panel_pilot_opcache.py docs/pilot-fpm-cache.md \
+  scripts/t4panel_database_credential_record.py scripts/check-staged-pilot-credential.py \
   scripts/prepare-static-pilot-database-account.py scripts/t4panel_live_agent_identity.py \
   scripts/t4panel_scheduler_cgroup.py \
   scripts/t4panel_local_webhook.py scripts/t4panel_webhook_config.py scripts/t4panel_webhook_observe.py \

@@ -38,6 +38,12 @@ runtime cutover or proof that other writers have drained.
 Its `--check` mode performs those read-only checks without creating a vault or
 database account. It does not prove that the configured MariaDB socket is the
 intended server or that all external clients are known.
+The uninstalled `check-staged-pilot-credential.py` candidate reopens a prepared
+credential and its receipt from the protected vault, checks their identity and
+integrity against the pinned static binding, and authenticates as that account
+to recheck its exact grants. It returns no credentials or grant text. These
+checks do not determine whether the account is attached, establish a writer
+fence, or authorize an old account's revocation.
 Account creation supplies a precomputed native password hash to MariaDB rather
 than the plaintext password. Database and audit logs can still contain sensitive
 hashes or account metadata; assess and protect those logs before live use.
