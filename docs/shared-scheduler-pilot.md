@@ -170,7 +170,9 @@ the candidate handoff writer and recovery protocol remain to be rehearsed
 with the installed legacy timer and scheduler together.
 
 The root-only `t4panel_scheduler_handoff.py` candidate is limited to the
-recorded Pizza pilot bot. It journals the old timer state and lock mode, fences
+recorded Pizza pilot bot. Its handoff is currently disabled because matching
+unit files cannot establish which settings systemd has loaded. Its intended
+procedure journals the old timer state and lock mode, fences
 both runners, stops and disables the old timer, waits for legacy cron to drain,
 changes the shared lock mode and waits for a roster acknowledgment before
 selecting shared ownership. Rollback fences both runners, drains the shared
@@ -199,9 +201,16 @@ lacks the candidate's ownership, lifecycle and drain guards. The uninstalled
 candidate recognizes only that exact file profile, checks for unexpected or
 changed fragments, and rejects units that report a pending systemd reload. In
 an isolated Debian 12 rehearsal, a changed drop-in left the earlier value loaded
-until reload and the reload-needed flag was set. Matching files and that flag
-alone do not establish drain, exclude independent writers, or authorize a
-handoff. No live unit, runner or scheduler was changed by the inspection.
+until reload and the reload-needed flag was set. A later isolated rehearsal
+restored a changed unit's contents while preserving its timestamp: systemd
+still had the old settings loaded but reported `NeedDaemonReload=no`. Unit
+file hashes and that flag therefore cannot attest the loaded configuration.
+The candidate now refuses handoffs even when the file profile matches. The
+systemd handoff fixture explicitly controls reloads and substitutes a file
+check only to exercise the other handoff mechanics; it is not proof of a safe
+production handoff. No live unit, runner or scheduler was changed by the
+inspection. A coordinated loaded-state attestation, drain of independent
+writers and a recovery path are still required.
 On an isolated host with the runtime package unpacked, root can run
 `python3 -B scripts/t4panel_scheduler_unit_profile.py 8863203143` for a bounded,
 read-only summary. Unknown observations remain unknown, and the summary never

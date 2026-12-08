@@ -87,6 +87,11 @@ def acquire_when_idle(handle):
 
 
 def exercise():
+    # This isolated fixture explicitly controls reloads. Production handoff
+    # remains blocked until the manager's loaded state can be attested.
+    handoff.verify_legacy_units = lambda: handoff.unit_profile.observe_files(
+        handoff.UNIT_ROOT, handoff.TIMER, handoff.SERVICE, handoff.TIMER_SHA256,
+        handoff.SERVICE_SHA256, handoff.runner_digest, handoff.systemctl)
     store = Roster()
     store.set_enabled(handoff.BOT, False)
     (handoff.ROOT / f"scheduler-owner-{handoff.BOT}.json").unlink()

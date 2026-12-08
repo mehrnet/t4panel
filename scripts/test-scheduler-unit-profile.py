@@ -66,13 +66,14 @@ def check_profiles(root):
     def verify():
         return profile.verify(root, TIMER, SERVICE, timer_hash, service_hash, digest, show,
                               observed_hash=observed_hash, observed_dropins=dropins, check_directory=directory)
-    verify()
+    assert inspect() == 'candidate'
+    rejected(verify)
     write(extra / 'first.conf', b'first\n')
     write(extra / 'second.conf', b'second\n')
     write(root / SERVICE, b'observed service\n')
     state['dropins'] = [str(extra / name) for name, _ in dropins]
     assert inspect() == 'observed'
-    verify()
+    rejected(verify)
     return inspect, verify, state, extra, dropins, service_hash
 
 
@@ -115,7 +116,7 @@ def tampering(root, inspect, verify, state, extra, dropins, service_hash):
     rejected(inspect)
     extra.chmod(0o755)
     assert inspect() == 'observed'
-    verify()
+    rejected(verify)
     write(root / SERVICE, b'other service\n')
     rejected(inspect)
     write(root / SERVICE, b'candidate service\n')
@@ -123,7 +124,8 @@ def tampering(root, inspect, verify, state, extra, dropins, service_hash):
     state['dropins'] = []
     for name, _ in dropins:
         (extra / name).unlink()
-    verify()
+    assert inspect() == 'candidate'
+    rejected(verify)
 
 
 def runner_gate_remains_required():

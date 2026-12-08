@@ -882,7 +882,9 @@ package upgrade plus recovery from a failed schema change.
   restart during the ownership fence, a held lock during rollback and peer
   roster preservation. The downloaded agent archive SHA-256 is
   `fc828d7206947509eaa5c7de606a4882302d4aa1ed13484b485ea1ca58c5707e`.
-  This does not verify a host reboot, actual bot code, or a live cutover.
+  This does not verify a host reboot, actual bot code, or a live cutover. The
+  current fixture explicitly controls unit reloads and bypasses the closed
+  loaded-unit attestation gate to exercise the remaining handoff mechanics.
 - [x] Require explicit shared scheduler ownership before the shared cron can
   run. Verify the legacy runner exits cleanly when the shared scheduler owns
   the bot and its lock is root-only. Full CI run
@@ -914,8 +916,14 @@ package upgrade plus recovery from a failed schema change.
   [CI run 48010088770](https://github.com/mehrnet/t4panel/actions/runs/48010088770)
   passed for `9bcf487`, including Debian 12 systemd reload, extra-drop-in and
   peer-isolation fixtures. A read-only Pizza check matched the file profile;
-  the installed runner did not match the required fenced runner. This does not
-  establish scheduler ownership or authorize a live handoff.
+  the installed runner did not match the required fenced runner. A subsequent
+  isolated test found that restoring unit contents with a preserved timestamp
+  can leave old settings loaded while systemd reports no reload needed. The
+  handoff is therefore disabled pending a reliable loaded-state attestation.
+  The file profile does not establish scheduler ownership or authorize handoff.
+- [ ] Establish a coordinated, bot-safe attestation of the unit state actually
+  loaded by systemd before enabling scheduler handoff. A host-wide reload can
+  affect other units and must not be used on Pizza as a shortcut.
 - [ ] Report bot-level PHP, webhook, scheduler, health and useful logs to the
   owner. Report unavailable or stale information honestly; do not expose
   systemd unit state as the product's bot health model. PHP and scheduler

@@ -28,6 +28,8 @@ service files still contain pilot-specific paths and identities. The shared
 scheduler now accepts a validated root-owned tenant roster with an owner-scoped
 toggle. The candidate service is not recorded as installed on Pizza and roster
 updates are not yet wired to provisioning.
+The scheduler handoff is disabled: unit file hashes and `NeedDaemonReload=no`
+do not prove which settings systemd loaded when timestamps were preserved.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and
 `docs/workspace-operations.md` for scope and limits. Do not present a single
 table export as a complete database or bot backup.

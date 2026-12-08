@@ -47,10 +47,12 @@ def verify_candidate_reload(timer_hash, candidate_hash, candidate):
     def verify():
         return profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
                               handoff.runner_digest, handoff.systemctl)
+    assert profile.observe_files(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
+                                 handoff.runner_digest, handoff.systemctl) == 'candidate'
     rejected(verify)
     command('systemctl', 'daemon-reload')
     assert 'PrivateTmp=yes' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
-    verify()
+    rejected(verify)
 
 
 def exercise_profile(timer_hash, candidate_hash, observed):
@@ -68,7 +70,7 @@ def exercise_profile(timer_hash, candidate_hash, observed):
             handoff.runner_digest, handoff.systemctl, observed_hash=observed_hash,
             observed_dropins=dropins)
     assert inspect() == 'observed'
-    verify()
+    rejected(verify)
     extra = DROPINS / 'unexpected.conf'
     write(extra, b'[Service]\nNoNewPrivileges=yes\n')
     rejected(inspect)
@@ -86,14 +88,21 @@ def exercise_profile(timer_hash, candidate_hash, observed):
     os.utime(path, ns=(loaded_metadata.st_atime_ns, loaded_metadata.st_mtime_ns))
     assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
     reload_state = command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload')
-    print('in-place drop-in change:', reload_state, 'loaded PrivateTmp=no', flush=True)
-    assert reload_state == 'NeedDaemonReload=yes'
-    rejected(inspect)
+    print('restored drop-in with preserved mtime:', reload_state, 'loaded PrivateTmp=no', flush=True)
+    assert reload_state == 'NeedDaemonReload=no'
+    assert inspect() == 'observed'
     rejected(verify)
     command('systemctl', 'daemon-reload')
     assert 'PrivateTmp=yes' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
     assert inspect() == 'observed'
-    verify()
+    rejected(verify)
+    write(path, b'[Service]\nPrivateTmp=no\n')
+    assert command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload') == 'NeedDaemonReload=yes'
+    rejected(inspect)
+    write(path, b'[Service]\nPrivateTmp=yes\n')
+    command('systemctl', 'daemon-reload')
+    assert inspect() == 'observed'
+    rejected(verify)
     command('systemctl', 'is-active', '--quiet', PEER)
 
 
@@ -114,8 +123,8 @@ def run():
         command('systemctl', 'daemon-reload')
         command('systemctl', 'start', PEER)
         command('systemctl', 'start', SERVICE)
-        profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
-                       handoff.runner_digest, handoff.systemctl)
+        assert profile.observe_files(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
+                                     handoff.runner_digest, handoff.systemctl) == 'candidate'
         verify_candidate_reload(timer_hash, candidate_hash, candidate)
         exercise_profile(timer_hash, candidate_hash, observed)
         print('systemd unit profiles, stale reload, extra drop-in and peer isolation passed')

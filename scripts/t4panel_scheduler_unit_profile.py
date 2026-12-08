@@ -92,6 +92,9 @@ def observe_files(root, timer, service, timer_hash, service_hash, digest, system
 
 def verify(root, timer, service, timer_hash, service_hash, digest, systemctl, **kwargs):
     observe_files(root, timer, service, timer_hash, service_hash, digest, systemctl, **kwargs)
+    # NeedDaemonReload is mtime-based: matching files can hide a stale loaded unit.
+    # A handoff needs a coordinated way to attest the manager's loaded state.
+    raise RuntimeError('loaded systemd unit profile is not attested; handoff is disabled')
 
 
 def summary(bot, unit_probe, runner_probe):
