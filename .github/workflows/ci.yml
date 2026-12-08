@@ -104,7 +104,7 @@ jobs:
       - name: Install disposable MariaDB
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mariadb-server nginx php-cli php-fpm php-mysql
+          sudo apt-get install -y -qq acl mariadb-server nginx php-cli php-fpm php-mysql
           if ! php -r 'exit(extension_loaded("Zend OPcache") ? 0 : 1);'; then
             php_version="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
             sudo apt-get install -y -qq "php${php_version}-opcache"
@@ -195,7 +195,7 @@ jobs:
           test -f runtime/deploy/t4panel-webhook-observe.socket
           test -f runtime/deploy/t4panel-webhook-observe@.service
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mariadb-server nginx php-cli php-fpm php-mysql
+          sudo apt-get install -y -qq acl mariadb-server nginx php-cli php-fpm php-mysql
           if ! php -r 'exit(extension_loaded("Zend OPcache") ? 0 : 1);'; then
             php_version="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
             sudo apt-get install -y -qq "php${php_version}-opcache"
@@ -219,6 +219,7 @@ jobs:
           cp scripts/test-recovery-full-restore.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-provision-test-database-account.py scripts/test-dynamic-database-registry-http.py \
              scripts/test_dynamic_database_adoption.py scripts/test-database-runtime-php.py scripts/test-pilot-php-config-reload.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test_pilot_php_editor.py scripts/test_pilot_opcache_failures.py "$RUNNER_TEMP/agent/runtime/scripts/"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-provision.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-transfer.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-database-registry-writer.py"
