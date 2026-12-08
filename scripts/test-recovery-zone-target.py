@@ -32,20 +32,27 @@ def receive(destination, pin):
             '--certificate', '/credentials/server.pem', '--private-key', '/credentials/server.key',
             '--peer-sha256', pin, '--address', '0.0.0.0', '--port', '45679', '--timeout', '90',
             '--destination-dir', str(destination)]
-    process = subprocess.Popen(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    try:
-        ready = json.loads(process.stdout.readline())
-        assert ready['listening'] and ready['port'] == 45679 and not ready['safeToActivate']
-        print('T4_BACKUP_TARGET_READY', flush=True)
-        output, error = process.communicate(timeout=100)
-        if process.returncode:
-            raise RuntimeError('paired receive failed: ' + error)
-        receipt = json.loads(output)
-        assert receipt['stored'] and not receipt['safeToActivate']
-    finally:
-        if process.poll() is None:
-            process.kill()
-            process.communicate(timeout=5)
+    for attempt in range(2):
+        process = subprocess.Popen(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            ready = json.loads(process.stdout.readline())
+            assert ready['listening'] and ready['port'] == 45679 and not ready['safeToActivate']
+            if attempt == 0:
+                print('T4_BACKUP_TARGET_READY', flush=True)
+            output, error = process.communicate(timeout=100)
+            if attempt == 0:
+                assert process.returncode != 0
+                assert (destination / f'backup-bundle-{PAIR.BOT}-{PAIR.OPERATION}').is_dir()
+                assert not (destination / f'recovery-pair-{PAIR.BOT}-{PAIR.OPERATION}').exists()
+            else:
+                if process.returncode:
+                    raise RuntimeError('paired receive failed: ' + error)
+                receipt = json.loads(output)
+                assert receipt['stored'] and not receipt['safeToActivate']
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.communicate(timeout=5)
 
 
 def restore(root, destination, socket):

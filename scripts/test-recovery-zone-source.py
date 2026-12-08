@@ -4,12 +4,17 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, '/t4/scripts')
 import t4panel_recovery_capture as capture
+import t4panel_backup_transfer as backup_transfer
+from t4panel_legacy_transfer_credentials import tls_context
 
 
 def module(name, filename):
@@ -53,6 +58,16 @@ def prepare(root, socket):
     return client, destination
 
 
+def interrupt(destination, address, pin):
+    context = tls_context('/credentials/ca.pem', '/credentials/client.pem', '/credentials/client.key', server=False)
+    with socket.create_connection((address, 45679), timeout=10) as connection:
+        with context.wrap_socket(connection, server_hostname='zone.test') as secure:
+            result = backup_transfer.send_backup(secure, destination / 'backup', PAIR.BOT, PAIR.SOURCE, PAIR.TARGET,
+                                                  PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY, pin, timeout=30)
+            assert result['stored'] and not result['safeToActivate']
+            secure.sendall(struct.pack('!I', 100) + b'partial')
+
+
 def send(destination, address, pin):
     args = [sys.executable, '/t4/scripts/transfer-recovery-pair.py', 'send', '--bot-id', PAIR.BOT,
             '--source', PAIR.SOURCE, '--target', PAIR.TARGET, '--operation', PAIR.OPERATION,
@@ -60,7 +75,14 @@ def send(destination, address, pin):
             '--certificate', '/credentials/client.pem', '--private-key', '/credentials/client.key',
             '--peer-sha256', pin, '--address', address, '--port', '45679', '--timeout', '90',
             '--server-name', 'zone.test', '--capture-dir', str(destination)]
-    result = subprocess.run(args, text=True, capture_output=True, timeout=100, check=True)
+    interrupt(destination, address, pin)
+    for _ in range(30):
+        result = subprocess.run(args, text=True, capture_output=True, timeout=100)
+        if result.returncode == 0:
+            break
+        time.sleep(0.25)
+    else:
+        raise RuntimeError('paired transfer did not recover after the interrupted connection')
     receipt = json.loads(result.stdout)
     assert receipt['stored'] and not receipt['safeToActivate']
 
