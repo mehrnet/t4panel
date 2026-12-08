@@ -540,6 +540,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   that the newly generated plaintext passwords were absent from the query log.
   The helper and grant guard are uninstalled; real server identity, runtime
   configuration rebind, old credential consumers and live rollback remain open.
+- [x] Rehearse a synthetic runtime credential change through a real PHP-FPM
+  pool and its matching CLI. Focused
+  [run 48061568263](https://github.com/mehrnet/t4panel/actions/runs/48061568263)
+  checked revoked credentials, a fresh runtime account, rollback and an active
+  peer using disposable MariaDB. This test does not update a real bot's PHP
+  configuration, prove the old workers drained, or contact Telegram.
 - [x] Allow an explicitly scoped list of writable bot databases while retaining
   bot-scoped sessions and distinct database grants. Full
   [CI run 47869484990](https://github.com/mehrnet/t4panel/actions/runs/47869484990)
