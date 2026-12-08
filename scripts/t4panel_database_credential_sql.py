@@ -26,7 +26,8 @@ def command(socket, sql, *, user=None, password=None):
         with tempfile.TemporaryFile() as output:
             result = subprocess.run(args, input=sql.encode(), stdout=output, stderr=subprocess.DEVNULL,
                                     pass_fds=(() if descriptor is None else (descriptor,)), timeout=15,
-                                    preexec_fn=limit_output, check=False)
+                                    preexec_fn=limit_output, check=False,
+                                    env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
             if result.returncode or output.tell() >= 131072:
                 raise RuntimeError('database account operation failed')
             output.seek(0)

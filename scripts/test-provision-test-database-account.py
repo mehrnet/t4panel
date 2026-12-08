@@ -102,7 +102,15 @@ def exercise(base, path, locks, vault, socket, client):
     reject(lambda: create(FIRST, 'runtime'), FileExistsError)
     assert not (vault / f'{FIRST}.runtime.json').exists()
     stale.unlink()
-    create(FIRST, 'runtime')
+    prior = os.environ.get('MYSQL_PWD')
+    os.environ['MYSQL_PWD'] = 'incorrect-inherited-password'
+    try:
+        create(FIRST, 'runtime')
+    finally:
+        if prior is None:
+            os.environ.pop('MYSQL_PWD', None)
+        else:
+            os.environ['MYSQL_PWD'] = prior
     runtime = record(vault, FIRST, 'runtime')
     assert panel['username'] != runtime['username'] and panel['password'] != runtime['password']
     check_access(runtime)
