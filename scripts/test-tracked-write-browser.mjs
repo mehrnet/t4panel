@@ -286,6 +286,15 @@ try {
   assert.equal(await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Import rows').disabled"), true);
   await client.evaluate("window.__mode='importDone'; [...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Check import result').click()");
   await until(() => client.evaluate("document.querySelector('dialog [role=status]')?.textContent.includes('Inserted 1')"), "import recovery");
+  await openImport('importLost');
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Import rows').click()");
+  await until(() => client.evaluate("document.querySelector('dialog [role=status]')?.textContent.includes('before retrying')"), "second unresolved import");
+  const retainedImport = await client.evaluate("JSON.parse(localStorage.getItem('t4panel.last-write.8863203143'))[0]");
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Close and inspect table').click()");
+  assert.equal(await client.evaluate("document.querySelector('dialog').open"), false);
+  await client.evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Import SQL').click()");
+  assert.equal(await client.evaluate("document.querySelector('dialog input[type=file]').files.length"), 0);
+  assert.equal(await client.evaluate("JSON.parse(localStorage.getItem('t4panel.last-write.8863203143'))[0]"), retainedImport);
   await openImport('oldImport');
   await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Import rows').click()");
   await until(() => client.evaluate("document.querySelector('dialog [role=status]')?.textContent.includes('Inserted 1')"), "older agent import");
