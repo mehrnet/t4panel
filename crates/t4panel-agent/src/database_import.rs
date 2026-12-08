@@ -137,7 +137,10 @@ fn parse<'a>(sql: &'a str, table: &str, columns: &[String]) -> Result<Vec<&'a st
     Ok(rows)
 }
 
-pub(crate) async fn process(db: &mut MySqlConnection, request: &Import) -> Result<Value, StatusCode> {
+pub(crate) async fn process(
+    db: &mut MySqlConnection,
+    request: &Import,
+) -> Result<Value, StatusCode> {
     crate::database_edit::strict_writes(db).await?;
     let mut tx = db.begin().await.map_err(db_error)?;
     sqlx::query(&format!(

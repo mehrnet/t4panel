@@ -29,7 +29,9 @@ impl Work {
             )),
             Self::Import(import) => Ok(format!(
                 "t4panel-import-v1:{}:{}:{:x}",
-                import.table.len(), import.table, Sha256::digest(import.sql.as_bytes())
+                import.table.len(),
+                import.table,
+                Sha256::digest(import.sql.as_bytes())
             )),
         }
     }
