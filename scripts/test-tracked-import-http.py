@@ -93,16 +93,25 @@ def interrupted(binary, root, socket_path, client, first, peer, process, log, ba
 def bounded_uploads(base, token):
     host, port = base.removeprefix('http://').split(':')
     sockets = []
+    def hold(bot, suffix):
+        connection = socket.create_connection((host, int(port)), timeout=3)
+        sockets.append(connection)
+        request = (f'POST /v1/database/{bot}/{suffix} HTTP/1.1\r\nHost: fixture\r\n'
+                   f'Authorization: Bearer {tracked.grant(bot)}\r\nContent-Type: application/json\r\n'
+                   'Content-Length: 100\r\nConnection: close\r\n\r\n{')
+        connection.sendall(request.encode())
     try:
-        for suffix in ('table-import', 'writes/table-import') * 2:
-            connection = socket.create_connection((host, int(port)), timeout=3)
-            sockets.append(connection)
-            request = (f'POST /v1/database/{FIRST}/{suffix} HTTP/1.1\r\nHost: fixture\r\n'
-                       f'Authorization: Bearer {token}\r\nContent-Type: application/json\r\n'
-                       'Content-Length: 100\r\nConnection: close\r\n\r\n{')
-            connection.sendall(request.encode())
+        hold(FIRST, 'table-import')
         time.sleep(.5)
         submit(base, FIRST, token, 'e' * 32, 'invalid', expected=503)
+        peer = tracked.grant(PEER)
+        submit(base, PEER, peer, 'e' * 32, 'invalid')
+        assert cell.wait_completed(base, PEER, 'e' * 32, peer)['status'] == 'indeterminate'
+        for bot in (PEER, '7654321098', '7654321099'):
+            hold(bot, 'writes/table-import')
+        time.sleep(.5)
+        other = '7654321100'
+        submit(base, other, tracked.grant(other), 'f' * 32, 'invalid', expected=503)
         code, body = cell.call(base, 'POST', FIRST, '/writes/table-import', None,
                                {'operationId': 'e' * 32, 'table': 'items', 'sql': 'invalid', 'confirmImport': True})
         cell.expect(code, 401, body)
@@ -113,12 +122,12 @@ def bounded_uploads(base, token):
             connection.close()
     for _ in range(50):
         code, body = cell.call(base, 'POST', FIRST, '/writes/table-import', token,
-                               {'operationId': 'e' * 32, 'table': 'items', 'sql': 'invalid', 'confirmImport': True})
+                               {'operationId': 'f' * 32, 'table': 'items', 'sql': 'invalid', 'confirmImport': True})
         if code != 503:
             break
         time.sleep(.1)
     cell.expect(code, 202, body)
-    assert cell.wait_completed(base, FIRST, 'e' * 32, token)['status'] == 'indeterminate'
+    assert cell.wait_completed(base, FIRST, 'f' * 32, token)['status'] == 'indeterminate'
 
 
 def main():

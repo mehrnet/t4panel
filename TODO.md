@@ -576,6 +576,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   owner isolation, unavailable capability checks and bounded uploads. The
   journal remains uninstalled; full package verification and rollout are
   separate work.
+- [ ] Limit simultaneous import uploads per bot as well as across the zone,
+  and verify that a slow upload does not consume another bot's upload slot.
+  Database execution capacity remains shared and requires separate testing.
 - [x] Let owners discover their bot's retained write operation IDs on the zone
   and recover results from another browser. Full
   [CI run 48007573640](https://github.com/mehrnet/t4panel/actions/runs/48007573640)
