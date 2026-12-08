@@ -45,9 +45,10 @@ the journal during recovery and zone transfer. Other database mutation endpoints
 still have untracked outcomes. See `docs/tracked-sql-writes.md`.
 The offline journal transfer helper is an uninstalled test-bot candidate. It
 requires the agent to be stopped and leaves an incomplete-import marker that
-blocks startup only in agents that recognize it. Older binaries need an
-independent start fence. Do not stop a shared production agent to use this
-helper; it does not establish source drain, current ownership or completeness.
+blocks startup only when a compatible agent opens that journal. Older binaries
+and configurations without the journal need an independent start fence. Do not
+stop a shared production agent to use this helper; it does not establish source
+drain, current ownership or completeness.
 
 The opt-in dynamic database registry, root-only pilot writer and fresh-install
 provisioner are CI candidates and are not recorded as installed on Pizza.

@@ -13,6 +13,7 @@ import traceback
 import t4panel_write_transfer as transfer
 import t4panel_write_transfer_format as wire
 from t4panel_write_transfer_io import Journal, PENDING
+from t4panel_write_transfer_services import UNITS, require_stopped
 
 BOT, PEER = '8863203143', '8973044179'
 SOURCE, TARGET, EPOCH, OPERATION = 'source', 'target', 7, 'b' * 32
@@ -26,6 +27,19 @@ def denied(callback):
     except (ValueError, RuntimeError, OSError):
         return
     raise AssertionError('unsafe journal transfer was accepted')
+
+
+def services():
+    seen = []
+    def stopped(unit):
+        seen.append(unit)
+        return 'LoadState=loaded\nActiveState=inactive\n'
+    require_stopped(stopped)
+    assert tuple(seen) == UNITS
+    for bad in ('LoadState=loaded\nActiveState=active\n', 'LoadState=error\nActiveState=inactive\n',
+                'LoadState=not-found\nActiveState=unknown\n', 'LoadState=loaded\nActiveState=inactive\nActiveState=active\n',
+                'unavailable'):
+        denied(lambda: require_stopped(lambda _unit: bad))
 
 
 def journal(root):
@@ -191,6 +205,7 @@ def main():
     if os.geteuid() != 0 or os.environ.get('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root GitHub Actions runner')
     with tempfile.TemporaryDirectory(prefix='t4-write-transfer-') as name:
+        services()
         root = Path(name)
         source = journal(root / 'source')
         populate(source, entry(BOT, '1' * 32, 'completed', 1))

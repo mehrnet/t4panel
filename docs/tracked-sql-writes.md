@@ -118,7 +118,8 @@ endpoints, data recovery and the consumer migration remain separate work.
 
 The uninstalled root-only `write-journal-transfer.py` candidate exports and
 imports one approved test bot's retained records. It requires the agent's
-exclusive journal lock to be free, an already initialized target journal, and
+exclusive journal lock to be free, both known `t4panel-agent` and `t8panel-agent`
+systemd units to report stopped or absent, an initialized target journal, and
 a root-owned private snapshot and key. Its HMAC binds the bot, source and
 target zone names, ownership epoch, transfer operation and exact records. It
 does not encrypt the snapshot or authenticate the zones independently.
@@ -126,9 +127,11 @@ does not encrypt the snapshot or authenticate the zones independently.
 The importer rejects conflicting IDs and over-capacity merges. It durably
 records an incomplete import before publishing records; the candidate agent
 refuses to open a journal with that marker until the same authenticated import
-is resumed. Older agent binaries do not recognize that marker, so the operator
-must also prevent them from starting until the import is complete. The helper
-does not stop an agent and cannot establish that the
+is resumed. Older agent binaries and agents started without this journal
+configured do not recognize that marker, so they must also be prevented from
+starting until the import is complete. The service check is a point-in-time
+observation and cannot find unmanaged agents or prevent a later start. The
+helper does not stop an agent and cannot establish that the
 source remains fenced, that a snapshot is the latest one, or that PHP, cron,
 database writers and Telegram updates have drained. A restored or old snapshot
 cannot prove that later operation IDs never ran. Keep both bots fenced and

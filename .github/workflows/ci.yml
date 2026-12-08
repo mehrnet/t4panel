@@ -157,6 +157,7 @@ jobs:
           docker exec "$task_container" python3 /src/scripts/test-backup-mounts.py
           docker exec "$task_container" python3 /src/scripts/test-write-journal-provision.py
           docker exec "$task_container" python3 /src/scripts/test-write-journal-transfer.py
+          docker exec "$task_container" python3 /src/scripts/test-write-journal-transfer-systemd.py
           docker exec "$task_container" python3 /src/scripts/test-write-journal-systemd.py
 
   python-311-compat:

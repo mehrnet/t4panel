@@ -11,6 +11,7 @@ from t4panel_legacy_transfer_credentials import open_credential, signature
 from t4panel_telegram_install_paths import DIR, private_root
 from t4panel_write_transfer import export_journal, import_journal
 from t4panel_write_transfer_format import MAX_BYTES, identity
+from t4panel_write_transfer_services import require_stopped
 
 APPROVED = {'8863203143', '8973044179'}
 
@@ -69,6 +70,7 @@ def main(argv=None):
             raise ValueError('agent must be unprivileged')
         key = load_private(args.key_file, 64)
         identity(args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+        require_stopped()
         if args.action == 'export':
             data = export_journal(args.journal, user.pw_uid, args.bot_id, args.source, args.target,
                                   args.epoch, args.operation, key)

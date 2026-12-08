@@ -51,7 +51,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/provision-mutation-fence.py scripts/adopt-mutation-fence.py scripts/t4panel_mutation_fence_seal.py scripts/provision-scheduler-state.py \
   scripts/provision-write-journal.py \
   scripts/write-journal-transfer.py scripts/t4panel_write_transfer.py scripts/t4panel_write_transfer_io.py \
-  scripts/t4panel_write_transfer_format.py scripts/t4panel_backup_transfer_auth.py \
+  scripts/t4panel_write_transfer_format.py scripts/t4panel_write_transfer_services.py scripts/t4panel_backup_transfer_auth.py \
   scripts/t4panel_scheduler_roster.py scripts/t4panel_scheduler_control.py scripts/t4panel_scheduler_external.py \
   scripts/t4panel_database_registry_validate.py scripts/t4panel_database_registry_writer.py scripts/provision-database-registry.py \
   scripts/t4panel_scheduler_cgroup.py \
