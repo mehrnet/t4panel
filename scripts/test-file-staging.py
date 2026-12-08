@@ -92,8 +92,11 @@ def main():
     root.mkdir(mode=0o755)
     root.chmod(0o755)
     try:
+        candidate = root / 't4panel-agent'
+        shutil.copyfile(binary, candidate)
+        candidate.chmod(0o755)
         provision(root)
-        exercise(binary, root)
+        exercise(candidate, root)
     finally:
         shutil.rmtree(root)
     print('private staging denies tenant access and unsafe configurations; saves remain isolated')
