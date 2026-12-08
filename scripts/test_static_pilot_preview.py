@@ -18,15 +18,28 @@ def run(digest, *flags):
 
 
 def selected_preview(digest, root):
-    FPM.require_empty_runner(existing_tree=True)
+    FPM.require_empty_runner(existing_tree=True, relocated=True)
     try:
-        FPM.setup(root, existing_tree=True)
+        FPM.setup(root, existing_tree=True, relocated=True)
+        assert FPM.RELOCATED.ORIGINAL is not None and not FPM.RELOCATED.ORIGINAL.exists()
+        selected = FPM.SelectedPHP(FPM.IDENTITY.FpmIdentity())
+        assert selected.tokenizer and selected.tokenizer.startswith('/opt/t4panel/php/')
+        probe = subprocess.run([str(selected.path), '-n', '-d', 'extension=tokenizer', '-r',
+                                'exit(function_exists("token_get_all") ? 0 : 1);'], capture_output=True)
+        assert probe.returncode != 0
         result = run(digest, '--selected-runtime')
         assert result.returncode == 0 and not result.stderr
         data = json.loads(result.stdout)
         assert data['botId'] == BOT and data['previewReady'] and data['changesNeeded']
         assert data['phpSyntaxValid'] and data['syntaxCheckedBy'] == 'selected-php'
         assert not data['runtimeChanged'] and data['phpVersion'].startswith(('7.4.', '8.'))
+        extension = Path(selected.tokenizer)
+        try:
+            extension.chmod(0o666)
+            denied = run(digest, '--selected-runtime')
+            assert denied.returncode != 0 and not denied.stdout
+        finally:
+            extension.chmod(0o644)
     finally:
         FPM.cleanup(existing_tree=True)
 

@@ -48,7 +48,7 @@ def open_config(root, owner):
         os.close(base)
 
 
-def tokenize(content, php='/usr/bin/php'):
+def tokenize(content, php='/usr/bin/php', tokenizer=None):
     if not isinstance(content, bytes) or not 0 < len(content) <= MAX_BYTES:
         raise ValueError('invalid pilot config content')
     environment = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}
@@ -57,7 +57,9 @@ def tokenize(content, php='/usr/bin/php'):
                            cwd='/', env=environment)
     if probe.returncode not in (0, 1):
         raise ValueError('PHP tokenizer is unavailable')
-    options = [] if probe.returncode == 0 else ['-d', 'extension=tokenizer']
+    if tokenizer is not None and (not isinstance(tokenizer, str) or not Path(tokenizer).is_absolute()):
+        raise ValueError('invalid tokenizer path')
+    options = [] if probe.returncode == 0 else ['-d', 'extension=' + (tokenizer or 'tokenizer')]
     result = subprocess.run([php, '-n', *options, str(TOKENIZER)], input=content, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, timeout=5, check=False, cwd='/', env=environment)
     if result.returncode or len(result.stdout) > 8192:
@@ -68,7 +70,7 @@ def tokenize(content, php='/usr/bin/php'):
     return fields
 
 
-def inspect(root, owner, php='/usr/bin/php'):
+def inspect(root, owner, php='/usr/bin/php', tokenizer=None):
     content, tree, stamp = open_config(root, owner)
-    fields = tokenize(content, php)
+    fields = tokenize(content, php, tokenizer)
     return {'sha256': hashlib.sha256(content).hexdigest(), 'tree': tree, 'stamp': stamp, 'fields': fields}

@@ -17,7 +17,7 @@ def main():
     try:
         if args.selected_runtime:
             selected = SelectedPHP(FpmIdentity())
-            result = preview(args.expected_agent_sha256, php=str(selected.path))
+            result = preview(args.expected_agent_sha256, php=str(selected.path), tokenizer=selected.tokenizer)
             selected.verify()
             result.update({'syntaxCheckedBy': 'selected-php', 'phpVersion': selected.version})
         else:

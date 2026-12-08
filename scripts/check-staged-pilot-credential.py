@@ -16,8 +16,8 @@ PREP = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PREP)
 
 
-def check(expected_agent, purpose, *, trees=PREP.TREES, vault=PREP.VAULT, php='/usr/bin/php'):
-    pilot, initial = PREP.inspect_pilot(expected_agent, trees, php)
+def check(expected_agent, purpose, *, trees=PREP.TREES, vault=PREP.VAULT, php='/usr/bin/php', tokenizer=None):
+    pilot, initial = PREP.inspect_pilot(expected_agent, trees, php, tokenizer)
     socket = PREP.ACCOUNT.database_socket(pilot.binding)
     socket_info = socket.lstat()
     protected = PREP.ACCOUNT.vault_fd(vault)
@@ -26,7 +26,7 @@ def check(expected_agent, purpose, *, trees=PREP.TREES, vault=PREP.VAULT, php='/
         record, initial_record = load(protected, BOT, purpose, pilot.binding)
         PREP.ACCOUNT.sql.verify(socket, record['database'], record['username'], record['password'])
         pilot.verify()
-        if inspect(trees, pilot.owner, php) != initial:
+        if inspect(trees, pilot.owner, php, tokenizer) != initial:
             raise ValueError('pilot configuration changed')
         socket_after = socket.lstat()
         if (socket_after.st_dev, socket_after.st_ino) != (socket_info.st_dev, socket_info.st_ino):

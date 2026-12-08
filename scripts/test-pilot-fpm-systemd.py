@@ -12,6 +12,7 @@ import time
 
 import t4panel_pilot_fpm_identity as IDENTITY
 from t4panel_pilot_selected_php import SelectedPHP, cli_path, trusted_file
+import test_pilot_relocated_php as RELOCATED
 
 TREE = Path('/t4panel')
 RUNTIME = IDENTITY.RUNTIME
@@ -25,12 +26,14 @@ def command(*args, **kwargs):
                           stderr=subprocess.PIPE, text=True, **kwargs)
 
 
-def require_empty_runner(existing_tree=False):
+def require_empty_runner(existing_tree=False, relocated=False):
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner')
     paths = (RUNTIME, CONFIG) if existing_tree else (TREE, RUNTIME, CONFIG)
     if any(os.path.lexists(path) for path in paths):
         raise RuntimeError('refusing to replace existing paths')
+    if relocated and os.path.lexists(RELOCATED.PREFIX):
+        raise RuntimeError('refusing to replace an existing PHP prefix')
     if existing_tree and (not TREE.is_dir() or TREE.is_symlink() or TREE.stat().st_uid != 0
                           or {path.name for path in TREE.iterdir()} != {IDENTITY.BOT}):
         raise RuntimeError('invalid disposable pilot tree')
@@ -45,7 +48,7 @@ def require_empty_runner(existing_tree=False):
         raise RuntimeError('refusing to replace an existing service')
 
 
-def setup(root, existing_tree=False):
+def setup(root, existing_tree=False, relocated=False):
     command('useradd', '--system', '--no-create-home', '--user-group', USER)
     account = pwd.getpwnam(USER)
     if not existing_tree:
@@ -75,8 +78,9 @@ php_admin_flag[opcache.enable] = off
     candidates = sorted(Path('/usr/sbin').glob('php-fpm[0-9]*'))
     if not candidates:
         raise RuntimeError('PHP-FPM not installed')
+    binary = RELOCATED.prepare(candidates[-1]) if relocated else candidates[-1]
     command('systemd-run', '--unit=' + UNIT.removesuffix('.service'), '--property=User=' + USER,
-            '--property=Group=' + USER, '--property=Type=exec', str(candidates[-1]), '-F', '-y', str(config))
+            '--property=Group=' + USER, '--property=Type=exec', str(binary), '-n', '-F', '-y', str(config))
     for _ in range(100):
         if (RUNTIME / 'web.sock').exists():
             return
@@ -123,6 +127,7 @@ def exercise():
 def cleanup(existing_tree=False):
     subprocess.run(['systemctl', 'stop', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
     subprocess.run(['systemctl', 'reset-failed', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    RELOCATED.restore()
     paths = (RUNTIME, CONFIG) if existing_tree else (TREE, RUNTIME, CONFIG)
     for path in paths:
         if path.exists():

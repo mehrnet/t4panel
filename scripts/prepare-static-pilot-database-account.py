@@ -33,9 +33,9 @@ def ensure_vault(path):
         os.close(parent)
 
 
-def inspect_pilot(expected_agent, trees, php):
+def inspect_pilot(expected_agent, trees, php, tokenizer=None):
     pilot = StaticPilot(expected_agent)
-    initial = inspect(trees, pilot.owner, php)
+    initial = inspect(trees, pilot.owner, php, tokenizer)
     fields = initial['fields']
     if (fields['$dbhost']['value'] != 'localhost'
             or fields['$dbname']['value'] != pilot.binding['database']):

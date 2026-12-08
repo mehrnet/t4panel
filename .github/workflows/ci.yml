@@ -30,6 +30,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/scripts/test-static-pilot-credentials.py" \
              "$GITHUB_WORKSPACE/scripts/test_static_pilot_"*.py \
              "$GITHUB_WORKSPACE/scripts/test-pilot-fpm-systemd.py" \
+             "$GITHUB_WORKSPACE/scripts/test_pilot_relocated_php.py" \
              "$GITHUB_WORKSPACE/scripts/test-tracked-write-http.py" \
              "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" \
              "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" \

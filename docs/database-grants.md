@@ -65,6 +65,11 @@ change would be needed. Its default uses the system PHP CLI; the
 the corresponding root-owned CLI, compares exact version strings and uses that
 CLI for tokenization and syntax checks. Neither mode writes the candidate or
 executes tenant PHP, and the result does not fence any file writers.
+On 2026-12-08 the `d5018d6` selected-runtime preview failed safely on the live
+test bot: PHP 8.5's tokenizer was installed inside its version-specific prefix
+rather than the system extension directory. The bot config and services were
+not changed. The newer candidate resolves and verifies that extension from the
+selected installation instead of loading an unrelated system library.
 An isolated editor rehearsal also uses the agent's existing compare-and-swap
 file API to reject stale and concurrent UI edits, and checks file ACLs and
 the PHP-FPM/CLI result. This does not fence direct filesystem writers or prove
