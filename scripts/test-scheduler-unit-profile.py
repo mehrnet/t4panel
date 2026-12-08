@@ -110,7 +110,12 @@ def tampering(root, inspect, verify, state, extra, dropins, service_hash):
 def runner_gate_remains_required():
     handoff.verify_legacy_units = lambda: None
     handoff.runner_digest = lambda _path: 'not-the-fenced-runner'
-    rejected(handoff.verify_legacy_runner)
+    try:
+        handoff.verify_legacy_runner()
+    except RuntimeError as error:
+        assert 'legacy runner does not match the verified ownership-fenced runner' in str(error)
+        return
+    raise AssertionError('unfenced runner was accepted')
 
 
 if __name__ == '__main__':

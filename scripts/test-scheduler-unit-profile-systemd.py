@@ -33,6 +33,22 @@ def rejected(callback):
     raise AssertionError('unsafe loaded unit profile was accepted')
 
 
+def verify_candidate_reload(timer_hash, candidate_hash, candidate):
+    path = ROOT / SERVICE
+    write(path, candidate.replace(b'PrivateTmp=yes', b'PrivateTmp=no'))
+    command('systemctl', 'daemon-reload')
+    assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
+    write(path, candidate)
+    assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
+    def verify():
+        return profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
+                              handoff.runner_digest, handoff.systemctl)
+    rejected(verify)
+    command('systemctl', 'daemon-reload')
+    assert 'PrivateTmp=yes' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
+    verify()
+
+
 def exercise_profile(timer_hash, candidate_hash, observed):
     DROPINS.mkdir(mode=0o755)
     observed_hash = write(ROOT / SERVICE, observed)
@@ -63,6 +79,7 @@ def exercise_profile(timer_hash, candidate_hash, observed):
     write(path, b'[Service]\nPrivateTmp=yes\n')
     assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
     reload_state = command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload')
+    print('in-place drop-in change:', reload_state, 'loaded PrivateTmp=no', flush=True)
     if reload_state == 'NeedDaemonReload=no':
         assert inspect() == 'observed'
     else:
@@ -82,7 +99,7 @@ def run():
     if any(os.path.lexists(path) for path in paths):
         raise RuntimeError('refusing to overwrite an existing unit')
     timer = f'[Timer]\nOnCalendar=hourly\nUnit={SERVICE}\n'.encode()
-    candidate = b'[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\n'
+    candidate = b'[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\nPrivateTmp=yes\n'
     observed = candidate + b'# alternate profile\n'
     peer = b'[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\n'
     try:
@@ -94,6 +111,7 @@ def run():
         command('systemctl', 'start', SERVICE)
         profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
                        handoff.runner_digest, handoff.systemctl)
+        verify_candidate_reload(timer_hash, candidate_hash, candidate)
         exercise_profile(timer_hash, candidate_hash, observed)
         print('systemd unit profiles, stale reload, extra drop-in and peer isolation passed')
     finally:
