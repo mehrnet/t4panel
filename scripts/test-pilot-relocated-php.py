@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import re
+import stat
 
 import t4panel_pilot_php_config as config
 from t4panel_pilot_selected_php import cli_path, tokenizer_path, trusted_file
@@ -22,6 +23,16 @@ def main():
         trusted_file(cli)
         extension, _stamp = tokenizer_path(cli, str(fpm), minor)
         assert extension and extension.startswith('/opt/t4panel/php/')
+        opt_mode = stat.S_IMODE(fixture.PREFIX.parent.stat().st_mode)
+        try:
+            fixture.PREFIX.parent.chmod(opt_mode | 0o002)
+            try:
+                trusted_file(fpm)
+                raise AssertionError('writable runtime ancestor was accepted')
+            except ValueError:
+                pass
+        finally:
+            fixture.PREFIX.parent.chmod(opt_mode)
         content = (b"<?php $dbhost='localhost'; $dbname='fixture'; "
                    b"$usernamedb='fixture'; $passworddb='fixture';")
         try:

@@ -12,6 +12,7 @@ PREFIX = Path('/opt/t4panel')
 ORIGINAL = None
 BACKUP = None
 CREATED = False
+OPT_STATE = None
 
 
 def output(*args):
@@ -19,7 +20,7 @@ def output(*args):
 
 
 def prepare(fpm):
-    global ORIGINAL, BACKUP, CREATED
+    global ORIGINAL, BACKUP, CREATED, OPT_STATE
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true' or os.path.lexists(PREFIX):
         raise RuntimeError('requires an empty disposable PHP prefix')
     match = re.fullmatch(r'/usr/sbin/php-fpm(7\.4|8\.[0-6])', str(fpm))
@@ -39,7 +40,11 @@ def prepare(fpm):
     target_root = PREFIX / 'php' / minor
     try:
         opt = PREFIX.parent.lstat()
-        print(f'disposable /opt: uid={opt.st_uid} mode={stat.S_IMODE(opt.st_mode):04o}', flush=True)
+        if not stat.S_ISDIR(opt.st_mode) or opt.st_uid != 0:
+            raise RuntimeError('unsafe disposable /opt')
+        if opt.st_mode & 0o022:
+            OPT_STATE = (opt.st_dev, opt.st_ino, stat.S_IMODE(opt.st_mode))
+            PREFIX.parent.chmod(OPT_STATE[2] & ~0o022)
         PREFIX.mkdir(mode=0o755)
         CREATED = True
         for origin, target in ((Path(fpm), target_root / 'usr/sbin' / Path(fpm).name),
@@ -64,12 +69,22 @@ def prepare(fpm):
 
 
 def restore():
-    global ORIGINAL, BACKUP, CREATED
-    if BACKUP is not None:
-        if os.path.lexists(ORIGINAL) or not BACKUP.is_file():
-            raise RuntimeError('fixture tokenizer could not be restored safely')
-        os.rename(BACKUP, ORIGINAL)
-        ORIGINAL = BACKUP = None
-    if CREATED:
-        shutil.rmtree(PREFIX)
-        CREATED = False
+    global ORIGINAL, BACKUP, CREATED, OPT_STATE
+    try:
+        if BACKUP is not None:
+            if os.path.lexists(ORIGINAL) or not BACKUP.is_file():
+                raise RuntimeError('fixture tokenizer could not be restored safely')
+            os.rename(BACKUP, ORIGINAL)
+            ORIGINAL = BACKUP = None
+        if CREATED:
+            shutil.rmtree(PREFIX)
+            CREATED = False
+    finally:
+        if OPT_STATE is not None:
+            opt = PREFIX.parent.lstat()
+            if (not stat.S_ISDIR(opt.st_mode) or opt.st_uid != 0
+                    or (opt.st_dev, opt.st_ino) != OPT_STATE[:2]
+                    or stat.S_IMODE(opt.st_mode) != OPT_STATE[2] & ~0o022):
+                raise RuntimeError('fixture /opt could not be restored safely')
+            PREFIX.parent.chmod(OPT_STATE[2])
+            OPT_STATE = None
