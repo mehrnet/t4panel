@@ -4,10 +4,33 @@ on:
   push:
     branches: [codex/t4panel-cloudflare-ingress]
   workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Successful CI run ID
+        required: true
+        default: '48077474653'
+      candidate_revision:
+        description: Full candidate commit
+        required: true
+        default: '8da4fe9b4ad3a9b4773feaeb8308dd6d0a6a98ea'
+      archive_sha256:
+        description: Candidate agent archive SHA-256
+        required: true
+        default: '2e16fff49f18850f3e897d2d718e764ac77a8d14e247efe5df4b57ec391d01f0'
+      binary_sha256:
+        description: Extracted agent binary SHA-256
+        required: true
+        default: 'f4f09a72426815161f5e96640558782a808a0818aba78b0b5912b953f71021d4'
 
 permissions:
   actions: read
   contents: read
+
+env:
+  CANDIDATE_RUN: ${{ inputs.candidate_run || '48077474653' }}
+  CANDIDATE_REVISION: ${{ inputs.candidate_revision || '8da4fe9b4ad3a9b4773feaeb8308dd6d0a6a98ea' }}
+  ARCHIVE_SHA256: ${{ inputs.archive_sha256 || '2e16fff49f18850f3e897d2d718e764ac77a8d14e247efe5df4b57ec391d01f0' }}
+  BINARY_SHA256: ${{ inputs.binary_sha256 || 'f4f09a72426815161f5e96640558782a808a0818aba78b0b5912b953f71021d4' }}
 
 jobs:
   ingress:
@@ -17,21 +40,30 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Verify the source CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ && "$CANDIDATE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ && "$BINARY_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+          expected="$(printf 'CI\tcompleted\tsuccess\t%s' "$CANDIDATE_REVISION")"
+          [[ "$actual" = "$expected" ]]
       - uses: actions/download-artifact@v4
         with:
-          name: t4panel-agent-8da4fe9b4ad3a9b4773feaeb8308dd6d0a6a98ea
+          name: t4panel-agent-${{ env.CANDIDATE_REVISION }}
           path: ${{ runner.temp }}/agent
-          run-id: 48077474653
+          run-id: ${{ env.CANDIDATE_RUN }}
           github-token: ${{ github.token }}
       - name: Verify the exact agent and install isolated proxy tools
         run: |
           cd "$RUNNER_TEMP/agent"
-          printf '%s  %s\n' 2e16fff49f18850f3e897d2d718e764ac77a8d14e247efe5df4b57ec391d01f0 \
-            t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz | sha256sum --check
+          mapfile -t archives < <(find . -maxdepth 1 -name 't4panel-agent-[0-9]*-x86_64-unknown-linux-musl.tar.gz' -print)
+          [[ "${#archives[@]}" = 1 ]]
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "${archives[0]}" | sha256sum --check
           mkdir binary
-          tar -xzf t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz -C binary
-          printf '%s  %s\n' f4f09a72426815161f5e96640558782a808a0818aba78b0b5912b953f71021d4 \
-            binary/t4panel-agent | sha256sum --check
+          tar -xzf "${archives[0]}" -C binary
+          printf '%s  %s\n' "$BINARY_SHA256" binary/t4panel-agent | sha256sum --check
           curl --fail --location --retry 3 --output cloudflared \
             https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-linux-amd64
           printf '%s  %s\n' 56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf \
