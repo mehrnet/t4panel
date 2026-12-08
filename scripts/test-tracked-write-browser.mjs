@@ -103,6 +103,9 @@ const setup = `
     if (url.pathname.endsWith('/writes/table-import') && init.method === 'POST') {
       if (window.__mode === 'importLost') throw new TypeError('simulated lost import response');
       const body=JSON.parse(init.body);
+      if (window.__mode === 'importSlow') return await new Promise(resolve => {
+        window.__releaseImport=()=>resolve(Response.json({botId:bot,operationId:body.operationId,status:'completed',affectedRows:1}));
+      });
       return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
     }
     if (url.pathname.endsWith('/writes/history')) {
@@ -288,6 +291,19 @@ try {
   await until(() => client.evaluate("document.querySelector('dialog [role=status]')?.textContent.includes('Inserted 1')"), "older agent import");
   assert.ok(await client.evaluate("window.__confirmation.includes('cannot track')"));
   assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/writes/table-import')).length"), 0);
+  await openImport('offline');
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Import rows').click()");
+  await until(() => client.evaluate("document.querySelector('dialog [role=status]')?.textContent.includes('tracking is unavailable')"), "unknown import capability");
+  assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/writes/table-import') || (x.path.endsWith('/table-import') && JSON.parse(x.body).apply)).length"), 0);
+  await openImport('importSlow');
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x=>x.textContent==='Import rows').click()");
+  await until(() => client.evaluate("!!window.__releaseImport"), "pending import");
+  const slowOperation = await client.evaluate("JSON.parse(localStorage.getItem('t4panel.last-write.8863203143'))[0]");
+  await client.evaluate("document.querySelector('[aria-label=\"Bot accounts\"]').click(); [...document.querySelectorAll('.account-options button')].find(x=>x.textContent.includes('8973044179')).click()");
+  await until(() => client.evaluate("location.pathname.startsWith('/8973044179')"), "account switch during import");
+  await client.evaluate("window.__releaseImport(); new Promise(resolve=>setTimeout(resolve,200))");
+  assert.equal(await client.evaluate("document.body.textContent.includes('Inserted 1 row(s).')"), false);
+  assert.equal(await client.evaluate("(localStorage.getItem('t4panel.last-write.8973044179') ?? '').includes(" + JSON.stringify(slowOperation) + ")"), false);
   await client.evaluate("sessionStorage.removeItem('fixture.trackingMode')");
   await client.evaluate("localStorage.removeItem('t4panel.last-write.8863203143')");
   await open("8863203143");
