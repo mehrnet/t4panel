@@ -195,13 +195,13 @@ A scoped read-only check on 2026-12-08 found the timer fragment unchanged and
 the test bot's service using two root-owned drop-ins. Their observed file
 contents set the intended unlimited start timeout and restore the candidate's
 test-tree write and legacy-path restrictions. The installed cron runner still
-lacks the candidate's ownership, lifecycle and drain guards. An uninstalled
-observer recognizes only that exact file profile, but it does not authorize a
-handoff. In an isolated Debian 12 rehearsal, systemd continued to report an
-earlier loaded drop-in value after its file was changed back; its reload-needed
-flag did not establish the loaded contents. The observed drop-in profile is
-therefore rejected by the handoff until loaded-manager state can be attested.
-No live unit, runner or scheduler was changed by the inspection.
+lacks the candidate's ownership, lifecycle and drain guards. The uninstalled
+candidate recognizes only that exact file profile, checks for unexpected or
+changed fragments, and rejects units that report a pending systemd reload. In
+an isolated Debian 12 rehearsal, a changed drop-in left the earlier value loaded
+until reload and the reload-needed flag was set. Matching files and that flag
+alone do not establish drain, exclude independent writers, or authorize a
+handoff. No live unit, runner or scheduler was changed by the inspection.
 
 The newer candidate refuses a shared scheduler enable or a forward handoff
 whenever the known `botsaz-zone-scheduler.service` is installed or its state

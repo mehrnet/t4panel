@@ -67,7 +67,7 @@ def check_profiles(root):
     write(root / SERVICE, b'observed service\n')
     state['dropins'] = [str(extra / name) for name, _ in dropins]
     assert inspect() == 'observed'
-    rejected(verify)
+    verify()
     return inspect, verify, state, extra, dropins, service_hash
 
 
@@ -98,7 +98,7 @@ def tampering(root, inspect, verify, state, extra, dropins, service_hash):
     rejected(inspect)
     extra.chmod(0o755)
     assert inspect() == 'observed'
-    rejected(verify)
+    verify()
     write(root / SERVICE, b'other service\n')
     rejected(inspect)
     write(root / SERVICE, b'candidate service\n')

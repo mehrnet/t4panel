@@ -64,7 +64,7 @@ def exercise_profile(timer_hash, candidate_hash, observed):
             handoff.runner_digest, handoff.systemctl, observed_hash=observed_hash,
             observed_dropins=dropins)
     assert inspect() == 'observed'
-    rejected(verify)
+    verify()
     extra = DROPINS / 'unexpected.conf'
     write(extra, b'[Service]\nNoNewPrivileges=yes\n')
     command('systemctl', 'daemon-reload')
@@ -80,15 +80,13 @@ def exercise_profile(timer_hash, candidate_hash, observed):
     assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
     reload_state = command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload')
     print('in-place drop-in change:', reload_state, 'loaded PrivateTmp=no', flush=True)
-    if reload_state == 'NeedDaemonReload=no':
-        assert inspect() == 'observed'
-    else:
-        rejected(inspect)
+    assert reload_state == 'NeedDaemonReload=yes'
+    rejected(inspect)
     rejected(verify)
     command('systemctl', 'daemon-reload')
     assert 'PrivateTmp=yes' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
     assert inspect() == 'observed'
-    rejected(verify)
+    verify()
     command('systemctl', 'is-active', '--quiet', PEER)
 
 
