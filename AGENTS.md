@@ -50,6 +50,10 @@ On 2026-12-08, the exact 910421f preparation candidate created an unattached,
 scoped runtime database account for `8863203143`. Its root-only credential and
 ready receipt remain in `/var/lib/t4panel-database-credentials` on Pizza. Do
 not overwrite that state or claim the bot uses it; no PHP config was changed.
+The exact 61a63ea preparation candidate subsequently staged a separate panel
+credential for that same bot in the same vault. It is also unattached; both
+existing accounts and their broader grants remain active. Do not overwrite or
+revoke either old or staged credential as a retry shortcut.
 The scheduler handoff is disabled: unit file hashes and `NeedDaemonReload=no`
 do not prove which settings systemd loaded when timestamps were preserved.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and

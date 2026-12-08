@@ -25,6 +25,14 @@ proof of write isolation, proof of bot health, or a scheduler or Telegram
 handoff. Never use it to inspect a customer bot or enable this listener for
 browser traffic.
 
+The uninstalled `check-prepared-panel-sidecar.py` candidate uses a separately
+staged panel credential instead of the installed agent's account. It checks
+the protected record and actual MariaDB grants before and after the probe and
+verifies that the existing agent's static binding and PHP config stay the same.
+It does not attach the credential, prove that all other consumers are known,
+fence writes, or make the live agent safe to upgrade. Its binary digest and
+revision are operator assertions and need independent artifact verification.
+
 ## 2026-12-08 test-bot observation
 
 The exact `5ce5db418a4613486bccb2a03d7670c09a6f4ade` agent from successful

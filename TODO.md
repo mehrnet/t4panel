@@ -551,6 +551,14 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   accounts' grants, and agent, PHP and webhook PIDs stayed unchanged; no
   Telegram API call occurred. The root-only record remains in the vault. The
   new account is not attached, so the existing broad privileges remain active.
+- [x] Prepare a separate unattached scoped panel database account for the same
+  test bot. The exact `61a63ea` runtime artifact from successful
+  [CI run 48072493924](https://github.com/mehrnet/t4panel/actions/runs/48072493924)
+  passed preflight, exact-grant verification and isolated upgrade/rollback
+  [run 48076331570](https://github.com/mehrnet/t4panel/actions/runs/48076331570).
+  The earlier staged runtime record, bot config, old grants and running agent,
+  PHP and webhook processes were unchanged. No Telegram API call occurred.
+  Both new accounts remain unattached; old broad privileges are still active.
 - [x] Rehearse a synthetic runtime credential change through a real PHP-FPM
   pool and its matching CLI. Focused
   [run 48061568263](https://github.com/mehrnet/t4panel/actions/runs/48061568263)

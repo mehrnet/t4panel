@@ -197,7 +197,7 @@ def exercise(root, binary, socket_path):
                                                    'databaseMatched': True, 'runtimeChanged': False}
         assert not list(vault.iterdir())
         assert PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == before_users
-        command_preflight(digest, root, socket_path, PREP.ACCOUNT.sql, write_config, config_fixture)
+        command_preflight(digest, root, socket_path, PREP.ACCOUNT.sql, write_config, config_fixture, binary)
         changed_during_check(digest, trees, tree, original)
         request(base)
         result = PREP.prepare(digest, trees=trees, vault=vault)

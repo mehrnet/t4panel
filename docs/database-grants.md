@@ -91,3 +91,11 @@ test bot. The credential and readiness receipt are stored in the root-only
 vault on Pizza. The account is not attached: the PHP config, existing grants,
 and agent, PHP and webhook processes were unchanged, and Telegram was not
 contacted. Do not overwrite or delete the protected record as a retry shortcut.
+
+Later the same day, the checksum-verified `61a63ea` runtime artifact from
+[CI run 48072493924](https://github.com/mehrnet/t4panel/actions/runs/48072493924)
+prepared a separate scoped panel account for the same test bot. The protected
+runtime record, bot config, both existing accounts' grants, and agent, PHP and
+webhook processes were unchanged; Telegram was not contacted. The staged panel
+account is also unattached. These preparations do not eliminate the broad
+privileges still held by the old accounts.
