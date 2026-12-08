@@ -42,6 +42,46 @@ def failures(root, value):
         assert not list(path.iterdir())
 
 
+def crash_recovery(helper, vault, value):
+    code = '''import importlib.util, os, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).parent))
+spec = importlib.util.spec_from_file_location('reconstruct_fixture', sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+if sys.argv[3] == 'before-ready':
+    original = module.restore.materialize
+    def interrupt(*args):
+        original(*args)
+        os._exit(71)
+    module.restore.materialize = interrupt
+else:
+    original = module.CHECK.PREP.ACCOUNT.write_new
+    def interrupt(*args):
+        original(*args)
+        os._exit(72)
+    module.CHECK.PREP.ACCOUNT.write_new = interrupt
+module.prepare(sys.argv[2])
+'''
+    parent = CHECK.PREP.ACCOUNT.vault_fd(vault)
+    try:
+        tokens = [store.create(parent, value, CHECK.PREP.ACCOUNT.write_new, lambda: None) for _ in range(2)]
+    finally:
+        os.close(parent)
+    for token, phase, expected in zip(tokens, ('before-ready', 'after-ready'), (71, 72)):
+        result = subprocess.run([sys.executable, '-c', code, str(helper), token, phase],
+                                capture_output=True, text=True, timeout=15)
+        assert result.returncode == expected and not result.stdout
+        stage = ROOT / token
+        assert (stage / 'config.php').is_file()
+        checked = subprocess.run([sys.executable, str(helper), '--verify', token],
+                                 capture_output=True, text=True, timeout=15)
+        assert (checked.returncode == 0) == (phase == 'after-ready')
+        assert (stage / 'ready.json').exists() == (phase == 'after-ready')
+        retry = subprocess.run([sys.executable, str(helper), token], capture_output=True, text=True, timeout=15)
+        assert retry.returncode != 0 and not retry.stdout
+
+
 def exercise(token, tree, vault):
     if os.path.lexists(ROOT):
         raise RuntimeError('refusing an existing recovery root')
@@ -88,6 +128,7 @@ def exercise(token, tree, vault):
         denied = subprocess.run([sys.executable, str(helper), '../other'], capture_output=True, text=True, timeout=15)
         assert denied.returncode != 0 and not denied.stdout
         failures(ROOT, value)
+        crash_recovery(helper, vault, value)
         assert (tree / 'config.php').read_bytes() == original
     finally:
         if ROOT.exists():
