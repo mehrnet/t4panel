@@ -1,0 +1,20 @@
+name: Disposable pilot file lease rehearsal
+
+on:
+  push:
+    branches: [codex/t4panel-pilot-file-lease]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lease:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Exercise kernel leases on synthetic files
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-pilot-file-lease.py
