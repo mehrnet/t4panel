@@ -27,6 +27,7 @@ mod database_tracked_import;
 mod database_tracked_query;
 mod database_tracked_run;
 mod database_write_journal;
+mod database_write_journal_counts;
 mod database_write_journal_io;
 mod file_download;
 mod file_edits;

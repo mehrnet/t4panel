@@ -13,6 +13,14 @@ use std::{
 const MAX_RECORD: u64 = 4096;
 const MARKER: &[u8] = b"t4panel-write-journal-v1\n";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Stamp {
+    device: u64,
+    inode: u64,
+    modified: (i64, i64),
+    changed: (i64, i64),
+}
+
 pub(crate) struct Directory {
     pub(crate) path: PathBuf,
     directory: File,
@@ -34,6 +42,17 @@ fn safe_file(file: &File, owner: u32) -> io::Result<()> {
 }
 
 impl Directory {
+    pub(crate) fn stamp(&self) -> io::Result<Stamp> {
+        self.check()?;
+        let info = self.directory.metadata()?;
+        Ok(Stamp {
+            device: info.dev(),
+            inode: info.ino(),
+            modified: (info.mtime(), info.mtime_nsec()),
+            changed: (info.ctime(), info.ctime_nsec()),
+        })
+    }
+
     pub(crate) fn new(path: PathBuf) -> io::Result<Self> {
         let owner = fs::metadata("/proc/self")?.uid();
         let info = fs::symlink_metadata(&path)?;

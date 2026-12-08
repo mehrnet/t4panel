@@ -1,4 +1,5 @@
 //! At-most-once reservations and durable, conservative write outcomes.
+use crate::database_write_journal_counts::Counts;
 use crate::database_write_journal_io::Directory;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -50,7 +51,7 @@ pub(crate) enum Reservation {
 
 pub(crate) struct Store {
     directory: Directory,
-    lock: Mutex<()>,
+    lock: Mutex<Counts>,
 }
 
 pub(crate) fn valid_operation(operation: &str) -> bool {
@@ -75,7 +76,7 @@ impl Store {
     pub(crate) fn new(root: PathBuf) -> io::Result<Self> {
         Ok(Self {
             directory: Directory::new(root)?,
-            lock: Mutex::new(()),
+            lock: Mutex::new(Counts::default()),
         })
     }
 
@@ -117,7 +118,7 @@ impl Store {
     }
 
     pub(crate) fn reserve(&self, bot: &str, operation: &str, sql: &str) -> io::Result<Reservation> {
-        let _guard = self
+        let mut counts = self
             .lock
             .lock()
             .map_err(|_| io::Error::other("write journal lock"))?;
@@ -128,9 +129,10 @@ impl Store {
                 Reservation::Conflict
             });
         }
-        if self.directory.count(&format!("{bot}."))? >= MAX_PER_BOT {
+        if counts.count(&self.directory, bot)? >= MAX_PER_BOT {
             return Ok(Reservation::Full);
         }
+        counts.unchanged(&self.directory)?;
         let record = Record {
             schema: 1,
             bot_id: bot.into(),
@@ -140,7 +142,14 @@ impl Store {
             affected_rows: None,
         };
         let bytes = serde_json::to_vec(&record).map_err(io::Error::other)?;
-        self.directory.create(&name(bot, operation)?, &bytes)?;
+        if let Err(error) = self.directory.create(&name(bot, operation)?, &bytes) {
+            counts.invalidate();
+            return Err(error);
+        }
+        if let Err(error) = counts.changed(&self.directory, Some(bot)) {
+            counts.invalidate();
+            return Err(error);
+        }
         Ok(Reservation::Fresh(record))
     }
 
@@ -150,10 +159,11 @@ impl Store {
         operation: &str,
         affected: Option<u64>,
     ) -> io::Result<()> {
-        let _guard = self
+        let mut counts = self
             .lock
             .lock()
             .map_err(|_| io::Error::other("write journal lock"))?;
+        counts.synchronize(&self.directory)?;
         let mut record = self
             .read_locked(bot, operation)?
             .ok_or(io::ErrorKind::NotFound)?;
@@ -168,11 +178,22 @@ impl Store {
         record.affected_rows = affected;
         let bytes = serde_json::to_vec(&record).map_err(io::Error::other)?;
         let temporary = format!(".{bot}.{operation}.{}.tmp", std::process::id());
-        self.directory
-            .replace(&name(bot, operation)?, &temporary, &bytes)
+        if let Err(error) = self.directory.replace(&name(bot, operation)?, &temporary, &bytes) {
+            counts.invalidate();
+            return Err(error);
+        }
+        if let Err(error) = counts.changed(&self.directory, None) {
+            counts.invalidate();
+            return Err(error);
+        }
+        Ok(())
     }
 }
 
 #[cfg(test)]
 #[path = "database_write_journal_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "database_write_journal_counts_tests.rs"]
+mod counts_tests;
