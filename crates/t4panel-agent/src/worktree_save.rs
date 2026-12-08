@@ -43,6 +43,9 @@ pub(crate) fn save(root: &File, path: &str, expected: &str, text: &str) -> io::R
     if !meta.is_file() || meta.nlink() != 1 {
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    if meta.mode() & 0o7000 != 0 {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
     let mut bytes = Vec::new();
     (&old)
         .take((MAX_BYTES + 1) as u64)

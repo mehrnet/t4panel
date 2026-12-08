@@ -7,7 +7,8 @@ Features described as newer candidates are not automatically live.
 
 An uninstalled candidate preserves the original UID, GID, mode and POSIX ACL
 on atomic live-tree file saves. If the agent cannot preserve ownership, it
-rejects the save without replacing the original. This is a compatibility limit
+rejects the save without replacing the original. Files with special permission
+bits are also rejected; other extended attributes are not preserved. This is a compatibility limit
 for agents without permission to preserve ownership. The optional
 `t4panel-agent-file-owner.conf.example` grants the agent and its descendants
 `CAP_CHOWN` while bounding other capabilities. That capability can change the

@@ -46,6 +46,10 @@ def unprivileged(binary, root):
         assert agent.save(b'before', b'after') == 200
         assert editor.metadata(config) == before and config.read_bytes() == b'after'
         assert agent.save(b'before', b'stale') == 409
+        config.chmod(0o4640)
+        before = config.stat()
+        assert agent.save(b'after', b'denied-special-mode') == 403
+        assert config.read_bytes() == b'after' and config.stat().st_mode == before.st_mode
         subprocess.run(['setfacl', '-m', 'd:u:www-data:rwX', str(config.parent)], check=True)
         subprocess.run(['setfacl', '-b', str(config)], check=True)
         config.chmod(0o640)
