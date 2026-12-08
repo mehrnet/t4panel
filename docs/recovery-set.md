@@ -9,7 +9,13 @@ start, unprivileged agent identity, operator-supplied executable SHA-256,
 journal and fence paths, configured seal enforcement, and the agent's actual
 kernel-held journal lock before and during capture. Other bots may continue
 using the agent. The selected bot's cooperating agent writes are blocked until
-the lock is released.
+the lock is released. The opened fence directory and its trusted ancestry are
+rechecked before publication; changing that directory aborts capture.
+
+Focused [CI run 48045479576](https://github.com/mehrnet/t4panel/actions/runs/48045479576)
+on `58d5114` also exercised a real in-flight MariaDB write and replaced the
+fence directory during capture. Capture rejected both without publishing a set;
+the write then completed. These are isolated synthetic fixtures.
 
 The operator must independently verify that the pinned executable is an
 approved build that enforces those fences. The hash is an operator assertion,

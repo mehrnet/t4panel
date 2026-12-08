@@ -663,6 +663,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `627db6a` with real systemd, agent and disposable MariaDB: the
   target's agent write was blocked during capture, a peer write completed,
   and a restarted agent invalidated its previous process identity. The
+  focused [run 48045479576](https://github.com/mehrnet/t4panel/actions/runs/48045479576)
+  additionally rejected capture while a real MariaDB write held the fence and
+  rejected replacement of the fence directory during capture. The
   operator-provided binary hash is an assertion, and the fence does not cover
   PHP, cron, direct writers or Telegram. The candidate is not installed.
 - [x] Add an offline archive and restore candidate for a previously fenced
