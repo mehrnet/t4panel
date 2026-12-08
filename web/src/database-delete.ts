@@ -45,7 +45,7 @@ class DatabaseDelete {
     if (!window.confirm(`Delete ${selected.length} selected row(s)? This cannot be undone.`) || options.blocked()) return;
     const bot = options.bot();
     const batch: TrackedBatchDelete = { table: options.table(), rows: selected.map((row) =>
-      Object.fromEntries(options.columns().map((column, index) => [column, row[index] ?? null])) };
+      Object.fromEntries(options.columns().map((column, index) => [column, row[index] ?? null]))) };
     this.message[1]("");
     if (capability === "available") {
       void this.tracker.submit(bot, selected.length, (id) => submitTrackedBatch(bot, id, batch));
