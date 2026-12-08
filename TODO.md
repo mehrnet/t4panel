@@ -630,9 +630,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   [Focused run 48034900493](https://github.com/mehrnet/t4panel/actions/runs/48034900493)
   also used a real agent on separate disposable databases and confirmed a
   completed write is not applied twice after the paired restore.
-- [ ] Rehearse one offline source capture while holding the journal lock across
-  both the database dump and worktree archive. This only fences agents that
-  open the journal; PHP, cron and external writers remain outside the lock.
+- [x] Rehearse one offline source capture while holding the journal lock across
+  both the database dump and worktree archive. Focused
+  [CI run 48037606688](https://github.com/mehrnet/t4panel/actions/runs/48037606688)
+  passed for `f999157`, including a running agent that held the journal lock,
+  a real MariaDB restore and a duplicate-write retry. This only fences agents
+  that open the journal; PHP, cron and external writers remain outside the lock.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run
@@ -1165,6 +1168,12 @@ cron/webhook work, using its selected PHP version and one runtime owner.
   CI includes a real PHP-FPM early response and shutdown callback, a synthetic
   systemd process kill/restart, and snapshot restore failure tests. The
   candidate is not installed or connected to Telegram on a live zone.
+- [x] Release the test-bot intake lock before sending a paused webhook or
+  health response. The earlier main run 48036321357 found contention when the
+  client resumed intake immediately after a response. Focused
+  [CI run 48037466535](https://github.com/mehrnet/t4panel/actions/runs/48037466535)
+  passed twenty repetitions on Python 3.11 and 3.14, including a direct
+  lock-at-response assertion. This receiver remains uninstalled.
 - [ ] Rehearse the exact newer runtime, control bridge and web artifacts on a
   disposable zone. Establish Telegram ownership and pending-update retention,
   owner-visible uncertain-outcome handling, process restart, power-loss and

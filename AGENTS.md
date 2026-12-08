@@ -49,6 +49,10 @@ blocks startup only when a compatible agent opens that journal. Older binaries
 and configurations without the journal need an independent start fence. Do not
 stop a shared production agent to use this helper; it does not establish source
 drain, current ownership or completeness.
+The paired offline recovery capture and transfer also remain uninstalled. They
+hold the journal lock during a backup and authenticate the backup and retained
+write outcomes together, but do not fence PHP, cron, direct writers or older
+agents. An authenticated pair is not authorization to activate a target.
 
 The opt-in dynamic database registry, root-only pilot writer and fresh-install
 provisioner are CI candidates and are not recorded as installed on Pizza.
