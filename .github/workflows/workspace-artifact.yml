@@ -1,0 +1,56 @@
+name: Workspace artifact
+
+on:
+  push:
+    branches:
+      - main
+      - codex/t4panel-runtime-report-validation
+    paths:
+      - web/**
+      - contracts/**
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - scripts/test-git-history-browser.mjs
+      - scripts/test-tracked-write-browser.mjs
+      - scripts/browser-test-cleanup.mjs
+      - .github/workflows/workspace-artifact.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run check --workspace t4panel-web
+      - name: Exercise the built workspace in Chromium
+        run: |
+          set -eu
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)"
+          node scripts/test-git-history-browser.mjs
+          node scripts/test-tracked-write-browser.mjs
+      - name: Package the exact static workspace
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-web.tar.gz" -C web/dist .
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-web.tar.gz > t4panel-web.tar.gz.sha256
+          sha256sum --check t4panel-web.tar.gz.sha256
+          tar -tzf t4panel-web.tar.gz | grep -Fx './index.html'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-web-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-web.tar.gz
+            ${{ runner.temp }}/t4panel-web.tar.gz.sha256
+          if-no-files-found: error

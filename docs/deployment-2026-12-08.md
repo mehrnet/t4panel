@@ -27,3 +27,8 @@ Its six checksums passed, and a temporary confined sidecar on Pizza exercised
 read-only preview, recovery of an abandoned synthetic staging instance,
 owner-preserving edits and cross-bot denial. The actual test-bot tree and
 existing services were unchanged. This agent is not installed on Pizza.
+
+For subsequent workspace-only releases, the `Workspace artifact` GitHub
+Actions workflow builds and tests the web package and browser fixtures on an
+isolated runner, then publishes a checksummed static archive. It does not
+deploy the archive or alter an API Worker or zone service.
