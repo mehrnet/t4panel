@@ -45,6 +45,11 @@ An isolated test also exercises a synthetic runtime configuration through a
 real PHP-FPM pool and the corresponding CLI when changing accounts and rolling
 back. That fixture does not establish that a customer's PHP configuration can
 be changed automatically or that a live worker has released its old credential.
+An OPcache-enabled rehearsal found that a rapid PHP config replacement may
+continue using the previous credentials. Invalidating the affected script in
+the same FPM pool is tested separately; the test-only invalidation script is not
+an installed endpoint. Before changing a live config, verify the running pool's
+actual OPcache settings and do not revoke the previous account prematurely.
 
 The uninstalled agent candidate checks grants on each new panel connection.
 It accepts exact database-level grants and exact table-level grants for the

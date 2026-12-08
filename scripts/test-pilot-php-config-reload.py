@@ -66,6 +66,7 @@ try {
         throw new Exception();
     }
     require __DIR__ . '/config.php';
+    if (PHP_SAPI !== 'cli' && !opcache_is_script_cached(__DIR__ . '/config.php')) { throw new Exception(); }
     $input = PHP_SAPI === 'cli' ? ($argv[1] ?? '') : (json_decode(file_get_contents('php://input'), true)['mode'] ?? '');
     if (!in_array($input, ['old', 'new', 'rollback'], true)) { throw new Exception(); }
     $db = new mysqli($dbhost, $usernamedb, $passworddb, $dbname, 0, $dbsocket);
@@ -79,6 +80,18 @@ try {
     http_response_code(503);
 }
 ''')
+    (tree / 'invalidate.php').write_text('''<?php
+if (!function_exists('opcache_invalidate') || !opcache_invalidate(__DIR__ . '/config.php', true)) {
+    http_response_code(500);
+    exit;
+}
+echo 'ok';
+''')
+
+
+def invalidate(trees, sockets):
+    status = RUNTIME.post(BOT, trees, sockets, 'invalidate.php', {'update_id': 43}, timeout=10)
+    assert status == 200
 
 
 def setup(root):
@@ -112,11 +125,13 @@ def exercise(root, socket, path, locks, vault):
         RUNTIME.exercise(trees, sockets, tree, cli, 'old', True)
         install(tree, replacement)
         ACCOUNT.sql.command(socket, "REVOKE ALL PRIVILEGES ON `fence\\_test`.* FROM 'fence'@'localhost'")
+        invalidate(trees, sockets)
         RUNTIME.exercise(trees, sockets, tree, cli, 'new', True)
         ACCOUNT.sql.command(socket, f"REVOKE ALL PRIVILEGES ON `fence\\_test`.* FROM '{fresh['username']}'@'localhost'")
         RUNTIME.exercise(trees, sockets, tree, cli, 'new', False)
         ACCOUNT.sql.command(socket, "GRANT ALL PRIVILEGES ON `fence\\_test`.* TO 'fence'@'localhost'")
         install(tree, original)
+        invalidate(trees, sockets)
         RUNTIME.exercise(trees, sockets, tree, cli, 'rollback', True)
         values = ACCOUNT.sql.command(socket, 'SELECT value FROM fence_test.items; SELECT value FROM peer_test.items')
         assert values == ['rollback', 'peer']
