@@ -146,7 +146,9 @@ The newer uninstalled candidate preserves original ownership, ordinary modes,
 POSIX ACLs and bounded `user.*` attributes, and rejects special permission
 bits or visible unsupported attribute namespaces. It rejects a copy if the
 agent cannot preserve metadata. Directories without owner read/write/execute
-permissions are rejected. This is a file operation, not a consistent bot backup.
+permissions are rejected. The agent also needs write access to the copied root
+directory to publish it atomically; otherwise the copy fails before publication.
+This is a file operation, not a consistent bot backup.
 
 Single-file copies are limited to 10 MiB. They are staged before publication,
 do not overwrite existing paths, and the newer candidate also preserves source

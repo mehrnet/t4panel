@@ -51,7 +51,9 @@ function createActionState(props: ActionProps) {
         ...(["move", "copy", "move_directory", "copy_directory"].includes(action) ? { destination: destination() } : {}),
         ...(data !== undefined ? { data } : {}) });
       if (!result.ok) {
-        setMessage(result.status === 409 ? "Destination exists or directory is not empty." : "Operation failed. Check the path and permissions.");
+        setMessage(result.status === 409 ? "Destination exists or directory is not empty."
+          : result.status === 403 ? "Access denied. Check the file or folder's ownership and permissions."
+            : "Operation failed. Check the path and permissions.");
       } else { setMessage("Operation completed."); props.onChanged(action, path(), destination()); props.refresh(); }
     } catch { setMessage(action === "upload" ? "Could not read upload or complete the operation." : "Operation failed. Check the path and permissions."); }
     finally { setBusy(false); }

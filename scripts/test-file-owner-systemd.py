@@ -56,7 +56,12 @@ def prepare(root):
     for path in (source, source / 'nested'):
         path.chmod(0o750)
         command('setfacl', '-m', 'u:nobody:rx', str(path))
+    command('setfacl', '-m', 'u:nobody:rwx', str(source))
     command('setfacl', '-m', 'u:nobody:r', str(source / 'nested/data'))
+    readonly = trees / FIRST / 'readonly'
+    readonly.mkdir(mode=0o750)
+    readonly.chmod(0o750)
+    command('setfacl', '-m', 'u:nobody:rx', str(readonly))
     (trees / FIRST / 'peer-link').symlink_to(trees / PEER / 'config.php')
     snapshot = root / 'snapshot'
     snapshot.mkdir(mode=0o755)
@@ -132,6 +137,11 @@ def exercise(base, trees):
         assert editor.metadata(source) == editor.metadata(copy)
     status, body = worktrees.call(base, 'POST', f'/v1/files/{FIRST}', first, payload)
     worktrees.expect(status, 409, body)
+    assert not list((trees / '.t4panel-agent-staging').iterdir())
+    status, body = worktrees.call(base, 'POST', f'/v1/files/{FIRST}', first,
+                                  {'action': 'copy_directory', 'path': 'readonly', 'destination': 'blocked-copy'})
+    worktrees.expect(status, 403, body)
+    assert not (trees / FIRST / 'blocked-copy').exists()
     assert not list((trees / '.t4panel-agent-staging').iterdir())
     status, body = worktrees.call(base, 'PUT', f'/v1/files/{PEER}/config.php', first,
                                   {'expected': 'peer', 'text': 'wrong'})
