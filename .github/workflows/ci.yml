@@ -55,18 +55,20 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/agent"
           sha256sum --check ./*.sha256
-          mkdir binary
+          mkdir binary runtime
           tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
+          tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime
+          cp "$GITHUB_WORKSPACE"/scripts/test*.py runtime/scripts/
       - name: Build disposable PHP and MariaDB fixture
         run: docker build --build-arg PHP_VERSION=${{ matrix.php }} -f scripts/t4panel-php-db.Dockerfile -t t4panel-php-db:ci .
       - name: Test FPM and CLI without networking
         run: |
           docker run --rm --network none -e GITHUB_ACTIONS=true -e T4PANEL_TEST_PHP_VERSION=${{ matrix.php }} \
-            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/agent/binary:/agent:ro" t4panel-php-db:ci \
-            python3 /src/scripts/test-database-runtime-php.py /agent/t4panel-agent
+            -v "$RUNNER_TEMP/agent/runtime:/packaged:ro" -v "$RUNNER_TEMP/agent/binary:/agent:ro" t4panel-php-db:ci \
+            python3 /packaged/scripts/test-database-runtime-php.py /agent/t4panel-agent
           docker run --rm --network none -e GITHUB_ACTIONS=true -e T4PANEL_TEST_PHP_VERSION=${{ matrix.php }} \
-            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/agent/binary:/agent:ro" t4panel-php-db:ci \
-            python3 /src/scripts/test-pilot-php-config-reload.py /agent/t4panel-agent
+            -v "$RUNNER_TEMP/agent/runtime:/packaged:ro" -v "$RUNNER_TEMP/agent/binary:/agent:ro" t4panel-php-db:ci \
+            python3 /packaged/scripts/test-pilot-php-config-reload.py /agent/t4panel-agent
 
   scheduler-unit-profile:
     runs-on: ubuntu-latest
