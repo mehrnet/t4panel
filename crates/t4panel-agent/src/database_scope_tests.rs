@@ -41,14 +41,24 @@ fn allows_only_exact_scoped_grants() {
             None,
         ),
     ] {
-        assert_eq!(classify(grant, database, "`user`@`localhost`"), expected, "{grant}");
+        assert_eq!(
+            classify(grant, database, "`user`@`localhost`"),
+            expected,
+            "{grant}"
+        );
     }
 }
 
 #[test]
 fn account_name_is_exact_and_quoted() {
-    assert_eq!(account("user@localhost").as_deref(), Some("`user`@`localhost`"));
-    assert_eq!(account("name@part@host").as_deref(), Some("`name@part`@`host`"));
+    assert_eq!(
+        account("user@localhost").as_deref(),
+        Some("`user`@`localhost`")
+    );
+    assert_eq!(
+        account("name@part@host").as_deref(),
+        Some("`name@part`@`host`")
+    );
     assert_eq!(account("name`x@host").as_deref(), Some("`name``x`@`host`"));
     assert_eq!(account("@localhost"), None);
     assert_eq!(account("unknown"), None);

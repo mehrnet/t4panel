@@ -17,9 +17,9 @@ pub(crate) async fn connect(options: &MySqlConnectOptions) -> Result<MySqlConnec
 async fn inspect(db: &mut MySqlConnection) -> Result<(), StatusCode> {
     let (database, role, current): (Option<String>, Option<String>, String) =
         sqlx::query_as("SELECT DATABASE(), CURRENT_ROLE(), CURRENT_USER()")
-        .fetch_one(&mut *db)
-        .await
-        .map_err(crate::database::db_error)?;
+            .fetch_one(&mut *db)
+            .await
+            .map_err(crate::database::db_error)?;
     let database = database
         .filter(|name| crate::database_export::identifier(name))
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
@@ -57,7 +57,11 @@ fn account(current: &str) -> Option<String> {
     if user.is_empty() || host.is_empty() || user.len() > 256 || host.len() > 255 {
         return None;
     }
-    Some(format!("`{}`@`{}`", user.replace('`', "``"), host.replace('`', "``")))
+    Some(format!(
+        "`{}`@`{}`",
+        user.replace('`', "``"),
+        host.replace('`', "``")
+    ))
 }
 
 fn classify(grant: &str, database: &str, expected: &str) -> Option<bool> {
@@ -67,7 +71,9 @@ fn classify(grant: &str, database: &str, expected: &str) -> Option<bool> {
     if privileges.is_empty()
         || grant.contains(" WITH GRANT OPTION")
         || (recipient != expected
-            && !recipient.strip_prefix(expected).is_some_and(|tail| tail.starts_with(' ')))
+            && !recipient
+                .strip_prefix(expected)
+                .is_some_and(|tail| tail.starts_with(' ')))
     {
         return None;
     }
