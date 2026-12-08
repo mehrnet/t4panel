@@ -52,12 +52,30 @@ def scoped_checks(base, client):
         print([line.split(' TO ', 1)[0] for line in grants.splitlines()], flush=True)
         request(base, FIRST, first, 503)
         request(base, FIRST, first, 503, 'POST', '/query', {'sql': 'SELECT * FROM items'})
+        if index == 0:
+            unsafe_write_checks(base, first)
         if 'PUBLIC' not in grant:
             request(base, PEER, peer, 200)
         sql(client, revoke)
         request(base, FIRST, first, 200)
         request(base, PEER, peer, 200)
     table_grant_checks(base, client, first)
+
+
+def unsafe_write_checks(base, grant):
+    request(base, FIRST, grant, 503, 'PUT', body={
+        'table': 'items', 'column': 'value', 'key': '1', 'expected': 'initial', 'value': 'unsafe'})
+    request(base, FIRST, grant, 503, 'POST', '/rows', {
+        'action': 'insert', 'table': 'items', 'values': {'id': '2', 'value': 'unsafe'}})
+    request(base, FIRST, grant, 503, 'POST', '/rows/batch-delete', {
+        'table': 'items', 'rows': [{'id': '1', 'value': 'initial'}]})
+    request(base, FIRST, grant, 503, 'POST', '/query', {
+        'sql': "UPDATE items SET value='unsafe'", 'confirm_write': True})
+    request(base, FIRST, grant, 503, 'GET', '/export?table=items')
+    operation = 'a' * 32
+    code, raw = fixture.submit(base, grant, operation, "UPDATE items SET value='unsafe'")
+    fixture.worktrees.expect(code, 202, raw)
+    assert fixture.await_status(base, operation, grant, 'indeterminate')['status'] == 'indeterminate'
 
 
 def table_grant_checks(base, client, first):

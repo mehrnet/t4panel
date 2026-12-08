@@ -33,7 +33,8 @@ database account has another schema grant, and its separate PHP account has an
 unescaped database-level wildcard. Do not treat either account as tenant-scoped
 or change/revoke the shared credentials until other consumers are ruled out.
 The newer per-connection panel grant check is an uninstalled defense in depth;
-it does not constrain PHP, direct clients or privileged definer objects.
+it does not constrain PHP, direct clients or privileged definer objects. See
+`docs/database-grants.md`.
 The scheduler handoff is disabled: unit file hashes and `NeedDaemonReload=no`
 do not prove which settings systemd loaded when timestamps were preserved.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and

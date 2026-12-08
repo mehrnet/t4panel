@@ -114,6 +114,7 @@ jobs:
           test -f runtime/deploy/t4panel-agent-write-journal.conf.example
           test -f runtime/deploy/t4panel-agent-database-registry.conf.example
           test -f runtime/docs/tracked-sql-writes.md
+          test -f runtime/docs/database-grants.md
           test -x runtime/deploy/t4panel-webhook-observe-control.py
           test -f runtime/deploy/t4panel-webhook-observe.socket
           test -f runtime/deploy/t4panel-webhook-observe@.service
