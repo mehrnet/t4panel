@@ -37,14 +37,14 @@ permissions:
   contents: read
 
 env:
-  BASELINE_RUN: ${{ inputs.baseline_run || '48007573640' }}
-  BASELINE_REVISION: ${{ inputs.baseline_revision || 'ea48630a6a42255ddfe81151e2d61beadf98f3b0' }}
-  BASELINE_SHA256: ${{ inputs.baseline_sha256 || '517bfea4731787bf8d6c072f8c626de8ecbee3bc68824ea30cff961e9eab3c08' }}
+  BASELINE_RUN: ${{ inputs.baseline_run || '48014085696' }}
+  BASELINE_REVISION: ${{ inputs.baseline_revision || '3dd380721964f9d4e666cdf428c56bf5899cbe50' }}
+  BASELINE_SHA256: ${{ inputs.baseline_sha256 || 'b5ffa9b5fcbf330cb5f561853967782babf5cc216e3856c19767dc5679709154' }}
   BASELINE_IMPORT: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline_import && 'true' || 'false' }}
-  CANDIDATE_RUN: ${{ inputs.candidate_run || '48014085696' }}
-  CANDIDATE_REVISION: ${{ inputs.candidate_revision || '3dd380721964f9d4e666cdf428c56bf5899cbe50' }}
-  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || 'b5ffa9b5fcbf330cb5f561853967782babf5cc216e3856c19767dc5679709154' }}
-  CANDIDATE_IMPORT: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate_import && 'true' || 'false' }}
+  CANDIDATE_RUN: ${{ inputs.candidate_run || '48017185227' }}
+  CANDIDATE_REVISION: ${{ inputs.candidate_revision || 'fcc35dcdb4a368563f0df025b5eab3ff7e4bb025' }}
+  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || 'cfd94ad6a6fabd5f2d40538385335f14a33212e3427c2e90d45ffc187ebb569b' }}
+  CANDIDATE_IMPORT: ${{ github.event_name == 'workflow_dispatch' && (inputs.candidate_import && 'true' || 'false') || 'true' }}
 
 jobs:
   upgrade:

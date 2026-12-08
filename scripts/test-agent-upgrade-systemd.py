@@ -78,6 +78,14 @@ def configure(root):
     snapshots, trees = root / 'snapshots', root / 'trees'
     snapshots.mkdir(); trees.mkdir(); (trees / BOT).mkdir()
     (trees / BOT / 'fixture.txt').write_text('isolated fixture\n')
+    journal = root / 'journal'
+    journal.mkdir(mode=0o700)
+    marker = journal / '.initialized'
+    marker.write_bytes(b't4panel-write-journal-v1\n')
+    marker.chmod(0o600)
+    identity = pwd.getpwnam(USER)
+    os.chown(journal, identity.pw_uid, identity.pw_gid)
+    os.chown(marker, identity.pw_uid, identity.pw_gid)
     with socket.socket() as reservation:
         reservation.bind(('127.0.0.1', 0))
         port = reservation.getsockname()[1]
@@ -86,7 +94,7 @@ def configure(root):
                 'T4PANEL_AGENT_FILE_ROOT': str(snapshots), 'T4PANEL_AGENT_WORKTREE_PARENT': str(trees),
                 'T4PANEL_AGENT_WORKTREES': json.dumps({BOT: str(trees / BOT)}, separators=(',', ':')),
                 'T4PANEL_AGENT_DATABASES': json.dumps({BOT: [str(root / 'missing.sock'), 'fixture', 'fixture', 'fixture']}, separators=(',', ':')),
-                'T4PANEL_AGENT_DATABASE_EDIT_BOT': BOT}
+                'T4PANEL_AGENT_DATABASE_EDIT_BOT': BOT, 'T4PANEL_AGENT_WRITE_JOURNAL': str(journal)}
     env = root / 'agent.env'
     env.write_text(''.join(f"{key}='{value}'\n" for key, value in settings.items()))
     env.chmod(0o600)
@@ -152,9 +160,31 @@ def capabilities(base, expected_import):
     status, body, _ = call(base, 'GET', f'/v1/database/{BOT}/writes', session(BOT))
     assert status == 200
     data = json.loads(body)
-    assert data['botId'] == BOT and data['available'] is False
+    assert data['botId'] == BOT and data['available'] is True
     assert ('importAvailable' in data) == expected_import
     assert call(base, 'GET', f'/v1/database/{BOT}/writes', session(PEER))[0] == 401
+
+
+def journal(base, *, create=False):
+    token, operation = session(BOT), 'a' * 32
+    path = f'/v1/database/{BOT}/writes'
+    request = {'operationId': operation, 'sql': "UPDATE items SET value='fixture'", 'confirmWrite': True}
+    if create:
+        assert call(base, 'POST', path, token, request)[0] == 202
+        for _ in range(100):
+            code, body, _ = call(base, 'GET', f'{path}/{operation}', token)
+            if code == 200 and json.loads(body)['status'] == 'indeterminate':
+                break
+            time.sleep(.1)
+        else:
+            raise RuntimeError('fixture operation did not settle')
+    code, body, _ = call(base, 'GET', f'{path}/{operation}', token)
+    assert code == 200 and json.loads(body)['status'] == 'indeterminate'
+    code, body, _ = call(base, 'POST', path, token, request)
+    assert code == 202 and json.loads(body)['status'] == 'indeterminate'
+    request['sql'] = 'DELETE FROM items'
+    assert call(base, 'POST', path, token, request)[0] == 409
+    assert call(base, 'GET', f'{path}/{operation}', session(PEER))[0] == 401
 
 
 def run(baseline, candidate, baseline_revision, candidate_revision, baseline_import, candidate_import):
@@ -181,10 +211,13 @@ def run(baseline, candidate, baseline_revision, candidate_revision, baseline_imp
             peer_pid = command('systemctl', 'show', PEER_UNIT, '--property=MainPID', '--value')
             switch(root, releases[0]); ready(base, releases[0]); capabilities(base, baseline_import)
             assert policy(base, save=True) == ['/private']
+            journal(base, create=True)
             switch(root, releases[1]); ready(base, releases[1]); capabilities(base, candidate_import)
             assert policy(base) == ['/private']
+            journal(base)
             switch(root, releases[0]); ready(base, releases[0]); capabilities(base, baseline_import)
             assert policy(base) == ['/private']
+            journal(base)
             assert command('systemctl', 'show', PEER_UNIT, '--property=MainPID', '--value') == peer_pid
             command('systemctl', 'is-active', '--quiet', PEER_UNIT)
         except Exception:
