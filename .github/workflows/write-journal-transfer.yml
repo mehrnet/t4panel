@@ -1,0 +1,32 @@
+name: Offline write journal transfer
+
+on:
+  push:
+    paths:
+      - 'scripts/*write*transfer*.py'
+      - 'crates/t4panel-agent/src/database_write_journal*.rs'
+      - '.github/workflows/write-journal-transfer.yml'
+  pull_request:
+    paths:
+      - 'scripts/*write*transfer*.py'
+      - 'crates/t4panel-agent/src/database_write_journal*.rs'
+      - '.github/workflows/write-journal-transfer.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test offline transfer interruptions and authentication
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-write-journal-transfer.py
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting and agent restart fencing
+        run: cargo fmt --all --check && cargo test --locked -p t4panel-agent database_write_journal

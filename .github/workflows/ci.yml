@@ -43,6 +43,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server
       - name: Test offline first-install safeguards
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-write-journal-provision.py
+      - name: Rehearse offline write-journal transfer
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-write-journal-transfer.py
       - name: Build agent and exercise durable journal
         run: cargo build --locked -p t4panel-agent && cargo test --locked -p t4panel-agent database_write_journal
       - name: Rehearse quota counting with a large shared journal
@@ -93,6 +95,7 @@ jobs:
       - name: Exercise the packaged agent with durable SQL writes
         run: |
           cp scripts/test-write-journal-provision.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-write-journal-transfer.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-database-registry-writer.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-provision-database-registry.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-adopt-mutation-fence.py "$RUNNER_TEMP/agent/runtime/scripts/"
@@ -100,6 +103,7 @@ jobs:
           cp scripts/webhook_observe_test_bridge.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-scheduler-unit-profile.py "$RUNNER_TEMP/agent/runtime/scripts/"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-provision.py"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-write-journal-transfer.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-database-registry-writer.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-provision-database-registry.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-adopt-mutation-fence.py"
@@ -149,6 +153,7 @@ jobs:
           docker exec "$task_container" python3 /src/scripts/test-scheduler-unit-profile-systemd.py
           docker exec "$task_container" python3 /src/scripts/test-backup-mounts.py
           docker exec "$task_container" python3 /src/scripts/test-write-journal-provision.py
+          docker exec "$task_container" python3 /src/scripts/test-write-journal-transfer.py
           docker exec "$task_container" python3 /src/scripts/test-write-journal-systemd.py
 
   python-311-compat:

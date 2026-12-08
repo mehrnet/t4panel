@@ -91,8 +91,8 @@ zone until the exact artifact and rollback are rehearsed on isolated
 infrastructure. One agent process holds an exclusive journal lock. Each
 bot has a hard limit of 512 retained operations; reaching it rejects new tracked
 writes instead of deleting evidence and making an old ID executable again.
-Automatic retention, archival, capacity administration and cross-zone journal
-transfer are not implemented. Keep the journal intact across agent restart,
+Automatic retention, archival, capacity administration and coordinated live
+cross-zone journal transfer are not implemented. Keep the journal intact across agent restart,
 backup, zone migration and rollback; a restored or lost journal cannot prove
 that earlier IDs have not executed. This bounded file-based pilot has not been
 capacity-tested for production tenants.
@@ -113,6 +113,25 @@ endpoints do not gain tracked outcomes from it. Existing database permissions, b
 optional mutation fence still apply. The fence is held through execution when
 configured. Full bot-wide write fencing, durable operations for the other
 endpoints, data recovery and the consumer migration remain separate work.
+
+## Offline transfer candidate
+
+The uninstalled root-only `write-journal-transfer.py` candidate exports and
+imports one approved test bot's retained records. It requires the agent's
+exclusive journal lock to be free, an already initialized target journal, and
+a root-owned private snapshot and key. Its HMAC binds the bot, source and
+target zone names, ownership epoch, transfer operation and exact records. It
+does not encrypt the snapshot or authenticate the zones independently.
+
+The importer rejects conflicting IDs and over-capacity merges. It durably
+records an incomplete import before publishing records; the candidate agent
+refuses to open a journal with that marker until the same authenticated import
+is resumed. The helper does not stop an agent and cannot establish that the
+source remains fenced, that a snapshot is the latest one, or that PHP, cron,
+database writers and Telegram updates have drained. A restored or old snapshot
+cannot prove that later operation IDs never ran. Keep both bots fenced and
+establish source ownership and recovery separately. This whole-agent offline
+procedure is not suitable for Pizza's shared production service.
 
 Full [CI run 47805512999](https://github.com/mehrnet/t4panel/actions/runs/47805512999)
 passed for `05c0c2fc36c5aab03edf221ffe0d8b9ecfc85a7e`. It tested the

@@ -100,6 +100,10 @@ impl Directory {
         {
             return Err(io::Error::other("write journal directory changed"));
         }
+        match fs::symlink_metadata(self.path.join(".import-pending")) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            _ => return Err(io::Error::other("write journal import is incomplete")),
+        }
         self.marker()
     }
 

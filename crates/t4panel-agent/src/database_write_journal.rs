@@ -200,3 +200,7 @@ mod tests;
 #[cfg(test)]
 #[path = "database_write_journal_counts_tests.rs"]
 mod counts_tests;
+
+#[cfg(test)]
+#[path = "database_write_journal_transfer_tests.rs"]
+mod transfer_tests;
