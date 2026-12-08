@@ -60,6 +60,7 @@ mod worktree_actions;
 mod worktree_copy;
 mod worktree_registry;
 mod worktree_save;
+mod worktree_xattr;
 
 use std::process::ExitCode;
 

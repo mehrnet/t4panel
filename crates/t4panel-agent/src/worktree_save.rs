@@ -117,7 +117,9 @@ fn write_replacement(
 
 fn preserve_metadata(old: &File, meta: &std::fs::Metadata, replacement: &File) -> io::Result<()> {
     let access = read_acl(old)?;
+    let attributes = crate::worktree_xattr::read(old)?;
     set_acl(replacement, access.as_deref())?;
+    crate::worktree_xattr::write(replacement, &attributes)?;
     fchmod(replacement, Mode::from_bits_truncate(meta.mode() & 0o777))?;
     let created = replacement.metadata()?;
     if created.uid() != meta.uid() || created.gid() != meta.gid() {
@@ -128,6 +130,7 @@ fn preserve_metadata(old: &File, meta: &std::fs::Metadata, replacement: &File) -
         || created.gid() != meta.gid()
         || created.mode() & 0o777 != meta.mode() & 0o777
         || read_acl(replacement)? != access
+        || crate::worktree_xattr::read(replacement)? != attributes
     {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,

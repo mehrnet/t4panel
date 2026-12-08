@@ -104,11 +104,13 @@ def start(binary, root, trees, snapshot, unit):
 def exercise(base, trees):
     first, peer = tracked.grant(FIRST), tracked.grant(PEER)
     path = trees / FIRST / 'config.php'
+    os.setxattr(path, 'user.t4panel-test', b'\x00fixture\xff')
     before = editor.metadata(path)
     status, body = worktrees.call(base, 'PUT', f'/v1/files/{FIRST}/config.php', first,
                                   {'expected': 'first', 'text': 'changed'})
     worktrees.expect(status, 200, body)
     assert editor.metadata(path) == before and path.read_text() == 'changed'
+    assert os.getxattr(path, 'user.t4panel-test') == b'\x00fixture\xff'
     status, body = worktrees.call(base, 'PUT', f'/v1/files/{PEER}/config.php', first,
                                   {'expected': 'peer', 'text': 'wrong'})
     worktrees.expect(status, 401, body)

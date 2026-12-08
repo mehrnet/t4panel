@@ -33,6 +33,8 @@ def unprivileged(binary, root):
     trees, config = setup(root)
     os.chown(config, 0, 0)
     subprocess.run(['setfacl', '-m', 'u:nobody:rw,u:www-data:rw', str(config)], check=True)
+    os.setxattr(config, 'user.t4panel-binary', b'\x00metadata\xff')
+    os.setxattr(config, 'user.t4panel-empty', b'')
     before = editor.metadata(config)
     inode = config.stat().st_ino
     agent = editor.Editor(binary, root, trees, tracked)
@@ -40,11 +42,14 @@ def unprivileged(binary, root):
         assert agent.save(b'before', b'denied') == 403
         assert editor.metadata(config) == before and config.stat().st_ino == inode
         assert config.read_bytes() == b'before' and not list(config.parent.glob('.t4panel-save-*'))
+        assert os.getxattr(config, 'user.t4panel-binary') == b'\x00metadata\xff'
         nobody = pwd.getpwnam('nobody')
         os.chown(config, nobody.pw_uid, nobody.pw_gid)
         before = editor.metadata(config)
         assert agent.save(b'before', b'after') == 200
         assert editor.metadata(config) == before and config.read_bytes() == b'after'
+        assert os.getxattr(config, 'user.t4panel-binary') == b'\x00metadata\xff'
+        assert os.getxattr(config, 'user.t4panel-empty') == b''
         assert agent.save(b'before', b'stale') == 409
         config.chmod(0o4640)
         before = config.stat()
@@ -56,6 +61,7 @@ def unprivileged(binary, root):
         assert access_acl(config) is None
         assert agent.save(b'after', b'no-inherited-acl') == 200
         assert access_acl(config) is None and config.stat().st_mode & 0o777 == 0o640
+        assert os.getxattr(config, 'user.t4panel-binary') == b'\x00metadata\xff'
     finally:
         agent.close()
 
