@@ -540,6 +540,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   that the newly generated plaintext passwords were absent from the query log.
   The helper and grant guard are uninstalled; real server identity, runtime
   configuration rebind, old credential consumers and live rollback remain open.
+- [x] Prepare an unattached scoped runtime database account for test bot
+  `8863203143` on Pizza. On 2026-12-08 the exact `910421f` runtime artifact
+  from [CI run 48067361903](https://github.com/mehrnet/t4panel/actions/runs/48067361903)
+  passed preflight and staged the account. The PHP config, both existing
+  accounts' grants, and agent, PHP and webhook PIDs stayed unchanged; no
+  Telegram API call occurred. The root-only record remains in the vault. The
+  new account is not attached, so the existing broad privileges remain active.
 - [x] Rehearse a synthetic runtime credential change through a real PHP-FPM
   pool and its matching CLI. Focused
   [run 48061568263](https://github.com/mehrnet/t4panel/actions/runs/48061568263)

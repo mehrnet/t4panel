@@ -42,6 +42,10 @@ existing Pizza credentials without an isolated rebinding and rollback rehearsal.
 The newer static-pilot preparation helper is also uninstalled. It stages only
 an unattached account for `8863203143`; it does not switch PHP or prove that
 the former account has no other consumers.
+On 2026-12-08, the exact 910421f preparation candidate created an unattached,
+scoped runtime database account for `8863203143`. Its root-only credential and
+ready receipt remain in `/var/lib/t4panel-database-credentials` on Pizza. Do
+not overwrite that state or claim the bot uses it; no PHP config was changed.
 The scheduler handoff is disabled: unit file hashes and `NeedDaemonReload=no`
 do not prove which settings systemd loaded when timestamps were preserved.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and

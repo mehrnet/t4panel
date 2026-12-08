@@ -176,12 +176,14 @@ def reject_wrong_config(digest, trees, tree, root, original):
     write_config(tree, original)
 
 
-def command_preflight(digest, root):
+def command_preflight(digest, root, socket_path):
     trees = Path('/t4panel')
-    if os.path.lexists(trees):
-        raise RuntimeError('refusing to replace an existing pilot tree')
+    vault = Path('/var/lib/t4panel-database-credentials')
+    if os.path.lexists(trees) or os.path.lexists(vault):
+        raise RuntimeError('refusing to replace an existing pilot tree or credential vault')
     trees.mkdir(mode=0o755)
     try:
+        before_users = PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user')
         tree = trees / BOT
         tree.mkdir(mode=0o770)
         write_config(tree, config_fixture(tree, root / 'cli-unexpected-execution'))
@@ -193,8 +195,18 @@ def command_preflight(digest, root):
         assert not response.stderr and not (root / 'cli-unexpected-execution').exists()
         failed = subprocess.run(command[:-1] + ['0' * 64], capture_output=True, text=True, timeout=15)
         assert failed.returncode != 0 and not failed.stdout
+        assert not vault.exists()
+        assert PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == before_users
+        prepare = command[:2] + ['--purpose', 'panel', digest]
+        created = subprocess.run(prepare, capture_output=True, text=True, timeout=30, check=True)
+        assert json.loads(created.stdout) == {'botId': BOT, 'purpose': 'panel', 'created': True,
+                                              'attached': False, 'staticPilot': True, 'runtimeChanged': False}
+        assert not created.stderr and (vault / f'{BOT}.panel.ready').is_file()
+        assert PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == [str(int(before_users[0]) + 1)]
     finally:
         shutil.rmtree(trees)
+        if vault.exists():
+            shutil.rmtree(vault)
 
 
 def exercise(root, binary, socket_path):
@@ -210,20 +222,28 @@ def exercise(root, binary, socket_path):
     try:
         pid = PREP.StaticPilot(digest).pid
         reject(lambda: PREP.prepare('0' * 64, trees=trees, vault=vault), RuntimeError)
+        reject(lambda: PREP.prepare(digest, purpose='invalid', trees=trees, vault=vault), ValueError)
         reject_wrong_config(digest, trees, tree, root, original)
         before_users = PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user')
         assert PREP.check(digest, trees=trees) == {'botId': BOT, 'staticPilot': True,
                                                    'databaseMatched': True, 'runtimeChanged': False}
         assert not list(vault.iterdir())
         assert PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == before_users
-        command_preflight(digest, root)
-        assert PREP.ACCOUNT.sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == before_users
+        command_preflight(digest, root, socket_path)
         changed_during_check(digest, trees, tree, original)
         request(base)
         result = PREP.prepare(digest, trees=trees, vault=vault)
         assert result == {'botId': BOT, 'purpose': 'runtime', 'created': True, 'attached': False,
                           'staticPilot': True, 'runtimeChanged': False}
         assert (vault / f'{BOT}.runtime.ready').is_file() and not marker.exists()
+        panel = PREP.prepare(digest, purpose='panel', trees=trees, vault=vault)
+        assert panel == {'botId': BOT, 'purpose': 'panel', 'created': True, 'attached': False,
+                         'staticPilot': True, 'runtimeChanged': False}
+        runtime_entry = json.loads((vault / f'{BOT}.runtime.json').read_bytes())
+        panel_entry = json.loads((vault / f'{BOT}.panel.json').read_bytes())
+        assert runtime_entry['username'] != panel_entry['username']
+        assert runtime_entry['password'] != panel_entry['password']
+        assert (vault / f'{BOT}.panel.ready').is_file()
         assert PREP.StaticPilot(digest).pid == pid
         request(base)
         interrupted_config(digest, trees, tree, root)

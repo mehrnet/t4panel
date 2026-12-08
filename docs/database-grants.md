@@ -31,7 +31,7 @@ For the existing `8863203143` static pilot, the uninstalled
 `prepare-static-pilot-database-account.py` candidate instead pins the running
 agent process and single static database binding, tokenizes the PHP config
 without executing it, checks the local database matches, and prepares a fresh
-runtime account. It does not restart a service, change the config, attach the
+runtime or panel account. It does not restart a service, change the config, attach the
 credential or revoke any existing account. The supplied executable digest and
 the source mapping are operator assertions; a preparation receipt is not a
 runtime cutover or proof that other writers have drained.
@@ -75,5 +75,13 @@ On 2026-12-08, read-only inspection found the existing panel account for test
 bot `8863203143` had a grant to another schema, and its separate PHP account
 used an unescaped database-level wildcard. Neither credential was changed:
 their other consumers have not been ruled out. No candidate grant check has
-been deployed to Pizza. The next remediation must test fresh scoped accounts,
-an isolated rebinding and rollback before touching the test bot's runtime.
+been deployed to Pizza. Before attaching a new account, verify the live writers,
+old credential consumers, target configuration and a usable rollback path.
+
+Later on 2026-12-08, the exact `910421f` runtime artifact from successful
+[CI run 48067361903](https://github.com/mehrnet/t4panel/actions/runs/48067361903)
+was checksum verified and used to prepare a new scoped runtime account for that
+test bot. The credential and readiness receipt are stored in the root-only
+vault on Pizza. The account is not attached: the PHP config, existing grants,
+and agent, PHP and webhook processes were unchanged, and Telegram was not
+contacted. Do not overwrite or delete the protected record as a retry shortcut.

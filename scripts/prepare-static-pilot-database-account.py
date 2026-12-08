@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare, but never attach, a scoped runtime account for the static test pilot."""
+"""Prepare, but never attach, a scoped account for the static test pilot."""
 import argparse
 import importlib.util
 import json
@@ -52,7 +52,9 @@ def check(expected_agent, *, trees=TREES, php='/usr/bin/php'):
     return {'botId': BOT, 'staticPilot': True, 'databaseMatched': True, 'runtimeChanged': False}
 
 
-def prepare(expected_agent, *, trees=TREES, vault=VAULT, php='/usr/bin/php'):
+def prepare(expected_agent, *, purpose='runtime', trees=TREES, vault=VAULT, php='/usr/bin/php'):
+    if purpose not in ('runtime', 'panel'):
+        raise ValueError('invalid pilot credential purpose')
     pilot, initial = inspect_pilot(expected_agent, trees, php)
     ensure_vault(vault)
     protected = ACCOUNT.vault_fd(vault)
@@ -66,7 +68,7 @@ def prepare(expected_agent, *, trees=TREES, vault=VAULT, php='/usr/bin/php'):
             pilot.verify()
             if inspect(trees, pilot.owner, php) != initial:
                 raise ValueError('pilot configuration changed')
-        result = ACCOUNT.provision_locked(BOT, 'runtime', pilot.binding, protected, confirm)
+        result = ACCOUNT.provision_locked(BOT, purpose, pilot.binding, protected, confirm)
         result.update({'staticPilot': True, 'runtimeChanged': False})
         return result
     finally:
@@ -76,10 +78,12 @@ def prepare(expected_agent, *, trees=TREES, vault=VAULT, php='/usr/bin/php'):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='inspect the pilot without creating an account')
+    parser.add_argument('--purpose', choices=('runtime', 'panel'), default='runtime')
     parser.add_argument('expected_agent_sha256')
     args = parser.parse_args()
     try:
-        result = check(args.expected_agent_sha256) if args.check else prepare(args.expected_agent_sha256)
+        result = (check(args.expected_agent_sha256) if args.check
+                  else prepare(args.expected_agent_sha256, purpose=args.purpose))
         print(json.dumps(result, separators=(',', ':')))
         return 0
     except Exception:
