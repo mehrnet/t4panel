@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 import t4panel_backup_bundle as backup
+import t4panel_recovery_capture as capture
 import t4panel_recovery_pair_tls as transport
 import t4panel_write_transfer as writes
 
@@ -38,20 +39,21 @@ def run_agent(binary, root, socket_path, callback):
         log.close()
 
 
-def source_write(binary, root, socket_path, client):
+def source_write(binary, root, socket_path, client, capture_args):
     subprocess.run(client + ['-e', "UPDATE fence_test.items SET value='0' WHERE id=1"], check=True)
     grant = TRACKED.grant(PAIR.BOT)
     def submit(base):
         code, body = TRACKED.submit(base, grant, OP, SQL)
         TRACKED.worktrees.expect(code, 202, body)
         assert TRACKED.await_status(base, OP, grant, 'completed')['affectedRows'] == 1
+        active = subprocess.run(capture_args, capture_output=True, text=True, timeout=30)
+        assert active.returncode != 0
     run_agent(binary, root, socket_path, submit)
     assert TRACKED.query_value(client) == '1'
-    return writes.export_journal(root / 'journal', PAIR.WRITES.UID, PAIR.BOT, PAIR.SOURCE, PAIR.TARGET,
-                                 PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
+    assert not Path(capture_args[-1]).exists()
 
 
-def create_bundle(root, socket_path):
+def capture_command(root, journal, socket_path):
     tree = root / 'worktree'
     tree.mkdir(mode=0o700)
     (tree / 'config.php').write_text('private synthetic config\n')
@@ -60,17 +62,28 @@ def create_bundle(root, socket_path):
     credentials.chmod(0o600)
     key.write_bytes(PAIR.KEY)
     key.chmod(0o600)
-    bundle = root / 'backup'
-    backup.create(PAIR.BOT, tree, 'fence_test', credentials, key, bundle)
-    return bundle, key
+    result = root / 'captured'
+    command = [sys.executable, str(Path(capture.__file__).with_name('transfer-recovery-pair.py')), 'capture',
+               '--bot-id', PAIR.BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET, '--epoch', str(PAIR.EPOCH),
+               '--operation', PAIR.OPERATION, '--key-file', str(key), '--journal', str(journal),
+               '--agent-user', 'nobody', '--worktree', str(tree), '--database', 'fence_test',
+               '--database-credentials', str(credentials), '--destination', str(result)]
+    return command, result, key
 
 
-def transfer_and_restore(root, bundle, key, snapshot, target_client):
+def transfer_and_restore(root, captured, key, target_client):
+    snapshot, receipt = capture.verify_capture(captured, PAIR.BOT, PAIR.SOURCE, PAIR.TARGET,
+                                               PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
     certs, destination = root / 'certs', root / 'received'
     certs.mkdir(mode=0o700)
     destination.mkdir(mode=0o700)
     server, client, pins = PAIR.BACKUP.TLS.certificates(certs)
-    PAIR.stored(PAIR.exchange(server, client, pins, destination, bundle, snapshot))
+    sent = PAIR.BACKUP.TLS.exchange(server, client,
+        lambda secure: transport.send_pair(secure, captured / 'backup', snapshot, PAIR.BOT, PAIR.SOURCE, PAIR.TARGET,
+                                           PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY, pins[0], timeout=10, prepared=receipt),
+        lambda secure: transport.receive_pair(secure, destination, PAIR.BOT, PAIR.SOURCE, PAIR.TARGET,
+                                              PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY, pins[1], timeout=10))
+    PAIR.stored(sent)
     result, restored_snapshot = transport.verify_stored(destination, PAIR.BOT, PAIR.SOURCE, PAIR.TARGET,
                                                          PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
     assert result['verified'] and not result['safeToActivate'] and restored_snapshot == snapshot
@@ -117,9 +130,15 @@ def main():
         try:
             target_server, target_socket, target_client = TRACKED.fixture.start_database(target)
             try:
-                snapshot = source_write(binary, source, source_socket, source_client)
-                bundle, key = create_bundle(root, source_socket)
-                restored = transfer_and_restore(root, bundle, key, snapshot, target_client)
+                command, captured, key = capture_command(root, source / 'journal', source_socket)
+                source_write(binary, source, source_socket, source_client, command)
+                result = subprocess.run(command, capture_output=True, text=True, timeout=60, check=True)
+                outcome = json.loads(result.stdout)
+                assert outcome['captured'] and outcome['records'] == 1 and not outcome['sourceComplete']
+                assert not outcome['safeToActivate']
+                repeated = subprocess.run(command, capture_output=True, text=True, timeout=60)
+                assert repeated.returncode != 0
+                restored = transfer_and_restore(root, captured, key, target_client)
                 target_retry(binary, target, target_socket, target_client, restored)
                 assert TRACKED.query_value(source_client) == '1'
             finally:

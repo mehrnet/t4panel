@@ -13,7 +13,18 @@ journal transfer. It is not an independent zone signature. Pinned mutual TLS
 encrypts transport; stored files remain unencrypted and must stay in root-only
 directories. No credentials or journal records are printed by the command.
 
-After separately preparing a whole-bot bundle and an offline journal snapshot,
+The optional `capture` command creates a backup, journal snapshot and pair
+receipt together, holding the agent's exclusive journal lock throughout the
+database dump and publication. It checks the journal again before publication;
+it does not fence direct writers or prove that prior SQL work has drained.
+It requires the known agent services to be stopped and must not be used by
+stopping Pizza's shared agent. `verify-capture` reauthenticates the saved source
+set; `send --capture-dir` checks and transfers that same set without silently
+re-pairing different components. An abrupt capture-process exit may leave a
+private `.capture-recovery-*` staging directory for operator inspection.
+
+After preparing a capture, or separately preparing a whole-bot bundle and an
+offline journal snapshot,
 run `python3 scripts/transfer-recovery-pair.py receive --help` on the target and
 `python3 scripts/transfer-recovery-pair.py send --help` on the source. Both sides require the
 same bot, zones, epoch, operation and key, as well as mutually authenticated

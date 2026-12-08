@@ -9,6 +9,7 @@ import sys
 from t4panel_backup_transfer_auth import identity
 from t4panel_backup_transfer_command import network_socket, read_key
 from t4panel_legacy_transfer_credentials import open_credential, signature, tls_context
+from t4panel_recovery_capture import capture, verify_capture
 from t4panel_recovery_pair import make
 from t4panel_recovery_pair_tls import receive_pair, send_pair, verify_stored
 from t4panel_write_transfer import import_journal
@@ -34,14 +35,22 @@ def load_snapshot(path):
 def transmit(args, key):
     if not 1 <= args.port <= 65535 or not args.server_name:
         raise ValueError('invalid target address')
-    snapshot = load_snapshot(args.journal_snapshot)
-    prepared = make(args.bundle_dir, snapshot, args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+    if args.capture_dir and not args.bundle_dir and not args.journal_snapshot:
+        snapshot, prepared = verify_capture(args.capture_dir, args.bot_id, args.source, args.target,
+                                             args.epoch, args.operation, key)
+        bundle = os.path.join(args.capture_dir, 'backup')
+    elif not args.capture_dir and args.bundle_dir and args.journal_snapshot:
+        snapshot = load_snapshot(args.journal_snapshot)
+        prepared = make(args.bundle_dir, snapshot, args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+        bundle = args.bundle_dir
+    else:
+        raise ValueError('specify a capture or both a backup and journal snapshot')
     context = tls_context(args.ca, args.certificate, args.private_key, server=False)
     with network_socket(args.address) as connection:
         connection.settimeout(min(args.timeout, 15))
         connection.connect((args.address, args.port))
         with context.wrap_socket(connection, server_hostname=args.server_name) as secure:
-            return send_pair(secure, args.bundle_dir, snapshot, args.bot_id, args.source, args.target,
+            return send_pair(secure, bundle, snapshot, args.bot_id, args.source, args.target,
                              args.epoch, args.operation, key, args.peer_sha256, timeout=args.timeout, prepared=prepared)
 
 
@@ -75,6 +84,15 @@ def inspect(args, key):
                           args.epoch, args.operation, key)
 
 
+def capture_source(args):
+    user = pwd.getpwnam(args.agent_user)
+    if user.pw_uid == 0:
+        raise ValueError('agent must be unprivileged')
+    require_stopped()
+    return capture(args.bot_id, args.source, args.target, args.epoch, args.operation, args.key_file,
+                   args.journal, user.pw_uid, args.worktree, args.database, args.database_credentials, args.destination)
+
+
 def argument_parser():
     common = argparse.ArgumentParser(add_help=False)
     for name in ('bot-id', 'source', 'target', 'operation', 'key-file'):
@@ -89,10 +107,17 @@ def argument_parser():
     commands = parser.add_subparsers(dest='command', required=True)
     sender = commands.add_parser('send', parents=[common, network])
     sender.add_argument('--server-name', required=True)
-    sender.add_argument('--bundle-dir', required=True)
-    sender.add_argument('--journal-snapshot', required=True)
+    sender.add_argument('--capture-dir')
+    sender.add_argument('--bundle-dir')
+    sender.add_argument('--journal-snapshot')
     receiver = commands.add_parser('receive', parents=[common, network])
     receiver.add_argument('--destination-dir', required=True)
+    source = commands.add_parser('capture', parents=[common])
+    for name in ('journal', 'worktree', 'database', 'database-credentials', 'destination'):
+        source.add_argument('--' + name, required=True)
+    source.add_argument('--agent-user', default='t4panel-agent')
+    verify_source = commands.add_parser('verify-capture', parents=[common])
+    verify_source.add_argument('--capture-dir', required=True)
     for action in ('verify', 'import'):
         command = commands.add_parser(action, parents=[common])
         command.add_argument('--destination-dir', required=True)
@@ -116,6 +141,11 @@ def main(argv=None):
             result = transmit(args, key)
         elif args.command == 'receive':
             result = receive(args, key)
+        elif args.command == 'capture':
+            result = capture_source(args)
+        elif args.command == 'verify-capture':
+            verify_capture(args.capture_dir, args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+            result = {'botId': args.bot_id, 'operationId': args.operation, 'verified': True, 'safeToActivate': False}
         else:
             result = inspect(args, key)
         print(json.dumps(result, separators=(',', ':')), flush=True)

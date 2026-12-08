@@ -630,6 +630,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   [Focused run 48034900493](https://github.com/mehrnet/t4panel/actions/runs/48034900493)
   also used a real agent on separate disposable databases and confirmed a
   completed write is not applied twice after the paired restore.
+- [ ] Rehearse one offline source capture while holding the journal lock across
+  both the database dump and worktree archive. This only fences agents that
+  open the journal; PHP, cron and external writers remain outside the lock.
 - [x] Add an offline archive and restore candidate for a previously fenced
   snapshot, and rehearse Git history, private files and a disposable MariaDB
   database. Full CI run
