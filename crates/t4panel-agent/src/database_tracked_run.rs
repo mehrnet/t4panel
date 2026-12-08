@@ -26,7 +26,10 @@ impl Work {
     async fn execute(&self, db: &mut MySqlConnection) -> Option<u64> {
         match self {
             Self::Query(sql) => crate::database_query::write_query(db, sql)
-                .await.ok()?.get("affectedRows")?.as_u64(),
+                .await
+                .ok()?
+                .get("affectedRows")?
+                .as_u64(),
             Self::Cell(edit) => crate::database_edit::apply(db, edit).await.ok(),
         }
     }
@@ -53,36 +56,70 @@ pub(crate) async fn submit(
     if !journal::valid_operation(&operation) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let settings = snapshot.connections.get(&bot).ok_or(StatusCode::NOT_FOUND)?.clone();
+    let settings = snapshot
+        .connections
+        .get(&bot)
+        .ok_or(StatusCode::NOT_FOUND)?
+        .clone();
     if state.write_journal.is_none() {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     let fence = crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
     state.registry.ensure_write_snapshot(&snapshot, &fence)?;
-    let permit = Arc::clone(&state.permits).try_acquire_owned()
+    let permit = Arc::clone(&state.permits)
+        .try_acquire_owned()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    let job = Job { bot, operation, identity: work.identity()?, work, settings, fence, _permit: permit };
+    let job = Job {
+        bot,
+        operation,
+        identity: work.identity()?,
+        work,
+        settings,
+        fence,
+        _permit: permit,
+    };
     let (sender, receiver) = oneshot::channel();
     tokio::task::spawn_blocking(move || run(state, job, sender));
-    tokio::time::timeout(Duration::from_secs(5), receiver).await
+    tokio::time::timeout(Duration::from_secs(5), receiver)
+        .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
 }
 
 fn run(state: Arc<Access>, job: Job, sender: oneshot::Sender<Result<Value, StatusCode>>) {
-    let Job { bot, operation, identity, work, settings, fence, _permit } = job;
+    let Job {
+        bot,
+        operation,
+        identity,
+        work,
+        settings,
+        fence,
+        _permit,
+    } = job;
     let store = match &state.write_journal {
         Some(store) => store,
-        None => { let _ = sender.send(Err(StatusCode::SERVICE_UNAVAILABLE)); return; }
+        None => {
+            let _ = sender.send(Err(StatusCode::SERVICE_UNAVAILABLE));
+            return;
+        }
     };
     let reservation = match store.reserve(&bot, &operation, &identity) {
         Ok(record) => record,
-        Err(_) => { let _ = sender.send(Err(StatusCode::SERVICE_UNAVAILABLE)); return; }
+        Err(_) => {
+            let _ = sender.send(Err(StatusCode::SERVICE_UNAVAILABLE));
+            return;
+        }
     };
     match reservation {
-        journal::Reservation::Existing(record) => { let _ = sender.send(Ok(record.public())); }
-        journal::Reservation::Conflict => { let _ = sender.send(Err(StatusCode::CONFLICT)); }
-        journal::Reservation::Full => { let _ = sender.send(Err(StatusCode::TOO_MANY_REQUESTS)); }
+        journal::Reservation::Existing(record) => {
+            let _ = sender.send(Ok(record.public()));
+        }
+        journal::Reservation::Conflict => {
+            let _ = sender.send(Err(StatusCode::CONFLICT));
+        }
+        journal::Reservation::Full => {
+            let _ = sender.send(Err(StatusCode::TOO_MANY_REQUESTS));
+        }
         journal::Reservation::Fresh(record) => {
             let _ = sender.send(Ok(record.public()));
             let affected = execute(&settings, &work, fence.is_some());
@@ -93,14 +130,22 @@ fn run(state: Arc<Access>, job: Job, sender: oneshot::Sender<Result<Value, Statu
 }
 
 fn execute(settings: &MySqlConnectOptions, work: &Work, fenced: bool) -> Option<u64> {
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
     runtime.block_on(async {
         let operation = async {
             let mut db = MySqlConnection::connect_with(settings).await.ok()?;
             work.execute(&mut db).await
         };
-        if fenced { operation.await } else {
-            tokio::time::timeout(Duration::from_secs(30), operation).await.ok().flatten()
+        if fenced {
+            operation.await
+        } else {
+            tokio::time::timeout(Duration::from_secs(30), operation)
+                .await
+                .ok()
+                .flatten()
         }
     })
 }

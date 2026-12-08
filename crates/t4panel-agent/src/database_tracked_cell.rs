@@ -1,6 +1,14 @@
 //! Bot-scoped tracked inline cell edits.
-use crate::{database::Access, database_query, database_tracked_run::{self, Work}};
-use axum::{Json, extract::{Path, State}, http::{HeaderMap, StatusCode}};
+use crate::{
+    database::Access,
+    database_query,
+    database_tracked_run::{self, Work},
+};
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::sync::Arc;
@@ -27,7 +35,13 @@ pub(crate) async fn submit(
         return Err(StatusCode::FORBIDDEN);
     }
     let result = database_tracked_run::submit(
-        state, bot, headers, registry, request.operation_id, Work::Cell(request.edit)
-    ).await?;
+        state,
+        bot,
+        headers,
+        registry,
+        request.operation_id,
+        Work::Cell(request.edit),
+    )
+    .await?;
     Ok((StatusCode::ACCEPTED, Json(result)))
 }

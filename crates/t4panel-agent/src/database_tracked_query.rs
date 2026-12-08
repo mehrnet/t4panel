@@ -1,5 +1,10 @@
 //! Submit confirmed SQL writes once and retain their conservative outcomes.
-use crate::{database::Access, database_query, database_tracked_run::{self, Work}, database_write_journal as journal};
+use crate::{
+    database::Access,
+    database_query,
+    database_tracked_run::{self, Work},
+    database_write_journal as journal,
+};
 use axum::{
     Json,
     extract::{Path, State},
@@ -20,7 +25,9 @@ pub(crate) async fn capabilities(
         return Err(StatusCode::NOT_FOUND);
     }
     let available = state.write_journal.is_some() && registry.editable_bots.contains(&bot);
-    Ok(Json(serde_json::json!({"botId": bot, "available": available, "cellAvailable": available})))
+    Ok(Json(
+        serde_json::json!({"botId": bot, "available": available, "cellAvailable": available}),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -51,8 +58,14 @@ pub(crate) async fn submit(
         return Err(StatusCode::BAD_REQUEST);
     }
     let result = database_tracked_run::submit(
-        state, bot, headers, registry, request.operation_id, Work::Query(sql)
-    ).await?;
+        state,
+        bot,
+        headers,
+        registry,
+        request.operation_id,
+        Work::Query(sql),
+    )
+    .await?;
     Ok((StatusCode::ACCEPTED, Json(result)))
 }
 
