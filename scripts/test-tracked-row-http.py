@@ -93,8 +93,16 @@ def metadata_lock(base, client, first):
     ddl = subprocess.Popen(client + ['-e', 'ALTER TABLE fence_test.lock_test ENGINE=MyISAM'],
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
-        time.sleep(.5)
-        assert ddl.poll() is None, 'engine changed while the row transaction was in flight'
+        for _ in range(50):
+            waiting = values(client, 'SELECT COUNT(*) FROM information_schema.PROCESSLIST '
+                             "WHERE STATE='Waiting for table metadata lock' "
+                             "AND INFO='ALTER TABLE fence_test.lock_test ENGINE=MyISAM'")
+            if waiting == ['1']:
+                break
+            assert ddl.poll() is None, 'engine changed while the row transaction was in flight'
+            time.sleep(.05)
+        else:
+            raise AssertionError('engine change did not reach the metadata lock')
         result = cell.wait_completed(base, FIRST, '1' * 32, first)
         assert result['status'] == 'completed' and result['affectedRows'] == 1
         _, error = ddl.communicate(timeout=10)
