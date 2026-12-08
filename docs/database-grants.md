@@ -22,7 +22,8 @@ partially created account and there is no ready receipt. Do not retry over it,
 delete the account, or attach the credential until the actual server state and
 all consumers have been inspected. The helper does not perform rebinding,
 revoke old grants, fence PHP or cron, or prove that a database mapping is the
-only route to the server.
+only route to the server or that the current socket is the originally intended
+server. The protected registry and local database server remain trusted inputs.
 
 The uninstalled agent candidate checks grants on each new panel connection.
 It accepts exact database-level grants and exact table-level grants for the

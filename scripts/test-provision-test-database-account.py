@@ -47,6 +47,8 @@ def record(vault, bot, purpose):
 def check_access(entry):
     connection = (entry['socket'], entry['database'], entry['username'], entry['password'])
     ACCOUNT.sql.verify(*connection)
+    reject(lambda: ACCOUNT.sql.verify(connection[0], connection[1], connection[2], connection[3] + 'x'),
+           RuntimeError)
     rows = ACCOUNT.sql.command(connection[0], f'SELECT value FROM `{connection[1]}`.items WHERE id=1;',
                                user=connection[2], password=connection[3])
     assert rows == ['initial']
@@ -70,10 +72,17 @@ def exercise(base, path, locks, vault, socket, client):
     vault.chmod(0o755)
     reject(lambda: create(FIRST, 'panel'), ValueError)
     vault.chmod(0o700)
+    descriptor = ACCOUNT.vault_fd(vault)
+    try:
+        missing = {'socket': str(socket), 'database': 'does_not_exist'}
+        reject(lambda: ACCOUNT.provision_locked(FIRST, 'panel', missing, descriptor), ValueError)
+        assert not (vault / f'{FIRST}.panel.json').exists()
+    finally:
+        os.close(descriptor)
     original_verify = ACCOUNT.sql.verify
     def verify_while_fenced(*args):
         DYNAMIC.save(base, FIRST, first, 'initial', 'blocked', expected=503)
-        DYNAMIC.request(base, PEER, peer)
+        DYNAMIC.save(base, PEER, peer, 'peer', 'during-provision')
         probe = (f"SELECT CURRENT_USER() = '{args[2]}@localhost', "
                  "CURRENT_ROLE() IS NULL OR CURRENT_ROLE() = 'NONE';")
         print('fixture identity checks:', ACCOUNT.sql.command(args[0], probe, user=args[2], password=args[3]), flush=True)
