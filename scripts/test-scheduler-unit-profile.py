@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Verify exact synthetic unit profiles and reject unsafe variations."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import stat
+import subprocess
+import sys
 import tempfile
 
 import t4panel_scheduler_handoff as handoff
@@ -148,6 +151,19 @@ def summary_is_non_authorizing_and_scoped():
     assert result['executionDrain'] == 'unknown' and result['authorizesHandoff'] is False
 
 
+def cli_reports_missing_state():
+    if os.geteuid() != 0:
+        return
+    if handoff.UNIT_ROOT.joinpath(handoff.TIMER).exists() or handoff.LEGACY_RUNNER.exists():
+        raise RuntimeError('refusing to inspect a non-disposable scheduler')
+    command = [sys.executable, '-B', str(Path(profile.__file__)), profile.PILOT_BOT]
+    result = json.loads(subprocess.check_output(command, text=True, timeout=30))
+    assert result == {'botId': profile.PILOT_BOT, 'unitFiles': 'unknown',
+                      'fencedRunner': 'unknown', 'executionDrain': 'unknown', 'authorizesHandoff': False}
+    denied = subprocess.run(command[:-1] + ['8973044179'], capture_output=True, timeout=30)
+    assert denied.returncode != 0
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='t4-unit-profile-') as name:
         root = Path(name)
@@ -156,4 +172,5 @@ if __name__ == '__main__':
         tampering(root, inspect, verify, state, extra, dropins, service_hash)
     runner_gate_remains_required()
     summary_is_non_authorizing_and_scoped()
+    cli_reports_missing_state()
     print('scheduler unit profiles, unsafe changes and independent runner gate passed')

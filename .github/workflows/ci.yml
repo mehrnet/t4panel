@@ -16,7 +16,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify unit profiles and unchanged runner guard
-        run: python3 scripts/test-scheduler-unit-profile.py
+        run: sudo python3 scripts/test-scheduler-unit-profile.py
 
   webhook-observation:
     runs-on: ubuntu-latest
@@ -99,7 +99,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-provision-database-registry.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-adopt-mutation-fence.py"
           sudo python3 "$RUNNER_TEMP/agent/runtime/scripts/test-webhook-observe-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
-          python3 "$RUNNER_TEMP/agent/runtime/scripts/test-scheduler-unit-profile.py"
+          sudo python3 "$RUNNER_TEMP/agent/runtime/scripts/test-scheduler-unit-profile.py"
           sudo python3 scripts/test-tracked-write-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-cell-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-batch-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
