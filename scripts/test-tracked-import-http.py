@@ -103,6 +103,9 @@ def bounded_uploads(base, token):
             connection.sendall(request.encode())
         time.sleep(.5)
         submit(base, FIRST, token, 'e' * 32, 'invalid', expected=503)
+        code, body = cell.call(base, 'POST', FIRST, '/writes/table-import', None,
+                               {'operationId': 'e' * 32, 'table': 'items', 'sql': 'invalid', 'confirmImport': True})
+        cell.expect(code, 401, body)
         code, body = cell.call(base, 'GET', FIRST, '/writes/history', token)
         cell.expect(code, 200, body)
     finally:

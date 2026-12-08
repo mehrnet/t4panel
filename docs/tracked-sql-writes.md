@@ -44,8 +44,9 @@ retried blindly: check its operation ID and inspect both the table and any
 trigger side effects. Older agents fall back to an explicitly confirmed
 untracked import; if capability discovery is unavailable the browser blocks
 the import until it can check. The ID is saved locally, not the uploaded SQL.
-Tracked and older import endpoints share four concurrent upload slots and a
-60-second request deadline, including body reading. Status checks use a
+Both import endpoints authenticate the bot session before reading request
+bodies. They share four concurrent upload slots and a 60-second request
+deadline, including body reading. Status checks use a
 separate pool. A timeout does not prove that an accepted import stopped.
 
 The workspace saves up to 512 operation IDs per bot in local storage and

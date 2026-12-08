@@ -27,6 +27,14 @@ pub fn routes(
     let write_journal = std::env::var_os("T4PANEL_AGENT_WRITE_JOURNAL")
         .map(|path| crate::database_write_journal::Store::new(path.into()))
         .transpose()?;
+    let access = Arc::new(Access {
+        zone,
+        key,
+        registry,
+        permits: Arc::new(tokio::sync::Semaphore::new(4)),
+        journal_reads: Arc::new(tokio::sync::Semaphore::new(8)),
+        write_journal,
+    });
     Ok(Router::new()
         .route(
             "/v1/database/{bot}",
@@ -36,12 +44,13 @@ pub fn routes(
             "/v1/database/{bot}/query",
             axum::routing::post(crate::database_query::execute),
         )
-        .merge(crate::database_tracked_query::routes())
+        .merge(crate::database_tracked_query::routes(Arc::clone(&access)))
         .route(
             "/v1/database/{bot}/table-import",
             axum::routing::post(crate::database_import::handle)
                 .layer(DefaultBodyLimit::max(17 * 1024 * 1024))
-                .layer(axum::middleware::from_fn(
+                .layer(axum::middleware::from_fn_with_state(
+                    Arc::clone(&access),
                     crate::database_import_limit::limit,
                 )),
         )
@@ -58,14 +67,7 @@ pub fn routes(
             axum::routing::post(crate::database_rows_batch::handle),
         )
         .layer(DefaultBodyLimit::max(110_000))
-        .with_state(Arc::new(Access {
-            zone,
-            key,
-            registry,
-            permits: Arc::new(tokio::sync::Semaphore::new(4)),
-            journal_reads: Arc::new(tokio::sync::Semaphore::new(8)),
-            write_journal,
-        })))
+        .with_state(access))
 }
 async fn read(
     State(state): State<Arc<Access>>,

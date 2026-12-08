@@ -1,11 +1,24 @@
 //! Bound concurrent large import bodies before JSON extraction.
-use axum::{extract::Request, http::StatusCode, middleware::Next, response::Response};
-use std::time::Duration;
+use crate::{database::Access, database_query};
+use axum::{
+    extract::{Path, Request, State},
+    http::{HeaderMap, StatusCode},
+    middleware::Next,
+    response::Response,
+};
+use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
 
 static PERMITS: Semaphore = Semaphore::const_new(4);
 
-pub(crate) async fn limit(request: Request, next: Next) -> Result<Response, StatusCode> {
+pub(crate) async fn limit(
+    State(access): State<Arc<Access>>,
+    Path(bot): Path<String>,
+    headers: HeaderMap,
+    request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    database_query::authorize(&headers, &access, &bot)?;
     let _permit = PERMITS
         .try_acquire()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;

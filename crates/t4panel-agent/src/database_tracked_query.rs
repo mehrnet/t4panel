@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 static HISTORY_PERMITS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
-pub(crate) fn routes() -> Router<Arc<Access>> {
+pub(crate) fn routes(access: Arc<Access>) -> Router<Arc<Access>> {
     Router::new()
         .route("/v1/database/{bot}/writes", get(capabilities).post(submit))
         .route(
@@ -32,7 +32,8 @@ pub(crate) fn routes() -> Router<Arc<Access>> {
             "/v1/database/{bot}/writes/table-import",
             post(crate::database_tracked_import::submit)
                 .layer(DefaultBodyLimit::max(17 * 1024 * 1024))
-                .layer(axum::middleware::from_fn(
+                .layer(axum::middleware::from_fn_with_state(
+                    access,
                     crate::database_import_limit::limit,
                 )),
         )
