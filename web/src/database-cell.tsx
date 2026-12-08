@@ -26,7 +26,7 @@ export const [confirmedCellSave, setConfirmedCellSave] = createSignal<(CellEdit 
 
 type CellProps = {
   value: string | null; edit?: CellEdit; active: boolean; activate: () => void;
-  onExpired: () => void; onEditing: (editing: boolean) => void; blocked: boolean;
+  onExpired: () => void; onEditing: (editing: boolean) => void; onUncertain: () => void; blocked: boolean;
   tracking: ReturnType<typeof trackedWriteAvailability>;
 };
 
@@ -107,11 +107,16 @@ function createCellEdit(props: CellProps) {
   function open() {
     if (editable() && draft() === undefined) { props.onEditing(true); setDraft(value() ?? ""); }
   }
+  function dismiss() {
+    if (!tracker.operation() || busy()) return;
+    tracker.clear(); setDraft(undefined); setError(""); setTouched(false);
+    props.onEditing(false); props.onUncertain();
+  }
   const context: CellController = { props, value, setValue, draft, setDraft, touched, setTouched,
     busy, setBusy, setError, tracker, cancel };
   return {
     value, draft, setDraft: (text: string) => { setDraft(text); setTouched(true); }, busy,
-    error, operation: tracker.operation, editable, cancel, open,
+    error, operation: tracker.operation, editable, cancel, open, dismiss,
     save: (next: () => void, makeNull = false) => saveCell(context, next, makeNull),
     check: () => tracker.check(),
   };
@@ -161,6 +166,8 @@ export function DatabaseCell(props: CellProps) {
         onClick={() => void edit.save(() => cell.focus(), true)}>Set NULL</button></Show>
       <Show when={edit.operation()}><button type="button" disabled={edit.busy()} onPointerDown={(event) => event.preventDefault()}
         onClick={() => void edit.check()}>Check save result</button></Show>
+      <Show when={edit.operation()}><button type="button" disabled={edit.busy()} onPointerDown={(event) => event.preventDefault()}
+        onClick={edit.dismiss}>Close and refresh</button></Show>
       <Show when={edit.error()}><small class="database-cell-error" role="alert">{edit.error()}</small></Show>
     </Show>
   </td>;

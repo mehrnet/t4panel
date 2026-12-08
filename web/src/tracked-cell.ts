@@ -32,7 +32,7 @@ class TrackedCell {
     } else if (result.data.status === "completed" && result.data.affectedRows === 1 && this.edit) {
       this.clear(); this.callbacks.complete(this.edit, this.value, this.next);
     } else if (result.data.status === "completed" && result.data.affectedRows === 0) {
-      this.clear(); this.callbacks.error("This cell changed. Refresh the table before editing it again.");
+      this.clear(); this.callbacks.error("No changed row was reported. Refresh and inspect the data before retrying.");
     } else {
       this.callbacks.error(`The save outcome is not confirmed. Check operation ${this.operation()} before retrying.`);
     }

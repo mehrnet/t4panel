@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 import shutil
 import subprocess
 import sys
@@ -47,7 +48,7 @@ def submit(base, bot, grant, operation, edit, expected=202):
     return body
 
 
-def exercise(base, client, first, peer):
+def exercise(base, client, first, peer, journal):
     code, body = call(base, "GET", FIRST, "/writes", first)
     expect(code, 200, body)
     assert json.loads(body) == {"botId": FIRST, "available": True, "cellAvailable": True}
@@ -60,7 +61,14 @@ def exercise(base, client, first, peer):
 
     edit = {"table": "items", "column": "value", "key": "1", "expected": "initial", "value": "edited"}
     operation = "a" * 32
-    submit(base, FIRST, first, operation, edit)
+    subprocess.run(client + ["-e", "CREATE TABLE fence_test.effects (n INT NOT NULL); "
+                            "INSERT INTO fence_test.effects VALUES (0); "
+                            "CREATE TRIGGER fence_test.counted_update AFTER UPDATE ON fence_test.items "
+                            "FOR EACH ROW UPDATE fence_test.effects SET n=n+1"], check=True)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        calls = list(pool.map(lambda _: call(base, "POST", FIRST, "/writes/cell", first,
+                            {"operationId": operation, "edit": edit}), range(8)))
+    assert all(code in (202, 503) for code, _ in calls), calls
     result = wait_completed(base, FIRST, operation, first)
     assert result["status"] == "completed" and result["affectedRows"] == 1
     duplicate = json.loads(submit(base, FIRST, first, operation, edit))
@@ -69,13 +77,41 @@ def exercise(base, client, first, peer):
     code, body = call(base, "POST", FIRST, "/writes/cell", first,
                       {"operationId": operation, "edit": changed})
     expect(code, 409, body)
+    code, body = call(base, "POST", FIRST, "/writes", first,
+                      {"operationId": operation, "sql": "UPDATE items SET value='wrong'", "confirmWrite": True})
+    expect(code, 409, body)
+    code, body = call(base, "GET", FIRST, f"/writes/{operation}", peer)
+    expect(code, 401, body)
     stale = {**edit, "expected": "initial", "value": "stale"}
     stale_result = "b" * 32
     submit(base, FIRST, first, stale_result, stale)
     result = wait_completed(base, FIRST, stale_result, first)
     assert result["status"] == "completed" and result["affectedRows"] == 0
-    value = subprocess.check_output(client + ["-N", "-e", "SELECT value FROM fence_test.items WHERE id=1"], text=True)
-    assert value.strip() == "edited"
+    values = subprocess.check_output(client + ["-N", "-e", "SELECT value FROM fence_test.items WHERE id=1; "
+                                                "SELECT n FROM fence_test.effects"], text=True)
+    assert values.splitlines() == ["edited", "1"]
+    assert all("edited" not in path.read_text() and "initial" not in path.read_text()
+               for path in journal.glob("*.json"))
+    return operation, edit
+
+
+def interrupted(binary, root, socket_path, client, first, process, log, base):
+    subprocess.run(client + ["-e", "CREATE TRIGGER fence_test.slow_update BEFORE UPDATE ON "
+                            "fence_test.items FOR EACH ROW SET @slow = SLEEP(3)"], check=True)
+    operation = "c" * 32
+    edit = {"table": "items", "column": "value", "key": "1", "expected": "edited", "value": "later"}
+    submit(base, FIRST, first, operation, edit)
+    assert status(base, FIRST, operation, first)["status"] == "unconfirmed"
+    process.kill(); process.wait(timeout=10); log.close()
+    process, log, base = tracked.start(binary, root, socket_path)
+    assert status(base, FIRST, operation, first)["status"] == "unconfirmed"
+    assert json.loads(submit(base, FIRST, first, operation, edit))["status"] == "unconfirmed"
+    time.sleep(5)
+    values = subprocess.check_output(client + ["-N", "-e", "SELECT value FROM fence_test.items WHERE id=1; "
+                                                "SELECT n FROM fence_test.effects"], text=True).splitlines()
+    assert values in (["edited", "1"], ["later", "2"]), values
+    assert json.loads(submit(base, FIRST, first, operation, edit))["status"] == "unconfirmed"
+    return process, log, base
 
 
 def main():
@@ -97,7 +133,10 @@ def main():
         process = log = None
         try:
             process, log, base = tracked.start(copied, root, socket_path)
-            exercise(base, client, tracked.grant(FIRST), tracked.grant(PEER))
+            first = tracked.grant(FIRST)
+            operation, edit = exercise(base, client, first, tracked.grant(PEER), journal)
+            process, log, base = interrupted(copied, root, socket_path, client, first, process, log, base)
+            assert json.loads(submit(base, FIRST, first, operation, edit))["status"] == "completed"
         finally:
             if process and process.poll() is None:
                 process.kill(); process.wait(timeout=10)

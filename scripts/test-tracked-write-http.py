@@ -97,12 +97,12 @@ def initial_checks(base, first, peer):
     sql = "UPDATE items SET value=CAST(value AS UNSIGNED)+1 WHERE id=1"
     code, body = call(base, "GET", FIRST, "", first)
     worktrees.expect(code, 200, body)
-    assert json.loads(body) == {"botId": FIRST, "available": True}
+    assert json.loads(body) == {"botId": FIRST, "available": True, "cellAvailable": True}
     code, body = call(base, "GET", FIRST, "", peer)
     worktrees.expect(code, 401, body)
     code, body = call(base, "GET", PEER, "", peer)
     worktrees.expect(code, 200, body)
-    assert json.loads(body) == {"botId": PEER, "available": False}
+    assert json.loads(body) == {"botId": PEER, "available": False, "cellAvailable": False}
     read(base, FIRST, operation, peer, 401)
     code, body = call(base, "POST", PEER, "", first, {"operationId": operation, "sql": sql, "confirmWrite": True})
     worktrees.expect(code, 401, body)
@@ -212,7 +212,7 @@ def multi_bot_writes(base, client, first, peer):
         path = f'/v1/database/{bot}'
         code, raw = call(base, 'GET', bot, '', token)
         worktrees.expect(code, 200, raw)
-        assert json.loads(raw) == {'botId': bot, 'available': True}
+        assert json.loads(raw) == {'botId': bot, 'available': True, 'cellAvailable': True}
         code, raw = call(base, 'GET', bot, '', other)
         worktrees.expect(code, 401, raw)
         code, raw = worktrees.call(base, 'PUT', path, other,

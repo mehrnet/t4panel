@@ -77,13 +77,14 @@ function createRowsState(props: RowsProps) {
       props.selection.clear(); props.refresh();
     } finally { setDeleting(false); }
   }
-  return { active, setActive, deleting, editingCells, stale, blocked, trackEdit, edit, remove };
+  function uncertain() { props.selection.clear(); setStale(true); }
+  return { active, setActive, deleting, editingCells, stale, blocked, trackEdit, edit, remove, uncertain };
 }
 
 function Rows(props: RowsProps) {
   let table!: HTMLTableElement;
   const state = createRowsState({ ...props, refresh: () => { rememberFocus(table, props); props.refresh(); } });
-  const { active, setActive, deleting, editingCells, stale, blocked, trackEdit, edit, remove } = state;
+  const { active, setActive, deleting, editingCells, stale, blocked, trackEdit, edit, remove, uncertain } = state;
   const selected = props.selection.rows;
   const key = (row: (string | null)[]) => row[props.columns.indexOf(props.editing?.key ?? "")] ?? null;
   return <>
@@ -105,7 +106,7 @@ function Rows(props: RowsProps) {
               checked={key(row) !== null && selected().has(key(row) ?? "")} disabled={deleting() || stale() || key(row) === null || row.some((value) => value !== null && Array.from(value).length >= 1024)} onChange={(event) => props.selection.set(key(row) ?? "", event.currentTarget.checked ? [...row] : undefined)} /></label></td></Show>
           <For each={row}>{(value, index) => <DatabaseCell value={value} edit={edit(row, props.columns[index()] ?? "")} onExpired={props.onExpired} active={active() === rowIndex() + ":" + index()}
             activate={() => setActive(rowIndex() + ":" + index())} blocked={deleting() || stale()}
-            onEditing={(editing) => trackEdit(rowIndex() + ":" + index(), editing)} tracking={props.tracking} />}</For>
+            onEditing={(editing) => trackEdit(rowIndex() + ":" + index(), editing)} onUncertain={uncertain} tracking={props.tracking} />}</For>
         </tr>}</For></tbody>
       </table>
     </div>

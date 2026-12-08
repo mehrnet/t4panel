@@ -81,7 +81,7 @@ const setup = `
     if (url.pathname.endsWith('/writes') && !init.method) {
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'offline') throw new TypeError('simulated unavailable zone');
-      return Response.json({botId:bot,available:true});
+      return Response.json({botId:bot,available:true,cellAvailable:true});
     }
     if (url.pathname.endsWith('/writes') && init.method === 'POST') {
       if (window.__mode === 'old') return new Response('{}', {status:404});
@@ -94,7 +94,11 @@ const setup = `
       const body=JSON.parse(init.body);
       return Response.json({botId:bot,operationId:body.operationId,status:'unconfirmed',affectedRows:null}, {status:202});
     }
-    if (url.pathname.includes('/writes/')) return Response.json({botId:bot,operationId:url.pathname.split('/').pop(),status:'completed',affectedRows:1});
+    if (url.pathname.includes('/writes/')) {
+      if (window.__mode === 'cellLost') return new Response('{}', {status:404});
+      return Response.json({botId:bot,operationId:url.pathname.split('/').pop(),status:'completed',affectedRows:1});
+    }
+    if (init.method === 'PUT' && url.pathname.includes('/v1/database/')) return Response.json({ok:true});
     if (url.pathname.endsWith('/query')) return Response.json({columns:[],rows:[],truncated:false,readOnly:false,affectedRows:1});
     if (url.searchParams.has('table')) return Response.json({columns:['id','value'],rows:[['1','old']],total:1,nextOffset:null,editing:{key:'id',columns:['value'],nullable:['value']}});
     return Response.json({tables:['items'],rowCounts:{items:1},total:1,nextOffset:null});
@@ -114,7 +118,7 @@ try {
   };
   const openData = async (bot) => {
     await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/${bot}/database?table=items` });
-    await until(() => client.evaluate("document.querySelector('table tbody td')?.textContent.includes('old')"), "database rows");
+    await until(() => client.evaluate("[...document.querySelectorAll('table tbody td')].some(x=>x.textContent.trim()==='old')"), "database rows");
   };
   const write = async (sql) => {
     await client.evaluate(`{const el=document.querySelector('#database-sql'); el.value=${JSON.stringify(sql)}; el.dispatchEvent(new Event('input',{bubbles:true})); el.form.requestSubmit()}`);
@@ -160,7 +164,7 @@ try {
   await client.evaluate("document.querySelector('.database-query input[type=checkbox]').click()");
   await write("DELETE FROM items");
   await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/query') && x.method==='POST')"), "explicit fallback after failed capability check");
-  await client.evaluate("window.__mode='ready'");
+  await client.evaluate("sessionStorage.setItem('fixture.trackingMode','cellLost')");
   await openData("8863203143");
   await client.evaluate("window.__mode='cellLost'; [...document.querySelectorAll('tbody td')].find(x=>x.textContent.trim()==='old').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
   await until(() => client.evaluate("!!document.querySelector('.database-cell-input')"), "inline cell editor");
@@ -169,8 +173,20 @@ try {
   const cellOperation = await client.evaluate("JSON.parse(localStorage.getItem('t4panel.last-write.8863203143'))[0]");
   assert.match(cellOperation, /^[0-9a-f]{32}$/);
   assert.equal(await client.evaluate("JSON.stringify(localStorage).includes('lost')"), false);
-  await client.evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Check save result')).click()");
-  await until(() => client.evaluate("window.__calls.some(x=>x.path.includes('/writes/') && x.method==='GET')"), "cell outcome recovery");
+  await until(() => client.evaluate("document.querySelector('.database-cell-error')?.textContent.includes('before retrying')"), "lost cell response warning");
+  await client.evaluate("document.querySelector('.database-cell-input').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
+  assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/writes/cell') && x.method==='POST').length"), 1);
+  await client.evaluate("window.__mode='cellDone'; [...document.querySelectorAll('button')].find(x=>x.textContent.includes('Check save result')).click()");
+  await until(() => client.evaluate("!document.querySelector('.database-cell-input')"), "cell outcome recovery");
+  await open("8863203143");
+  assert.equal(await client.evaluate("document.querySelector('#database-sql') && document.querySelector('#tracked-write-id').value"), cellOperation);
+  await client.evaluate("sessionStorage.setItem('fixture.trackingMode','old')");
+  await openData("8863203143");
+  await until(() => client.evaluate("window.__calls.some(x=>x.path.endsWith('/writes') && x.method==='GET')"), "legacy tracking capability");
+  await client.evaluate("[...document.querySelectorAll('tbody td')].find(x=>x.textContent.trim()==='old').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
+  await until(() => client.evaluate("!!document.querySelector('.database-cell-input')"), "legacy cell editor");
+  await client.evaluate("{const input=document.querySelector('.database-cell-input'); input.value='legacy'; input.dispatchEvent(new Event('input',{bubbles:true})); input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}");
+  await until(() => client.evaluate("window.__calls.some(x=>x.path==='/v1/database/8863203143' && x.method==='PUT')"), "legacy cell write");
   await client.evaluate("sessionStorage.removeItem('fixture.trackingMode')");
   await open("8973044179");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");
