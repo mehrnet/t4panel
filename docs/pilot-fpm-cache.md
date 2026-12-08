@@ -15,3 +15,10 @@ directory, or prove that other clients stopped using an old database account.
 An invalidation is not a credential switch or permission to revoke an account.
 Do not install or run the candidate on the live zone until its exact artifact
 and a complete recoverable switch have been rehearsed independently.
+
+The uninstalled `t4panel_pilot_processes.py` candidate reports aggregate
+process counts for only the test-pilot Unix identity, grouped by the pilot's
+PHP, webhook and cron cgroups. Unclassified processes are counted separately.
+It does not stop or signal anything. A stable point-in-time observation is not
+a fence, proof that a process cannot start later, or proof that database,
+Telegram or other external writers have drained.
