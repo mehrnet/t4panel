@@ -44,8 +44,11 @@ def scoped_checks(base, client):
          "REVOKE fixture_role FROM 'fence'@'localhost'; DROP ROLE fixture_role"),
         ("GRANT SELECT ON `peer\\_test`.* TO PUBLIC", "REVOKE SELECT ON `peer\\_test`.* FROM PUBLIC"),
     ]
-    for grant, revoke in cases:
+    for index, (grant, revoke) in enumerate(cases):
         sql(client, grant)
+        print(f'checking grant case {index}', flush=True)
+        grants = subprocess.check_output(client + ['-N', '-e', "SHOW GRANTS FOR 'fence'@'localhost'"], text=True)
+        print([line.split(' TO ', 1)[0] for line in grants.splitlines()], flush=True)
         request(base, FIRST, first, 503)
         request(base, FIRST, first, 503, 'POST', '/query', {'sql': 'SELECT * FROM items'})
         if 'PUBLIC' not in grant:
