@@ -874,6 +874,12 @@ package upgrade plus recovery from a failed schema change.
 
 - [ ] Implement durable, bot-scoped provisioning, start, stop, rebuild and
   delete commands with idempotency, progress, retries and confirmed results.
+- [x] Observe only the legacy test pilot's PHP, webhook and cron processes
+  without stopping services. The verified `f8ba5ec` artifact from
+  [CI run 48082635270](https://github.com/mehrnet/t4panel/actions/runs/48082635270)
+  found no unclassified processes in two point-in-time snapshots on Pizza,
+  including one during a cron run. This does not establish a writer fence or
+  prevent a new process from starting.
 - [x] Generate isolated per-bot PHP-FPM pool candidates for shared
   per-version masters, with a bot-scoped execution/drain bootstrap. Validate
   combined pools and lock/drain behavior in CI:

@@ -22,3 +22,12 @@ PHP, webhook and cron cgroups. Unclassified processes are counted separately.
 It does not stop or signal anything. A stable point-in-time observation is not
 a fence, proof that a process cannot start later, or proof that database,
 Telegram or other external writers have drained.
+
+On 2026-12-08 the checksum-verified `f8ba5ec` runtime artifact from
+[CI run 48082635270](https://github.com/mehrnet/t4panel/actions/runs/48082635270)
+was used for a read-only observation of `8863203143` on Pizza. One snapshot
+found the test-bot PHP and webhook processes and one cron process in their
+expected service cgroups; a later snapshot found the cron inactive, with no
+unclassified processes in either snapshot. No service was stopped, and the
+temporary files were removed. The observation does not establish a drain or
+prevent later processes from starting.
