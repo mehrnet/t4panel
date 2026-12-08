@@ -79,15 +79,28 @@ pub(crate) fn reclaim(root: &File) {
     };
     let mut remaining = MAX_INSTANCES;
     let mut budget = MAX_ENTRIES;
+    let mut deferred = 0usize;
     for entry in entries.take(MAX_SCAN).flatten() {
         let Ok(name) = entry.file_name().to_str() else {
             continue;
         };
-        if recognized(name) && remove_instance(root, name, &mut budget).is_ok() {
-            remaining -= 1;
+        if recognized(name) {
+            match remove_instance(root, name, &mut budget) {
+                Ok(()) => remaining -= 1,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => (),
+                Err(_) => deferred += 1,
+            }
         }
         if remaining == 0 || budget == 0 {
             break;
         }
+    }
+    if remaining != MAX_INSTANCES || deferred != 0 {
+        eprintln!(
+            "File staging recovery: reclaimed={}, deferred={}, budget_exhausted={}",
+            MAX_INSTANCES - remaining,
+            deferred,
+            budget == 0
+        );
     }
 }

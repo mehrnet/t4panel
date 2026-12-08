@@ -23,8 +23,10 @@ unlocked abandoned instances, scanning at most 64 root entries and removing at
 most 1,024 entries in total. It never follows symlinks or crosses mounts.
 An incomplete cleanup can continue on a later agent start. Older staging files
 and unrecognized entries are intentionally left alone; they require a separate
-reviewed recovery procedure. These locks coordinate only agents using this
-versioned instance protocol and do not fence PHP or other file writers.
+reviewed recovery procedure. The agent logs counts of reclaimed and deferred
+instances and whether its cleanup budget was exhausted, without file names.
+These locks coordinate only agents using this versioned instance protocol and
+do not fence PHP or other file writers.
 
 With `ProtectSystem=strict`, grant the service write access to the common
 worktree parent in its systemd configuration, as illustrated by

@@ -91,7 +91,7 @@ def exercise(binary, root):
         agents.append(third)
         initialize(third)
         assert (active / 'partial').read_text() == 'still active'
-        assert oversized.exists() and 0 < len(list(oversized.iterdir())) < 1030
+        assert oversized.exists() and 6 <= len(list(oversized.iterdir())) < 1030
         fourth = open_editor(binary, root, trees, 'fourth')
         agents.append(fourth)
         initialize(fourth)
