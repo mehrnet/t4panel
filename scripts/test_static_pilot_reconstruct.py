@@ -69,17 +69,56 @@ module.prepare(sys.argv[2])
     finally:
         os.close(parent)
     for token, phase, expected in zip(tokens, ('before-ready', 'after-ready'), (71, 72)):
-        result = subprocess.run([sys.executable, '-c', code, str(helper), token, phase],
-                                capture_output=True, text=True, timeout=15)
-        assert result.returncode == expected and not result.stdout
+        check_crash(helper, code, token, phase, expected)
+
+
+def check_crash(helper, code, token, phase, expected):
+    result = subprocess.run([sys.executable, '-c', code, str(helper), token, phase],
+                            capture_output=True, text=True, timeout=15)
+    assert result.returncode == expected and not result.stdout
+    stage = ROOT / token
+    assert (stage / 'config.php').is_file()
+    checked = subprocess.run([sys.executable, str(helper), '--verify', token],
+                             capture_output=True, text=True, timeout=15)
+    assert (checked.returncode == 0) == (phase == 'after-ready')
+    assert (stage / 'ready.json').exists() == (phase == 'after-ready')
+    retry = subprocess.run([sys.executable, str(helper), token], capture_output=True, text=True, timeout=15)
+    assert retry.returncode != 0 and not retry.stdout
+    config_before = (stage / 'config.php').stat()
+    ready_before = (stage / 'ready.json').stat() if phase == 'after-ready' else None
+    resumed = subprocess.run([sys.executable, str(helper), '--resume', token],
+                             capture_output=True, text=True, timeout=15)
+    assert resumed.returncode == 0 and json.loads(resumed.stdout)['verified'] and not resumed.stderr
+    assert (stage / 'config.php').stat().st_ino == config_before.st_ino
+    assert (stage / 'config.php').stat().st_mtime_ns == config_before.st_mtime_ns
+    if ready_before is not None:
+        assert (stage / 'ready.json').stat().st_ino == ready_before.st_ino
+        assert (stage / 'ready.json').stat().st_mtime_ns == ready_before.st_mtime_ns
+    again = subprocess.run([sys.executable, str(helper), '--resume', token],
+                           capture_output=True, text=True, timeout=15)
+    assert again.returncode == 0 and json.loads(again.stdout)['verified'] and not again.stderr
+
+
+def resume_safety(helper, vault, value):
+    parent = CHECK.PREP.ACCOUNT.vault_fd(vault)
+    try:
+        tokens = [store.create(parent, value, CHECK.PREP.ACCOUNT.write_new, lambda: None) for _ in range(4)]
+    finally:
+        os.close(parent)
+    for token, kind in zip(tokens, ('absent', 'empty', 'partial', 'unknown')):
         stage = ROOT / token
-        assert (stage / 'config.php').is_file()
-        checked = subprocess.run([sys.executable, str(helper), '--verify', token],
-                                 capture_output=True, text=True, timeout=15)
-        assert (checked.returncode == 0) == (phase == 'after-ready')
-        assert (stage / 'ready.json').exists() == (phase == 'after-ready')
-        retry = subprocess.run([sys.executable, str(helper), token], capture_output=True, text=True, timeout=15)
-        assert retry.returncode != 0 and not retry.stdout
+        if kind != 'absent':
+            stage.mkdir(mode=0o700)
+        if kind == 'partial':
+            (stage / 'config.php').write_bytes(b'partial')
+        elif kind == 'unknown':
+            (stage / 'other').write_bytes(b'keep')
+        result = subprocess.run([sys.executable, str(helper), '--resume', token],
+                                capture_output=True, text=True, timeout=15)
+        assert (result.returncode == 0) == (kind in ('absent', 'empty'))
+        if kind in ('partial', 'unknown'):
+            name, expected = ('config.php', b'partial') if kind == 'partial' else ('other', b'keep')
+            assert (stage / name).read_bytes() == expected and not (stage / 'ready.json').exists()
 
 
 def verify_tampering(helper, token, config, original, value):
@@ -133,6 +172,7 @@ def exercise(token, tree, vault):
         assert denied.returncode != 0 and not denied.stdout
         failures(ROOT, value)
         crash_recovery(helper, vault, value)
+        resume_safety(helper, vault, value)
         assert (tree / 'config.php').read_bytes() == original
     finally:
         if ROOT.exists():
