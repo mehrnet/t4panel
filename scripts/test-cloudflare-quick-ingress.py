@@ -57,7 +57,11 @@ def check_browser(base, key, tree):
     now = int(time.time())
     grant = signature(f'exchange:{BOT}:fixture:{now + 30}:{now + 3600}', key)
     code, headers, raw = request(base, 'POST', '/v1/session/refresh', token=grant)
-    require(code == 200 and headers.get('Access-Control-Allow-Origin') == ORIGIN, 'session exchange')
+    require(code == 200 and headers.get('Access-Control-Allow-Origin') == ORIGIN
+            and 'no-store' in headers.get('Cache-Control', ''), 'session exchange')
+    session = json.loads(raw)['accessToken']
+    code, _, raw = request(base, 'POST', '/v1/session/refresh', token=session)
+    require(code == 200, 'direct session refresh')
     session = json.loads(raw)['accessToken']
     code, _, raw = request(base, 'GET', path, token=session)
     require(code == 200 and json.loads(raw)['text'] == 'original', 'authenticated file read')
