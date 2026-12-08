@@ -38,8 +38,12 @@ def verify_candidate_reload(timer_hash, candidate_hash, candidate):
     write(path, candidate.replace(b'PrivateTmp=yes', b'PrivateTmp=no'))
     command('systemctl', 'daemon-reload')
     assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
+    loaded_metadata = path.stat()
     write(path, candidate)
+    os.utime(path, ns=(loaded_metadata.st_atime_ns, loaded_metadata.st_mtime_ns))
     assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
+    print('restored service with preserved mtime:',
+          command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload'), flush=True)
     def verify():
         return profile.verify(ROOT, TIMER, SERVICE, timer_hash, candidate_hash,
                               handoff.runner_digest, handoff.systemctl)
@@ -77,7 +81,9 @@ def exercise_profile(timer_hash, candidate_hash, observed):
     write(path, b'[Service]\nPrivateTmp=no\n')
     command('systemctl', 'daemon-reload')
     assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
+    loaded_metadata = path.stat()
     write(path, b'[Service]\nPrivateTmp=yes\n')
+    os.utime(path, ns=(loaded_metadata.st_atime_ns, loaded_metadata.st_mtime_ns))
     assert 'PrivateTmp=no' in command('systemctl', 'show', SERVICE, '--property=PrivateTmp')
     reload_state = command('systemctl', 'show', SERVICE, '--property=NeedDaemonReload')
     print('in-place drop-in change:', reload_state, 'loaded PrivateTmp=no', flush=True)
