@@ -161,8 +161,8 @@ try {
   await client.evaluate("window.__mode='old'");
   await write("DELETE FROM items");
   await until(() => client.evaluate("document.querySelector('.tracked-write [role=alert]')?.textContent.includes('does not support')"), "older agent fallback");
-  assert.equal(await client.evaluate("document.querySelectorAll('[aria-label=\"Recent write operations\"] option').length"), 3);
-  await client.evaluate(`{const el=document.querySelector('[aria-label="Recent write operations"]'); el.value=${JSON.stringify(operation)}; el.dispatchEvent(new Event('change',{bubbles:true}))}`);
+  assert.equal(await client.evaluate("document.querySelectorAll('[aria-label=\"Known write operations\"] option').length"), 3);
+  await client.evaluate(`{const el=document.querySelector('[aria-label="Known write operations"]'); el.value=${JSON.stringify(operation)}; el.dispatchEvent(new Event('change',{bubbles:true}))}`);
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), operation);
   assert.equal(await client.evaluate("window.__calls.filter(x=>x.path.endsWith('/query') && x.method==='POST').length"), 0);
   await client.evaluate("document.querySelector('.database-query input[type=checkbox]').click()");

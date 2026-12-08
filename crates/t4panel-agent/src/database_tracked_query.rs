@@ -15,6 +15,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::sync::Arc;
 
+static HISTORY_PERMITS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+
 pub(crate) fn routes() -> Router<Arc<Access>> {
     Router::new()
         .route("/v1/database/{bot}/writes", get(capabilities).post(submit))
@@ -126,8 +128,8 @@ async fn history(
     if !state.registry.snapshot()?.connections.contains_key(&bot) {
         return Err(StatusCode::NOT_FOUND);
     }
-    let permit = Arc::clone(&state.journal_reads)
-        .try_acquire_owned()
+    let permit = HISTORY_PERMITS
+        .try_acquire()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;

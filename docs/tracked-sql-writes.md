@@ -52,9 +52,9 @@ it is sorted by ID, not time. It is an observation of filenames, not a complete
 or atomic history: concurrent writes, incomplete or lost journal state, and
 zone changes can omit records. An absent ID never establishes that an operation
 did not run. An unsafe directory or malformed matching filename makes the list
-unavailable. The listing shares the bounded journal-read pool, and currently
-scans the shared journal directory; its cost and file layout require further
-capacity work before production rollout.
+unavailable. The listing has one dedicated permit so directory scans cannot
+occupy the result-check pool. It currently scans the shared journal directory;
+its cost and file layout require further capacity work before production rollout.
 
 ## Installation and boundaries
 

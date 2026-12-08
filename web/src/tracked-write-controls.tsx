@@ -6,7 +6,7 @@ export function TrackedWriteControls(props: { state: ReturnType<typeof trackedWr
   return <section class="tracked-write" aria-label="Tracked write status">
     <label for="tracked-write-id">Write operation ID</label>
     <Show when={state.history().length > 1}>
-      <select aria-label="Recent write operations" value={state.id()} onChange={(event) => state.selectId(event.currentTarget.value)}>
+      <select aria-label="Known write operations" value={state.id()} onChange={(event) => state.selectId(event.currentTarget.value)}>
         <For each={state.history()}>{(id) => <option value={id}>{id}</option>}</For>
       </select>
     </Show>
