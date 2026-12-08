@@ -114,9 +114,10 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Install disposable MariaDB
+        timeout-minutes: 3
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq acl mariadb-server nginx php-cli php-fpm php-mysql
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y -qq acl mariadb-server nginx php-cli php-fpm php-mysql
           if ! php -r 'exit(extension_loaded("Zend OPcache") ? 0 : 1);'; then
             php_version="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
             sudo apt-get install -y -qq "php${php_version}-opcache"

@@ -40,12 +40,7 @@ pub(crate) fn save(root: &File, path: &str, expected: &str, text: &str) -> io::R
         ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
     )?);
     let meta = old.metadata()?;
-    if !meta.is_file() || meta.nlink() != 1 {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    if meta.mode() & 0o7000 != 0 {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
+    validate_file(&meta)?;
     let mut bytes = Vec::new();
     (&old)
         .take((MAX_BYTES + 1) as u64)
@@ -70,6 +65,16 @@ pub(crate) fn save(root: &File, path: &str, expected: &str, text: &str) -> io::R
         let _ = unlinkat(&parent, temp.as_str(), AtFlags::empty());
     }
     result.map(|()| true)
+}
+
+fn validate_file(meta: &std::fs::Metadata) -> io::Result<()> {
+    if !meta.is_file() || meta.nlink() != 1 {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    if meta.mode() & 0o7000 != 0 {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(())
 }
 
 fn split_path(path: &str) -> io::Result<(&str, &str)> {
