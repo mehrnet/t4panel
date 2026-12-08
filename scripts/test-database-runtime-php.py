@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import shutil
 import subprocess
 import sys
@@ -21,14 +22,23 @@ BOT, PEER = ACCOUNTS.FIRST, ACCOUNTS.PEER
 
 
 def php_paths():
-    binaries = sorted(Path('/usr/sbin').glob('php-fpm[0-9]*'))
-    if not binaries:
-        raise RuntimeError('PHP-FPM is unavailable')
-    fpm = binaries[-1]
-    cli = shutil.which('php' + fpm.name.removeprefix('php-fpm'))
-    if not cli:
+    direct = shutil.which('php-fpm')
+    if direct:
+        fpm, cli = direct, shutil.which('php')
+    else:
+        binaries = sorted(Path('/usr/sbin').glob('php-fpm[0-9]*'))
+        if not binaries:
+            raise RuntimeError('PHP-FPM is unavailable')
+        fpm = str(binaries[-1])
+        cli = shutil.which('php' + Path(fpm).name.removeprefix('php-fpm'))
+    if not cli or not fpm:
         raise RuntimeError('matching PHP CLI is unavailable')
-    return str(fpm), cli
+    version = subprocess.check_output([cli, '-r', 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;'], text=True)
+    fpm_version = subprocess.check_output([fpm, '-v'], text=True)
+    if (not re.search(r'^PHP ' + re.escape(version) + r'\.', fpm_version, re.MULTILINE)
+            or (os.getenv('T4PANEL_TEST_PHP_VERSION') and os.getenv('T4PANEL_TEST_PHP_VERSION') != version)):
+        raise RuntimeError('PHP-FPM and CLI versions do not match the requested version')
+    return fpm, cli
 
 
 def make_tree(root):

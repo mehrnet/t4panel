@@ -8,6 +8,36 @@ permissions:
   contents: read
 
 jobs:
+  php-runtime-versions:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.5']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ github.sha }}
+          path: ${{ runner.temp }}/agent
+      - name: Verify the exact static agent
+        run: |
+          cd "$RUNNER_TEMP/agent"
+          sha256sum --check ./*.sha256
+          mkdir binary
+          tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
+      - name: Build disposable PHP and MariaDB fixture
+        run: docker build --build-arg PHP_VERSION=${{ matrix.php }} -f scripts/t4panel-php-db.Dockerfile -t t4panel-php-db:ci .
+      - name: Test FPM and CLI without networking
+        run: |
+          docker run --rm --network none -e GITHUB_ACTIONS=true -e T4PANEL_TEST_PHP_VERSION=${{ matrix.php }} \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/agent/binary:/agent:ro" t4panel-php-db:ci \
+            python3 /src/scripts/test-database-runtime-php.py /agent/t4panel-agent
+
   scheduler-unit-profile:
     runs-on: ubuntu-latest
     timeout-minutes: 3
