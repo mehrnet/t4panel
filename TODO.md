@@ -431,6 +431,10 @@ revocation and stale placement fail safely without affecting other bots.
   [run 48086548957](https://github.com/mehrnet/t4panel/actions/runs/48086548957)
   checked HTTPS, CORS, token exchange and refresh, bot isolation, file edits and
   conflict handling. This is not a production DNS or origin-TLS rehearsal.
+  The updated rehearsal also passed for the exact `362dfb0` agent in
+  [run 48121808137](https://github.com/mehrnet/t4panel/actions/runs/48121808137),
+  after separately checking the local Caddy proxy. Two earlier attempts could
+  not establish public tunnel readiness; no live zone was changed.
 - [ ] Roll out the verified router only for the designated test bots after
   the isolated-zone Caddy/TLS rehearsal. Existing generated-router isolation
   tests passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)

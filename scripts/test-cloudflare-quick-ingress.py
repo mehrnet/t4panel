@@ -28,7 +28,7 @@ def require(condition, label):
         raise ProbeError(label)
 
 
-def request(base, method, path, token=None, body=None, headers=None):
+def request(base, method, path, token=None, body=None, headers=None, timeout=15):
     values = {'Origin': ORIGIN, **(headers or {})}
     if token:
         values['Authorization'] = 'Bearer ' + token
@@ -36,7 +36,7 @@ def request(base, method, path, token=None, body=None, headers=None):
     if payload is not None:
         values['Content-Type'] = 'application/json'
     try:
-        response = urlopen(Request(base + path, data=payload, headers=values, method=method), timeout=15)
+        response = urlopen(Request(base + path, data=payload, headers=values, method=method), timeout=timeout)
     except HTTPError as error:
         response = error
     with response:
@@ -113,19 +113,21 @@ def diagnostics(label, log):
     print(f'{label} diagnostics: {", ".join(events) if events else "no recognized event"}', file=sys.stderr)
 
 
-def wait_proxy(process, base, attempts, peer=None):
+def wait_proxy(process, base, seconds, peer=None):
     last = 'no response'
-    for _ in range(attempts):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
         require(process.poll() is None, f'proxy exited (code {process.returncode})')
         require(peer is None or peer.poll() is None, 'local proxy exited')
         try:
-            code, _, _ = request(base, 'OPTIONS', '/v1/session/refresh')
+            remaining = max(.1, deadline - time.monotonic())
+            code, _, _ = request(base, 'OPTIONS', '/v1/session/refresh', timeout=min(3, remaining))
             if code == 204:
                 return
             last = f'HTTP {code}'
         except (OSError, URLError) as error:
             last = type(error).__name__
-        time.sleep(1)
+        time.sleep(min(1, max(0, deadline - time.monotonic())))
     raise ProbeError(f'proxy did not become ready ({last})')
 
 
