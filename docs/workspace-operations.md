@@ -16,6 +16,10 @@ destination by PHP or another external process are not serialized by the
 agent's lock; operators must fence such writers when a coordinated snapshot
 or a strict compare-and-swap is required. Direct rename and delete operations
 also cannot prevent a concurrent process from changing the selected path.
+The candidate serializes file mutations per opened worktree, so an unrelated
+bot's upload or copy does not hold a process-wide file lock. This lock does
+not coordinate separate agent processes or a worktree replaced underneath one;
+the cross-process bot mutation fence remains a separate requirement.
 
 The features and deployment observations below were recorded at different
 times. They are not a current inventory of Pizza: verify the installed agent,

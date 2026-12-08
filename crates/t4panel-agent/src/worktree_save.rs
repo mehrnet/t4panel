@@ -2,10 +2,7 @@ use std::{
     fs::File,
     io::{self, Read, Write},
     os::unix::fs::{MetadataExt, fchown},
-    sync::{
-        Mutex,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 use rustix::fs::{
@@ -13,7 +10,6 @@ use rustix::fs::{
     openat2, renameat, unlinkat,
 };
 
-pub(crate) static LOCK: Mutex<()> = Mutex::new(());
 static NEXT: AtomicU64 = AtomicU64::new(0);
 const MAX_BYTES: usize = 1024 * 1024;
 
@@ -28,7 +24,8 @@ pub(crate) fn save(
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let (directory, name) = split_path(path)?;
-    let _guard = LOCK
+    let lock = crate::worktree_lock::for_tree(root)?;
+    let _guard = lock
         .lock()
         .map_err(|_| io::Error::other("file lock unavailable"))?;
     let parent = File::from(openat2(

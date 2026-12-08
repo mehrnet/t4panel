@@ -86,7 +86,8 @@ fn create(parent: &File, stage: &File, name: &str, bytes: &[u8]) -> io::Result<(
     stage.sync_all()
 }
 pub(crate) fn execute(root: &File, stage: Option<&File>, action: Action) -> io::Result<()> {
-    let _guard = crate::worktree_save::LOCK
+    let lock = crate::worktree_lock::for_tree(root)?;
+    let _guard = lock
         .lock()
         .map_err(|_| io::Error::other("file lock unavailable"))?;
     let (source, name) = parent(root, &action.path)?;
