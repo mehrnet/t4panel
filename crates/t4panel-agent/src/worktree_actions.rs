@@ -213,7 +213,12 @@ pub(crate) async fn handle(
             .then(|| state.worktrees.staging(&root))
             .transpose()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        execute(&root, stage.as_ref(), action).map_err(|error| match error.kind() {
+        let result = execute(&root, stage.as_ref(), action);
+        #[cfg(debug_assertions)]
+        if let Err(error) = &result {
+            eprintln!("file action failed: {error}");
+        }
+        result.map_err(|error| match error.kind() {
             io::ErrorKind::AlreadyExists | io::ErrorKind::DirectoryNotEmpty => StatusCode::CONFLICT,
             io::ErrorKind::InvalidInput => StatusCode::BAD_REQUEST,
             io::ErrorKind::NotFound => StatusCode::NOT_FOUND,

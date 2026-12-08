@@ -67,7 +67,8 @@ fn copy_into(src: &File, mut output: &File, budget: &mut Budget) -> io::Result<(
     }
     budget.bytes += count;
     output.flush()?;
-    crate::worktree_copy_metadata::apply(src, output, false)?;
+    crate::worktree_copy_metadata::apply(src, output, false)
+        .map_err(|error| io::Error::new(error.kind(), format!("file metadata: {error}")))?;
     if changed(&meta, &src.metadata()?) {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
     }
@@ -102,7 +103,7 @@ fn copy_dir(src: &File, dest: &File, budget: &mut Budget, depth: usize) -> io::R
     }
     let before = src.metadata()?;
     if before.mode() & 0o700 != 0o700 || before.mode() & 0o7000 != 0 {
-        return Err(io::ErrorKind::PermissionDenied.into());
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "source directory mode"));
     }
     for entry in Dir::read_from(src)? {
         let entry = entry?;
@@ -138,7 +139,8 @@ fn copy_dir(src: &File, dest: &File, budget: &mut Budget, depth: usize) -> io::R
     if changed(&before, &src.metadata()?) {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
     }
-    crate::worktree_copy_metadata::apply(src, dest, true)?;
+    crate::worktree_copy_metadata::apply(src, dest, true)
+        .map_err(|error| io::Error::new(error.kind(), format!("directory metadata: {error}")))?;
     if changed(&before, &src.metadata()?) {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "source changed"));
     }

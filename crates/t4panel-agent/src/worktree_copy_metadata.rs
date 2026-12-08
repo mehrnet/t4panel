@@ -29,7 +29,7 @@ fn set_acl(file: &File, name: &str, value: Option<&[u8]>) -> io::Result<()> {
 pub(crate) fn apply(src: &File, dest: &File, directory: bool) -> io::Result<()> {
     let original = src.metadata()?;
     if original.mode() & 0o7000 != 0 {
-        return Err(io::ErrorKind::PermissionDenied.into());
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "special mode bits"));
     }
     let read: fn(&File) -> io::Result<crate::worktree_xattr::Attributes> = if directory {
         crate::worktree_xattr::read_directory
@@ -53,7 +53,8 @@ pub(crate) fn apply(src: &File, dest: &File, directory: bool) -> io::Result<()> 
     }
     let current = dest.metadata()?;
     if current.uid() != original.uid() || current.gid() != original.gid() {
-        fchown(dest, Some(original.uid()), Some(original.gid()))?;
+        fchown(dest, Some(original.uid()), Some(original.gid()))
+            .map_err(|error| io::Error::new(error.kind(), format!("copy ownership: {error}")))?;
     }
     let current = dest.metadata()?;
     if current.uid() != original.uid()
@@ -61,11 +62,11 @@ pub(crate) fn apply(src: &File, dest: &File, directory: bool) -> io::Result<()> 
         || current.mode() & 0o777 != original.mode() & 0o777
         || read(dest)? != attributes
     {
-        return Err(io::ErrorKind::PermissionDenied.into());
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "copied metadata differs"));
     }
     for (name, value) in names.iter().zip(&acls) {
         if read_acl(dest, name)? != *value {
-            return Err(io::ErrorKind::PermissionDenied.into());
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "copied ACL differs"));
         }
     }
     Ok(())

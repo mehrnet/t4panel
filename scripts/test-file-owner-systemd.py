@@ -213,6 +213,11 @@ def main():
         exercise(base, trees)
         verify_php_probe(base, report)
         verify_sandbox(trees, sentinel, probe)
+    except Exception:
+        logs = subprocess.run(['journalctl', '-u', unit, '--no-pager', '-n', '60'],
+                              text=True, capture_output=True, timeout=15, check=False)
+        sys.stderr.write(logs.stdout + logs.stderr)
+        raise
     finally:
         subprocess.run(['systemctl', 'stop', unit, probe], stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=15)
