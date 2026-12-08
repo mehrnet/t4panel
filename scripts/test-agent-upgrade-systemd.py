@@ -16,6 +16,8 @@ from contextlib import contextmanager
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import test_agent_upgrade_files as upgrade_files
+
 BOT, PEER = '8863203143', '8973044179'
 ZONE, KEY, TOKEN = 'upgrade-fixture', bytes(range(32)), 'ab' * 32
 UNIT = f't4panel-upgrade-fixture-{os.getpid()}.service'
@@ -87,6 +89,7 @@ def configure(root):
     identity = pwd.getpwnam(USER)
     os.chown(journal, identity.pw_uid, identity.pw_gid)
     os.chown(marker, identity.pw_uid, identity.pw_gid)
+    upgrade_files.prepare(trees, BOT, identity)
     with socket.socket() as reservation:
         reservation.bind(('127.0.0.1', 0))
         port = reservation.getsockname()[1]
@@ -112,6 +115,9 @@ def configure(root):
         if unit.count(old) != 1:
             raise RuntimeError(f'unexpected service template: {old}')
         unit = unit.replace(old, new)
+    if unit.count('\n[Install]') != 1:
+        raise RuntimeError('unexpected service template section')
+    unit = unit.replace('\n[Install]', f'\nReadWritePaths={trees}\n\n[Install]')
     UNIT_PATH.write_text(unit)
     UNIT_PATH.chmod(0o644)
     return f'http://127.0.0.1:{port}'
@@ -211,12 +217,15 @@ def run(baseline, candidate, baseline_revision, candidate_revision, baseline_imp
             command('systemctl', 'start', PEER_UNIT)
             peer_pid = command('systemctl', 'show', PEER_UNIT, '--property=MainPID', '--value')
             switch(root, releases[0]); ready(base, releases[0]); capabilities(base, baseline_import)
+            upgrade_files.save(base, 'before', 'baseline', call, session, BOT, PEER)
             assert policy(base, save=True) == ['/private']
             journal(base, create=True)
             switch(root, releases[1]); ready(base, releases[1]); capabilities(base, candidate_import)
+            upgrade_files.save(base, 'baseline', 'candidate', call, session, BOT, PEER)
             assert policy(base) == ['/private']
             journal(base)
             switch(root, releases[0]); ready(base, releases[0]); capabilities(base, baseline_import)
+            upgrade_files.save(base, 'candidate', 'rollback', call, session, BOT, PEER)
             assert policy(base) == ['/private']
             journal(base)
             assert command('systemctl', 'show', PEER_UNIT, '--property=MainPID', '--value') == peer_pid
