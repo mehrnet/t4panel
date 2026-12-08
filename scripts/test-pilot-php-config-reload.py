@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import t4panel_pilot_opcache as OPCACHE
-import t4panel_pilot_php_render as RENDER
+import t4panel_pilot_php_preview as PREVIEW
 import test_pilot_php_editor as EDITOR
 import test_pilot_opcache_failures as FAILURES
 
@@ -53,7 +53,7 @@ def render(trees, tree, entry, php):
     inspection = CONFIG.inspect(trees, owner, php=php)
     content = (tree / 'config.php').read_bytes()
     EDITOR.reject_invalid_renderer(content, inspection, entry)
-    return RENDER.render(content, inspection, entry)
+    return PREVIEW.candidate(content, inspection, entry, php)
 
 
 def bot_script(tree):

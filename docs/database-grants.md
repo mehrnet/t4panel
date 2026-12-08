@@ -58,6 +58,10 @@ Its conservative tokenizer rejects extra credential assignments, direct
 compound/reference mutations, includes, globals, variable variables and other
 ambiguous constructs. This is not a general PHP static analyzer and does not
 prove that a called function or external writer cannot change credentials.
+The uninstalled preview command rechecks the prepared account and inputs,
+renders and syntax-checks the candidate in memory, and reports only whether a
+change would be needed. It uses the system PHP CLI, which may differ from the
+bot's selected runtime. It never writes the candidate or executes tenant PHP.
 An isolated editor rehearsal also uses the agent's existing compare-and-swap
 file API to reject stale and concurrent UI edits, and checks file ACLs and
 the PHP-FPM/CLI result. This does not fence direct filesystem writers or prove

@@ -27,7 +27,7 @@ jobs:
           mkdir binary runtime
           tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
           tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime
-          cp "$GITHUB_WORKSPACE/scripts/test-static-pilot-credentials.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_cli.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_record.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_sidecar.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_bad_configs.py" "$GITHUB_WORKSPACE/scripts/test-tracked-write-http.py" \
+          cp "$GITHUB_WORKSPACE/scripts/test-static-pilot-credentials.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_cli.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_record.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_sidecar.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_bad_configs.py" "$GITHUB_WORKSPACE/scripts/test_static_pilot_preview.py" "$GITHUB_WORKSPACE/scripts/test-tracked-write-http.py" \
              "$GITHUB_WORKSPACE/scripts/test-mutation-fence-http.py" "$GITHUB_WORKSPACE/scripts/test-agent-worktrees.py" \
              "$GITHUB_WORKSPACE/scripts/test-router-policy-api.py" "$GITHUB_WORKSPACE/scripts/test-t4panel-lifecycle.py" runtime/scripts/
           sudo apt-get update -qq

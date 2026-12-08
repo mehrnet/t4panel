@@ -48,8 +48,9 @@ def open_config(root, owner):
         os.close(base)
 
 
-def inspect(root, owner, php='/usr/bin/php'):
-    content, tree, stamp = open_config(root, owner)
+def tokenize(content, php='/usr/bin/php'):
+    if not isinstance(content, bytes) or not 0 < len(content) <= MAX_BYTES:
+        raise ValueError('invalid pilot config content')
     environment = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}
     probe = subprocess.run([php, '-n', '-r', 'exit(function_exists("token_get_all") ? 0 : 1);'],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
@@ -64,4 +65,10 @@ def inspect(root, owner, php='/usr/bin/php'):
     fields = json.loads(result.stdout)
     if set(fields) != {'$dbhost', '$dbname', '$usernamedb', '$passworddb'}:
         raise ValueError('pilot config is incomplete')
+    return fields
+
+
+def inspect(root, owner, php='/usr/bin/php'):
+    content, tree, stamp = open_config(root, owner)
+    fields = tokenize(content, php)
     return {'sha256': hashlib.sha256(content).hexdigest(), 'tree': tree, 'stamp': stamp, 'fields': fields}

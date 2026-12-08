@@ -9,6 +9,7 @@ import sys
 
 from test_static_pilot_record import exercise
 from test_static_pilot_sidecar import exercise as sidecar_exercise
+from test_static_pilot_preview import exercise as preview_exercise
 
 BOT = '8863203143'
 
@@ -46,6 +47,7 @@ def command_preflight(digest, root, socket_path, sql, write_config, config_fixtu
                                               'attached': False, 'staticPilot': True, 'runtimeChanged': False}
         assert sql.command(socket_path, 'SELECT COUNT(*) FROM mysql.user') == [str(int(before_users[0]) + 2)]
         exercise(digest, vault, socket_path, sql)
+        preview_exercise(digest, tree, vault, root / 'cli-unexpected-execution')
         revision = os.getenv('T4PANEL_TEST_REVISION')
         if revision:
             sidecar_exercise(digest, binary, revision, vault)
