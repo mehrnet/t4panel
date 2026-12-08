@@ -83,8 +83,10 @@ def invalid_records(value):
 
 def exercise(digest, tree, vault):
     config = tree / 'config.php'
-    original, info = config.read_bytes(), config.stat()
+    original = config.read_bytes()
     os.setxattr(config, 'user.t4panel_snapshot', b'synthetic attribute')
+    subprocess.run(['setfacl', '-m', 'u:t4pilot886320:r--', str(config)], check=True)
+    info, acl = config.stat(), os.getxattr(config, 'system.posix_acl_access')
     helper = Path(__file__).with_name('snapshot-static-pilot-config.py')
     try:
         result = subprocess.run([sys.executable, str(helper), digest], capture_output=True, text=True, timeout=40)
@@ -99,6 +101,8 @@ def exercise(digest, tree, vault):
             assert (value['uid'], value['gid'], value['mode']) == (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode))
             assert {'name': base64.b64encode(b'user.t4panel_snapshot').decode(),
                     'value': base64.b64encode(b'synthetic attribute').decode()} in value['attributes']
+            assert {'name': base64.b64encode(b'system.posix_acl_access').decode(),
+                    'value': base64.b64encode(acl).decode()} in value['attributes']
             invalid_records(value)
             tampering(parent, data['snapshotId'], vault)
             interrupted(parent, vault, value)
@@ -112,3 +116,4 @@ def exercise(digest, tree, vault):
         assert denied.returncode != 0 and not denied.stdout
     finally:
         os.removexattr(config, 'user.t4panel_snapshot')
+        subprocess.run(['setfacl', '-b', str(config)], check=True)
