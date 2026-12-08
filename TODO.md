@@ -531,7 +531,9 @@ revocation and stale placement fail safely without affecting other bots.
   file ownership, ACLs and attributes, kept preview read-only, reclaimed an
   abandoned fixture and denied a peer. The real tree, config and existing
   service identities stayed unchanged. This is not a shared-agent rollout or
-  a fence for PHP, other agents or external writers.
+  a fence for PHP, other agents or external writers. A newer candidate adds
+  per-worktree advisory locks shared by cooperating agent processes; it does
+  not fence older agents, PHP, cron, external writers or replaced worktrees.
 - [ ] Complete ownership-preserving file and directory copy rollout. Focused
   [run 48121405133](https://github.com/mehrnet/t4panel/actions/runs/48121405133)
   verified an unprivileged denial, a confined `CAP_CHOWN` copy, recursive

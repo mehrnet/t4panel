@@ -1,4 +1,5 @@
 //! Serialize mutations within one opened worktree without blocking other bots.
+use rustix::fs::{FlockOperation, flock};
 use std::{
     collections::HashMap,
     fs::File,
@@ -10,6 +11,22 @@ use std::{
 type Identity = (u64, u64);
 type Locks = HashMap<Identity, Weak<Mutex<()>>>;
 static LOCKS: OnceLock<Mutex<Locks>> = OnceLock::new();
+
+/// Cooperating agent processes lock the same opened worktree inode.
+pub(crate) struct ProcessLock<'a>(&'a File);
+
+impl<'a> ProcessLock<'a> {
+    pub(crate) fn acquire(root: &'a File) -> io::Result<Self> {
+        flock(root, FlockOperation::NonBlockingLockExclusive).map_err(io::Error::from)?;
+        Ok(Self(root))
+    }
+}
+
+impl Drop for ProcessLock<'_> {
+    fn drop(&mut self) {
+        let _ = flock(self.0, FlockOperation::Unlock);
+    }
+}
 
 pub(crate) fn for_tree(root: &File) -> io::Result<Arc<Mutex<()>>> {
     let meta = root.metadata()?;

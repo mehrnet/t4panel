@@ -183,6 +183,8 @@ jobs:
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-file-staging.py target/debug/t4panel-agent
       - name: Recover abandoned staging without touching active agents
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-file-staging-recovery.py target/debug/t4panel-agent
+      - name: Serialize file mutations across independent agents
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-file-agent-locks.py target/debug/t4panel-agent
       - name: Exercise confined file ownership capability
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-file-owner-systemd.py target/debug/t4panel-agent
       - name: Rehearse journal transfer through real agents and MariaDB

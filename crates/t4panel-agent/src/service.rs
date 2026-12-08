@@ -216,6 +216,7 @@ fn save_result(result: std::io::Result<bool>) -> Result<Json<Value>, StatusCode>
         Ok(true) => Ok(Json(serde_json::json!({"ok": true}))),
         Ok(false) => Err(StatusCode::CONFLICT),
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(StatusCode::CONFLICT),
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Err(StatusCode::LOCKED),
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Err(StatusCode::FORBIDDEN),
         Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
     }

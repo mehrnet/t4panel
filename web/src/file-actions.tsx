@@ -52,6 +52,7 @@ function createActionState(props: ActionProps) {
         ...(data !== undefined ? { data } : {}) });
       if (!result.ok) {
         setMessage(result.status === 409 ? "Destination exists or directory is not empty."
+          : result.status === 423 ? "Another file operation is running for this bot. Try again shortly."
           : result.status === 403 ? "Access denied. Check the file or folder's ownership and permissions."
             : "Operation failed. Check the path and permissions.");
       } else { setMessage("Operation completed."); props.onChanged(action, path(), destination()); props.refresh(); }

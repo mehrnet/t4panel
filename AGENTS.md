@@ -37,8 +37,9 @@ review DAC, ACLs and capabilities before any isolated rehearsal or rollout.
 Inspect inherited writable paths and the actual namespace; an existing child
 mount may require a reviewed configuration reset preserving other exceptions.
 The optional `CAP_CHOWN` drop-in applies to the agent's entire writable scope
-and is not recorded as installed on Pizza. Per-worktree mutexes coordinate only
-one agent process; they do not fence PHP, cron, other agents or external writers.
+and is not recorded as installed on Pizza. The newer candidate uses per-worktree
+mutexes and advisory locks to coordinate cooperating agents, but does not fence
+PHP, cron, older agents, external writers or replaced worktrees.
 Do not treat metadata-preserving copies or a sidecar test as a live rollout.
 
 Previous work deployed parts of a writable pilot for `8863203143`; it is not a

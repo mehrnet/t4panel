@@ -28,6 +28,7 @@ pub(crate) fn save(
     let _guard = lock
         .lock()
         .map_err(|_| io::Error::other("file lock unavailable"))?;
+    let _process_guard = crate::worktree_lock::ProcessLock::acquire(root)?;
     let parent = File::from(openat2(
         root,
         directory,

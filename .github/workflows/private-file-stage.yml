@@ -13,6 +13,7 @@ on:
       - codex/t4panel-mixed-mount-rehearsal
       - codex/t4panel-staging-recovery
       - codex/t4panel-stage-readiness
+      - codex/t4panel-cross-agent-file-locks
   workflow_dispatch:
 
 jobs:
@@ -38,6 +39,7 @@ jobs:
           cargo test --locked -p t4panel-agent worktree_save::concurrency_tests
           sudo env GITHUB_ACTIONS=true python3 scripts/test-file-staging.py target/debug/t4panel-agent
           sudo env GITHUB_ACTIONS=true python3 scripts/test-file-staging-recovery.py target/debug/t4panel-agent
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-file-agent-locks.py target/debug/t4panel-agent
           sudo python3 scripts/test-file-save-ownership.py target/debug/t4panel-agent
           sudo env GITHUB_ACTIONS=true python3 scripts/test-file-owner-systemd.py target/debug/t4panel-agent
           python3 scripts/test-agent-worktrees.py target/debug/t4panel-agent

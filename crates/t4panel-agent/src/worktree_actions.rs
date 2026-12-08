@@ -90,6 +90,7 @@ pub(crate) fn execute(root: &File, stage: Option<&File>, action: Action) -> io::
     let _guard = lock
         .lock()
         .map_err(|_| io::Error::other("file lock unavailable"))?;
+    let _process_guard = crate::worktree_lock::ProcessLock::acquire(root)?;
     let (source, name) = parent(root, &action.path)?;
     match action.action.as_str() {
         "mkdir" => {
@@ -220,6 +221,7 @@ pub(crate) async fn handle(
         }
         result.map_err(|error| match error.kind() {
             io::ErrorKind::AlreadyExists | io::ErrorKind::DirectoryNotEmpty => StatusCode::CONFLICT,
+            io::ErrorKind::WouldBlock => StatusCode::LOCKED,
             io::ErrorKind::InvalidInput => StatusCode::BAD_REQUEST,
             io::ErrorKind::NotFound => StatusCode::NOT_FOUND,
             io::ErrorKind::PermissionDenied => StatusCode::FORBIDDEN,
