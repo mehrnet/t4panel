@@ -43,6 +43,13 @@ fn copy_xattrs(src: &File, dest: &File, directory: bool) -> io::Result<()> {
         crate::worktree_xattr::read
     };
     let user_attributes = read(src)?;
+    crate::worktree_xattr::write(dest, &user_attributes)?;
+    if read(dest)? != user_attributes {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "file attributes changed",
+        ));
+    }
     fchmod(
         dest,
         Mode::from_bits_truncate(src.metadata()?.mode() & 0o777),
@@ -62,13 +69,6 @@ fn copy_xattrs(src: &File, dest: &File, directory: bool) -> io::Result<()> {
             },
             Err(error) => return Err(error.into()),
         }
-    }
-    crate::worktree_xattr::write(dest, &user_attributes)?;
-    if read(dest)? != user_attributes {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "file attributes changed",
-        ));
     }
     Ok(())
 }

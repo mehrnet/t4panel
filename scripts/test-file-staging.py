@@ -96,12 +96,14 @@ def exercise_actions(agent, tree, stage):
     os.setxattr(tree / 'folder/data', 'user.t4panel-test', b'\x00file\xff')
     os.setxattr(tree / 'folder/data', 'user.t4panel-empty', b'')
     os.setxattr(tree / 'folder/nested', 'user.t4panel-test', b'\x00nested\xff')
+    (tree / 'folder/data').chmod(0o444)
     action(agent, {'action': 'copy', 'path': 'folder/data', 'destination': 'copied'})
     action(agent, {'action': 'copy_directory', 'path': 'folder', 'destination': 'folder-copy'})
     assert (tree / 'copied').read_bytes() == (tree / 'folder-copy/data').read_bytes() == b'payload'
     for path in (tree / 'copied', tree / 'folder-copy/data'):
         assert os.getxattr(path, 'user.t4panel-test') == b'\x00file\xff'
         assert os.getxattr(path, 'user.t4panel-empty') == b''
+        assert path.stat().st_mode & 0o777 == 0o444
     assert os.getxattr(tree / 'folder-copy', 'user.t4panel-test') == b'\x00folder\xff'
     assert os.getxattr(tree / 'folder-copy/nested', 'user.t4panel-test') == b'\x00nested\xff'
     assert (tree / 'folder-copy/nested/data').read_bytes() == b'nested'
