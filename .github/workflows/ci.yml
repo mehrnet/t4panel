@@ -126,6 +126,7 @@ jobs:
           docker exec "$task_container" systemctl --version | head -1
           docker exec "$task_container" python3 /src/scripts/test-git-history.py
           docker exec "$task_container" python3 /src/scripts/test-git-history-systemd.py
+          docker exec "$task_container" python3 /src/scripts/test-webhook-observe-systemd.py
           docker exec "$task_container" python3 /src/scripts/test-backup-mounts.py
           docker exec "$task_container" python3 /src/scripts/test-write-journal-provision.py
           docker exec "$task_container" python3 /src/scripts/test-write-journal-systemd.py

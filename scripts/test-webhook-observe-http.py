@@ -2,6 +2,7 @@
 """Exercise the isolated observer through a real agent, bridge and fake local API."""
 import hashlib
 import hmac
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
@@ -61,6 +62,9 @@ class LocalAPI(BaseHTTPRequestHandler):
         bot = bot.split(':')[0]
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         self.server.calls.append((bot, method, body))
+        if self.server.hold == bot:
+            self.server.waiting.set()
+            self.server.release.wait(5)
         if self.server.fail:
             self.send_response(503)
             self.end_headers()
@@ -155,6 +159,17 @@ def exercise(port, server, state, bridge):
     assert len(server.calls) == before
     assert json.loads(request(port, PEER, owner(PEER))[1])['webhook']['urlState'] == 'other'
     marker.unlink()
+    server.hold = BOT
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        held = pool.submit(request, port, BOT, owner(BOT))
+        try:
+            assert server.waiting.wait(5)
+            assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
+            assert json.loads(request(port, PEER, owner(PEER))[1])['webhook']['urlState'] == 'other'
+        finally:
+            server.release.set()
+        assert json.loads(held.result(timeout=5)[1])['webhook']['urlState'] == 'absent'
+    server.hold = None
     with control_lock(BOT, root=state, owner=os.geteuid()):
         before = len(server.calls)
         assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
@@ -174,6 +189,7 @@ def run(binary, bridge_path):
         raise RuntimeError('requires an isolated root runner without the observation socket')
     server = ThreadingHTTPServer(('127.0.0.1', 0), LocalAPI)
     server.calls, server.fail = [], False
+    server.hold, server.waiting, server.release = None, Event(), Event()
     server.urls, server.pending = {BOT: TARGET, PEER: TARGET}, {BOT: 3, PEER: 7}
     api_thread = Thread(target=server.serve_forever, daemon=True)
     api_thread.start()
