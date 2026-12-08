@@ -46,6 +46,11 @@ def source_write(binary, root, socket_path, client, capture_args):
         code, body = TRACKED.submit(base, grant, OP, SQL)
         TRACKED.worktrees.expect(code, 202, body)
         assert TRACKED.await_status(base, OP, grant, 'completed')['affectedRows'] == 1
+        try:
+            with capture.Journal(root / 'journal', PAIR.WRITES.UID):
+                raise AssertionError('running agent did not hold the journal lock')
+        except BlockingIOError:
+            pass
         active = subprocess.run(capture_args, capture_output=True, text=True, timeout=30)
         assert active.returncode != 0
     run_agent(binary, root, socket_path, submit)
@@ -54,15 +59,17 @@ def source_write(binary, root, socket_path, client, capture_args):
 
 
 def capture_command(root, journal, socket_path):
-    tree = root / 'worktree'
+    private = root / 'private'
+    private.mkdir(mode=0o700)
+    tree = private / 'worktree'
     tree.mkdir(mode=0o700)
     (tree / 'config.php').write_text('private synthetic config\n')
-    credentials, key = root / 'database.cnf', root / 'backup.key'
+    credentials, key = private / 'database.cnf', private / 'backup.key'
     credentials.write_text(f'[client]\nuser=root\nsocket={socket_path}\n')
     credentials.chmod(0o600)
     key.write_bytes(PAIR.KEY)
     key.chmod(0o600)
-    result = root / 'captured'
+    result = private / 'captured'
     command = [sys.executable, str(Path(capture.__file__).with_name('transfer-recovery-pair.py')), 'capture',
                '--bot-id', PAIR.BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET, '--epoch', str(PAIR.EPOCH),
                '--operation', PAIR.OPERATION, '--key-file', str(key), '--journal', str(journal),
