@@ -203,7 +203,8 @@ session report. These describe one local Bot API response at the recorded time;
 a matching URL does not establish delivery, ownership, or a drained queue.
 Read grants do not receive these fields. The separate socket checks the agent
 peer, permits only the two test bots and performs only `getWebhookInfo`. It
-never returns a URL or token. Missing, busy, fenced, timed-out, or invalid
+never returns a URL or token. The agent permits at most one observation per
+test bot at a time, with two total. Missing, busy, fenced, timed-out, or invalid
 observations remain `unknown`. The socket and protected bot configuration are
 not installed by the agent package and have not been activated on Pizza.
 

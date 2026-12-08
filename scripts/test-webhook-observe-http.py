@@ -134,7 +134,7 @@ def validate_bridge(bridge):
     assert OTHER not in json.dumps(result)
 
 
-def exercise(port, server, state, bridge):
+def exercise(port, server, state, bridge, observed):
     status, payload = request(port, BOT, owner(BOT))
     assert status == 200
     result = json.loads(payload)['webhook']
@@ -164,7 +164,9 @@ def exercise(port, server, state, bridge):
         held = pool.submit(request, port, BOT, owner(BOT))
         try:
             assert server.waiting.wait(5)
+            before = observed.count(BOT)
             assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
+            assert observed.count(BOT) == before
             assert json.loads(request(port, PEER, owner(PEER))[1])['webhook']['urlState'] == 'other'
         finally:
             server.release.set()
@@ -210,7 +212,10 @@ def run(binary, bridge_path):
             validate_bridge(bridge)
             listener.bind(str(SOCKET))
             listener.listen(4)
-            observer = lambda bot: observe(bot, root=config, state_root=state, owner=os.geteuid())
+            observed = []
+            def observer(bot):
+                observed.append(bot)
+                return observe(bot, root=config, state_root=state, owner=os.geteuid())
             worker = Thread(target=bridge_loop, args=(listener, stop, bridge, observer), daemon=True)
             worker.start()
             with socket.socket() as reservation:
@@ -232,7 +237,7 @@ def run(binary, bridge_path):
                         time.sleep(.05)
                 else:
                     raise RuntimeError('agent did not start')
-                exercise(port, server, state, bridge)
+                exercise(port, server, state, bridge, observed)
                 SOCKET.unlink()
                 assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
             finally:

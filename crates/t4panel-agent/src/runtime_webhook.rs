@@ -7,6 +7,8 @@ const SOCKET: &str = "/run/t4panel-webhook-observe.sock";
 const MAX_REPLY: u64 = 1024;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 static PERMITS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+static FIRST_BOT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+static SECOND_BOT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,6 +60,14 @@ async fn request(bot: &str) -> Option<Value> {
 
 pub(crate) async fn observe(bot: &str) -> Value {
     let unknown = || json!({"health":"unknown"});
+    let per_bot = match bot {
+        "8863203143" => &FIRST_BOT,
+        "8973044179" => &SECOND_BOT,
+        _ => return unknown(),
+    };
+    let Ok(_bot_permit) = per_bot.try_acquire() else {
+        return unknown();
+    };
     let Ok(_permit) = PERMITS.try_acquire() else {
         return unknown();
     };
