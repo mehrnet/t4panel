@@ -633,6 +633,15 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   an operation ID and records conservative outcomes; see
   [tracked writes](docs/tracked-sql-writes.md). Other mutation endpoints,
   journal migration, retention and live activation remain open.
+- [x] Add an opt-in tracked single-row insert/delete candidate for API
+  consumers, with explicit confirmation, bot-scoped operation IDs and an
+  InnoDB metadata lock. Focused
+  [run 48094055733](https://github.com/mehrnet/t4panel/actions/runs/48094055733)
+  exercised duplicate requests, stale rows, nontransactional tables,
+  interrupted agents, read-only and peer denial, and a concurrent engine
+  change against disposable MariaDB for `4c754c1`. The journal is not
+  installed; legacy row endpoints remain untracked and trigger side effects
+  can extend outside an InnoDB transaction.
 - [x] Verify the opt-in tracked query-write candidate against disposable MariaDB,
   a real browser, Debian 12/systemd and the extracted CI package. Full
   [CI run 47805512999](https://github.com/mehrnet/t4panel/actions/runs/47805512999)

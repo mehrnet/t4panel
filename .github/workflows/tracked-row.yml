@@ -23,3 +23,5 @@ jobs:
         run: cargo build --locked -p t4panel-agent
       - name: Test tracked single-row writes
         run: sudo python3 scripts/test-tracked-row-http.py target/debug/t4panel-agent
+      - name: Test tracked batch deletes with the shared table guard
+        run: sudo python3 scripts/test-tracked-batch-http.py target/debug/t4panel-agent

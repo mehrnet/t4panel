@@ -1,4 +1,4 @@
-use crate::database::{Access, db_error, quote_identifier, table_layout};
+use crate::database::{Access, db_error, table_layout};
 use crate::database_rows::{Change, run_change, valid};
 use axum::{
     Json,
@@ -79,17 +79,9 @@ pub(crate) async fn handle(
 pub(crate) async fn delete(db: &mut MySqlConnection, batch: &Batch) -> Result<(), StatusCode> {
     crate::database_edit::strict_writes(db).await?;
     let mut tx = db.begin().await.map_err(db_error)?;
-    sqlx::query(&format!(
-        "SELECT * FROM {} LIMIT 0",
-        quote_identifier(&batch.table)
-    ))
-    .execute(&mut *tx)
-    .await
-    .map_err(db_error)?;
+    crate::database_transactional::require_innodb(&mut tx, &batch.table).await?;
     let (columns, primary) = table_layout(&mut tx, &batch.table).await?;
-    let engine: Option<String> = sqlx::query_scalar("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND BINARY TABLE_NAME=? AND TABLE_TYPE='BASE TABLE'")
-        .bind(&batch.table).fetch_one(&mut *tx).await.map_err(db_error)?;
-    if primary.is_empty() || !engine.is_some_and(|value| value.eq_ignore_ascii_case("innodb")) {
+    if primary.is_empty() {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     for row in &batch.rows {

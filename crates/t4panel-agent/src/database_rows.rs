@@ -98,7 +98,7 @@ async fn apply_inner(
     crate::database_edit::strict_writes(db).await?;
     let mut tx = db.begin().await.map_err(db_error)?;
     if require_innodb {
-        require_transactional_table(&mut tx, &change.table).await?;
+        crate::database_transactional::require_innodb(&mut tx, &change.table).await?;
     }
     let (columns, primary) = table_layout(&mut tx, &change.table).await?;
     if change.values.keys().any(|key| !columns.contains(key)) {
@@ -123,26 +123,6 @@ async fn apply_inner(
         return Err(StatusCode::CONFLICT);
     }
     tx.commit().await.map_err(db_error)?;
-    Ok(())
-}
-
-async fn require_transactional_table(
-    db: &mut MySqlConnection,
-    table: &str,
-) -> Result<(), StatusCode> {
-    // Keep a metadata lock until commit so the checked table cannot change engines.
-    sqlx::query(&format!(
-        "SELECT * FROM {} LIMIT 0",
-        quote_identifier(table)
-    ))
-    .execute(&mut *db)
-    .await
-    .map_err(db_error)?;
-    let engine: Option<String> = sqlx::query_scalar("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND BINARY TABLE_NAME=? AND TABLE_TYPE='BASE TABLE'")
-        .bind(table).fetch_optional(&mut *db).await.map_err(db_error)?.flatten();
-    if !engine.is_some_and(|value| value.eq_ignore_ascii_case("innodb")) {
-        return Err(StatusCode::UNPROCESSABLE_ENTITY);
-    }
     Ok(())
 }
 
