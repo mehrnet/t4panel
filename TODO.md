@@ -23,6 +23,8 @@ check. Verify actual services, versions, grants and ownership before acting.
 - [x] Monorepo, workspace contracts, code-size checks and CI are in place.
 - [x] The web and central login Workers have separate custom domains;
   the central Worker uses D1 `t8panel` for credentials and placement.
+- [x] Deploy the verified `6a1c112` workspace and retain the prior hashed
+  assets for open browser sessions. See the [deployment record](docs/deployment-2026-12-08.md).
 - [x] The browser supports bot-scoped sign-in, multiple accounts and direct
   zone token refresh. File saves are bound to the account that opened them.
 - [x] File and database browsing and selected write operations exist for the
@@ -517,6 +519,19 @@ revocation and stale placement fail safely without affecting other bots.
   archive SHA-256 is
   `86e7776bf49c3d744291dfbeeb55b81859998b372219cccbad91223fd07741b9`.
   The candidate is not installed on a live zone.
+  The later `7f39dc4` candidate separates read-only readiness checks from
+  staged mutations and uses locked per-agent instances for bounded recovery
+  after a crash. Full [CI run 48135680264](https://github.com/mehrnet/t4panel/actions/runs/48135680264)
+  passed, including multiple agents, crash recovery, cleanup budgets,
+  maximum-depth copies and peer denial. All six artifact checksums and isolated
+  upgrade/rollback [run 48142541560](https://github.com/mehrnet/t4panel/actions/runs/48142541560)
+  passed. Its agent archive SHA-256 is
+  `94f28308febf47a1874ad3963f8f5547cc684137f19bcb9d89db87d85815b481`.
+  A temporary Pizza sidecar using this exact binary preserved synthetic test-bot
+  file ownership, ACLs and attributes, kept preview read-only, reclaimed an
+  abandoned fixture and denied a peer. The real tree, config and existing
+  service identities stayed unchanged. This is not a shared-agent rollout or
+  a fence for PHP, other agents or external writers.
 - [ ] Complete ownership-preserving file and directory copy rollout. Focused
   [run 48121405133](https://github.com/mehrnet/t4panel/actions/runs/48121405133)
   verified an unprivileged denial, a confined `CAP_CHOWN` copy, recursive
