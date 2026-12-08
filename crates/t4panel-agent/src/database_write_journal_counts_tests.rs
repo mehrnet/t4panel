@@ -46,7 +46,9 @@ fn quota_count_scaling() {
     assert_eq!(store.lock.lock().unwrap().scans, 1);
     println!(
         "50,000 peer files: cold reservation {} µs; warm median {} µs; warm p95 {} µs",
-        cold.as_micros(), warm[10], warm[18]
+        cold.as_micros(),
+        warm[10],
+        warm[18]
     );
     drop(store);
     fs::remove_dir_all(root).unwrap();

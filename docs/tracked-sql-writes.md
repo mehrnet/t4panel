@@ -102,8 +102,8 @@ blocking work. Journal reads have a separate, bounded permit pool, so an owner
 can check results when the database write pool is full. A busy response does
 not by itself prove that an earlier request with the same ID did not start.
 The agent caches up to 2,048 bot quota counts in memory under the journal's
-existing serialization lock. It rescans a bot after a directory metadata change
-or failed journal mutation; the first reservation for each bot after restart
+existing serialization lock. It rescans a bot after an unexpected directory
+metadata change or failed journal mutation; the first reservation after restart
 still scans the shared directory. This is a performance optimization, not a
 proof against lost records or a replacement for exclusive journal ownership.
 
