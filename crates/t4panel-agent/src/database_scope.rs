@@ -15,20 +15,18 @@ pub(crate) async fn connect(options: &MySqlConnectOptions) -> Result<MySqlConnec
 }
 
 async fn inspect(db: &mut MySqlConnection) -> Result<(), StatusCode> {
-    let database: Option<String> = sqlx::query_scalar("SELECT DATABASE()")
+    let (database, role, current): (Option<String>, Option<String>, String) =
+        sqlx::query_as("SELECT DATABASE(), CURRENT_ROLE(), CURRENT_USER()")
         .fetch_one(&mut *db)
         .await
         .map_err(crate::database::db_error)?;
     let database = database
         .filter(|name| crate::database_export::identifier(name))
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-    let role: Option<String> = sqlx::query_scalar("SELECT CURRENT_ROLE()")
-        .fetch_one(&mut *db)
-        .await
-        .map_err(crate::database::db_error)?;
     if role.is_some_and(|role| !role.is_empty() && role != "NONE") {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
+    let recipient = account(&current).ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     // MariaDB includes inherited PUBLIC grants in SHOW GRANTS without FOR;
     // explicitly naming CURRENT_USER can omit them.
     let mut rows = sqlx::query("SHOW GRANTS").fetch(&mut *db);
@@ -40,7 +38,7 @@ async fn inspect(db: &mut MySqlConnection) -> Result<(), StatusCode> {
         if count > MAX_GRANTS || grant.len() > MAX_GRANT_BYTES {
             return Err(StatusCode::SERVICE_UNAVAILABLE);
         }
-        match classify(&grant, &database) {
+        match classify(&grant, &database, &recipient) {
             Some(true) => scoped = true,
             Some(false) => (),
             None => return Err(StatusCode::SERVICE_UNAVAILABLE),
@@ -54,16 +52,22 @@ async fn inspect(db: &mut MySqlConnection) -> Result<(), StatusCode> {
 }
 
 // SHOW GRANTS is server-generated, but unrecognized forms are always denied.
-fn classify(grant: &str, database: &str) -> Option<bool> {
+fn account(current: &str) -> Option<String> {
+    let (user, host) = current.rsplit_once('@')?;
+    if user.is_empty() || host.is_empty() || user.len() > 256 || host.len() > 255 {
+        return None;
+    }
+    Some(format!("`{}`@`{}`", user.replace('`', "``"), host.replace('`', "``")))
+}
+
+fn classify(grant: &str, database: &str, expected: &str) -> Option<bool> {
     let rest = grant.strip_prefix("GRANT ")?;
     let (privileges, rest) = rest.split_once(" ON ")?;
     let (scope, recipient) = rest.split_once(" TO ")?;
     if privileges.is_empty()
         || grant.contains(" WITH GRANT OPTION")
-        || recipient == "PUBLIC"
-        || recipient.starts_with("PUBLIC ")
-        || recipient == "`PUBLIC`"
-        || recipient.starts_with("`PUBLIC` ")
+        || (recipient != expected
+            && !recipient.strip_prefix(expected).is_some_and(|tail| tail.starts_with(' ')))
     {
         return None;
     }

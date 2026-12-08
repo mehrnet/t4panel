@@ -41,6 +41,8 @@ configured schema, plus global `USAGE`. It rejects foreign schemas, wildcard
 database patterns, global privileges, grant-option, roles, PUBLIC grants and
 unrecognized grant forms. It uses `SHOW GRANTS` without a `FOR` clause because
 MariaDB can omit inherited PUBLIC grants from `SHOW GRANTS FOR CURRENT_USER()`.
+Each accepted grant must name the authenticated account, so an unfamiliar
+representation of a PUBLIC or other recipient fails closed.
 The agent returns an unavailable response when the check cannot establish a
 restricted account; it never includes credentials or grant text in the response.
 Tracked writes that were already accepted may be recorded as indeterminate
