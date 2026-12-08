@@ -76,9 +76,9 @@ def prepare(root):
     return trees, snapshot, sentinel
 
 
-def properties(trees, split=False):
+def properties(trees, split=False, mixed=False):
     writable = (f'{trees / FIRST} {trees / PEER} {trees / ".t4panel-agent-staging"}'
-                if split else str(trees))
+                if split else f'{trees / FIRST} {trees}' if mixed else str(trees))
     return ['--property=User=nobody', '--property=Group=nogroup', '--property=Type=exec',
             '--property=NoNewPrivileges=yes', '--property=ProtectSystem=strict',
             '--property=ProtectHome=yes', '--property=PrivateTmp=yes',
@@ -86,7 +86,7 @@ def properties(trees, split=False):
             f'--property=ReadWritePaths={writable}']
 
 
-def start(binary, root, trees, snapshot, unit, split=False):
+def start(binary, root, trees, snapshot, unit, split=False, mixed=False):
     with socket.socket() as reservation:
         reservation.bind(('127.0.0.1', 0))
         port = reservation.getsockname()[1]
@@ -94,12 +94,12 @@ def start(binary, root, trees, snapshot, unit, split=False):
            'T4PANEL_AGENT_ZONE': tracked.ZONE, 'T4PANEL_AGENT_GRANT_KEY': tracked.KEY.hex(),
            'T4PANEL_AGENT_FILE_ROOT': str(snapshot), 'T4PANEL_AGENT_WORKTREE_PARENT': str(trees),
            'T4PANEL_AGENT_DYNAMIC_WORKTREES': '1', 'T4PANEL_AGENT_FILE_OWNER_CAPABILITY': '1'}
-    envfile = root / ('agent-split.env' if split else 'agent.env')
+    envfile = root / ('agent-split.env' if split else 'agent-mixed.env' if mixed else 'agent.env')
     descriptor = os.open(envfile, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(descriptor, 'w') as stream:
         for key, value in env.items():
             stream.write(f'{key}={value}\n')
-    args = ['systemd-run', f'--unit={unit}', '--collect', *properties(trees, split),
+    args = ['systemd-run', f'--unit={unit}', '--collect', *properties(trees, split, mixed),
             f'--property=EnvironmentFile={envfile}', str(binary), 'serve']
     command(*args)
     base = f'http://127.0.0.1:{port}'
@@ -200,7 +200,6 @@ def verify_sandbox(trees, sentinel, unit):
             '/usr/bin/python3', '-c', code, str(sentinel), str(errno.EROFS))
     assert sentinel.stat().st_uid == 0 and sentinel.read_text() == 'protected'
 
-
 def main():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true' or len(sys.argv) != 2:
         raise SystemExit('requires a disposable root CI runner and agent binary')
@@ -233,6 +232,7 @@ def main():
         split_base = start(binary, root, trees, snapshot, split, split=True)
         pid = int(command('systemctl', 'show', split, '--property=MainPID', '--value').stdout.strip())
         staging_mounts.verify(split_base, trees, pid, worktrees, tracked, FIRST)
+        staging_mounts.verify_mixed(binary, root, trees, snapshot, start, command, worktrees, tracked, FIRST)
     except Exception:
         logs = subprocess.run(['journalctl', '-u', unit, '--no-pager', '-n', '60'],
                               text=True, capture_output=True, timeout=15, check=False)

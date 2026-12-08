@@ -29,6 +29,12 @@ agent's Unix permissions, tenant ACLs, subprocesses and optional capabilities
 before using it. The recorded Pizza agent currently has separate writable paths
 for the pilot tree and old edit directory, so it cannot use this candidate
 without an explicit, independently rehearsed configuration change.
+Inspect all inherited `ReadWritePaths` entries and the running service's mount
+namespace after any change. Adding the parent does not establish that an
+existing nested writable path has been removed on every systemd version. If a
+child remains a separate mount, the agent will reject it; carefully reset the
+conflicting entries while retaining the other required writable paths, then
+rehearse again. Do not infer this from device IDs or from a unit file alone.
 
 This safeguards the replacement's staging path. Concurrent writes to the
 destination by PHP or another external process are not serialized by the

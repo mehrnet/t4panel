@@ -31,6 +31,8 @@ the pilot tree and staging directory cannot provide atomic renames. The
 agent also refuses mount crossings when opening a bot root. The
 example shared-parent drop-in widens the agent's writable filesystem scope;
 review DAC, ACLs and capabilities before any isolated rehearsal or rollout.
+Inspect inherited writable paths and the actual namespace; an existing child
+mount may require a reviewed configuration reset preserving other exceptions.
 The optional `CAP_CHOWN` drop-in applies to the agent's entire writable scope
 and is not recorded as installed on Pizza. Per-worktree mutexes coordinate only
 one agent process; they do not fence PHP, cron, other agents or external writers.

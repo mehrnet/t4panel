@@ -10,6 +10,7 @@ on:
       - codex/t4panel-copy-ownership
       - codex/t4panel-stage-sandbox
       - codex/t4panel-file-readiness
+      - codex/t4panel-mixed-mount-rehearsal
   workflow_dispatch:
 
 jobs:

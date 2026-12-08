@@ -522,6 +522,15 @@ revocation and stale placement fail safely without affecting other bots.
   failure cleanup, and a non-writable directory rejection. The agent must have
   write access to the copied root directory to publish it atomically; the
   capability and this copy candidate remain uninstalled.
+  The exact `2b7b0f2` candidate subsequently passed full
+  [CI run 48122780453](https://github.com/mehrnet/t4panel/actions/runs/48122780453),
+  all six artifact checksums and isolated upgrade/rollback
+  [run 48128025200](https://github.com/mehrnet/t4panel/actions/runs/48128025200).
+  A temporary Pizza sidecar then used only synthetic files owned by the test
+  bot's runtime identity to check saves, uploads, nested copies, ownership,
+  ACLs, user attributes and cross-bot denial. The actual bot tree, config and
+  existing service identities were unchanged. The sidecar was removed; this
+  did not upgrade the shared agent or coordinate external writers.
 - [x] Add a read-only Git history candidate for the two test bots, with a
   bot-scoped agent route, a capability-limited socket service and a workspace
   dialog. Full [CI run 47759519779](https://github.com/mehrnet/t4panel/actions/runs/47759519779)
