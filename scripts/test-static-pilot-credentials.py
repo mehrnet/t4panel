@@ -107,6 +107,16 @@ def request(base):
     TRACKED.worktrees.expect(code, 200, body)
 
 
+def wait_request(base):
+    for _ in range(100):
+        try:
+            request(base)
+            return
+        except (OSError, AssertionError):
+            time.sleep(.1)
+    raise RuntimeError('restarted synthetic agent did not become ready')
+
+
 def interrupted_config(digest, trees, tree, root):
     vault = root / 'changed-config-vault'
     vault.mkdir(mode=0o700)
@@ -124,6 +134,32 @@ def interrupted_config(digest, trees, tree, root):
         PREP.ACCOUNT.sql.verify = original
 
 
+def interrupted_agent(digest, trees, root):
+    vault = root / 'restarted-agent-vault'
+    vault.mkdir(mode=0o700)
+    original = PREP.ACCOUNT.sql.verify
+    def restart(*args):
+        original(*args)
+        subprocess.run(['systemctl', 'restart', UNIT], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    PREP.ACCOUNT.sql.verify = restart
+    try:
+        reject(lambda: PREP.prepare(digest, trees=trees, vault=vault), RuntimeError)
+        assert (vault / f'{BOT}.runtime.json').is_file()
+        assert not (vault / f'{BOT}.runtime.ready').exists()
+    finally:
+        PREP.ACCOUNT.sql.verify = original
+
+
+def reject_wrong_config(digest, trees, tree, root, original):
+    vault = root / 'wrong-config-vault'
+    for modified in (original.replace("$dbhost = 'localhost';", "$dbhost = '127.0.0.1';"),
+                     original.replace("$dbname = 'fence_test';", "$dbname = 'peer_test';")):
+        write_config(tree, modified)
+        reject(lambda: PREP.prepare(digest, trees=trees, vault=vault), ValueError)
+        assert not vault.exists()
+    write_config(tree, original)
+
+
 def exercise(root, binary, socket_path):
     trees, vault = root / 'trees', root / 'vault'
     trees.mkdir(mode=0o755)
@@ -137,6 +173,7 @@ def exercise(root, binary, socket_path):
     try:
         pid = PREP.StaticPilot(digest).pid
         reject(lambda: PREP.prepare('0' * 64, trees=trees, vault=vault), RuntimeError)
+        reject_wrong_config(digest, trees, tree, root, original)
         request(base)
         result = PREP.prepare(digest, trees=trees, vault=vault)
         assert result == {'botId': BOT, 'purpose': 'runtime', 'created': True, 'attached': False,
@@ -148,6 +185,9 @@ def exercise(root, binary, socket_path):
         write_config(tree, original)
         request(base)
         assert PREP.StaticPilot(digest).pid == pid
+        interrupted_agent(digest, trees, root)
+        assert PREP.StaticPilot(digest).pid != pid
+        wait_request(base)
     finally:
         subprocess.run(['systemctl', 'stop', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(['systemctl', 'reset-failed', UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
