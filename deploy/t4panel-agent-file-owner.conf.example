@@ -1,0 +1,6 @@
+# Opt-in only after the agent's complete writable filesystem scope is verified.
+[Service]
+CapabilityBoundingSet=
+CapabilityBoundingSet=CAP_CHOWN
+AmbientCapabilities=
+AmbientCapabilities=CAP_CHOWN

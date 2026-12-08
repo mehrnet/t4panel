@@ -154,6 +154,8 @@ jobs:
         run: sudo python3 scripts/test-tracked-import-http.py target/debug/t4panel-agent
       - name: Verify atomic file ownership handling
         run: sudo python3 scripts/test-file-save-ownership.py target/debug/t4panel-agent
+      - name: Exercise confined file ownership capability
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-file-owner-systemd.py target/debug/t4panel-agent
       - name: Rehearse journal transfer through real agents and MariaDB
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-write-journal-transfer-http.py target/debug/t4panel-agent
       - name: Rehearse paired database recovery and duplicate-write prevention
@@ -1004,6 +1006,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/test-router-policy-api.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo bash "$GITHUB_WORKSPACE/scripts/test-agent-worktrees-service.sh" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 "$GITHUB_WORKSPACE/scripts/test-file-save-ownership.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo env GITHUB_ACTIONS=true T4PANEL_TEST_RUNTIME_ROOT="$PWD/runtime-extracted" python3 "$GITHUB_WORKSPACE/scripts/test-file-owner-systemd.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           if readelf -l ./binary/t4panel-agent | grep -q INTERP; then echo 'agent must be statically linked'; exit 1; fi
           docker run --rm --network none -v "$RUNNER_TEMP/agent/binary:/agent:ro" debian:bookworm-slim /agent/t4panel-agent --version
           cargo test --manifest-path extracted/Cargo.toml --workspace --locked

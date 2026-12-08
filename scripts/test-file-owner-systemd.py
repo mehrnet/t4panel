@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Exercise the opt-in ownership capability in a disposable systemd sandbox."""
+import errno
+import importlib.util
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from urllib.error import URLError
+
+import test_pilot_php_editor as editor
+
+SPEC = importlib.util.spec_from_file_location('tracked', Path(__file__).with_name('test-tracked-write-http.py'))
+tracked = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(tracked)
+worktrees = tracked.worktrees
+FIRST, PEER = tracked.FIRST, tracked.PEER
+
+
+def command(*args):
+    return subprocess.run(args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+
+
+def verify_units():
+    repo = Path(os.environ.get('T4PANEL_TEST_RUNTIME_ROOT', Path(__file__).resolve().parents[1]))
+    service = (repo / 'deploy/t4panel-agent.service').read_text()
+    dropin = (repo / 'deploy/t4panel-agent-file-owner.conf.example').read_text()
+    for setting in ('NoNewPrivileges=yes', 'ProtectSystem=strict', 'ProtectHome=yes', 'PrivateTmp=yes'):
+        assert setting in service.splitlines()
+    settings = [line for line in dropin.splitlines() if line and not line.startswith(('#', '['))]
+    assert settings == ['CapabilityBoundingSet=', 'CapabilityBoundingSet=CAP_CHOWN',
+                        'AmbientCapabilities=', 'AmbientCapabilities=CAP_CHOWN']
+
+
+def prepare(root):
+    root.mkdir(mode=0o755)
+    root.chmod(0o755)
+    trees = root / 'trees'
+    trees.mkdir(mode=0o755)
+    trees.chmod(0o755)
+    for bot, value in ((FIRST, 'first'), (PEER, 'peer')):
+        tree = trees / bot
+        tree.mkdir(mode=0o755)
+        path = tree / 'config.php'
+        path.write_text(value)
+        path.chmod(0o640)
+        command('setfacl', '-m', 'u:nobody:rwx', str(tree))
+        command('setfacl', '-m', 'u:nobody:rw,u:www-data:rw', str(path))
+    (trees / FIRST / 'peer-link').symlink_to(trees / PEER / 'config.php')
+    snapshot = root / 'snapshot'
+    snapshot.mkdir(mode=0o755)
+    snapshot.chmod(0o755)
+    sentinel = root / 'outside-worktree'
+    sentinel.write_text('protected')
+    sentinel.chmod(0o644)
+    return trees, snapshot, sentinel
+
+
+def properties(trees):
+    return ['--property=User=nobody', '--property=Group=nogroup', '--property=Type=exec',
+            '--property=NoNewPrivileges=yes', '--property=ProtectSystem=strict',
+            '--property=ProtectHome=yes', '--property=PrivateTmp=yes',
+            '--property=CapabilityBoundingSet=CAP_CHOWN', '--property=AmbientCapabilities=CAP_CHOWN',
+            f'--property=ReadWritePaths={trees}']
+
+
+def start(binary, root, trees, snapshot, unit):
+    with socket.socket() as reservation:
+        reservation.bind(('127.0.0.1', 0))
+        port = reservation.getsockname()[1]
+    env = {'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}', 'T4PANEL_AGENT_TOKEN': tracked.TOKEN,
+           'T4PANEL_AGENT_ZONE': tracked.ZONE, 'T4PANEL_AGENT_GRANT_KEY': tracked.KEY.hex(),
+           'T4PANEL_AGENT_FILE_ROOT': str(snapshot), 'T4PANEL_AGENT_WORKTREE_PARENT': str(trees),
+           'T4PANEL_AGENT_DYNAMIC_WORKTREES': '1'}
+    args = ['systemd-run', f'--unit={unit}', '--collect', *properties(trees),
+            *[f'--setenv={key}={value}' for key, value in env.items()], str(binary), 'serve']
+    command(*args)
+    base = f'http://127.0.0.1:{port}'
+    for _ in range(100):
+        try:
+            status, _ = worktrees.call(base, 'GET', '/v1/capabilities', tracked.TOKEN)
+            if status == 200:
+                break
+        except (URLError, OSError):
+            pass
+        time.sleep(.1)
+    else:
+        raise RuntimeError('confined agent did not become ready')
+    pid = int(command('systemctl', 'show', unit, '--property=MainPID', '--value').stdout.strip())
+    status = Path(f'/proc/{pid}/status').read_text()
+    effective = next(line for line in status.splitlines() if line.startswith('CapEff:'))
+    assert int(effective.split()[1], 16) == 1
+    return base
+
+
+def exercise(base, trees):
+    first, peer = tracked.grant(FIRST), tracked.grant(PEER)
+    path = trees / FIRST / 'config.php'
+    before = editor.metadata(path)
+    status, body = worktrees.call(base, 'PUT', f'/v1/files/{FIRST}/config.php', first,
+                                  {'expected': 'first', 'text': 'changed'})
+    worktrees.expect(status, 200, body)
+    assert editor.metadata(path) == before and path.read_text() == 'changed'
+    status, body = worktrees.call(base, 'PUT', f'/v1/files/{PEER}/config.php', first,
+                                  {'expected': 'peer', 'text': 'wrong'})
+    worktrees.expect(status, 401, body)
+    status, _ = worktrees.call(base, 'PUT', f'/v1/files/{FIRST}/peer-link', first,
+                               {'expected': 'peer', 'text': 'wrong'})
+    assert status != 200 and (trees / PEER / 'config.php').read_text() == 'peer'
+    status, body = worktrees.call(base, 'PUT', f'/v1/files/{PEER}/config.php', peer,
+                                  {'expected': 'peer', 'text': 'peer-changed'})
+    worktrees.expect(status, 200, body)
+    assert (trees / PEER / 'config.php').stat().st_uid == 0
+
+
+def verify_sandbox(trees, sentinel, unit):
+    code = ('import errno,os,sys\n'
+            'try: os.chown(sys.argv[1], os.geteuid(), os.getegid())\n'
+            'except OSError as error: sys.exit(0 if error.errno == int(sys.argv[2]) else 2)\n'
+            'sys.exit(1)\n')
+    command('systemd-run', f'--unit={unit}', '--collect', '--wait', '--pipe', *properties(trees),
+            '/usr/bin/python3', '-c', code, str(sentinel), str(errno.EROFS))
+    assert sentinel.stat().st_uid == 0 and sentinel.read_text() == 'protected'
+
+
+def main():
+    if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true' or len(sys.argv) != 2:
+        raise SystemExit('requires a disposable root CI runner and agent binary')
+    verify_units()
+    root = Path('/var/lib') / f't4panel-file-owner-ci-{os.getpid()}'
+    unit, probe = f't4panel-file-owner-ci-{os.getpid()}', f't4panel-file-owner-probe-{os.getpid()}'
+    if os.path.lexists(root):
+        raise RuntimeError('fixture already exists')
+    try:
+        trees, snapshot, sentinel = prepare(root)
+        binary = root / 't4panel-agent'
+        shutil.copyfile(Path(sys.argv[1]).resolve(), binary)
+        binary.chmod(0o755)
+        base = start(binary, root, trees, snapshot, unit)
+        exercise(base, trees)
+        verify_sandbox(trees, sentinel, probe)
+    finally:
+        subprocess.run(['systemctl', 'stop', unit, probe], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=15)
+        if root.exists():
+            shutil.rmtree(root)
+    print('confined CAP_CHOWN saves preserve ownership and ACLs; peer and outside-worktree writes denied')
+
+
+if __name__ == '__main__':
+    main()

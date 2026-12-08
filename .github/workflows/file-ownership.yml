@@ -25,3 +25,5 @@ jobs:
         run: sudo python3 scripts/test-file-save-ownership.py target/debug/t4panel-agent
       - name: Exercise restricted multi-bot worktrees
         run: sudo bash scripts/test-agent-worktrees-service.sh target/debug/t4panel-agent
+      - name: Exercise the confined ownership capability
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-file-owner-systemd.py target/debug/t4panel-agent

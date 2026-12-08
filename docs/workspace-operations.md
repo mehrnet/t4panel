@@ -8,8 +8,13 @@ Features described as newer candidates are not automatically live.
 An uninstalled candidate preserves the original UID, GID, mode and POSIX ACL
 on atomic live-tree file saves. If the agent cannot preserve ownership, it
 rejects the save without replacing the original. This is a compatibility limit
-for unprivileged agents until a constrained ownership-preserving writer is
-available; it is not evidence that the installed Pizza agent has this behavior.
+for agents without permission to preserve ownership. The optional
+`t4panel-agent-file-owner.conf.example` grants the agent and its descendants
+`CAP_CHOWN` while bounding other capabilities. That capability can change the
+owner of any file in the process's writable filesystem scope; it is not a
+per-bot permission. Before using it, verify the actual sandbox, every writable
+mount and tenant ACL, as well as all agent subprocesses. No capability or file
+writer has been activated on Pizza by this candidate.
 
 The pilot agent exposes `GET /v1/download/{bot}/{path}` for the pilot working
 tree. It returns up to 10 MiB of binary content with attachment and no-cache
