@@ -48,10 +48,10 @@ def unprivileged(binary, root):
         assert agent.save(b'before', b'stale') == 409
         subprocess.run(['setfacl', '-m', 'd:u:www-data:rwX', str(config.parent)], check=True)
         subprocess.run(['setfacl', '-b', str(config)], check=True)
-        config.chmod(0o600)
+        config.chmod(0o640)
         assert access_acl(config) is None
         assert agent.save(b'after', b'no-inherited-acl') == 200
-        assert access_acl(config) is None and config.stat().st_mode & 0o777 == 0o600
+        assert access_acl(config) is None and config.stat().st_mode & 0o777 == 0o640
     finally:
         agent.close()
 

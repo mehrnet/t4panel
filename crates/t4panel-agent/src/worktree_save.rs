@@ -109,8 +109,8 @@ fn write_replacement(
 
 fn preserve_metadata(old: &File, meta: &std::fs::Metadata, replacement: &File) -> io::Result<()> {
     let access = read_acl(old)?;
-    fchmod(replacement, Mode::from_bits_truncate(meta.mode() & 0o777))?;
     set_acl(replacement, access.as_deref())?;
+    fchmod(replacement, Mode::from_bits_truncate(meta.mode() & 0o777))?;
     let created = replacement.metadata()?;
     if created.uid() != meta.uid() || created.gid() != meta.gid() {
         fchown(replacement, Some(meta.uid()), Some(meta.gid()))?;
