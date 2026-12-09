@@ -65,8 +65,8 @@ def fixture(base, port):
     worktree = str(tree)
     run_root = base / "run"
     pid = str(run_root / "t4panel-router" / "nginx.pid")
-    (run_root / "t4panel-router" / "client_body").mkdir(parents=True, mode=0o700)
-    (run_root / "t4panel-router" / "fastcgi").mkdir(mode=0o700)
+    for name in ("client_body", "fastcgi", "proxy", "uwsgi", "scgi"):
+        (run_root / "t4panel-router" / name).mkdir(parents=True, mode=0o700)
     active = config_dir / "nginx.conf"
     baseline = RENDER.render({"bots": [{"botId": "8863203143", "blockedPaths": []}]},
                              "zone.example.test", worktree, str(run_root), str(ready),

@@ -248,6 +248,10 @@ def install_fixture(port, agent, agent_group):
         destination = Path("/etc/systemd/system") / name
         shutil.copy2(source, destination)
         destination.chmod(0o644)
+        if name == "t4panel-router.service":
+            # A fresh Debian install may not have writable Nginx default paths.
+            with destination.open("a") as unit:
+                unit.write("\n[Service]\nInaccessiblePaths=-/var/lib/nginx\n")
         installed_units.append(destination)
     tmpfiles = Path("/etc/tmpfiles.d/t4panel-lifecycle.conf")
     if tmpfiles.exists() or tmpfiles.is_symlink():

@@ -54,8 +54,8 @@ def fixture_tree(base):
     for path in (worktrees, runs, ready):
         path.mkdir(mode=0o755)
         path.chmod(0o755)
-    (runs / "t4panel-router" / "client_body").mkdir(parents=True, mode=0o700)
-    (runs / "t4panel-router" / "fastcgi").mkdir(mode=0o700)
+    for name in ("client_body", "fastcgi", "proxy", "uwsgi", "scgi"):
+        (runs / "t4panel-router" / name).mkdir(parents=True, mode=0o700)
     for bot in (BOT_A, BOT_B):
         root = worktrees / bot
         root.mkdir(mode=0o755)
@@ -80,8 +80,8 @@ def fixture_tree(base):
         subprocess.run(["bash", str(REPO / "scripts/provision-worktree-acl.sh"), bot,
                         RUNTIME_USERS[bot], str(worktrees)], check=True)
     router = pwd.getpwnam("t4panel-router")
-    for path in (runs / "t4panel-router", runs / "t4panel-router" / "client_body",
-                 runs / "t4panel-router" / "fastcgi"):
+    for path in (runs / "t4panel-router", *(runs / "t4panel-router" / name for name in
+                 ("client_body", "fastcgi", "proxy", "uwsgi", "scgi"))):
         os.chown(path, router.pw_uid, router.pw_gid)
     (ready / f"{BOT_A}-public-ready").touch()
     return worktrees, runs, ready

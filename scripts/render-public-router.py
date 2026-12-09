@@ -140,6 +140,9 @@ http {{
     include /etc/nginx/mime.types;
     client_body_temp_path {runs}/t4panel-router/client_body 1 2;
     fastcgi_temp_path {runs}/t4panel-router/fastcgi 1 2;
+    proxy_temp_path {runs}/t4panel-router/proxy 1 2;
+    uwsgi_temp_path {runs}/t4panel-router/uwsgi 1 2;
+    scgi_temp_path {runs}/t4panel-router/scgi 1 2;
     {private_path_map()}
 
     server {{
