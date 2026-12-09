@@ -58,6 +58,7 @@ def receive(destination, config, pin):
 
 
 def prepare(root, captured, config):
+    import t4panel_recovery_workspace_command as workspace_command
     workspace = root / 'workspace'
     workspace.mkdir(mode=0o700)
     tenant = pwd.getpwnam('t4b' + PAIR.BOT)
@@ -68,8 +69,10 @@ def prepare(root, captured, config):
     common = ['--bot-id', PAIR.BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET,
               '--operation', PAIR.OPERATION, '--epoch', str(PAIR.EPOCH), '--key-file', '/credentials/backup.key',
               '--webhook-config-dir', str(config), '--workspace-dir', str(workspace)]
-    result = DB.command(base + ['prepare-from-closed'] + common +
-                        ['--capture-dir', str(captured), '--mapping-file', str(mapping)])
+    arguments = ['prepare-from-closed'] + common + ['--capture-dir', str(captured), '--mapping-file', str(mapping)]
+    parser = module('recovery_command', 'transfer-recovery-pair.py').argument_parser()
+    assert workspace_command.run(parser.parse_args(arguments), PAIR.KEY)['telegramStateIncluded']
+    result = DB.command(base + arguments)
     package = Path(json.loads(result.stdout)['path'])
     observation = json.loads(DB.command(base + ['check-complete-target'] + common).stdout)
     assert observation['tenantIdentityObserved'] and observation['telegramStateIncluded']
