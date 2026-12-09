@@ -10,6 +10,9 @@ rechecks the original set and all prepared content. Repeating preparation of
 an intact published workspace is read-only and idempotent. Incomplete private
 staging is retained and blocks another preparation for that operation; inspect
 it rather than deleting or reusing it automatically.
+`inspect-workspace` reports absent, interrupted, fully staged, published or
+conflicting state without modifying it. A staged or published result is
+reverified against the original authenticated set before it is reported.
 
 The command does not import SQL, replace an active journal or inbox, transfer
 Telegram local-server state, start services or establish source freshness.

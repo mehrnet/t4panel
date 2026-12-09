@@ -141,11 +141,16 @@ def crash_preparation(received, root, key, boundary):
     assert os.waitstatus_to_exitcode(status) == 73
     stage, final = (parent / name for name in workspace.names(BOT, PAIR.OPERATION))
     assert stage.is_dir()
+    observed = workspace.inspect_workspace(received, parent, BOT, PAIR.SOURCE, PAIR.TARGET,
+                                           PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
     if boundary == 'after_publish':
         assert final.is_dir() and not list(stage.iterdir())
+        assert observed['state'] == 'published-with-staging' and observed['verified']
         assert prepare_workspace_fixture(received, parent, key)['reused'] and verify(received, final)['verified']
     else:
         assert not final.exists()
+        assert observed['state'] == ('staged' if boundary == 'ready_sealed' else 'interrupted')
+        assert observed['verified'] == (boundary == 'ready_sealed')
         LIVE.denied(lambda: prepare_workspace_fixture(received, parent, key))
 
 
@@ -180,6 +185,8 @@ def command_checks(received, root, key):
     result = json.loads(command(base + ['prepare-workspace'] + common).stdout)
     assert result['prepared'] and result['verified'] and not result['safeToActivate']
     assert json.loads(command(base + ['verify-workspace'] + common).stdout)['verified']
+    inspected = json.loads(command(base + ['inspect-workspace'] + common).stdout)
+    assert inspected['state'] == 'published' and inspected['verified']
 
 
 def prepare_checks(received, root, key):

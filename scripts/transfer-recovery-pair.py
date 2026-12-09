@@ -168,7 +168,7 @@ def argument_parser():
     verify_source.add_argument('--capture-dir', required=True)
     verify_inbox = commands.add_parser('verify-with-inbox', parents=[common])
     verify_inbox.add_argument('--capture-dir', required=True)
-    for action in ('prepare-workspace', 'verify-workspace'):
+    for action in ('prepare-workspace', 'verify-workspace', 'inspect-workspace'):
         workspace = commands.add_parser(action, parents=[common])
         workspace.add_argument('--capture-dir', required=True)
         workspace.add_argument('--workspace-dir', required=True)
@@ -208,13 +208,16 @@ def main(argv=None):
             from t4panel_recovery_inbox import verify_set
             result = verify_set(args.capture_dir, args.bot_id, args.source, args.target,
                                 args.epoch, args.operation, key)
-        elif args.command in ('prepare-workspace', 'verify-workspace'):
+        elif args.command in ('prepare-workspace', 'verify-workspace', 'inspect-workspace'):
             from pathlib import Path
-            from t4panel_recovery_workspace import names, prepare_workspace
+            from t4panel_recovery_workspace import inspect_workspace, names, prepare_workspace
             from t4panel_recovery_workspace_verify import verify_workspace
             if args.command == 'prepare-workspace':
                 result = prepare_workspace(args.capture_dir, args.workspace_dir, args.bot_id, args.source,
                                            args.target, args.epoch, args.operation, key, args.key_file)
+            elif args.command == 'inspect-workspace':
+                result = inspect_workspace(args.capture_dir, args.workspace_dir, args.bot_id, args.source,
+                                           args.target, args.epoch, args.operation, key)
             else:
                 path = Path(args.workspace_dir) / names(args.bot_id, args.operation)[1]
                 result = verify_workspace(path, args.capture_dir, args.bot_id, args.source,

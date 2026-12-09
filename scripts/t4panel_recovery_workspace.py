@@ -16,6 +16,35 @@ def names(bot, operation):
     return f'.preparing-recovery-{bot}-{operation}', f'prepared-recovery-{bot}-{operation}'
 
 
+def inspect_workspace(source_dir, workspace_dir, bot, source, target, epoch, operation, key):
+    checked_bot(bot)
+    source_root = private_root(Path(source_dir), 0)
+    parent = private_root(Path(workspace_dir), 0)
+    source_data(source_root, bot, source, target, epoch, operation, key)
+    stage_name, final_name = names(bot, operation)
+    stage, final = parent / stage_name, parent / final_name
+    result = {'botId': bot, 'operationId': operation, 'verified': False, 'safeToActivate': False}
+    entries = None
+    if os.path.lexists(stage):
+        private_root(stage, 0)
+        entries = os.listdir(stage)
+        if entries not in ([], ['tree']):
+            return {**result, 'state': 'unrecognized-staging'}
+    if os.path.lexists(final):
+        if entries not in (None, []):
+            return {**result, 'state': 'conflicting-staging'}
+        result.update(verify_workspace(final, source_root, bot, source, target, epoch, operation, key))
+        return {**result, 'state': 'published' if entries is None else 'published-with-staging'}
+    if entries is None:
+        return {**result, 'state': 'absent'}
+    if entries == ['tree']:
+        tree = private_root(stage / 'tree', 0)
+        if os.path.lexists(tree / 'ready.json'):
+            result.update(verify_workspace(tree, source_root, bot, source, target, epoch, operation, key))
+            return {**result, 'state': 'staged'}
+    return {**result, 'state': 'interrupted'}
+
+
 def make_tree(stage, source_root, bot, source, target, epoch, operation, key, key_path, fault):
     receipt, snapshot, manifest, inbox, token = source_data(source_root, bot, source, target, epoch, operation, key)
     tree = stage / 'tree'
