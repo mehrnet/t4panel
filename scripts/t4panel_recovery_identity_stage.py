@@ -86,8 +86,10 @@ def prepare(source_dir, workspace_dir, bot, source, target, epoch, operation, ke
     stage_name, final_name = names(bot, operation)
     stage, final = parent / stage_name, parent / final_name
     if os.path.lexists(final):
-        if os.path.lexists(stage) and (not stage.is_dir() or stage.is_symlink() or os.listdir(stage)):
-            raise RuntimeError('interrupted identity mapping requires inspection')
+        if os.path.lexists(stage):
+            private_root(stage, 0)
+            if os.listdir(stage):
+                raise RuntimeError('interrupted identity mapping requires inspection')
         result = verify(final, source_root, bot, source, target, epoch, operation, key)
         same_mapping(final, document)
         return {**result, 'path': str(final), 'prepared': True, 'reused': True}

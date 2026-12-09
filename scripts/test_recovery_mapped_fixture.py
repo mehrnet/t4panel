@@ -101,6 +101,13 @@ def mapped_checks(received, root, key):
     assert tree.stat().st_uid == pwd.getpwnam('nobody').pw_uid
     assert (tree / 'config.php').stat().st_uid == pwd.getpwnam('nobody').pw_uid
     assert prepare(received, parent, key, mapping)['reused']
+    untrusted = parent / stage.names(BOT, PAIR.OPERATION)[0]
+    untrusted.mkdir(mode=0o755)
+    untrusted.chmod(0o755)
+    try:
+        fixture.LIVE.denied(lambda: prepare(received, parent, key, mapping))
+    finally:
+        untrusted.rmdir()
     original = mapping.read_bytes()
     mapping.write_text(json.dumps({'schema': 1, 'users': {'0': pwd.getpwnam('daemon').pw_uid},
                                    'groups': {'0': grp.getgrnam('daemon').gr_gid}}))
