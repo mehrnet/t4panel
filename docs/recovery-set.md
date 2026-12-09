@@ -44,8 +44,8 @@ must establish the correct target identities and isolation separately. Applying
 the plan does not establish safe activation.
 
 `prepare-mapped-workspace` makes a separate, root-protected copy of the
-authenticated worktree and SQL snapshot, applies the validated ownership and
-ACL mapping, and verifies the resulting tree against that plan. It binds the
+authenticated worktree, SQL snapshot, update inbox and write outcomes, applies
+the validated ownership and ACL mapping, and verifies the resulting set. It binds the
 source receipt, manifest and mapping into a new authenticated receipt. The
 original recovery set and prepared workspace remain untouched. Repeating an
 intact completed operation is read-only; a fully sealed stage can be verified

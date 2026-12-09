@@ -94,7 +94,8 @@ def mapped_checks(received, root, key):
     parent.mkdir(mode=0o700)
     mapping = mapping_file(parent)
     result = prepare(received, parent, key, mapping)
-    assert result['prepared'] and result['metadataApplied'] and not result['safeToActivate']
+    assert result['prepared'] and result['metadataApplied'] and result['inboxIncluded'] and result['journalIncluded']
+    assert not result['safeToActivate']
     mapped = Path(result['path'])
     tree = mapped / 'tree'
     assert tree.stat().st_uid == pwd.getpwnam('nobody').pw_uid
@@ -122,6 +123,16 @@ def mapped_checks(received, root, key):
     finally:
         sql.chmod(0o600)
     assert inspect(received, mapped)['verified']
-    for boundary in ('stage_created', 'backup_restored', 'metadata_applied', 'ready_sealed', 'after_publish'):
+    for path in (mapped / 'journal.json', mapped / 'inbox' / f'updates-{BOT}.sqlite3'):
+        original = path.read_bytes()
+        path.write_bytes(original + b'changed')
+        try:
+            fixture.LIVE.denied(lambda: inspect(received, mapped))
+        finally:
+            path.write_bytes(original)
+    assert inspect(received, mapped)['verified']
+    for boundary in ('stage_created', 'backup_restored', 'metadata_applied', 'inbox_restored',
+                     'ready_sealed', 'after_publish'):
         crash(received, root, key, boundary)
     command_checks(received, root, key)
+    return mapped

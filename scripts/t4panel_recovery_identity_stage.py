@@ -12,6 +12,7 @@ import t4panel_write_transfer_format as wire
 from t4panel_recovery_identity_verify import receipt, verify
 from t4panel_recovery_workspace_verify import read_private, source_data
 from t4panel_telegram_install_paths import DIR, private_root, publish_new
+from t4panel_update_restore import _copy as copy_inbox
 from t4panel_update_snapshot import _sync, _write
 
 
@@ -79,7 +80,7 @@ def prepare(source_dir, workspace_dir, bot, source, target, epoch, operation, ke
     parent = private_root(Path(workspace_dir), 0)
     if parent == source_root or parent in source_root.parents or source_root in parent.parents:
         raise ValueError('recovery set and mapping workspace must have separate private roots')
-    saved, _snapshot, manifest, _inbox, _token = source_data(source_root, bot, source, target, epoch, operation, key)
+    saved, snapshot, manifest, inbox, token = source_data(source_root, bot, source, target, epoch, operation, key)
     document = identity.read_mapping(mapping_path)
     identity.plan(manifest, document)
     stage_name, final_name = names(bot, operation)
@@ -104,6 +105,13 @@ def prepare(source_dir, workspace_dir, bot, source, target, epoch, operation, ke
     fault('backup_restored')
     applied.apply(stage, bot, operation, manifest, document)
     fault('metadata_applied')
+    _write(stage / 'tree' / 'journal.json', snapshot)
+    destination = stage / 'tree' / 'inbox'
+    destination.mkdir(mode=0o700)
+    copy_inbox(bot, source_root / 'inbox', destination, inbox, token, 0)
+    _write(destination / 'manifest.json', read_private(source_root / 'inbox', 'manifest.json', 4096))
+    _sync(destination)
+    fault('inbox_restored')
     _write(stage / 'tree' / 'manifest.json', spec.encode(manifest))
     _write(stage / 'tree' / 'mapping.json', wire.encoded(document))
     _write(stage / 'tree' / 'ready.json', receipt(bot, source, target, epoch, operation, key, saved, manifest, document))

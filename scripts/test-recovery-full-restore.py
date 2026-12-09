@@ -61,7 +61,7 @@ def transfer(paths):
 
 
 def restore_tree_and_sql(prepared, socket, expected_head):
-    destination = prepared / 'restored'
+    destination = prepared / 'restored' if (prepared / 'restored').is_dir() else prepared
     tree = destination / 'tree'
     assert command(['git', '-C', str(tree), 'rev-parse', 'HEAD']).stdout == expected_head
     command(['git', '-C', str(tree), 'fsck', '--full'])
@@ -134,10 +134,10 @@ def exercise(root, source_socket, target_socket, binary, digest):
                                                    PAIR.EPOCH, PAIR.OPERATION, b'x' * 32),
                      ValueError, 'receipt authentication failed')
         prepared = prepare_checks(received, root, paths[2])
-        mapped_checks(received, root, paths[2])
-        restore_tree_and_sql(prepared, target_socket, expected_head)
-        restore_journal(root, prepared)
-        restore_inbox(root, received, prepared)
+        mapped = mapped_checks(received, root, paths[2])
+        restore_tree_and_sql(mapped, target_socket, expected_head)
+        restore_journal(root, mapped)
+        restore_inbox(root, received, mapped)
         assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
 
 
