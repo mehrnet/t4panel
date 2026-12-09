@@ -7,7 +7,7 @@ HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
        "te", "trailer", "transfer-encoding", "upgrade"}
 
 
-def framing(headers):
+def framing(headers, max_body=MAX_BODY):
     lengths, encodings = headers.get_all("Content-Length", []), headers.get_all("Transfer-Encoding", [])
     if len(lengths) > 1 or len(encodings) > 1 or (lengths and encodings):
         raise ValueError("ambiguous request framing")
@@ -21,7 +21,7 @@ def framing(headers):
     if not value.isascii() or not value.isdecimal() or len(value) > 12:
         raise ValueError("invalid content length")
     length = int(value)
-    if length > MAX_BODY:
+    if length > max_body:
         raise ValueError("request body too large")
     return "length", length
 
@@ -35,7 +35,7 @@ def copy_exact(reader, send, length):
         length -= len(piece)
 
 
-def copy_chunks(reader, send):
+def copy_chunks(reader, send, max_body=MAX_BODY):
     total = 0
     while True:
         line = reader.readline(128)
@@ -46,7 +46,7 @@ def copy_chunks(reader, send):
             raise ValueError("invalid chunk")
         size = int(number, 16)
         total += size
-        if total > MAX_BODY:
+        if total > max_body:
             raise ValueError("request body too large")
         send(f"{size:x}\r\n".encode())
         if size == 0:
@@ -60,8 +60,8 @@ def copy_chunks(reader, send):
         send(b"\r\n")
 
 
-def start_upstream(handler, port):
-    mode, length = framing(handler.headers)
+def start_upstream(handler, port, max_body=MAX_BODY):
+    mode, length = framing(handler.headers, max_body)
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=90)
     try:
         connection.putrequest(handler.command, handler.path, skip_host=True, skip_accept_encoding=True)
@@ -75,7 +75,7 @@ def start_upstream(handler, port):
                              "chunked" if mode == "chunked" else str(length))
         connection.endheaders()
         if mode == "chunked":
-            copy_chunks(handler.rfile, connection.send)
+            copy_chunks(handler.rfile, connection.send, max_body)
         else:
             copy_exact(handler.rfile, connection.send, length)
         return connection

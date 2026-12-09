@@ -107,6 +107,7 @@ tar -czf "$output/$runtime_archive" \
   deploy/t4panel-updates.service deploy/t4panel-updates.env.example \
   deploy/t4panel-telegram-api.service deploy/t4panel-telegram-api.env.example \
   scripts/t4panel_telegram_files.py scripts/t4panel_telegram_http.py scripts/t4panel_telegram_proxy.py \
+  scripts/t4panel_session_bridge.py scripts/t4panel_session_bridge_auth.py deploy/t4panel-session-bridge.service \
   scripts/provision-telegram-proxy-cert.py deploy/t4panel-telegram-proxy.Caddyfile \
   deploy/t4panel-telegram-proxy.service deploy/t4panel-telegram-proxy-cert.service \
   deploy/t4panel-telegram-proxy-cert.timer docs/local-telegram-bridge.md \

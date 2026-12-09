@@ -1,0 +1,26 @@
+[Unit]
+Description=t4panel temporary cross-zone session bridge
+After=network.target t4panel-agent.service
+
+[Service]
+Type=exec
+DynamicUser=yes
+LoadCredential=mappings:/etc/t4panel-session-bridge/mappings.json
+ExecStart=/usr/bin/python3 /usr/local/libexec/t4panel/t4panel_session_bridge.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+InaccessiblePaths=/t4panel /etc/t4panel-agent /etc/t4panel-session-bridge
+
+[Install]
+WantedBy=multi-user.target

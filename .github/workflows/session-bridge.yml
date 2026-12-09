@@ -1,0 +1,50 @@
+name: Cross-zone session bridge
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_session_bridge*.py'
+      - 'scripts/t4panel_telegram_http.py'
+      - 'scripts/test-session-bridge.py'
+      - 'deploy/t4panel-session-bridge.service'
+      - '.github/workflows/session-bridge.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_session_bridge*.py'
+      - 'scripts/t4panel_telegram_http.py'
+      - 'scripts/test-session-bridge.py'
+      - 'deploy/t4panel-session-bridge.service'
+      - '.github/workflows/session-bridge.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check legacy session and bot isolation
+        run: python3 scripts/test-session-bridge.py
+      - name: Recheck Telegram streaming compatibility
+        run: python3 scripts/test-telegram-proxy-http.py
+      - name: Verify the shared service unit
+        run: systemd-analyze verify deploy/t4panel-session-bridge.service
+      - name: Package the tested session bridge
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-session-bridge.tar.gz" \
+            scripts/t4panel_session_bridge.py scripts/t4panel_session_bridge_auth.py \
+            scripts/t4panel_telegram_http.py deploy/t4panel-session-bridge.service
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-session-bridge.tar.gz > t4panel-session-bridge.tar.gz.sha256
+          sha256sum --check t4panel-session-bridge.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-session-bridge-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-session-bridge.tar.gz
+            ${{ runner.temp }}/t4panel-session-bridge.tar.gz.sha256
+          if-no-files-found: error
