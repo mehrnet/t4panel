@@ -1,0 +1,48 @@
+name: Runtime restoration
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_runtime_restore.py'
+      - 'scripts/test-runtime-restore.py'
+      - 'deploy/t4panel-runtime-restore*'
+      - 'deploy/t4panel-php-fpm@.service'
+      - '.github/workflows/runtime-restore.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_runtime_restore.py'
+      - 'scripts/test-runtime-restore.py'
+      - 'deploy/t4panel-runtime-restore*'
+      - 'deploy/t4panel-php-fpm@.service'
+      - '.github/workflows/runtime-restore.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check protected inventory and lifecycle fencing
+        run: python3 scripts/test-runtime-restore.py
+      - name: Verify the shared restoration unit
+        run: systemd-analyze verify deploy/t4panel-runtime-restore.service
+      - name: Package the tested restoration component
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-runtime-restore.tar.gz" \
+            scripts/t4panel_runtime_restore.py deploy/t4panel-runtime-restore.service \
+            deploy/t4panel-runtime-restore.conf deploy/t4panel-php-fpm@.service
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-runtime-restore.tar.gz > t4panel-runtime-restore.tar.gz.sha256
+          sha256sum --check t4panel-runtime-restore.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-runtime-restore-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-runtime-restore.tar.gz
+            ${{ runner.temp }}/t4panel-runtime-restore.tar.gz.sha256
+          if-no-files-found: error

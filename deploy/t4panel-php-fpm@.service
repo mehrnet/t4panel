@@ -30,3 +30,5 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 # Start only versions with at least one provisioned pool. The root reconciler
 # owns activation, socket probes, pool removal, and rollback.
+[Install]
+WantedBy=multi-user.target

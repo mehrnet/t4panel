@@ -771,6 +771,10 @@ jobs:
         run: systemd-analyze verify deploy/t4panel-telegram-api.service
       - name: Validate the local Telegram bridge units
         run: systemd-analyze verify deploy/t4panel-telegram-proxy.service deploy/t4panel-telegram-proxy-cert.service deploy/t4panel-telegram-proxy-cert.timer
+      - name: Check boot-time tenant runtime restoration
+        run: |
+          python3 scripts/test-runtime-restore.py
+          systemd-analyze verify deploy/t4panel-runtime-restore.service
       - name: Rehearse update runtime crash and restart under systemd
         timeout-minutes: 3
         run: sudo python3 scripts/test-update-systemd.py
@@ -909,6 +913,8 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/apply-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/shared-fpm-master.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-fpm-runtime.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_runtime_restore.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-runtime-restore.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/reconcile-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_roster.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_control.py'

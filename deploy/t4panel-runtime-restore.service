@@ -1,0 +1,16 @@
+[Unit]
+Description=Restore t4panel volatile tenant runtime directories
+After=local-fs.target systemd-tmpfiles-setup.service
+Before=t4panel-scheduler.service t4panel-updates.service
+RequiresMountsFor=/t4panel
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/t4panel/t4panel_runtime_restore.py
+RemainAfterExit=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
