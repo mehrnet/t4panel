@@ -2,7 +2,7 @@ name: Recovery target tenant identity
 
 on:
   push:
-    branches: [codex/t4panel-target-identity, codex/t4panel-owner-merge]
+    branches: [codex/t4panel-target-identity, codex/t4panel-owner-merge, codex/t4panel-complete-target]
   workflow_dispatch:
 
 permissions:

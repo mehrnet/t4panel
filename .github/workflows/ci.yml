@@ -968,6 +968,7 @@ jobs:
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_recovery_complete.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_recovery_complete_copy.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_recovery_complete_verify.py'
+          tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_recovery_complete_target.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_recovery_target_identity.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_recovery_workspace_command.py'
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_backup_transfer.py'

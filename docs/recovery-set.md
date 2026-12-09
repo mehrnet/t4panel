@@ -86,6 +86,10 @@ the protected webhook configuration, not passed on the command line or stored
 in the package receipt. `verify-complete-workspace` verifies all components
 without the original source copies. It still needs the transfer key, matching
 webhook token and destination identity mappings.
+`check-complete-target` additionally observes the dedicated tenant account
+and allowed ACL principals in that verified package. It does not attest the
+running PHP pool, scheduler, agent or local Bot API, and the observation can
+become stale.
 
 Publication does not overwrite an existing package. `inspect-complete-workspace`
 reports absent, interrupted, sealed and published states without activation.

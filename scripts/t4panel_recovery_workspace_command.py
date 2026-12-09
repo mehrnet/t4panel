@@ -4,19 +4,21 @@ from pathlib import Path
 
 ACTIONS = ('prepare-workspace', 'verify-workspace', 'inspect-workspace', 'plan-workspace-identities',
            'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
-           'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace')
+           'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
+           'check-complete-target')
 
 
 def register(commands, common):
     for action in ACTIONS:
         parser = commands.add_parser(action, parents=[common])
-        if action not in ('verify-complete-workspace', 'inspect-complete-workspace'):
+        if action not in ('verify-complete-workspace', 'inspect-complete-workspace', 'check-complete-target'):
             parser.add_argument('--capture-dir', required=True)
         if action != 'plan-workspace-identities':
             parser.add_argument('--workspace-dir', required=True)
         if action in ('plan-workspace-identities', 'prepare-mapped-workspace', 'prepare-complete-workspace'):
             parser.add_argument('--mapping-file', required=True)
-        if action in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace'):
+        if action in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
+                      'check-complete-target'):
             parser.add_argument('--webhook-config-dir', required=True)
         if action == 'prepare-complete-workspace':
             parser.add_argument('--telegram-archive', required=True)
@@ -25,7 +27,8 @@ def register(commands, common):
 
 def run(args, key):
     common = (args.bot_id, args.source, args.target, args.epoch, args.operation, key)
-    if args.command in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace'):
+    if args.command in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
+                        'check-complete-target'):
         from t4panel_recovery_complete import inspect as inspect_complete, names as complete_names, prepare as prepare_complete
         from t4panel_recovery_complete_verify import verify as verify_complete
         from t4panel_webhook_config import load
@@ -36,7 +39,11 @@ def run(args, key):
         if args.command == 'inspect-complete-workspace':
             return inspect_complete(args.workspace_dir, *common, client._token)
         path = Path(args.workspace_dir) / complete_names(args.bot_id, args.operation)[1]
-        return verify_complete(path, *common, client._token)
+        result = verify_complete(path, *common, client._token)
+        if args.command == 'verify-complete-workspace':
+            return result
+        from t4panel_recovery_complete_target import check
+        return {**result, **check(path, *common)}
     if args.command == 'plan-workspace-identities':
         from t4panel_recovery_identity_map import plan, read_mapping
         from t4panel_recovery_workspace_verify import source_data

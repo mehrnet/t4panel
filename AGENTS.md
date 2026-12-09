@@ -137,6 +137,9 @@ The offline complete-package candidate binds a copied recovery set and mapped
 worktree to a separately authenticated local Telegram state archive. It does
 not establish simultaneous capture, source drain, Telegram closure or target
 activation. It is uninstalled and limited to the approved test bots.
+Its complete-package target check verifies the package before observing the
+tenant account, but remains a point-in-time account check, not a service or
+source-drain attestation.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

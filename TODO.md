@@ -868,7 +868,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   An uninstalled package candidate can bind a private mapped recovery set and
   a separately authenticated local Telegram state archive to the same bot,
   operation, zones and epoch. It does not prove simultaneous capture, closure,
-  source drain or safe activation; the isolated rehearsal must pass before use.
+  source drain or safe activation. A separate complete-package target check
+  observes the mapped tenant account without attesting running services.
+  The isolated rehearsal must pass before use.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)
