@@ -79,6 +79,12 @@ def exercise(root):
         fixture.reject(lambda: target.check_plan(BOT, manifest, document))
     finally:
         command('userdel', PEER)
+    command('useradd', '--system', '--no-create-home', '--home-dir', '/nonexistent',
+            '--shell', '/usr/sbin/nologin', '--gid', AGENT, PEER)
+    try:
+        fixture.reject(lambda: target.check_plan(BOT, manifest, document))
+    finally:
+        command('userdel', PEER)
     command('groupadd', '--system', PEER)
     try:
         command('usermod', '-a', '-G', PEER, TENANT)
