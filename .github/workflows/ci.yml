@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Install ACL tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq acl
       - name: Rehearse kernel leases on synthetic files
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-pilot-file-lease.py
 

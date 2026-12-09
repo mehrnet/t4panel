@@ -7,6 +7,12 @@ root-owned non-writable parent and a private replacement. It also reports
 whether the runner permits a root-owned atomic replacement while the old inode
 is leased.
 
+The rehearsal also models a named-user directory ACL. It persists the original
+and masked ACL before a synthetic process exits, checks that a writer holding
+an already-open directory descriptor is denied, refuses an unexpected ACL
+change, and restores the original ACL from the journal. This is a test of the
+mechanism, not an installed transaction or proof of the live directory state.
+
 A [Linux file lease](https://www.man7.org/linux/man-pages/man2/F_SETLEASE.2const.html)
 is associated with an open file description, and a conflicting open initiates
 a break that can eventually be forced by the kernel. A lease does not by itself

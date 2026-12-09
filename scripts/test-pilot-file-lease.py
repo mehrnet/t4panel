@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import test_pilot_lease_acl as acl
 
 
 def command(code, path, *, user=True):
@@ -120,9 +121,11 @@ def main():
                 immediate = replacement(fd, path)
             finally:
                 os.close(fd)
+            acl.exercise(root)
         print(json.dumps({'existingReaderRejected': True, 'conflictingOpenDetected': True,
                           'unprivilegedRenameDenied': True, 'replacementPrivate': True,
-                          'replacementWhileLeased': immediate}, separators=(',', ':')))
+                          'replacementWhileLeased': immediate, 'directoryAclRecovered': True},
+                         separators=(',', ':')))
     finally:
         while signal.sigtimedwait({signal.SIGIO}, 0) is not None:
             pass
