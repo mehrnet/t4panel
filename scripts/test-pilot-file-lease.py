@@ -124,10 +124,11 @@ def main():
                 os.close(fd)
             acl.exercise(root)
             exchange.exercise(root)
+            pending = exchange.pending_exchange(root)
         print(json.dumps({'existingReaderRejected': True, 'conflictingOpenDetected': True,
                           'unprivilegedRenameDenied': True, 'replacementPrivate': True,
                           'replacementWhileLeased': immediate, 'directoryAclRecovered': True,
-                          'exchangedOriginalRecovered': True},
+                          'exchangedOriginalRecovered': True, 'pendingWriterOutcome': pending},
                          separators=(',', ':')))
     finally:
         while signal.sigtimedwait({signal.SIGIO}, 0) is not None:
