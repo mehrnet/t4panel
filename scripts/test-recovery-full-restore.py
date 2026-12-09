@@ -10,7 +10,8 @@ import subprocess
 import sys
 import tempfile
 
-import t4panel_backup_bundle as backup
+import t4panel_recovery_workspace as workspace
+from t4panel_recovery_workspace_verify import verify_workspace
 import t4panel_write_transfer as writes
 from t4panel_access_epoch import set_epoch
 from t4panel_source_fence import prepare
@@ -59,9 +60,8 @@ def transfer(paths):
     return received
 
 
-def restore_tree_and_sql(paths, received, socket, expected_head):
-    destination = paths[3] / 'restored'
-    backup.restore_bundle(BOT, received / 'recovery' / 'backup', paths[2], destination)
+def restore_tree_and_sql(prepared, socket, expected_head):
+    destination = prepared / 'restored'
     tree = destination / 'tree'
     assert command(['git', '-C', str(tree), 'rev-parse', 'HEAD']).stdout == expected_head
     command(['git', '-C', str(tree), 'fsck', '--full'])
@@ -76,10 +76,10 @@ def restore_tree_and_sql(paths, received, socket, expected_head):
     assert value == b'saved'
 
 
-def restore_journal(root, received):
+def restore_journal(root, prepared):
     journal = FIXTURE.WRITES.journal(root / 'target-journal')
     FIXTURE.WRITES.populate(journal, FIXTURE.WRITES.entry(PEER, 'f' * 32, 'completed', 3))
-    data = (received / 'recovery' / 'journal.json').read_bytes()
+    data = (prepared / 'journal.json').read_bytes()
     result = writes.import_journal(journal, FIXTURE.WRITES.UID, data, BOT, PAIR.SOURCE, PAIR.TARGET,
                                    PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
     assert result['imported'] == 1 and not result['safeToActivate']
@@ -88,7 +88,7 @@ def restore_journal(root, received):
         assert records.records(PEER)[0]['affectedRows'] == 3
 
 
-def restore_inbox(root, received):
+def restore_inbox(root, received, prepared):
     life, inbox = root / 'target-life', root / 'target-inbox'
     life.mkdir(mode=0o755)
     inbox.mkdir(mode=0o700)
@@ -96,7 +96,7 @@ def restore_inbox(root, received):
     manager.stop(BOT, timeout=0)
     set_paused(BOT, inbox, True)
     tag = json.loads((received / 'set.json').read_bytes())['inboxTag']
-    result = restore_authenticated(BOT, received / 'inbox', inbox, manager, PAIR.OPERATION, PAIR.KEY, tag)
+    result = restore_authenticated(BOT, prepared / 'inbox', inbox, manager, PAIR.OPERATION, PAIR.KEY, tag)
     assert result['restored'] and result['total'] == 2
     store = UpdateStore(BOT, inbox)
     try:
@@ -112,6 +112,82 @@ def restore_inbox(root, received):
     finally:
         store.close()
     assert manager.state(BOT)['state'] == 'stopped' and readiness.enabled(PEER)
+
+
+def prepare(received, root, key, *, fault=lambda _stage: None):
+    return workspace.prepare_workspace(received, root, BOT, PAIR.SOURCE, PAIR.TARGET,
+                                       PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY, key, fault=fault)
+
+
+def verify(received, prepared):
+    return verify_workspace(prepared, received, BOT, PAIR.SOURCE, PAIR.TARGET,
+                            PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
+
+
+def crash_preparation(received, root, key, boundary):
+    parent = root / ('crash-' + boundary)
+    parent.mkdir(mode=0o700)
+    child = os.fork()
+    if child == 0:
+        def stop(stage):
+            if stage == boundary:
+                os._exit(73)
+        try:
+            prepare(received, parent, key, fault=stop)
+        except BaseException:
+            os._exit(74)
+        os._exit(75)
+    _, status = os.waitpid(child, 0)
+    assert os.waitstatus_to_exitcode(status) == 73
+    stage, final = (parent / name for name in workspace.names(BOT, PAIR.OPERATION))
+    assert stage.is_dir()
+    if boundary == 'after_publish':
+        assert final.is_dir() and not list(stage.iterdir())
+        assert prepare(received, parent, key)['reused'] and verify(received, final)['verified']
+    else:
+        assert not final.exists()
+        LIVE.denied(lambda: prepare(received, parent, key))
+
+
+def tamper_checks(received, prepared):
+    for path in (prepared / 'journal.json', prepared / 'restored' / 'database.sql',
+                 prepared / 'restored' / 'tree' / 'config.php'):
+        original = path.read_bytes()
+        before = path.stat()
+        path.write_bytes(original + b'changed')
+        try:
+            LIVE.denied(lambda: verify(received, prepared))
+        finally:
+            path.write_bytes(original)
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    extra = prepared / 'inbox' / 'unexpected'
+    extra.touch()
+    try:
+        LIVE.denied(lambda: verify(received, prepared))
+    finally:
+        extra.unlink()
+    assert verify(received, prepared)['verified']
+
+
+def prepare_checks(received, root, key):
+    parent = root / 'prepared-root'
+    parent.mkdir(mode=0o700)
+    LIVE.denied(lambda: workspace.prepare_workspace(received, parent, BOT, PAIR.SOURCE, PAIR.TARGET,
+                                                    PAIR.EPOCH + 1, PAIR.OPERATION, PAIR.KEY, key))
+    result = prepare(received, parent, key)
+    assert result['prepared'] and result['verified'] and not result['reused']
+    assert not result['safeToActivate'] and not result['sqlImported'] and not result['telegramStateIncluded']
+    prepared = Path(result['path'])
+    assert prepare(received, parent, key)['reused']
+    command([sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py')), 'verify-workspace',
+             '--bot-id', BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET, '--epoch', str(PAIR.EPOCH),
+             '--operation', PAIR.OPERATION, '--key-file', str(key), '--capture-dir', str(received),
+             '--workspace-dir', str(parent)])
+    for boundary in ('stage_created', 'backup_restored', 'journal_copied', 'inbox_restored',
+                     'ready_sealed', 'after_publish'):
+        crash_preparation(received, root, key, boundary)
+    tamper_checks(received, prepared)
+    return prepared
 
 
 def exercise(root, source_socket, target_socket, binary, digest):
@@ -133,9 +209,10 @@ def exercise(root, source_socket, target_socket, binary, digest):
         COORD.reject(lambda: INBOX.full.verify_set(received, BOT, PAIR.SOURCE, PAIR.TARGET,
                                                    PAIR.EPOCH, PAIR.OPERATION, b'x' * 32),
                      ValueError, 'receipt authentication failed')
-        restore_tree_and_sql(paths, received, target_socket, expected_head)
-        restore_journal(root, received)
-        restore_inbox(root, received)
+        prepared = prepare_checks(received, root, paths[2])
+        restore_tree_and_sql(prepared, target_socket, expected_head)
+        restore_journal(root, prepared)
+        restore_inbox(root, received, prepared)
         assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
 
 

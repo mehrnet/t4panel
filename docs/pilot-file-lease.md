@@ -15,7 +15,11 @@ mechanism, not an installed transaction or proof of the live directory state.
 It also checks an atomic [rename exchange](https://manpages.debian.org/bookworm/manpages-dev/renameat2.2.en.html)
 that keeps both synthetic inodes reachable after a process exits. That alone
 does not reconcile a writer that was already waiting on the old inode; the
-rehearsal reports where such a synthetic waiting writer ends up.
+rehearsal reports where such a synthetic waiting writer ends up. In focused
+[CI run 48194955674](https://github.com/mehrnet/t4panel/actions/runs/48194955674),
+the waiting writer modified the old inode after it had been exchanged into the
+private stage. A private pathname and atomic exchange do not by themselves
+make an already-open or waiting writer harmless.
 
 A [Linux file lease](https://www.man7.org/linux/man-pages/man2/F_SETLEASE.2const.html)
 is associated with an open file description, and a conflicting open initiates

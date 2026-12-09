@@ -1,5 +1,22 @@
 # Offline backup and write-journal recovery set
 
+## Prepared recovery workspace
+
+The uninstalled `prepare-workspace` command authenticates a recovery set with
+its inbox and creates one private workspace containing the restored worktree,
+SQL snapshot, inbox snapshot and authenticated write journal. Its receipt
+binds these components to the same bot and transfer. `verify-workspace`
+rechecks the original set and all prepared content. Repeating preparation of
+an intact published workspace is read-only and idempotent. Incomplete private
+staging is retained and blocks another preparation for that operation; inspect
+it rather than deleting or reusing it automatically.
+
+The command does not import SQL, replace an active journal or inbox, transfer
+Telegram local-server state, start services or establish source freshness.
+Its result explicitly reports `safeToActivate: false`. Use a separate,
+verified target and durable fences before applying any component. The tool
+and its interruption checks require an isolated CI rehearsal before deployment.
+
 ## Experimental capture with an update inbox
 
 `capture-with-inbox` extends the coordinated test-bot capture with a snapshot
