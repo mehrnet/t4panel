@@ -73,6 +73,9 @@ def run():
                     caddy = subprocess.Popen(["caddy", "run", "--config", str(config_path)], stdout=log, stderr=log)
                     try:
                         probe(caddy, tls_port, root, proxy, runner)
+                    except Exception:
+                        print(log_path.read_text(errors="replace").replace(HTTP.BOT, "[test-token]"))
+                        raise
                     finally:
                         caddy.terminate()
                         caddy.wait(timeout=10)
