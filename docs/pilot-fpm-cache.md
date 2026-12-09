@@ -45,6 +45,23 @@ idempotent for a verified one; it refuses modified or unfamiliar files rather
 than overwriting them.
 A snapshot alone does not authorize a credential switch.
 
+On 2026-12-08, the exact `f844b6e` runtime from
+[CI run 48183341669](https://github.com/mehrnet/t4panel/actions/runs/48183341669),
+rehearsed for upgrade/rollback in
+[run 48187334231](https://github.com/mehrnet/t4panel/actions/runs/48187334231),
+confirmed that the unattached runtime account connects through the pilot's PHP
+8.5.13 FPM. The live config, staged records and observed agent, PHP and webhook
+service identities did not change; the temporary probe was removed.
+
+The exact `26dc920` runtime from
+[CI run 48187237278](https://github.com/mehrnet/t4panel/actions/runs/48187237278),
+rehearsed in [run 48190988269](https://github.com/mehrnet/t4panel/actions/runs/48190988269),
+saved and verified a root-only config preimage for the same pilot and prepared
+a private reconstructed copy. Content, ownership, mode, timestamp and ACL
+matched; the live config, staged credentials and observed service identities
+remained unchanged. No Telegram API was contacted. The record is point-in-time
+and contains secrets; it is not an activated restore or a full bot backup.
+
 The uninstalled `t4panel_pilot_processes.py` candidate reports aggregate
 process counts for only the test-pilot Unix identity, grouped by the pilot's
 PHP, webhook and cron cgroups. Unclassified processes are counted separately.

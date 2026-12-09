@@ -635,6 +635,33 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   On 2026-12-08, the read-only preview passed with PHP 8.5.13; the config and
   observed service identities were unchanged, and no Telegram call occurred.
   The staged accounts remain unattached and old broad grants remain active.
+- [x] Verify the prepared runtime account through the test bot's selected
+  PHP-FPM pool. Exact `f844b6e` full
+  [CI run 48183341669](https://github.com/mehrnet/t4panel/actions/runs/48183341669)
+  and isolated upgrade/rollback
+  [run 48187334231](https://github.com/mehrnet/t4panel/actions/runs/48187334231)
+  passed. On 2026-12-08, the read-only Pizza probe connected through PHP
+  8.5.13 without changing the live config, staged credentials or observed
+  service identities. It did not attach the account or contact Telegram.
+- [x] Capture a protected point-in-time config preimage for `8863203143` and
+  reconstruct and verify a private copy without activating it. Exact `26dc920`
+  full [CI run 48187237278](https://github.com/mehrnet/t4panel/actions/runs/48187237278)
+  and isolated upgrade/rollback
+  [run 48190988269](https://github.com/mehrnet/t4panel/actions/runs/48190988269)
+  passed. On 2026-12-08, the root-only snapshot and staged copy matched the
+  live config and its ownership, mode, timestamp and ACL; the live config and
+  observed service identities remained unchanged. This is not a full bot
+  backup, a writer fence or a credential switch, and can become stale.
+- [x] Rehearse Linux file leases and protected directory permissions on
+  synthetic files only. Focused
+  [run 48191866737](https://github.com/mehrnet/t4panel/actions/runs/48191866737)
+  detected existing and competing opens, denied an unprivileged rename, and
+  observed a root replacement while the old inode remained leased. This does
+  not fence the directory or any database, webhook or cron writer on Pizza.
+- [ ] Integrate and rehearse a crash-recoverable bot-scoped writer fence and
+  config replacement before rebinding the pilot. The private reconstruction
+  candidate can resume an empty or intact interrupted stage, but refuses
+  modified or unfamiliar files and never activates the config.
 - [x] Prepare distinct test-bot panel and runtime credentials from a protected
   registry without attaching them or changing old accounts. Focused
   [run 48059806955](https://github.com/mehrnet/t4panel/actions/runs/48059806955)

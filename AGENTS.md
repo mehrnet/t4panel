@@ -74,6 +74,16 @@ The exact 61a63ea preparation candidate subsequently staged a separate panel
 credential for that same bot in the same vault. It is also unattached; both
 existing accounts and their broader grants remain active. Do not overwrite or
 revoke either old or staged credential as a retry shortcut.
+On 2026-12-08 the exact f844b6e probe verified that the prepared runtime
+account connects through the pilot's PHP 8.5.13 FPM. The config and service
+identities did not change; the probe did not attach the account.
+The exact 26dc920 candidate saved a point-in-time preimage of that config in
+the root-only credential vault and reconstructed a verified copy under
+`/var/lib/t4panel-pilot-config-recovery`. Both contain secrets. Preserve them;
+do not print them, overwrite live config from them, or treat them as a full bot
+backup or a writer fence. They may become stale after subsequent edits.
+The Linux file-lease rehearsal used synthetic GitHub runner files only. It is
+not a live transaction or authorization to change the pilot's credentials.
 The scheduler handoff is disabled: unit file hashes and `NeedDaemonReload=no`
 do not prove which settings systemd loaded when timestamps were preserved.
 Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and

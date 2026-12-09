@@ -15,3 +15,10 @@ drain Telegram delivery, or make a config switch recoverable. This experiment
 does not install a service, modify a bot, or authorize a live credential change.
 Filesystem, kernel, privileges, active writers and directory ACLs must all be
 independently verified before a coordinated live procedure is considered.
+
+Focused [run 48191866737](https://github.com/mehrnet/t4panel/actions/runs/48191866737)
+passed on the GitHub runner: an existing reader prevented the lease, a
+competing open was detected, the unprivileged process could not rename in the
+protected directory, and the root replacement stayed private. The pathname
+could be replaced while the old inode remained leased, so the directory needs
+its own protection. No part of the test ran against Pizza.

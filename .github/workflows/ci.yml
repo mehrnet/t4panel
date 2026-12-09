@@ -8,6 +8,16 @@ permissions:
   contents: read
 
 jobs:
+  pilot-file-lease:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Rehearse kernel leases on synthetic files
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-pilot-file-lease.py
+
   static-pilot-credentials:
     needs: check
     runs-on: ubuntu-latest
