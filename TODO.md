@@ -37,7 +37,8 @@ staging zone is named explicitly.
   PHP 8.5 pool, webhook inbox and scheduler configuration on the new zone.
   Its route and scheduler remain fenced and the source still owns Telegram.
   A network-isolated copy responded to a synthetic update and ran its cron
-  against a fake Telegram API. Boot recovery and live cutover remain open.
+  against a fake Telegram API. The test bot's stopped fence and shared services
+  survived a new-zone reboot. Live cutover remains open.
 - [x] Monorepo, workspace contracts, code-size checks and CI are in place.
 - [x] The web and central login Workers have separate custom domains;
   the central Worker uses D1 `t8panel` for credentials and placement.

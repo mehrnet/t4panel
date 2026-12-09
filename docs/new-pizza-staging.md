@@ -58,8 +58,8 @@ See [local Telegram bridge](local-telegram-bridge.md).
 - The shared scheduler is active with an empty roster and a sealed journal.
   A shared PHP 8.5 master is running for the fenced test-bot standby pool.
 - The candidate update receiver/dispatcher is running for the test-bot
-  standby inbox but is disabled at boot. Its webhook has not been registered
-  with Telegram; ownership checks and boot recovery remain necessary.
+  standby inbox. Its webhook has not been registered with Telegram;
+  ownership checks remain necessary.
 - MariaDB is local. PHP 7.4 and 8.1 through 8.6 are installed from the Sury
   repository, with 8.2 as the CLI default. The existing runtime expects
   `/opt/t4panel/php/<version>` for versions other than 8.2; root-owned links
@@ -150,8 +150,8 @@ accounts, and its configuration points to the new database and test hostname.
 The agent can read the standby files and list all 29 tables through the staged
 HTTPS endpoint with a test session. Its lifecycle is `stopped`, PHP execution
 is fenced, the shared scheduler roster is empty, and the update receiver has
-not been registered with Telegram. The update receiver and PHP 8.5 master
-were started manually for the standby checks; neither is enabled for boot yet.
+not been registered with Telegram. The update receiver and shared PHP 8.5
+master are enabled at boot.
 
 The new proxied hostname `8863203143.mehrnet.com` is routed to this server
 with host-scoped strict origin TLS, while the original domains remain unchanged.
@@ -167,12 +167,20 @@ reported no errors. No real Telegram message was sent. This does not establish
 live delivery, complete package compatibility, or safe source ownership
 transfer.
 
+A shared boot restoration service from the checksum-verified artifact for
+`05426964b39b41f245c050d1f416db06796c0e00` was installed after focused
+[CI run 48382518658](https://github.com/mehrnet/t4panel/actions/runs/48382518658).
+After rebooting the new host, it recreated the test bot's runtime and stopped
+fence before the shared PHP, update and scheduler services started. PHP
+returned 503 for the stopped bot, the public route remained closed, the
+scheduler roster stayed empty, and the Telegram bridge and swap came back.
+
 ## Remaining work before a cutover
 
 Finish integrated fresh-bot provisioning, per-bot PHP version control and
 runtime supervision; verify unmodified package behavior, local Telegram
-outgoing requests and local-file access; add boot recovery for the standby PHP
-runtime and prepare its owner-login placement; complete the durable webhook and
+outgoing requests and local-file access; prepare its owner-login placement;
+complete the durable webhook and
 scheduler handoff, backups, isolated restores, write-aware rollback,
 monitoring, operator controls and representative capacity tests. Rehearse
 only the authorized test bots first, including recovery and pending updates.
