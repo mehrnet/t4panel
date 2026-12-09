@@ -128,6 +128,9 @@ SQL import, publication to a live tree, Telegram handoff or activation.
 The newer optional target check observes the named dedicated tenant account,
 group and allowed service principals, but does not attest the running pool or
 scheduler, keep identities unchanged, or authorize activation.
+Mapping multiple legacy owners to one destination is an explicit opt-in and
+rejects named ACL principals involved in the merge; inspect the access policy
+and do not silently enable this option for an existing recovery.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

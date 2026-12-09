@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build an explicit, non-activating mapping for saved bot filesystem access."""
 import base64
+from collections import Counter
 import grp
 import json
 import os
@@ -18,7 +19,7 @@ ACCESS = b'system.posix_acl_access'
 DEFAULT = b'system.posix_acl_default'
 
 
-def table(value, lookup):
+def table(value, lookup, *, allow_merge=False):
     if not isinstance(value, dict) or not value or len(value) > 4096:
         raise ValueError('invalid identity mapping table')
     result = {}
@@ -31,16 +32,19 @@ def table(value, lookup):
         except KeyError as error:
             raise ValueError('mapped target identity does not exist') from error
         result[int(source)] = target
-    if len(result.values()) != len(set(result.values())):
+    if not allow_merge and len(result.values()) != len(set(result.values())):
         raise ValueError('target identities must not collide')
     return result
 
 
 def mapping(value):
-    if (not isinstance(value, dict) or set(value) != {'schema', 'users', 'groups'}
-            or type(value['schema']) is not int or value['schema'] != 1):
+    if (not isinstance(value, dict) or set(value) not in ({'schema', 'users', 'groups'},
+                                                          {'schema', 'users', 'groups', 'allowOwnerMerge'})
+            or type(value['schema']) is not int or value['schema'] != 1
+            or ('allowOwnerMerge' in value and type(value['allowOwnerMerge']) is not bool)):
         raise ValueError('invalid identity mapping document')
-    return table(value['users'], pwd.getpwuid), table(value['groups'], grp.getgrgid)
+    allow = value.get('allowOwnerMerge', False)
+    return table(value['users'], pwd.getpwuid, allow_merge=allow), table(value['groups'], grp.getgrgid, allow_merge=allow)
 
 
 def read_mapping(path):
@@ -58,7 +62,14 @@ def read_mapping(path):
         os.close(fd)
 
 
-def translate_attributes(item, kind, users, groups):
+def reject_merged_acl(value, users, groups, merged_users, merged_groups):
+    for tag, _permission, principal in acl.read_acl(value):
+        if ((tag == acl.USER and users.get(principal) in merged_users)
+                or (tag == acl.GROUP and groups.get(principal) in merged_groups)):
+            raise ValueError('a named ACL principal cannot be merged with another identity')
+
+
+def translate_attributes(item, kind, users, groups, merged_users, merged_groups):
     result = []
     for encoded_name, encoded_value in item['xattrs']:
         name = metadata.decoded(encoded_name, metadata.MAX_NAME)
@@ -66,8 +77,10 @@ def translate_attributes(item, kind, users, groups):
         if kind == 'link':
             raise ValueError('symlink extended attributes require manual recovery')
         if name == ACCESS:
+            reject_merged_acl(value, users, groups, merged_users, merged_groups)
             value = acl.translate(value, users, groups, mode=item['mode'])
         elif name == DEFAULT and kind == 'dir':
+            reject_merged_acl(value, users, groups, merged_users, merged_groups)
             value = acl.translate(value, users, groups)
         elif not name.startswith(b'user.') or len(name) == len(b'user.'):
             raise ValueError('unsupported extended attribute requires manual recovery')
@@ -75,13 +88,13 @@ def translate_attributes(item, kind, users, groups):
     return result
 
 
-def translate_entry(item, kind, users, groups):
+def translate_entry(item, kind, users, groups, merged_users, merged_groups):
     if item['mode'] & 0o7000:
         raise ValueError('special permission bits require manual recovery')
     if item['uid'] not in users or item['gid'] not in groups:
         raise ValueError('filesystem owner or group has no target mapping')
     return {**item, 'uid': users[item['uid']], 'gid': groups[item['gid']],
-            'xattrs': translate_attributes(item, kind, users, groups)}
+            'xattrs': translate_attributes(item, kind, users, groups, merged_users, merged_groups)}
 
 
 def plan(manifest, document):
@@ -89,8 +102,10 @@ def plan(manifest, document):
     if manifest['schema'] != 2:
         raise ValueError('legacy backups do not contain filesystem identities')
     users, groups = mapping(document)
+    merged_users = {target for target, count in Counter(users.values()).items() if count > 1}
+    merged_groups = {target for target, count in Counter(groups.values()).items() if count > 1}
     saved = manifest['filesystem']
-    root = translate_entry(saved['root'], 'dir', users, groups)
-    items = [translate_entry(item, file['type'], users, groups)
+    root = translate_entry(saved['root'], 'dir', users, groups, merged_users, merged_groups)
+    items = [translate_entry(item, file['type'], users, groups, merged_users, merged_groups)
              for item, file in zip(saved['entries'], manifest['files'])]
     return {'root': root, 'entries': items}

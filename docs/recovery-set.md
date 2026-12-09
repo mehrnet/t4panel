@@ -32,8 +32,10 @@ an operator-supplied root-owned mode-0600 mapping file in a private directory.
 The JSON document has the shape `{"schema":1,"users":{"SOURCE_UID":TARGET_UID},
 "groups":{"SOURCE_GID":TARGET_GID}}`, where keys are canonical decimal
 strings and targets are existing non-root numeric IDs. It requires a mapping
-for every source owner, group and named POSIX ACL principal; distinct source
-IDs cannot collapse into one target ID. It validates access and default ACLs,
+for every source owner, group and named POSIX ACL principal. Distinct source
+IDs remain distinct by default. An explicit `"allowOwnerMerge":true` permits
+multiple legacy owners or groups to map to one target, but refuses any named
+ACL principal that would be part of a merged identity. It validates access and default ACLs,
 rejects special mode bits, symlink attributes and unsupported security or
 system attributes, and allows bounded `user.*` attributes. Version-1 backups
 do not have enough metadata for this mapping.

@@ -64,11 +64,30 @@ def mapping():
                        str(grp.getgrnam('daemon').gr_gid): grp.getgrnam(AGENT).gr_gid}}
 
 
+def merged_owners(root):
+    tree = root / 'mixed-tree'
+    tree.mkdir(mode=0o700)
+    entry = tree / 'file'
+    entry.write_text('fixture')
+    source_uid, source_gid = pwd.getpwnam('daemon').pw_uid, grp.getgrnam('daemon').gr_gid
+    os.chown(entry, source_uid, source_gid)
+    sql = root / 'mixed.sql'
+    sql.write_text('SELECT 1;\n')
+    manifest = fixture.build.build(BOT, tree, sql, root / 'mixed.tar.gz')
+    document = {'schema': 1, 'allowOwnerMerge': True,
+                'users': {'0': pwd.getpwnam(TENANT).pw_uid, str(source_uid): pwd.getpwnam(TENANT).pw_uid},
+                'groups': {'0': grp.getgrnam(TENANT).gr_gid, str(source_gid): grp.getgrnam(TENANT).gr_gid}}
+    assert target.check_plan(BOT, manifest, document)['tenantIdentityObserved']
+    document['allowOwnerMerge'] = False
+    fixture.reject(lambda: target.check_plan(BOT, manifest, document))
+
+
 def exercise(root):
     _tree, _file, manifest = fixture.fixture(root)
     document = mapping()
     result = target.check_plan(BOT, manifest, document)
     assert result['tenantIdentityObserved'] and not result['serviceStateVerified'] and not result['safeToActivate']
+    merged_owners(root)
     bad = copy.deepcopy(document)
     bad['users'][str(pwd.getpwnam('daemon').pw_uid)] = pwd.getpwnam('www-data').pw_uid
     fixture.reject(lambda: target.check_plan(BOT, manifest, bad))

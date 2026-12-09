@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 
 import t4panel_backup_build as build
+import t4panel_backup_restore as restore
+import t4panel_recovery_identity_apply as apply
 import t4panel_recovery_identity_acl as acl
 import t4panel_recovery_identity_map as identity
 
@@ -103,6 +105,37 @@ def protected_mapping(root, document):
     reject(lambda: identity.read_mapping(path))
 
 
+def owner_merge(root, manifest):
+    tree = root / 'merge-source'
+    tree.mkdir(mode=0o700)
+    entry = tree / 'file'
+    entry.write_text('fixture')
+    source_uid = pwd.getpwnam('daemon').pw_uid
+    source_gid = grp.getgrnam('daemon').gr_gid
+    os.chown(entry, source_uid, source_gid)
+    sql = root / 'merge.sql'
+    sql.write_text('SELECT 1;\n')
+    archive = root / 'merge.tar.gz'
+    mixed = build.build(BOT, tree, sql, archive)
+    document = {'schema': 1, 'allowOwnerMerge': True,
+                'users': {'0': pwd.getpwnam('nobody').pw_uid, str(source_uid): pwd.getpwnam('nobody').pw_uid},
+                'groups': {'0': grp.getgrnam('nogroup').gr_gid, str(source_gid): grp.getgrnam('nogroup').gr_gid}}
+    expected = identity.plan(mixed, document)
+    assert expected['root']['uid'] == expected['entries'][0]['uid'] == pwd.getpwnam('nobody').pw_uid
+    assert expected['root']['gid'] == expected['entries'][0]['gid'] == grp.getgrnam('nogroup').gr_gid
+    operation = 'a' * 32
+    stage = root / f'.mapping-recovery-{BOT}-{operation}'
+    stage.mkdir(mode=0o700)
+    restore.restore(archive, stage / 'tree', BOT)
+    assert apply.apply(stage, BOT, operation, mixed, document)['metadataApplied']
+    apply.verify_tree(stage / 'tree' / 'tree', mixed, expected)
+    reject(lambda: identity.plan(manifest, document))
+    document['allowOwnerMerge'] = False
+    reject(lambda: identity.plan(mixed, document))
+    document['allowOwnerMerge'] = 1
+    reject(lambda: identity.plan(mixed, document))
+
+
 def main():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner')
@@ -114,6 +147,7 @@ def main():
         mapped(manifest, document)
         invalid(manifest, document, config)
         protected_mapping(root, document)
+        owner_merge(root, manifest)
         assert before == (tree.stat().st_uid, config.stat().st_uid, os.getxattr(config, 'system.posix_acl_access'))
     print('explicit identity and POSIX ACL mapping validated without changing the source tree')
 
