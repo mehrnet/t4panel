@@ -12,6 +12,7 @@ import tempfile
 
 from test_recovery_workspace_fixture import prepare_checks
 from test_recovery_mapped_fixture import mapped_checks
+from test_recovery_complete_fixture import checks as complete_checks
 import t4panel_write_transfer as writes
 from t4panel_access_epoch import set_epoch
 from t4panel_source_fence import prepare
@@ -136,9 +137,11 @@ def exercise(root, source_socket, target_socket, binary, digest):
                      ValueError, 'receipt authentication failed')
         prepared = prepare_checks(received, root, paths[2])
         mapped = mapped_checks(received, root, paths[2])
-        restore_tree_and_sql(mapped, target_socket, expected_head)
-        restore_journal(root, mapped)
-        restore_inbox(root, received, mapped)
+        package = complete_checks(received, root, paths[2])
+        complete_mapped = package / 'workspace' / mapped.name
+        restore_tree_and_sql(complete_mapped, target_socket, expected_head)
+        restore_journal(root, complete_mapped)
+        restore_inbox(root, package / 'source', complete_mapped)
         assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
 
 

@@ -75,6 +75,26 @@ It does not create accounts or check which PHP pool, scheduler, agent or
 Telegram server is actually running. Account state can change after the check;
 its result still reports `safeToActivate: false`.
 
+## Private package including Telegram state
+
+The uninstalled `prepare-complete-workspace` candidate makes a separate
+root-only package containing the authenticated source recovery set, a mapped
+worktree with SQL, inbox and write outcomes, and a separately authenticated
+local Bot API state archive. The package receipt binds both components to the
+bot, operation, source zone, destination zone and epoch. The token is read from
+the protected webhook configuration, not passed on the command line or stored
+in the package receipt. `verify-complete-workspace` verifies all components
+without the original source copies. It still needs the transfer key, matching
+webhook token and destination identity mappings.
+
+Publication does not overwrite an existing package. A sealed interrupted stage
+can be verified and resumed; other partial stages remain private for operator
+inspection. The source set and Telegram archive must be captured separately
+under appropriate fences. This packaging step does not prove that they were
+captured at a consistent point, that the local API was closed, or that all
+writers were drained. It never imports SQL, installs Telegram state, starts a
+bot or authorizes activation. It is limited to the two approved test bots.
+
 ## Experimental capture with an update inbox
 
 `capture-with-inbox` extends the coordinated test-bot capture with a snapshot

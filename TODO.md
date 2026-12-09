@@ -865,6 +865,10 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   merged named default ACL principals remain unsupported. Three sampled paths
   in the test bot have mixed legacy owners and named access ACLs; this is not
   a whole-tree access audit or authorization to change the live bot.
+  An uninstalled package candidate can bind a private mapped recovery set and
+  a separately authenticated local Telegram state archive to the same bot,
+  operation, zones and epoch. It does not prove simultaneous capture, closure,
+  source drain or safe activation; the isolated rehearsal must pass before use.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)

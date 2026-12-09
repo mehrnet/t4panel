@@ -133,6 +133,10 @@ Merged named access ACL entries are accepted only when redundant or equivalent
 to the mapped owner/group; merged named default ACL entries are rejected.
 Inspect the entire source access policy and target memberships before opting in;
 do not infer safety from a sample or silently enable it for a recovery.
+The offline complete-package candidate binds a copied recovery set and mapped
+worktree to a separately authenticated local Telegram state archive. It does
+not establish simultaneous capture, source drain, Telegram closure or target
+activation. It is uninstalled and limited to the approved test bots.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

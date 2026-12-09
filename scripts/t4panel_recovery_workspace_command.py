@@ -3,21 +3,38 @@
 from pathlib import Path
 
 ACTIONS = ('prepare-workspace', 'verify-workspace', 'inspect-workspace', 'plan-workspace-identities',
-           'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target')
+           'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
+           'prepare-complete-workspace', 'verify-complete-workspace')
 
 
 def register(commands, common):
     for action in ACTIONS:
         parser = commands.add_parser(action, parents=[common])
-        parser.add_argument('--capture-dir', required=True)
+        if action != 'verify-complete-workspace':
+            parser.add_argument('--capture-dir', required=True)
         if action != 'plan-workspace-identities':
             parser.add_argument('--workspace-dir', required=True)
-        if action in ('plan-workspace-identities', 'prepare-mapped-workspace'):
+        if action in ('plan-workspace-identities', 'prepare-mapped-workspace', 'prepare-complete-workspace'):
             parser.add_argument('--mapping-file', required=True)
+        if action in ('prepare-complete-workspace', 'verify-complete-workspace'):
+            parser.add_argument('--webhook-config-dir', required=True)
+        if action == 'prepare-complete-workspace':
+            parser.add_argument('--telegram-archive', required=True)
+            parser.add_argument('--telegram-tag', required=True)
 
 
 def run(args, key):
     common = (args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+    if args.command in ('prepare-complete-workspace', 'verify-complete-workspace'):
+        from t4panel_recovery_complete import names as complete_names, prepare as prepare_complete
+        from t4panel_recovery_complete_verify import verify as verify_complete
+        from t4panel_webhook_config import load
+        client, _target, _secret, _updates = load(args.bot_id, root=args.webhook_config_dir)
+        if args.command == 'prepare-complete-workspace':
+            return prepare_complete(args.capture_dir, args.workspace_dir, *common, args.key_file, args.mapping_file,
+                                    args.telegram_archive, args.telegram_tag, client._token)
+        path = Path(args.workspace_dir) / complete_names(args.bot_id, args.operation)[1]
+        return verify_complete(path, *common, client._token)
     if args.command == 'plan-workspace-identities':
         from t4panel_recovery_identity_map import plan, read_mapping
         from t4panel_recovery_workspace_verify import source_data
