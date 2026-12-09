@@ -7,7 +7,8 @@ its inbox and creates one private workspace containing the restored worktree,
 SQL snapshot, inbox snapshot and authenticated write journal. Its receipt
 binds these components to the same bot and transfer. `verify-workspace`
 rechecks the original set and all prepared content. Repeating preparation of
-an intact published workspace is read-only and idempotent. Incomplete private
+an intact published workspace is read-only and idempotent. A complete staged
+workspace is reverified and can be published on retry. Incomplete private
 staging is retained and blocks another preparation for that operation; inspect
 it rather than deleting or reusing it automatically.
 `inspect-workspace` reports absent, interrupted, fully staged, published or

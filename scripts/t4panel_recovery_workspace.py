@@ -71,6 +71,25 @@ def make_tree(stage, source_root, bot, source, target, epoch, operation, key, ke
     return tree
 
 
+def publish_ready(stage, parent, final, source_root, bot, source, target, epoch, operation, key, fault, *, resumed):
+    verify_workspace(stage / 'tree', source_root, bot, source, target, epoch, operation, key)
+    stage_fd, parent_fd = os.open(stage, DIR), os.open(parent, DIR)
+    try:
+        before, named = os.fstat(parent_fd), parent.lstat()
+        if (before.st_dev, before.st_ino) != (named.st_dev, named.st_ino):
+            raise ValueError('workspace parent changed during preparation')
+        publish_new(stage_fd, parent_fd, final.name)
+        os.fsync(parent_fd)
+    finally:
+        os.close(stage_fd)
+        os.close(parent_fd)
+    fault('after_publish')
+    os.rmdir(stage)
+    _sync(parent)
+    result = verify_workspace(final, source_root, bot, source, target, epoch, operation, key)
+    return {**result, 'path': str(final), 'prepared': True, 'reused': False, 'resumed': resumed}
+
+
 def prepare_workspace(source_dir, workspace_dir, bot, source, target, epoch, operation, key, key_path,
                       *, fault=lambda _stage: None):
     checked_bot(bot)
@@ -86,22 +105,15 @@ def prepare_workspace(source_dir, workspace_dir, bot, source, target, epoch, ope
             raise RuntimeError('interrupted preparation requires inspection')
         result = verify_workspace(final, source_root, bot, source, target, epoch, operation, key)
         return {**result, 'path': str(final), 'prepared': True, 'reused': True}
+    if os.path.lexists(stage):
+        private_root(stage, 0)
+        if os.listdir(stage) != ['tree'] or not os.path.lexists(stage / 'tree' / 'ready.json'):
+            raise RuntimeError('interrupted preparation requires inspection')
+        return publish_ready(stage, parent, final, source_root, bot, source, target, epoch, operation,
+                             key, fault, resumed=True)
     stage.mkdir(mode=0o700)
     _sync(parent)
     fault('stage_created')
     make_tree(stage, source_root, bot, source, target, epoch, operation, key, key_path, fault)
-    stage_fd, parent_fd = os.open(stage, DIR), os.open(parent, DIR)
-    try:
-        before, named = os.fstat(parent_fd), parent.lstat()
-        if (before.st_dev, before.st_ino) != (named.st_dev, named.st_ino):
-            raise ValueError('workspace parent changed during preparation')
-        publish_new(stage_fd, parent_fd, final_name)
-        os.fsync(parent_fd)
-    finally:
-        os.close(stage_fd)
-        os.close(parent_fd)
-    fault('after_publish')
-    os.rmdir(stage)
-    _sync(parent)
-    result = verify_workspace(final, source_root, bot, source, target, epoch, operation, key)
-    return {**result, 'path': str(final), 'prepared': True, 'reused': False}
+    return publish_ready(stage, parent, final, source_root, bot, source, target, epoch, operation,
+                         key, fault, resumed=False)

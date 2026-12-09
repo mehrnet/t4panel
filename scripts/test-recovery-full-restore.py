@@ -151,7 +151,19 @@ def crash_preparation(received, root, key, boundary):
         assert not final.exists()
         assert observed['state'] == ('staged' if boundary == 'ready_sealed' else 'interrupted')
         assert observed['verified'] == (boundary == 'ready_sealed')
-        LIVE.denied(lambda: prepare_workspace_fixture(received, parent, key))
+        if boundary == 'ready_sealed':
+            journal = stage / 'tree' / 'journal.json'
+            original = journal.read_bytes()
+            journal.write_bytes(original + b'changed')
+            try:
+                LIVE.denied(lambda: prepare_workspace_fixture(received, parent, key))
+                assert not final.exists()
+            finally:
+                journal.write_bytes(original)
+            assert prepare_workspace_fixture(received, parent, key)['resumed']
+            assert not stage.exists() and verify(received, final)['verified']
+        else:
+            LIVE.denied(lambda: prepare_workspace_fixture(received, parent, key))
 
 
 def tamper_checks(received, prepared):
