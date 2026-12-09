@@ -30,9 +30,12 @@ def access_checks(root, private, tree):
         file = tree / 'config.php'
         allowed = subprocess.run(['/usr/sbin/runuser', '-u', 'nobody', '--', 'cat', str(file)],
                                  capture_output=True, timeout=5)
-        denied = subprocess.run(['/usr/sbin/runuser', '-u', 'www-data', '--', 'cat', str(file)],
+        mapped = subprocess.run(['/usr/sbin/runuser', '-u', 'www-data', '--', 'cat', str(file)],
+                                capture_output=True, timeout=5)
+        denied = subprocess.run(['/usr/sbin/runuser', '-u', 'daemon', '--', 'cat', str(file)],
                                 capture_output=True, timeout=5)
         assert allowed.returncode == 0 and allowed.stdout == b'fixture'
+        assert mapped.returncode == 0 and mapped.stdout == b'fixture'
         assert denied.returncode != 0
     finally:
         private.chmod(0o700)

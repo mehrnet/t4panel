@@ -27,7 +27,7 @@ def reject(callback):
 
 def fixture(root):
     tree = root / 'tree'
-    tree.mkdir(mode=0o700)
+    tree.mkdir(mode=0o711)
     config = tree / 'config.php'
     config.write_text('fixture')
     config.chmod(0o640)
@@ -41,9 +41,9 @@ def fixture(root):
 
 def map_document():
     return {'schema': 1, 'users': {'0': pwd.getpwnam('nobody').pw_uid,
-                                    str(pwd.getpwnam('daemon').pw_uid): pwd.getpwnam('daemon').pw_uid},
+                                    str(pwd.getpwnam('daemon').pw_uid): pwd.getpwnam('www-data').pw_uid},
             'groups': {'0': grp.getgrnam('nogroup').gr_gid,
-                       str(grp.getgrnam('daemon').gr_gid): grp.getgrnam('daemon').gr_gid}}
+                       str(grp.getgrnam('daemon').gr_gid): grp.getgrnam('www-data').gr_gid}}
 
 
 def values(item):
@@ -59,13 +59,19 @@ def mapped(manifest, document):
     access = acl.read_acl(values(item)[identity.ACCESS])
     default = acl.read_acl(values(result['root'])[identity.DEFAULT])
     for entries in (access, default):
-        assert any(tag == acl.USER and value == pwd.getpwnam('daemon').pw_uid for tag, _perm, value in entries)
-        assert any(tag == acl.GROUP and value == grp.getgrnam('daemon').gr_gid for tag, _perm, value in entries)
+        assert any(tag == acl.USER and value == pwd.getpwnam('www-data').pw_uid for tag, _perm, value in entries)
+        assert any(tag == acl.GROUP and value == grp.getgrnam('www-data').gr_gid for tag, _perm, value in entries)
 
 
 def invalid(manifest, document, config):
     bad = copy.deepcopy(document)
     bad['users']['0'] = 0
+    reject(lambda: identity.plan(manifest, bad))
+    bad = copy.deepcopy(document)
+    bad['groups']['0'] = 0
+    reject(lambda: identity.plan(manifest, bad))
+    bad = copy.deepcopy(document)
+    bad['users']['01'] = pwd.getpwnam('daemon').pw_uid
     reject(lambda: identity.plan(manifest, bad))
     bad = copy.deepcopy(document)
     del bad['users'][str(pwd.getpwnam('daemon').pw_uid)]
