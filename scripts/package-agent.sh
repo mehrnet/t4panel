@@ -106,6 +106,10 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_supervisor.py scripts/t4panel_update_runtime.py scripts/t4panel_update_status.py \
   deploy/t4panel-updates.service deploy/t4panel-updates.env.example \
   deploy/t4panel-telegram-api.service deploy/t4panel-telegram-api.env.example \
+  scripts/t4panel_telegram_files.py scripts/t4panel_telegram_http.py scripts/t4panel_telegram_proxy.py \
+  scripts/provision-telegram-proxy-cert.py deploy/t4panel-telegram-proxy.Caddyfile \
+  deploy/t4panel-telegram-proxy.service deploy/t4panel-telegram-proxy-cert.service \
+  deploy/t4panel-telegram-proxy-cert.timer docs/local-telegram-bridge.md \
   deploy/t4panel-updates-control.py deploy/t4panel-updates-control.socket deploy/t4panel-updates-control@.service \
   scripts/public-router-readiness.py \
   scripts/router-policy-inventory.py scripts/render-public-router.py \

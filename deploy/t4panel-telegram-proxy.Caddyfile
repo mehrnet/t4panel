@@ -1,0 +1,11 @@
+# Import into the zone Caddyfile after installing the name-constrained CA.
+https://api.telegram.org {
+    tls /etc/t4panel-telegram-proxy/server.pem /etc/t4panel-telegram-proxy/server.pem
+    @local remote_ip 127.0.0.1/32 ::1/128
+    handle @local {
+        reverse_proxy 127.0.0.1:48082
+    }
+    handle {
+        respond 403
+    }
+}

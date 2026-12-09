@@ -37,3 +37,19 @@ jobs:
         run: python3 scripts/test-telegram-proxy-files.py
       - name: Exercise loopback HTTP and streaming
         run: python3 scripts/test-telegram-proxy-http.py
+
+  tls-and-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install Caddy
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq caddy openssl
+      - name: Verify the constrained CA and certificate renewal
+        run: sudo python3 scripts/test-telegram-proxy-cert.py
+      - name: Verify HTTPS routing, loopback restriction and token redaction
+        run: sudo python3 scripts/test-telegram-proxy-tls.py
+      - name: Verify the service unit
+        run: systemd-analyze verify deploy/t4panel-telegram-proxy.service deploy/t4panel-telegram-proxy-cert.service deploy/t4panel-telegram-proxy-cert.timer

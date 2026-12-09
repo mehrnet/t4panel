@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew t4panel local Telegram API certificate
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/t4panel/provision-telegram-proxy-cert.py
+ExecStartPost=/usr/bin/systemctl reload caddy.service
+NoNewPrivileges=yes

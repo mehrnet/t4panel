@@ -1,0 +1,30 @@
+[Unit]
+Description=t4panel local Telegram API compatibility bridge
+After=network.target t4panel-telegram-api.service
+
+[Service]
+Type=exec
+# The digest-pinned local Bot API image stores its files as 101:101. Verify
+# this identity again before changing the image or its storage ownership.
+User=101
+Group=101
+LoadCredential=signing-key:/etc/t4panel-telegram-proxy/signing-key
+ExecStart=/usr/bin/python3 /usr/local/libexec/t4panel/t4panel_telegram_proxy.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+InaccessiblePaths=/t4panel /etc/t4panel-telegram-api
+ReadOnlyPaths=/var/lib/t4panel-telegram-api
+
+[Install]
+WantedBy=multi-user.target
