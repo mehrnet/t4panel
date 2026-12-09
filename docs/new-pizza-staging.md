@@ -68,6 +68,16 @@ registered in the production `ZONE_ROUTES` secret or assigned to a bot.
   reads and writes, and cross-bot denial. Their trees, users, database
   accounts and schemas were removed. The registry and scheduler roster were
   empty afterwards.
+- A separate synthetic tenant served a PHP 8.5 request through the shared
+  FPM pool and loopback router. The shared scheduler ran its test cron using
+  the same PHP version. Removing the synthetic PHP lock before scheduler
+  retirement initially left a fail-closed reservation; after verifying the
+  fixture had no surviving work, the lock was restored so the scheduler could
+  retire its own record. A repeat rehearsal waited for retirement before
+  cleanup and left the roster, journal and routes empty. Future teardown must
+  likewise retain the lock until the scheduler has acknowledged retirement.
+  The scheduler ownership guard also needed executable mode on this host;
+  its repository mode and packaged-artifact check were corrected afterwards.
 - The host was rebooted. Swap, the agent, router, lifecycle socket, scheduler,
   MariaDB, Caddy and local Telegram service returned active. The synthetic
   file/database checks passed again after reboot. These observations do not

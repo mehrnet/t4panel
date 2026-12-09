@@ -1101,6 +1101,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/runtime/php/bootstrap.php'
           mkdir runtime-extracted
           tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime-extracted
+          test -x runtime-extracted/scripts/check-t4panel-scheduler-owner.py
           cp "$GITHUB_WORKSPACE/scripts/test-t4panel-lifecycle.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-two-zones.py" \
              "$GITHUB_WORKSPACE/scripts/test-update-tls.py" \
