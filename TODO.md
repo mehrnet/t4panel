@@ -874,8 +874,11 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   A coordinated capture candidate checks the recorded Telegram closure and
   includes its state while cooperating recovery locks are held. It does not
   exclude other API callers or direct writers and is not installed on a zone.
-  Its pinned-mTLS transport publishes only a verified closed recovery set;
-  the isolated transfer and crash-recovery rehearsal must pass before use.
+  Focused [CI run 48246989611](https://github.com/mehrnet/t4panel/actions/runs/48246989611)
+  exercised synthetic coordinated capture, encrypted transfer and private
+  target restoration. Its pinned-mTLS transport publishes only a verified set;
+  [CI run 48246989892](https://github.com/mehrnet/t4panel/actions/runs/48246989892)
+  tested peer and identity rejection, altered data, process crashes and retries.
   Focused [CI run 48248270986](https://github.com/mehrnet/t4panel/actions/runs/48248270986)
   restored a synthetic closed set after an interrupted transfer between two
   containers with separate MariaDB servers and filesystems. It did not use a
