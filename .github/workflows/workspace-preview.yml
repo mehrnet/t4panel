@@ -30,6 +30,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - run: npm run build --workspace @t4panel/contracts
       - name: Test the central login and preview origin restriction
         run: npm run check --workspace t4panel-api
       - name: Build the read-only preview workspace
