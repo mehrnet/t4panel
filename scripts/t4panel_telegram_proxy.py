@@ -157,7 +157,8 @@ def read_key(path):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_size != 32:
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid not in (0, os.geteuid())
+                or info.st_mode & 0o037 or info.st_size != 32 or info.st_nlink != 1):
             raise ValueError("unsafe signing key")
         key = os.read(fd, 33)
         if len(key) != 32:

@@ -53,6 +53,8 @@ jobs:
         run: sudo python3 scripts/test-telegram-proxy-tls.py
       - name: Verify the service unit
         run: systemd-analyze verify deploy/t4panel-telegram-proxy.service deploy/t4panel-telegram-proxy-cert.service deploy/t4panel-telegram-proxy-cert.timer
+      - name: Verify an actual unprivileged systemd credential
+        run: sudo python3 scripts/test-telegram-proxy-credential.py
 
   package:
     needs: [bridge, tls-and-unit]
