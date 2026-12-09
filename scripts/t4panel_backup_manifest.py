@@ -7,6 +7,7 @@ import posixpath
 import re
 import stat
 
+import t4panel_backup_metadata_validate as metadata
 
 MAX_FILES = 100000
 MAX_TOTAL = 20 * 1024 * 1024 * 1024
@@ -36,10 +37,13 @@ def safe_link(path, target):
 
 
 def validate(manifest):
-    if (not isinstance(manifest, dict) or set(manifest) not in
-            ({"schema", "botId", "files", "sqlSha256"},
-             {"schema", "botId", "files", "sqlSha256", "database"})
-            or type(manifest["schema"]) is not int or manifest["schema"] != 1
+    if (not isinstance(manifest, dict) or type(manifest.get("schema")) is not int
+            or manifest["schema"] not in (1, 2)):
+        raise ValueError("invalid backup manifest")
+    fields = {"schema", "botId", "files", "sqlSha256"}
+    if manifest["schema"] == 2:
+        fields.add("filesystem")
+    if (set(manifest) not in (fields, fields | {"database"})
             or not isinstance(manifest["botId"], str) or not BOT.fullmatch(manifest["botId"])
             or not isinstance(manifest["sqlSha256"], str) or not HASH.fullmatch(manifest["sqlSha256"])
             or not isinstance(manifest["files"], list) or len(manifest["files"]) > MAX_FILES):
@@ -82,6 +86,8 @@ def validate(manifest):
             if kinds.get(parent) != "dir":
                 raise ValueError("backup entry has a missing or non-directory parent")
             parent = posixpath.dirname(parent)
+    if manifest["schema"] == 2:
+        metadata.validate(manifest["filesystem"], manifest["files"])
     return manifest
 
 

@@ -10,6 +10,7 @@ import tempfile
 
 import t4panel_backup_auth as auth
 import t4panel_backup_manifest as spec
+import t4panel_backup_metadata_capture as metadata
 import t4panel_backup_paths as paths
 
 
@@ -159,7 +160,9 @@ def build(bot, tree, sql, destination, *, database=None):
     if root == destination.resolve().parent or root in destination.resolve().parents:
         raise ValueError("backup destination must be outside the snapshot tree")
     entries = tree_entries(tree)
-    manifest = {"schema": 1, "botId": bot, "files": entries, "sqlSha256": spec.digest(sql)}
+    filesystem = metadata.capture(tree, entries)
+    manifest = {"schema": 2, "botId": bot, "files": entries, "sqlSha256": spec.digest(sql),
+                "filesystem": filesystem}
     if database is not None:
         manifest["database"] = database
     content = spec.encode(manifest)
@@ -180,7 +183,7 @@ def build(bot, tree, sql, destination, *, database=None):
                 add_worktree(archive, tree, entries)
             output.flush()
             os.fsync(output.fileno())
-        if tree_entries(tree) != entries:
+        if tree_entries(tree) != entries or metadata.capture(tree, entries) != filesystem:
             raise ValueError("snapshot changed while creating archive")
         if os.stat(temporary).st_size > auth.MAX_ARCHIVE:
             raise ValueError("backup archive exceeds size limit")

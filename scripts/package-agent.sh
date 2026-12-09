@@ -77,6 +77,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_telegram_install_inspect.py \
   scripts/t4panel_telegram_fenced_install.py \
   scripts/t4panel_backup_auth.py scripts/t4panel_backup_build.py scripts/t4panel_backup_manifest.py \
+  scripts/t4panel_backup_metadata_validate.py scripts/t4panel_backup_metadata_capture.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
   scripts/t4panel_webhook_transition.py scripts/t4panel_webhook_journal.py scripts/t4panel_webhook_handoff.py \
   scripts/t4panel_webhook_lifecycle.py \
@@ -133,6 +134,7 @@ backup_archive="t4panel-backup-offline-$version.tar.gz"
 tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_auth.py scripts/t4panel_backup_build.py \
   scripts/t4panel_backup_bundle.py scripts/t4panel_backup_manifest.py \
+  scripts/t4panel_backup_metadata_validate.py scripts/t4panel_backup_metadata_capture.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
   scripts/t4panel_backup_sql.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
   scripts/t4panel_backup_transfer.py scripts/t4panel_backup_transfer_auth.py scripts/t4panel_backup_transfer_command.py \
