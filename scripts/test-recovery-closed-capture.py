@@ -119,11 +119,11 @@ def held_capture(manager, root, base, digest, paths, telegram):
     assert not result[0]['safeToActivate']
 
 
-def commands(paths, telegram, root):
+def commands(paths, telegram, root, *, captured=None):
     import t4panel_recovery_workspace_command as workspace_command
     source, settings, service, _closure = telegram
     del source
-    captured, key = paths[3] / 'closed-set', paths[2]
+    captured, key = captured or paths[3] / 'closed-set', paths[2]
     base = [sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py'))]
     common = ['--bot-id', BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET,
               '--epoch', str(PAIR.EPOCH), '--operation', PAIR.OPERATION, '--key-file', str(key),

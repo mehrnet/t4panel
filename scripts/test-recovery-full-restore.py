@@ -118,13 +118,25 @@ def restore_inbox(root, received, prepared):
 
 
 def coordinated_package(manager, root, digest, paths):
+    from t4panel_recovery_closed_tls import receive_closed, send_closed
     context = root / 'coordinated-restore'
     context.mkdir(mode=0o700)
     telegram = CLOSED.setup_telegram(context, manager)
     CLOSED.set_closure(manager, telegram[3])
     result = CLOSED.take(manager, root, digest, paths, telegram, 'closed-set')
     assert result['captured'] and result['telegramStateIncluded'] and not result['safeToActivate']
-    package = CLOSED.commands(paths, telegram, context)
+    certs, target = context / 'certs', context / 'incoming'
+    certs.mkdir(mode=0o700)
+    target.mkdir(mode=0o700)
+    server, client, pins = TRANSPORT.TLS.certificates(certs)
+    common = (BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY, CLOSED.TOKEN)
+    sent, received = TRANSPORT.TLS.exchange(server, client,
+        lambda secure: send_closed(secure, paths[3] / 'closed-set', *common, pins[0], timeout=10),
+        lambda secure: receive_closed(secure, target, *common, pins[1], timeout=10))
+    if isinstance(sent, Exception) or isinstance(received, Exception):
+        raise RuntimeError('coordinated encrypted recovery transfer failed')
+    assert sent['stored'] and received['stored'] and not received['safeToActivate']
+    package = CLOSED.commands(paths, telegram, context, captured=Path(received['path']))
     from t4panel_telegram_state_snapshot import restore_staged
     archive = package / 'telegram' / f'telegram-state-{BOT}-{PAIR.OPERATION}.tar.gz'
     tag = json.loads((package / 'complete.json').read_bytes())['telegramTag']

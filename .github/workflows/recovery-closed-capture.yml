@@ -2,7 +2,7 @@ name: Coordinated closed Telegram recovery capture
 
 on:
   push:
-    branches: [codex/t4panel-coordinated-complete-capture]
+    branches: [codex/t4panel-coordinated-complete-capture, codex/t4panel-closed-recovery-transport]
   workflow_dispatch:
 
 permissions:
