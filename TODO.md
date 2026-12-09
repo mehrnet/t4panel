@@ -846,6 +846,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   [CI run 48197488044](https://github.com/mehrnet/t4panel/actions/runs/48197488044)
   tested capture and older-format reading. It does not apply or remap those
   identities or attributes to the target; version-1 archives lack that data.
+  An uninstalled mapped-workspace candidate now validates explicit non-root
+  UID/GID mappings, translates POSIX ACL principals, and applies the metadata
+  to a separately restored private copy. Focused
+  [CI run 48237684297](https://github.com/mehrnet/t4panel/actions/runs/48237684297)
+  exercised authenticated verification, interrupted preparation, retries and
+  conflicting mappings. It does not prove that the target accounts belong to
+  the bot, import SQL, deploy files, or establish a safe Telegram handoff.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)

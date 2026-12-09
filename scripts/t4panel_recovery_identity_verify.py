@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import stat
 
 import t4panel_backup_manifest as spec
 import t4panel_recovery_identity_apply as applied
@@ -41,7 +42,10 @@ def verify(path, source_root, bot, source, target, epoch, operation, key):
         raise ValueError('mapped recovery receipt does not match the source set')
     if read_private(root, 'manifest.json', spec.MAX_MANIFEST) != spec.encode(manifest):
         raise ValueError('mapped recovery manifest does not match the source set')
-    if spec.digest(root / 'database.sql') != manifest['sqlSha256']:
+    sql = root / 'database.sql'
+    info = sql.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+            or stat.S_IMODE(info.st_mode) != 0o600 or spec.digest(sql) != manifest['sqlSha256']):
         raise ValueError('mapped recovery SQL differs from the source set')
     applied.verify_tree(root / 'tree', manifest, expected)
     again, *_rest = source_data(source_root, bot, source, target, epoch, operation, key)

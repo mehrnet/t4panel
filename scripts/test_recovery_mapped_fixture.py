@@ -115,6 +115,13 @@ def mapped_checks(received, root, key):
     finally:
         os.chown(target, before.st_uid, -1)
     assert inspect(received, mapped)['verified']
+    sql = mapped / 'database.sql'
+    sql.chmod(0o644)
+    try:
+        fixture.LIVE.denied(lambda: inspect(received, mapped))
+    finally:
+        sql.chmod(0o600)
+    assert inspect(received, mapped)['verified']
     for boundary in ('stage_created', 'backup_restored', 'metadata_applied', 'ready_sealed', 'after_publish'):
         crash(received, root, key, boundary)
     command_checks(received, root, key)
