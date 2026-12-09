@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Exercise coordinated closed recovery transport on an isolated runner."""
 import importlib.util
+import json
 import os
 from pathlib import Path
+import selectors
 import shutil
+import socket
+import subprocess
+import sys
 import tempfile
 
 import t4panel_recovery_closed_tls as transport
@@ -79,12 +84,53 @@ def interruptions(server, client, pins, root, source_set):
         stored(exchange(server, client, pins, destination, source_set), reused=boundary == 'after_publish')
 
 
+def crash_at(server, client, pins, root, source_set, boundary):
+    destination = root / ('crash-' + boundary)
+    destination.mkdir(mode=0o700)
+    peer_stage = destination / (f'.incoming-closed-{PEER}-{OPERATION}-' + 'd' * 32)
+    peer_stage.mkdir(mode=0o700)
+    certs = root / 'certs'
+    helper = Path(__file__).with_name('test-recovery-closed-crash.py')
+    args = [sys.executable, str(helper), str(destination), str(certs / 'ca.pem'), str(certs / 'server.pem'),
+            str(certs / 'server.key'), pins[1], boundary]
+    process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    selector = selectors.DefaultSelector()
+    try:
+        selector.register(process.stdout, selectors.EVENT_READ)
+        if not selector.select(15):
+            raise RuntimeError('closed recovery crash fixture did not report readiness')
+        port = json.loads(process.stdout.readline())['port']
+        try:
+            with socket.create_connection(('127.0.0.1', port), timeout=10) as connection:
+                with client.wrap_socket(connection, server_hostname='zone.test') as secure:
+                    transport.send_closed(secure, source_set, BOT, SOURCE, TARGET, EPOCH, OPERATION,
+                                          KEY, TOKEN, pins[0], timeout=10)
+        except (OSError, EOFError, RuntimeError):
+            pass
+        else:
+            raise AssertionError('crashed receiver acknowledged the transfer')
+        assert process.wait(timeout=15) == 73
+    finally:
+        selector.close()
+        if process.poll() is None:
+            process.kill()
+        process.communicate(timeout=10)
+    final = destination / f'closed-recovery-{BOT}-{OPERATION}'
+    assert final.exists() == (boundary == 'after_publish')
+    assert any(path.name.startswith(f'.incoming-closed-{BOT}-{OPERATION}-') for path in destination.iterdir())
+    stored(exchange(server, client, pins, destination, source_set), reused=boundary == 'after_publish')
+    assert peer_stage.is_dir()
+    assert not any(path.name.startswith(f'.incoming-closed-{BOT}-{OPERATION}-') for path in destination.iterdir())
+
+
 def exercise(root):
     source, other = fixture(root / 'first'), fixture(root / 'other', 'two')
     certs, destination, rejected = (root / part for part in ('certs', 'destination', 'rejected'))
     for path in (certs, destination, rejected):
         path.mkdir(mode=0o700)
     server, client, pins = INBOX.TLS.certificates(certs)
+    for path in certs.iterdir():
+        path.chmod(0o600)
     final = stored(exchange(server, client, pins, destination, source))
     assert verify(final, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, TOKEN)['verified']
     stored(exchange(server, client, pins, destination, source), reused=True)
@@ -96,6 +142,16 @@ def exercise(root):
     sent, received = exchange(server, client, pins, destination, other)
     assert isinstance(sent, Exception) and isinstance(received, ValueError)
     interruptions(server, client, pins, root, source)
+    for boundary in ('stage_prepared', 'first_component', 'before_publish', 'after_publish'):
+        crash_at(server, client, pins, root, source, boundary)
+    held = transport._lock(rejected, BOT)
+    try:
+        peer = transport._lock(rejected, PEER)
+        os.close(peer)
+        sent, received = exchange(server, client, pins, rejected, source)
+        assert isinstance(sent, Exception) and isinstance(received, Exception)
+    finally:
+        os.close(held)
     stage = rejected / (f'.incoming-closed-{BOT}-{OPERATION}-' + 'a' * 32)
     stage.mkdir(mode=0o700)
     (stage / 'unknown').write_bytes(b'')
