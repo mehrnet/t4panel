@@ -34,8 +34,13 @@ The JSON document has the shape `{"schema":1,"users":{"SOURCE_UID":TARGET_UID},
 strings and targets are existing non-root numeric IDs. It requires a mapping
 for every source owner, group and named POSIX ACL principal. Distinct source
 IDs remain distinct by default. An explicit `"allowOwnerMerge":true` permits
-multiple legacy owners or groups to map to one target, but refuses any named
-ACL principal that would be part of a merged identity. It validates access and default ACLs,
+multiple legacy owners or groups to map to one target. A named access ACL
+entry involved in a merge is removed only when it is redundant for the source
+owner or has the same effective permissions as the mapped owner or group;
+other merged access entries and all merged named default entries are rejected.
+Consolidation can still change which people or processes share an identity, so
+the operator must review the entire source tree and target access policy.
+The planner validates access and default ACLs,
 rejects special mode bits, symlink attributes and unsupported security or
 system attributes, and allows bounded `user.*` attributes. Version-1 backups
 do not have enough metadata for this mapping.

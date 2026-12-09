@@ -118,7 +118,7 @@ recovery set's worktree, SQL snapshot, inbox and write outcomes in private
 staging. It does not import SQL, deploy the tree, restore the local Telegram
 state or establish source freshness or safe activation.
 New version-2 backup manifests retain source ownership, modes and extended
-attributes, including ACLs, but recovery does not apply or remap them. Do not
+attributes, including ACLs. The ordinary recovery copy does not apply them. Do not
 activate a restored tree until tenant identities and access rules are safely
 mapped; older version-1 backups do not contain this metadata.
 The identity-mapping candidate can apply an operator-provided mapping to a
@@ -128,9 +128,11 @@ SQL import, publication to a live tree, Telegram handoff or activation.
 The newer optional target check observes the named dedicated tenant account,
 group and allowed service principals, but does not attest the running pool or
 scheduler, keep identities unchanged, or authorize activation.
-Mapping multiple legacy owners to one destination is an explicit opt-in and
-rejects named ACL principals involved in the merge; inspect the access policy
-and do not silently enable this option for an existing recovery.
+Mapping multiple legacy owners to one destination is an explicit opt-in.
+Merged named access ACL entries are accepted only when redundant or equivalent
+to the mapped owner/group; merged named default ACL entries are rejected.
+Inspect the entire source access policy and target memberships before opting in;
+do not infer safety from a sample or silently enable it for a recovery.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

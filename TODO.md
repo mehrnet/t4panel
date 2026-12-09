@@ -859,6 +859,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   exercised real disposable accounts, shared-group rejection and the recovery
   CLI. This point-in-time check does not attest the running PHP or scheduler,
   ensure the observation remains current, or authorize activation.
+  Explicit owner consolidation is opt-in. Focused
+  [CI run 48241741207](https://github.com/mehrnet/t4panel/actions/runs/48241741207)
+  exercised equivalent and conflicting access ACLs on disposable files;
+  merged named default ACL principals remain unsupported. Three sampled paths
+  in the test bot have mixed legacy owners and named access ACLs; this is not
+  a whole-tree access audit or authorization to change the live bot.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)
