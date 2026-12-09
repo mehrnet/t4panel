@@ -31,6 +31,8 @@ def receipt(root, bot, source, target, epoch, operation, key, telegram_tag):
 
 
 def verify(path, bot, source, target, epoch, operation, key, token):
+    identity(bot, source, target, epoch, operation, key)
+    derived = _key(bot, token, operation, key)
     root = private_root(Path(path), 0)
     if sorted(os.listdir(root)) != ['complete.json', 'source', 'telegram', 'workspace']:
         raise ValueError('incomplete recovery package')
@@ -48,7 +50,7 @@ def verify(path, bot, source, target, epoch, operation, key, token):
     archive = f'telegram-state-{bot}-{operation}.tar.gz'
     if os.listdir(telegram) != [archive]:
         raise ValueError('unexpected Telegram recovery contents')
-    _authenticate(telegram / archive, bot, _key(bot, token, operation, key), tag, 0)
+    _authenticate(telegram / archive, bot, derived, tag, 0)
     if not hmac.compare_digest(data, receipt(root, bot, source, target, epoch, operation, key, tag)):
         raise ValueError('recovery package authentication failed')
     return {**result, 'telegramStateIncluded': True, 'sourceComplete': False, 'safeToActivate': False}

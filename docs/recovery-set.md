@@ -87,9 +87,10 @@ in the package receipt. `verify-complete-workspace` verifies all components
 without the original source copies. It still needs the transfer key, matching
 webhook token and destination identity mappings.
 
-Publication does not overwrite an existing package. A sealed interrupted stage
-can be verified and resumed; other partial stages remain private for operator
-inspection. The source set and Telegram archive must be captured separately
+Publication does not overwrite an existing package. `inspect-complete-workspace`
+reports absent, interrupted, sealed and published states without activation.
+A sealed interrupted stage can be verified and resumed; other partial stages
+remain private for operator inspection. The source set and Telegram archive must be captured separately
 under appropriate fences. This packaging step does not prove that they were
 captured at a consistent point, that the local API was closed, or that all
 writers were drained. It never imports SQL, installs Telegram state, starts a

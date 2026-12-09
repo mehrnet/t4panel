@@ -56,15 +56,19 @@ def interruption(received, root, key, archive, tag, boundary):
     _, status = os.waitpid(pid, 0)
     assert os.waitstatus_to_exitcode(status) == 73
     stage, final = (parent / name for name in complete.names(BOT, PAIR.OPERATION))
+    observed = complete.inspect(parent, *COMMON, TOKEN)
     if boundary == 'after_publish':
         assert final.is_dir() and not list(stage.iterdir())
+        assert observed['verified'] and observed['state'] == 'published-with-staging'
         assert prepare(received, parent, key, mapping, archive, tag)['reused']
     elif boundary == 'ready_sealed':
         assert not final.exists()
+        assert observed['verified'] and observed['state'] == 'staged'
         assert prepare(received, parent, key, mapping, archive, tag)['resumed']
         assert not stage.exists()
     else:
         assert stage.is_dir() and not final.exists()
+        assert not observed['verified'] and observed['state'] == 'interrupted'
         fixture.LIVE.denied(lambda: prepare(received, parent, key, mapping, archive, tag))
 
 
@@ -87,6 +91,7 @@ def command_checks(received, root, key, archive, tag):
          '--telegram-tag', tag]).stdout)
     assert result['prepared'] and result['telegramStateIncluded'] and not result['safeToActivate']
     assert json.loads(fixture.command(base + ['verify-complete-workspace'] + common).stdout)['verified']
+    assert json.loads(fixture.command(base + ['inspect-complete-workspace'] + common).stdout)['state'] == 'published'
 
 
 def reject_changes(package, received, parent, key, mapping, archive, tag):

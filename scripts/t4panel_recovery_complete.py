@@ -17,10 +17,39 @@ from t4panel_telegram_state_snapshot import MAX_ARCHIVE, _key
 from t4panel_telegram_state_tls import TAG, _authenticate, _root
 from t4panel_update_snapshot import _sync, _write
 from t4panel_webhook_config import unique_fields
+from t4panel_write_transfer_format import identity
 
 
 def names(bot, operation):
     return f'.complete-recovery-{bot}-{operation}', f'complete-recovery-{bot}-{operation}'
+
+
+def inspect(workspace_dir, bot, source, target, epoch, operation, key, token):
+    identity(bot, source, target, epoch, operation, key)
+    _key(bot, token, operation, key)
+    parent = private_root(Path(workspace_dir), 0)
+    stage_name, final_name = names(bot, operation)
+    stage, final = parent / stage_name, parent / final_name
+    result = {'botId': bot, 'operationId': operation, 'verified': False, 'safeToActivate': False}
+    entries = None
+    if os.path.lexists(stage):
+        private_root(stage, 0)
+        entries = os.listdir(stage)
+        if entries not in ([], ['tree']):
+            return {**result, 'state': 'unrecognized-staging'}
+    if os.path.lexists(final):
+        if entries not in (None, []):
+            return {**result, 'state': 'conflicting-staging'}
+        result.update(verify(final, bot, source, target, epoch, operation, key, token))
+        return {**result, 'state': 'published' if entries is None else 'published-with-staging'}
+    if entries is None:
+        return {**result, 'state': 'absent'}
+    if entries == ['tree']:
+        tree = private_root(stage / 'tree', 0)
+        if os.path.lexists(tree / 'complete.json'):
+            result.update(verify(tree, bot, source, target, epoch, operation, key, token))
+            return {**result, 'state': 'staged'}
+    return {**result, 'state': 'interrupted'}
 
 
 def same_inputs(prepared, source_root, bot, operation, document, telegram_tag):
