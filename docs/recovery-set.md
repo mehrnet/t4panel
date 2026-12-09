@@ -16,6 +16,8 @@ Telegram local-server state, start services or establish source freshness.
 Its result explicitly reports `safeToActivate: false`. Use a separate,
 verified target and durable fences before applying any component. The tool
 and its interruption checks require an isolated CI rehearsal before deployment.
+For version-2 backups the manifest also retains source ownership and extended
+attributes, but this preparation step does not apply or map them to the target.
 
 ## Experimental capture with an update inbox
 

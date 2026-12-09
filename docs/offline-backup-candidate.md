@@ -6,6 +6,24 @@ existing SQL dump. They produce a mode-0600 gzip archive containing a manifest,
 SQL, the Git directory, private files and other worktree entries. The restore
 prototype validates the manifest, bot ID, sizes, member order, paths, SHA-256
 file contents and symlink destinations before publishing a new directory.
+The newer version-2 manifest records the worktree root and every entry's source
+UID, GID, full mode, modification time and bounded extended attributes,
+including POSIX ACL attributes. Attribute names and values are stored as
+base64, authenticated with the archive and must be treated as private data.
+Capture rejects unsupported or changing metadata rather than silently dropping
+it. Version-1 backups remain readable, but cannot recover metadata they never
+contained. Older tools reject version-2 archives; upgrade the target before
+transferring one.
+
+Restoration keeps the extracted workspace private and does **not** apply the
+recorded UIDs, GIDs or extended attributes. IDs and ACL entries can refer to
+different users on a different zone; they need an explicit, reviewed mapping
+and an isolated end-to-end restoration before activation. Mode bits and file
+times follow the existing restore behavior. The version-2 record is a
+recoverable source inventory, not yet an ownership-preserving live restore.
+The focused [CI run 48197488044](https://github.com/mehrnet/t4panel/actions/runs/48197488044)
+exercised real access and default ACLs, user attributes, metadata mutation,
+malformed records and version-1 compatibility on a disposable runner.
 The newer restore candidate syncs file contents and final metadata, then syncs
 directories before atomically publishing the destination and syncing its
 parent. If the final parent sync fails, the destination may already exist and

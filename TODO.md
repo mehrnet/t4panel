@@ -841,6 +841,11 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   exercised interruption, tampering and restoration to disposable MariaDB.
   The candidate does not import a live database, deploy files, include
   Telegram local-server state, authorize activation or provide an owner backup.
+  A newer backup manifest records source UID/GID, full mode and bounded
+  extended attributes, including ACLs; focused
+  [CI run 48197488044](https://github.com/mehrnet/t4panel/actions/runs/48197488044)
+  tested capture and older-format reading. It does not apply or remap those
+  identities or attributes to the target; version-1 archives lack that data.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)
