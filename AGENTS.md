@@ -140,6 +140,10 @@ activation. It is uninstalled and limited to the approved test bots.
 Its complete-package target check verifies the package before observing the
 tenant account, but remains a point-in-time account check, not a service or
 source-drain attestation.
+The coordinated closed-state capture candidate holds cooperating bot locks
+and checks recorded Telegram closure during backup, inbox and state capture.
+It cannot fence legacy or external writers and cannot prove the local Telegram
+server remains closed; do not treat it as authority to switch a live bot.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

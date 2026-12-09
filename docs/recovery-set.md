@@ -102,6 +102,16 @@ bot or authorizes activation. It is limited to the two approved test bots.
 
 ## Experimental capture with an update inbox
 
+The uninstalled `capture-coordinated-complete` candidate additionally captures
+the local Bot API state while the same cooperating lifecycle, scheduler, agent,
+intake and dispatcher locks remain held. It checks the matching recorded
+webhook withdrawal and Bot API closure before and after the archive capture,
+and publishes one authenticated private set. `verify-coordinated-complete`
+checks that set; `prepare-from-closed` produces a mapped private target package.
+The capture does not contact Telegram, prove the historical closure journal is
+correct, exclude other local API callers or direct writers, or authorize a
+target to start. It is limited to the approved test bots and remains uninstalled.
+
 `capture-with-inbox` extends the coordinated test-bot capture with a snapshot
 of its durable update inbox. It holds the bot's dispatch and intake locks
 alongside the lifecycle, PHP/scheduler and agent mutation locks until it

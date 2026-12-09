@@ -15,6 +15,21 @@ import t4panel_webhook_handoff as handoff
 import t4panel_webhook_journal as webhook_journal
 
 
+def closed_token(manager, bot, operation, epoch, *, config_root=config.ROOT):
+    """Check the recorded closure while the caller holds the bot's lifecycle locks."""
+    _read_fence(manager, bot, epoch, operation)
+    client, target, secret, updates = config.load(bot, root=config_root, owner=manager.root_uid)
+    tag = handoff.config_tag(client, target, secret, updates)
+    prior = webhook_journal.read(bot, manager.state_root, owner=manager.root_uid)
+    closed = close_journal.read(bot, manager.state_root, manager.root_uid)
+    if (prior is None or prior['action'] != 'withdraw' or prior['phase'] != 'confirmed'
+            or not hmac.compare_digest(prior['configTag'], tag) or closed is None
+            or closed['phase'] != 'closed' or closed['operationId'] != operation
+            or closed['epoch'] != epoch or not hmac.compare_digest(closed['configTag'], tag)):
+        raise RuntimeError('confirmed Telegram closure is required before state capture')
+    return client._token, tag
+
+
 def capture_closed(store, manager, operation, epoch, key, source_root, destination_root,
                    *, service_uid, service_gid, config_root=config.ROOT):
     """Use recorded closure without contacting the Bot API again.
@@ -41,17 +56,8 @@ def capture_closed(store, manager, operation, epoch, key, source_root, destinati
                 if dispatch is None:
                     raise RuntimeError('update dispatcher is busy')
                 try:
-                    _read_fence(manager, bot, epoch, operation)
-                    client, target, secret, updates = config.load(bot, root=config_root, owner=owner)
-                    tag = handoff.config_tag(client, target, secret, updates)
-                    prior = webhook_journal.read(bot, manager.state_root, owner=owner)
-                    closed = close_journal.read(bot, manager.state_root, owner)
-                    if (prior is None or prior['action'] != 'withdraw' or prior['phase'] != 'confirmed'
-                            or not hmac.compare_digest(prior['configTag'], tag) or closed is None
-                            or closed['phase'] != 'closed' or closed['operationId'] != operation
-                            or closed['epoch'] != epoch or not hmac.compare_digest(closed['configTag'], tag)):
-                        raise RuntimeError('confirmed Telegram closure is required before state capture')
-                    return capture(bot, client._token, operation, key, source_root, destination_root,
+                    token, _tag = closed_token(manager, bot, operation, epoch, config_root=config_root)
+                    return capture(bot, token, operation, key, source_root, destination_root,
                                    service_uid=service_uid, service_gid=service_gid, owner=owner)
                 finally:
                     os.close(dispatch)

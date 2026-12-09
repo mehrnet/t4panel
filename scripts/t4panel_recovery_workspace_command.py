@@ -5,7 +5,7 @@ from pathlib import Path
 ACTIONS = ('prepare-workspace', 'verify-workspace', 'inspect-workspace', 'plan-workspace-identities',
            'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
            'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-           'check-complete-target')
+           'check-complete-target', 'prepare-from-closed')
 
 
 def register(commands, common):
@@ -15,10 +15,11 @@ def register(commands, common):
             parser.add_argument('--capture-dir', required=True)
         if action != 'plan-workspace-identities':
             parser.add_argument('--workspace-dir', required=True)
-        if action in ('plan-workspace-identities', 'prepare-mapped-workspace', 'prepare-complete-workspace'):
+        if action in ('plan-workspace-identities', 'prepare-mapped-workspace', 'prepare-complete-workspace',
+                      'prepare-from-closed'):
             parser.add_argument('--mapping-file', required=True)
         if action in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-                      'check-complete-target'):
+                      'check-complete-target', 'prepare-from-closed'):
             parser.add_argument('--webhook-config-dir', required=True)
         if action == 'prepare-complete-workspace':
             parser.add_argument('--telegram-archive', required=True)
@@ -28,11 +29,22 @@ def register(commands, common):
 def run(args, key):
     common = (args.bot_id, args.source, args.target, args.epoch, args.operation, key)
     if args.command in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-                        'check-complete-target'):
+                        'check-complete-target', 'prepare-from-closed'):
         from t4panel_recovery_complete import inspect as inspect_complete, names as complete_names, prepare as prepare_complete
         from t4panel_recovery_complete_verify import verify as verify_complete
         from t4panel_webhook_config import load
         client, _target, _secret, _updates = load(args.bot_id, root=args.webhook_config_dir)
+        if args.command == 'prepare-from-closed':
+            import json
+            from t4panel_recovery_closed_verify import verify as verify_closed
+            from t4panel_recovery_workspace_verify import read_private
+            from t4panel_webhook_config import unique_fields
+            root = Path(args.capture_dir)
+            verify_closed(root, *common, client._token)
+            tag = json.loads(read_private(root, 'closed.json', 4096), object_pairs_hook=unique_fields)['telegramTag']
+            archive = root / 'telegram' / f'telegram-state-{args.bot_id}-{args.operation}.tar.gz'
+            return prepare_complete(root / 'source', args.workspace_dir, *common, args.key_file,
+                                    args.mapping_file, archive, tag, client._token)
         if args.command == 'prepare-complete-workspace':
             return prepare_complete(args.capture_dir, args.workspace_dir, *common, args.key_file, args.mapping_file,
                                     args.telegram_archive, args.telegram_tag, client._token)

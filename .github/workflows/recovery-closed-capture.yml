@@ -1,0 +1,38 @@
+name: Coordinated closed Telegram recovery capture
+
+on:
+  push:
+    branches: [codex/t4panel-coordinated-complete-capture]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fetch the previously verified agent
+        uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-2d1d4b3c900f919469b161a87dde351ea170b939
+          path: ${{ runner.temp }}/agent
+          run-id: 48191866928
+          github-token: ${{ github.token }}
+      - name: Verify the artifact and install disposable MariaDB
+        run: |
+          cd "$RUNNER_TEMP/agent"
+          sha256sum --check ./*.sha256
+          mkdir binary
+          tar -xzf ./t4panel-agent-[0-9]*.tar.gz -C binary
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq acl mariadb-server
+      - name: Test recorded closure and lock-coordinated capture
+        run: |
+          sudo python3 scripts/test-telegram-close.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-closed-capture.py "$RUNNER_TEMP/agent/binary/t4panel-agent"

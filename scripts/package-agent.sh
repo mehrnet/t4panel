@@ -146,6 +146,7 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_recovery_identity_map.py scripts/t4panel_recovery_identity_acl.py \
   scripts/t4panel_recovery_identity_apply.py scripts/t4panel_recovery_identity_stage.py scripts/t4panel_recovery_identity_verify.py \
   scripts/t4panel_recovery_complete.py scripts/t4panel_recovery_complete_copy.py scripts/t4panel_recovery_complete_verify.py scripts/t4panel_recovery_complete_target.py \
+  scripts/t4panel_recovery_closed_capture.py scripts/t4panel_recovery_closed_verify.py \
   scripts/t4panel_recovery_target_identity.py \
   scripts/t4panel_recovery_workspace_command.py \
   scripts/transfer-recovery-pair.py \

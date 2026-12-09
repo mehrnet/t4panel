@@ -871,6 +871,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   source drain or safe activation. A separate complete-package target check
   observes the mapped tenant account without attesting running services.
   The isolated rehearsal must pass before use.
+  A coordinated capture candidate checks the recorded Telegram closure and
+  includes its state while cooperating recovery locks are held. It does not
+  exclude other API callers or direct writers and is not installed on a zone.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)
