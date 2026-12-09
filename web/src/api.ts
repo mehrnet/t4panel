@@ -12,7 +12,8 @@ import { createSignal } from "solid-js";
 import { request } from "./http";
 
 const storageKey = "t4panel.zone-sessions";
-const apiOrigin = import.meta.env.VITE_T4PANEL_API_ORIGIN || "https://t4panel-api.mehrnet.com";
+declare const __T4PANEL_API_ORIGIN__: string;
+const apiOrigin = typeof __T4PANEL_API_ORIGIN__ === "string" ? __T4PANEL_API_ORIGIN__ : "https://t4panel-api.mehrnet.com";
 const [accounts, setAccounts] = createSignal<ZoneSession[]>([]);
 const [activeBot, setActiveBot] = createSignal<string>();
 const refreshing = new Map<string, Promise<Result<ZoneSession>>>();
