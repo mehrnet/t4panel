@@ -143,6 +143,7 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_live_recovery.py scripts/t4panel_live_agent_identity.py scripts/t4panel_coordinated_recovery.py scripts/t4panel_recovery_inbox.py scripts/t4panel_mutation_fence_seal.py \
   scripts/t4panel_recovery_inbox_tls.py scripts/t4panel_recovery_inbox_command.py scripts/t4panel_recovery_inbox_stages.py \
   scripts/t4panel_recovery_workspace.py scripts/t4panel_recovery_workspace_verify.py \
+  scripts/t4panel_recovery_identity_map.py scripts/t4panel_recovery_identity_acl.py \
   scripts/transfer-recovery-pair.py \
   scripts/t4panel_write_transfer.py scripts/t4panel_write_transfer_format.py \
   scripts/t4panel_write_transfer_io.py scripts/t4panel_write_transfer_services.py \

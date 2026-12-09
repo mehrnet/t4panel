@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Exercise prepared recovery workspaces in an isolated full restore."""
 import importlib.util
+import grp
 import json
 import os
 from pathlib import Path
+import pwd
 import subprocess
 import sys
 
@@ -112,6 +114,13 @@ def command_checks(received, root, key):
     assert json.loads(command(base + ['verify-workspace'] + common).stdout)['verified']
     inspected = json.loads(command(base + ['inspect-workspace'] + common).stdout)
     assert inspected['state'] == 'published' and inspected['verified']
+    mapping = parent / 'identity.json'
+    mapping.write_text(json.dumps({'schema': 1, 'users': {'0': pwd.getpwnam('nobody').pw_uid},
+                                   'groups': {'0': grp.getgrnam('nogroup').gr_gid}}))
+    mapping.chmod(0o600)
+    planned = json.loads(command(base + ['plan-workspace-identities'] + common[:-2]
+                                 + ['--mapping-file', str(mapping)]).stdout)
+    assert planned['planned'] and not planned['metadataApplied'] and not planned['safeToActivate']
 
 
 def prepare_checks(received, root, key):

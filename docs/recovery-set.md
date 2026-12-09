@@ -25,6 +25,24 @@ attributes, but this preparation step does not apply or map them to the target.
 The result reports `filesystemMetadataRecorded` and `metadataApplied` so
 callers can distinguish older backups from a recorded, still-unapplied inventory.
 
+## Experimental identity mapping
+
+`plan-workspace-identities` authenticates a version-2 recovery set and checks
+an operator-supplied root-owned mode-0600 mapping file in a private directory.
+The JSON document has the shape `{"schema":1,"users":{"SOURCE_UID":TARGET_UID},
+"groups":{"SOURCE_GID":TARGET_GID}}`, where keys are canonical decimal
+strings and targets are existing non-root numeric IDs. It requires a mapping
+for every source owner, group and named POSIX ACL principal; distinct source
+IDs cannot collapse into one target ID. It validates access and default ACLs,
+rejects special mode bits, symlink attributes and unsupported security or
+system attributes, and allows bounded `user.*` attributes. Version-1 backups
+do not have enough metadata for this mapping.
+
+This command reports only a validated plan; it neither changes a file nor
+checks that the destination accounts belong to the intended bot. The operator
+must establish the correct target identities and isolation separately. Applying
+the plan, durable interruption recovery and safe activation remain open.
+
 ## Experimental capture with an update inbox
 
 `capture-with-inbox` extends the coordinated test-bot capture with a snapshot

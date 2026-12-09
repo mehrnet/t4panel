@@ -121,6 +121,9 @@ New version-2 backup manifests retain source ownership, modes and extended
 attributes, including ACLs, but recovery does not apply or remap them. Do not
 activate a restored tree until tenant identities and access rules are safely
 mapped; older version-1 backups do not contain this metadata.
+The identity-mapping candidate only checks an operator-provided mapping and
+POSIX ACL translation; it neither proves that target accounts belong to the
+bot nor applies metadata. It must not be used as evidence of safe activation.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

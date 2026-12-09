@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Exercise POSIX ACL identity translation on disposable GitHub runners."""
+import base64
+import copy
+import grp
+import json
+import os
+from pathlib import Path
+import pwd
+import subprocess
+import tempfile
+
+import t4panel_backup_build as build
+import t4panel_recovery_identity_acl as acl
+import t4panel_recovery_identity_map as identity
+
+BOT = '8863203143'
+
+
+def reject(callback):
+    try:
+        callback()
+    except (ValueError, OSError):
+        return
+    raise AssertionError('unsafe identity mapping was accepted')
+
+
+def fixture(root):
+    tree = root / 'tree'
+    tree.mkdir(mode=0o700)
+    config = tree / 'config.php'
+    config.write_text('fixture')
+    config.chmod(0o640)
+    subprocess.run(['setfacl', '-m', 'u:daemon:r,g:daemon:r', str(config)], check=True)
+    subprocess.run(['setfacl', '-m', 'd:u:daemon:rwx,d:g:daemon:rx', str(tree)], check=True)
+    os.setxattr(config, 'user.test', b'fixture')
+    sql = root / 'snapshot.sql'
+    sql.write_text('SELECT 1;\n')
+    return tree, config, build.build(BOT, tree, sql, root / 'backup.tar.gz')
+
+
+def map_document():
+    return {'schema': 1, 'users': {'0': pwd.getpwnam('nobody').pw_uid,
+                                    str(pwd.getpwnam('daemon').pw_uid): pwd.getpwnam('daemon').pw_uid},
+            'groups': {'0': grp.getgrnam('nogroup').gr_gid,
+                       str(grp.getgrnam('daemon').gr_gid): grp.getgrnam('daemon').gr_gid}}
+
+
+def values(item):
+    return {base64.b64decode(name): base64.b64decode(value) for name, value in item['xattrs']}
+
+
+def mapped(manifest, document):
+    result = identity.plan(manifest, document)
+    assert result['root']['uid'] == pwd.getpwnam('nobody').pw_uid
+    assert result['root']['gid'] == grp.getgrnam('nogroup').gr_gid
+    item = next(entry for entry in result['entries'] if entry['path'] == 'config.php')
+    assert values(item)[b'user.test'] == b'fixture'
+    access = acl.read_acl(values(item)[identity.ACCESS])
+    default = acl.read_acl(values(result['root'])[identity.DEFAULT])
+    for entries in (access, default):
+        assert any(tag == acl.USER and value == pwd.getpwnam('daemon').pw_uid for tag, _perm, value in entries)
+        assert any(tag == acl.GROUP and value == grp.getgrnam('daemon').gr_gid for tag, _perm, value in entries)
+
+
+def invalid(manifest, document, config):
+    bad = copy.deepcopy(document)
+    bad['users']['0'] = 0
+    reject(lambda: identity.plan(manifest, bad))
+    bad = copy.deepcopy(document)
+    del bad['users'][str(pwd.getpwnam('daemon').pw_uid)]
+    reject(lambda: identity.plan(manifest, bad))
+    bad = copy.deepcopy(document)
+    bad['users'][str(pwd.getpwnam('daemon').pw_uid)] = bad['users']['0']
+    reject(lambda: identity.plan(manifest, bad))
+    bad = copy.deepcopy(manifest)
+    bad['schema'] = 1
+    del bad['filesystem']
+    reject(lambda: identity.plan(bad, document))
+    bad = copy.deepcopy(manifest)
+    item = next(entry for entry in bad['filesystem']['entries'] if entry['path'] == 'config.php')
+    item['xattrs'].append([base64.b64encode(b'trusted.unknown').decode(), ''])
+    item['xattrs'].sort(key=lambda entry: base64.b64decode(entry[0]))
+    reject(lambda: identity.plan(bad, document))
+    reject(lambda: acl.translate(b'bad', {}, {}))
+    original_acl = os.getxattr(config, 'system.posix_acl_access')
+    reject(lambda: acl.translate(original_acl[:-1], {}, {}))
+    reject(lambda: acl.translate(original_acl, {}, {}, mode=config.stat().st_mode ^ 0o400))
+
+
+def protected_mapping(root, document):
+    path = root / 'mapping.json'
+    path.write_text(json.dumps(document))
+    path.chmod(0o600)
+    assert identity.read_mapping(path) == document
+    path.chmod(0o644)
+    reject(lambda: identity.read_mapping(path))
+
+
+def main():
+    if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
+        raise RuntimeError('requires an isolated root CI runner')
+    with tempfile.TemporaryDirectory(prefix='t4-identity-map-') as name:
+        root = Path(name)
+        tree, config, manifest = fixture(root)
+        document = map_document()
+        before = (tree.stat().st_uid, config.stat().st_uid, os.getxattr(config, 'system.posix_acl_access'))
+        mapped(manifest, document)
+        invalid(manifest, document, config)
+        protected_mapping(root, document)
+        assert before == (tree.stat().st_uid, config.stat().st_uid, os.getxattr(config, 'system.posix_acl_access'))
+    print('explicit identity and POSIX ACL mapping validated without changing the source tree')
+
+
+if __name__ == '__main__':
+    main()

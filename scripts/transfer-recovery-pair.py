@@ -172,6 +172,9 @@ def argument_parser():
         workspace = commands.add_parser(action, parents=[common])
         workspace.add_argument('--capture-dir', required=True)
         workspace.add_argument('--workspace-dir', required=True)
+    identity_plan = commands.add_parser('plan-workspace-identities', parents=[common])
+    identity_plan.add_argument('--capture-dir', required=True)
+    identity_plan.add_argument('--mapping-file', required=True)
     for action in ('verify', 'import'):
         command = commands.add_parser(action, parents=[common])
         command.add_argument('--destination-dir', required=True)
@@ -208,6 +211,14 @@ def main(argv=None):
             from t4panel_recovery_inbox import verify_set
             result = verify_set(args.capture_dir, args.bot_id, args.source, args.target,
                                 args.epoch, args.operation, key)
+        elif args.command == 'plan-workspace-identities':
+            from t4panel_recovery_identity_map import plan, read_mapping
+            from t4panel_recovery_workspace_verify import source_data
+            _receipt, _journal, manifest, _inbox, _token = source_data(
+                args.capture_dir, args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+            result_plan = plan(manifest, read_mapping(args.mapping_file))
+            result = {'botId': args.bot_id, 'operationId': args.operation, 'planned': True,
+                      'entries': len(result_plan['entries']), 'metadataApplied': False, 'safeToActivate': False}
         elif args.command in ('prepare-workspace', 'verify-workspace', 'inspect-workspace'):
             from pathlib import Path
             from t4panel_recovery_workspace import inspect_workspace, names, prepare_workspace
