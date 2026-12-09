@@ -190,6 +190,7 @@ def prepare_checks(received, root, key):
     result = prepare_workspace_fixture(received, parent, key)
     assert result['prepared'] and result['verified'] and not result['reused']
     assert not result['safeToActivate'] and not result['sqlImported'] and not result['telegramStateIncluded']
+    assert result['filesystemMetadataRecorded'] and not result['metadataApplied']
     prepared = Path(result['path'])
     assert prepared.stat().st_uid == 0 and prepared.stat().st_mode & 0o777 == 0o700
     assert prepare_workspace_fixture(received, parent, key)['reused']

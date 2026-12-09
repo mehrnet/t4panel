@@ -88,4 +88,5 @@ def verify_workspace(path, source_root, bot, source, target, epoch, operation, k
     if not hmac.compare_digest(saved, read_receipt(source_root)):
         raise ValueError('source recovery set changed during verification')
     return {'botId': bot, 'operationId': operation, 'verified': True, 'inboxTotal': inbox['total'],
+            'filesystemMetadataRecorded': manifest['schema'] == 2, 'metadataApplied': False,
             'sqlImported': False, 'telegramStateIncluded': False, 'sourceComplete': False, 'safeToActivate': False}

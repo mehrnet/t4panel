@@ -18,6 +18,8 @@ verified target and durable fences before applying any component. The tool
 and its interruption checks require an isolated CI rehearsal before deployment.
 For version-2 backups the manifest also retains source ownership and extended
 attributes, but this preparation step does not apply or map them to the target.
+The result reports `filesystemMetadataRecorded` and `metadataApplied` so
+callers can distinguish older backups from a recorded, still-unapplied inventory.
 
 ## Experimental capture with an update inbox
 
