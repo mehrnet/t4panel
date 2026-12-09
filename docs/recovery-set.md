@@ -126,6 +126,11 @@ operation. The transfer key and protected webhook configuration must already
 exist on both zones. Transfer does not establish exclusive Telegram ownership
 or start the target.
 
+A GitHub Actions rehearsal transfers a synthetic offline set between two
+resource-limited containers with separate filesystems and MariaDB servers,
+interrupts the first connection, and checks private target restoration. This
+is not a real Telegram ownership transfer or a production source-drain test.
+
 `capture-with-inbox` extends the coordinated test-bot capture with a snapshot
 of its durable update inbox. It holds the bot's dispatch and intake locks
 alongside the lifecycle, PHP/scheduler and agent mutation locks until it

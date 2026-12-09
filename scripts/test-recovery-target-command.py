@@ -28,6 +28,12 @@ def command(args):
     return json.loads(result.stdout)
 
 
+def reject_without_fowner(args, workspace, prefix):
+    result = subprocess.run(['setpriv', '--bounding-set=-fowner', *args], capture_output=True, timeout=30)
+    assert result.returncode != 0
+    assert not any(path.name.startswith(prefix) for path in workspace.iterdir())
+
+
 def complete_package(root, source, workspace, key, mapping):
     state, archives, config = (root / part for part in ('state', 'archives', 'config'))
     for path in (state, archives, config):
@@ -52,9 +58,11 @@ def complete_package(root, source, workspace, key, mapping):
               '--epoch', str(INBOX.EPOCH), '--operation', INBOX.OPERATION, '--key-file', str(key),
               '--workspace-dir', str(workspace), '--webhook-config-dir', str(config)]
     archive = archives / f'telegram-state-{INBOX.BOT}-{INBOX.OPERATION}.tar.gz'
-    result = command(base + ['prepare-complete-workspace'] + common +
-                     ['--capture-dir', str(source), '--mapping-file', str(mapping),
-                      '--telegram-archive', str(archive), '--telegram-tag', snapshot['tag']])
+    create = base + ['prepare-complete-workspace'] + common + [
+        '--capture-dir', str(source), '--mapping-file', str(mapping),
+        '--telegram-archive', str(archive), '--telegram-tag', snapshot['tag']]
+    reject_without_fowner(create, workspace, '.complete-recovery-')
+    result = command(create)
     observed = command(base + ['check-complete-target'] + common)
     assert observed['verified'] and observed['tenantIdentityObserved'] and observed['telegramStateIncluded']
     assert not observed['serviceStateVerified'] and not observed['safeToActivate']
@@ -92,7 +100,9 @@ def exercise(root):
     common = ['--bot-id', INBOX.BOT, '--source', INBOX.SOURCE, '--target', INBOX.TARGET,
               '--epoch', str(INBOX.EPOCH), '--operation', INBOX.OPERATION, '--key-file', str(key),
               '--capture-dir', str(source), '--workspace-dir', str(workspace)]
-    prepared = command(base + ['prepare-mapped-workspace'] + common + ['--mapping-file', str(mapping)])
+    create = base + ['prepare-mapped-workspace'] + common + ['--mapping-file', str(mapping)]
+    reject_without_fowner(create, workspace, '.mapping-recovery-')
+    prepared = command(create)
     assert prepared['metadataApplied'] and not prepared['safeToActivate']
     observed = command(base + ['check-mapped-target'] + common)
     assert observed['mappedSetVerified'] and observed['tenantIdentityObserved']
