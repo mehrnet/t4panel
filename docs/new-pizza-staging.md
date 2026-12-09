@@ -12,6 +12,13 @@ both were active after a reboot. There were about 33 GiB free after setup.
 Swap is disk-backed and does not replace physical memory. The host clock was
 initially one hour fast; it was corrected, set to UTC and synchronized with
 `systemd-timesyncd`. Capacity and backup headroom remain unverified.
+The guest reports `vda` as rotational, which does not establish the provider's
+physical storage type. On the otherwise empty VM, a short queue-depth-one
+probe against disposable 64 MiB files issued 1,024 direct 4 KiB reads and
+1,024 direct 4 KiB writes: approximately 3,073 read IOPS (0.596 ms p95) and
+2,105 write IOPS including a final fsync (0.916 ms p95). These are momentary
+guest-side measurements, not sustained swap or concurrent workload results;
+the provider's caching behavior is unknown. The probe files were deleted.
 
 ## Installed staging services
 
@@ -22,6 +29,11 @@ The installed agent binary SHA-256 is
 `eca8a5700db7e9095e1a2a5ee82d58d012bfc634c141cb25975cf44e0cafd168`.
 The previous agent release and both artifact sets remain under
 `/opt/t4panel-agent/releases` and `/root/t4panel-artifacts` respectively.
+The scheduler ownership guard and Telegram service unit also match the
+checksum-verified runtime archive for `6727f5e467998a1dc65cf1312f3303a12613fa03`
+from successful [CI run 48332836569](https://github.com/mehrnet/t4panel/actions/runs/48332836569).
+The guard has executable mode 0755; the agent binary was not upgraded by this
+helper verification.
 
 - The agent listens on `127.0.0.1:7310`. Dynamic worktrees, private staging,
   an empty database registry and sealed mutation fences are configured. Its
@@ -55,6 +67,8 @@ mode and other hostnames were not changed. Its Caddy admin API is a Unix
 socket in a mode-0700 directory, and Caddy cannot read `/t4panel`. The IP
 site uses an internally issued staging certificate. The staging zone is not
 registered in the production `ZONE_ROUTES` secret or assigned to a bot.
+Unused Avahi discovery and its socket were disabled on the dedicated host;
+the agent, database, router and local Bot API listen on loopback.
 
 ## Observed checks
 
