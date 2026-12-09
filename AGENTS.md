@@ -191,6 +191,13 @@ observation; they do not prove delivery, ownership, or a drained queue.
 
 ## Live safety
 
+A separate t4panel-only staging zone at `150.40.127.15` is documented in
+`docs/new-pizza-staging.md`. It has no production bot placement and uses its
+own staging hostname. Its services can be rehearsed in isolation; verify the
+current state before changing it. The original Pizza domains and customer
+placements must remain unchanged until feature parity and migration readiness
+are established, with a separately authorized customer rollout.
+
 Only `8863203143` (@aex_test_2_bot) and `8973044179` (@aex_test_1_bot) may be
 inspected or changed for live development and testing. Preserve all other
 Botsaz customer deployments. Reject unknown or empty bot IDs before dispatch,

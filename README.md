@@ -34,6 +34,8 @@ Live development and testing are limited to these two bots. Shared-service
 changes and disruptive tests run on isolated infrastructure. The target shared
 router, FPM and scheduler are candidates, not a completed production rollout.
 See [TODO.md](TODO.md) for verified features, open gaps and rollout evidence.
+The separate [new Pizza staging zone](docs/new-pizza-staging.md) has no live
+bots or production DNS and is not yet a Botsaz replacement.
 
 ## Target runtime
 

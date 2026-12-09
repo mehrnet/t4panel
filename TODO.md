@@ -20,6 +20,13 @@ check. Verify actual services, versions, grants and ownership before acting.
 
 ## Current state
 
+- [x] Prepare the separate t4panel-only staging zone, without changing old
+  Pizza DNS or production bot placements. Swap, isolated services, staging
+  HTTPS, seven PHP versions, synthetic workspace isolation and a reboot were
+  verified. See [the staging record](docs/new-pizza-staging.md).
+- [ ] Complete Botsaz feature parity, real test-bot handoff, backup and
+  recovery, capacity testing and operator controls before moving old domains
+  or proposing any production bot migration.
 - [x] Monorepo, workspace contracts, code-size checks and CI are in place.
 - [x] The web and central login Workers have separate custom domains;
   the central Worker uses D1 `t8panel` for credentials and placement.
@@ -37,8 +44,9 @@ check. Verify actual services, versions, grants and ownership before acting.
   per-bot registry beneath a configured parent. CI run
   [46327177698](https://github.com/mehrnet/t4panel/actions/runs/46327177698)
   verified the packaged HTTP candidate, including late directory creation,
-  scoped edits and cross-bot denial. This agent candidate is not deployed.
-- [ ] Enable dynamic worktrees on an isolated zone using the opt-in service
+  scoped edits and cross-bot denial. The current candidate is installed on the
+  separate new Pizza staging zone, not the original Pizza agent.
+- [x] Enable dynamic worktrees on an isolated zone using the opt-in service
   drop-in and per-bot ACL provisioning helper. The helper passed CI run
   [46331049194](https://github.com/mehrnet/t4panel/actions/runs/46331049194),
   including restrictive-umask writes, read-only Caddy access, cross-bot and
@@ -51,8 +59,8 @@ check. Verify actual services, versions, grants and ownership before acting.
   including trusted-parent rejection, passed CI run
   [46337456961](https://github.com/mehrnet/t4panel/actions/runs/46337456961).
   Systemd apply and Caddy-to-Nginx routing now pass on an ephemeral GitHub
-  runner; no zone has these services installed and the configuration is not
-  active on Pizza. The idempotent activation helper now validates the complete
+  runner; these services are now installed on the separate staging zone and
+  are not active on the original Pizza. The idempotent activation helper validates the complete
   parent ACL and refuses unexpected grants. Full CI run
   [47492833949](https://github.com/mehrnet/t4panel/actions/runs/47492833949)
   passed the activation fixture and the complete suite for `8d0336fe`; all

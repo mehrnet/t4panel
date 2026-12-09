@@ -105,6 +105,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_lifecycle.py scripts/t4panel_update_worker.py \
   scripts/t4panel_update_supervisor.py scripts/t4panel_update_runtime.py scripts/t4panel_update_status.py \
   deploy/t4panel-updates.service deploy/t4panel-updates.env.example \
+  deploy/t4panel-telegram-api.service deploy/t4panel-telegram-api.env.example \
   deploy/t4panel-updates-control.py deploy/t4panel-updates-control.socket deploy/t4panel-updates-control@.service \
   scripts/public-router-readiness.py \
   scripts/router-policy-inventory.py scripts/render-public-router.py \

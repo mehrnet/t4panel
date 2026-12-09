@@ -152,5 +152,8 @@ can be saved atomically with stale-edit checks. The agent also supports
 create, upload (up to 10 MiB), copy, move and delete operations within the same
 bot root. Each operation resolves beneath that bot's retained directory
 descriptor; the agent rejects traversal, symlinks, cross-device access and
-overwrite targets. The replacement file keeps its mode and POSIX access ACL;
-the original ownership and other extended attributes are not preserved.
+overwrite targets. The current candidate preserves ownership, mode, POSIX
+access ACLs and supported user extended attributes on replacement. Changing
+ownership requires the reviewed `CAP_CHOWN` service drop-in; a save fails
+closed if the agent cannot preserve the original metadata. See
+[runtime isolation](runtime-isolation.md) before enabling the capability.
