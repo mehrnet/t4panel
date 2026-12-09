@@ -50,7 +50,7 @@ source receipt, manifest and mapping into a new authenticated receipt. The
 original recovery set and prepared workspace remain untouched. Repeating an
 intact completed operation is read-only; a fully sealed stage can be verified
 and published after an interruption. Partial stages are left private and must
-be inspected. `verify-mapped-workspace` reauthenticates the source and checks
+be inspected with `inspect-mapped-workspace`. `verify-mapped-workspace` reauthenticates the source and checks
 contents, owners, modes, timestamps and supported attributes.
 
 The mapped copy has no live effect: its parent remains root-only, SQL is not

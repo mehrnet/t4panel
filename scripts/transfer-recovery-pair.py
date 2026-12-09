@@ -207,7 +207,8 @@ def main(argv=None):
             result = verify_set(args.capture_dir, args.bot_id, args.source, args.target,
                                 args.epoch, args.operation, key)
         elif args.command in ('prepare-workspace', 'verify-workspace', 'inspect-workspace',
-                              'plan-workspace-identities', 'prepare-mapped-workspace', 'verify-mapped-workspace'):
+                              'plan-workspace-identities', 'prepare-mapped-workspace',
+                              'verify-mapped-workspace', 'inspect-mapped-workspace'):
             from t4panel_recovery_workspace_command import run
             result = run(args, key)
         elif args.command == 'verify-capture':

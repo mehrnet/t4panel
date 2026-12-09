@@ -49,15 +49,28 @@ def crash(received, root, key, boundary):
     assert os.waitstatus_to_exitcode(status) == 73
     partial, final = (parent / name for name in stage.names(BOT, PAIR.OPERATION))
     assert partial.is_dir()
+    observed = stage.inspect(received, parent, BOT, PAIR.SOURCE, PAIR.TARGET,
+                             PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
     if boundary == 'after_publish':
         assert final.is_dir() and not list(partial.iterdir())
+        assert observed['state'] == 'published-with-staging' and observed['verified']
         assert prepare(received, parent, key, mapping)['reused'] and inspect(received, final)['verified']
     elif boundary == 'ready_sealed':
         assert not final.exists()
+        assert observed['state'] == 'staged' and observed['verified']
+        document = partial / 'tree' / 'mapping.json'
+        original = document.read_bytes()
+        document.write_bytes(original + b'changed')
+        try:
+            fixture.LIVE.denied(lambda: prepare(received, parent, key, mapping))
+            assert not final.exists()
+        finally:
+            document.write_bytes(original)
         assert prepare(received, parent, key, mapping)['resumed']
         assert not partial.exists() and inspect(received, final)['verified']
     else:
         assert not final.exists()
+        assert observed['state'] == 'interrupted' and not observed['verified']
         fixture.LIVE.denied(lambda: prepare(received, parent, key, mapping))
 
 
@@ -73,6 +86,7 @@ def command_checks(received, root, key):
                                         + ['--mapping-file', str(mapping)]).stdout)
     assert result['prepared'] and result['metadataApplied'] and not result['safeToActivate']
     assert json.loads(fixture.command(base + ['verify-mapped-workspace'] + common).stdout)['verified']
+    assert json.loads(fixture.command(base + ['inspect-mapped-workspace'] + common).stdout)['state'] == 'published'
 
 
 def mapped_checks(received, root, key):
@@ -86,6 +100,13 @@ def mapped_checks(received, root, key):
     assert tree.stat().st_uid == pwd.getpwnam('nobody').pw_uid
     assert (tree / 'config.php').stat().st_uid == pwd.getpwnam('nobody').pw_uid
     assert prepare(received, parent, key, mapping)['reused']
+    original = mapping.read_bytes()
+    mapping.write_text(json.dumps({'schema': 1, 'users': {'0': pwd.getpwnam('daemon').pw_uid},
+                                   'groups': {'0': grp.getgrnam('daemon').gr_gid}}))
+    try:
+        fixture.LIVE.denied(lambda: prepare(received, parent, key, mapping))
+    finally:
+        mapping.write_bytes(original)
     target = tree / 'config.php'
     before = target.stat()
     os.chown(target, 0, -1)

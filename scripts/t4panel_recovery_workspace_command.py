@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ACTIONS = ('prepare-workspace', 'verify-workspace', 'inspect-workspace', 'plan-workspace-identities',
-           'prepare-mapped-workspace', 'verify-mapped-workspace')
+           'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace')
 
 
 def register(commands, common):
@@ -44,4 +44,7 @@ def run(args, key):
         from t4panel_recovery_identity_verify import verify as verify_mapped
         path = Path(args.workspace_dir) / mapped_names(args.bot_id, args.operation)[1]
         return verify_mapped(path, args.capture_dir, *common)
+    if args.command == 'inspect-mapped-workspace':
+        from t4panel_recovery_identity_stage import inspect as inspect_mapped
+        return inspect_mapped(args.capture_dir, args.workspace_dir, *common)
     raise ValueError('unknown recovery workspace command')
