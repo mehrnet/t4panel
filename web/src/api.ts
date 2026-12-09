@@ -12,6 +12,7 @@ import { createSignal } from "solid-js";
 import { request } from "./http";
 
 const storageKey = "t4panel.zone-sessions";
+const apiOrigin = import.meta.env.VITE_T4PANEL_API_ORIGIN || "https://t4panel-api.mehrnet.com";
 const [accounts, setAccounts] = createSignal<ZoneSession[]>([]);
 const [activeBot, setActiveBot] = createSignal<string>();
 const refreshing = new Map<string, Promise<Result<ZoneSession>>>();
@@ -69,7 +70,7 @@ function saveSession(value: ZoneSession) {
 
 
 export async function signIn(username: string, password: string): Promise<Result<ZoneSession>> {
-  const result = await request<ZoneSession>("https://t4panel-api.mehrnet.com/v1/bot-session", {
+  const result = await request<ZoneSession>(apiOrigin + "/v1/bot-session", {
     method: "POST", headers: { Authorization: `Basic ${btoa(username + ":" + password)}` },
   });
   try {

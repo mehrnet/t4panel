@@ -1,0 +1,55 @@
+name: Isolated workspace preview
+
+on:
+  push:
+    branches:
+      - codex/isolated-workspace-preview
+    paths:
+      - web/**
+      - api/**
+      - contracts/**
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - .github/workflows/workspace-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Test the central login and preview origin restriction
+        run: npm run check --workspace t4panel-api
+      - name: Build the read-only preview workspace
+        env:
+          VITE_T4PANEL_API_ORIGIN: https://t4panel-api-preview.mehrnet.com
+          VITE_T4PANEL_PREVIEW: "1"
+        run: npm run check --workspace t4panel-web
+      - name: Bundle the preview login worker
+        run: ./node_modules/.bin/esbuild api/src/preview-worker.ts --bundle --format=esm --platform=neutral --outfile="$RUNNER_TEMP/preview-worker.mjs"
+      - name: Package the exact preview artifacts
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-preview-web.tar.gz" -C web/dist .
+          cd "$RUNNER_TEMP"
+          sha256sum preview-worker.mjs t4panel-preview-web.tar.gz > t4panel-preview.sha256
+          sha256sum --check t4panel-preview.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-preview-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/preview-worker.mjs
+            ${{ runner.temp }}/t4panel-preview-web.tar.gz
+            ${{ runner.temp }}/t4panel-preview.sha256
+          if-no-files-found: error

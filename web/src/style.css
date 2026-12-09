@@ -40,6 +40,7 @@ button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 label { font-weight: 600; }
 .icon { width: 1.1rem; height: 1.1rem; flex: none; }
+.preview-notice { padding: .55rem var(--gutter); text-align: center; color: var(--text); background: #5a4118; }
 
 .top { border-bottom: 1px solid var(--border); }
 .top-inner {

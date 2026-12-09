@@ -43,7 +43,9 @@ function Accounts(props: { actions: AccountActions }) {
 }
 
 function Header(props: { botId?: string; view?: WorkspaceView; actions?: AccountActions }) {
-  return <header class="top"><div class="top-inner">
+  return <><Show when={import.meta.env.VITE_T4PANEL_PREVIEW === "1"}>
+    <div class="preview-notice" role="status">Read-only preview: this is a copy of the bot; the original is still running.</div>
+  </Show><header class="top"><div class="top-inner">
     <span class="brand"><span class="mark"><Icon name="terminal" /></span>t4panel</span>
     <Show when={props.botId}>{(bot) =>
       <WorkspaceNav botId={bot()} view={props.view ?? "overview"} />
@@ -51,7 +53,7 @@ function Header(props: { botId?: string; view?: WorkspaceView; actions?: Account
     <Show when={props.actions} fallback={<span class="top-label">Owner workspace</span>}>
       <Accounts actions={props.actions!} />
     </Show>
-  </div></header>;
+  </div></header></>;
 }
 
 function Workspace(props: { botId: string; onExpired: () => void; actions: AccountActions }) {
