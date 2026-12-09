@@ -9,13 +9,15 @@ import t4panel_backup_build as build
 import t4panel_backup_metadata_capture as captured
 import t4panel_backup_paths as paths
 import t4panel_recovery_identity_map as identity
-from t4panel_lifecycle import checked_bot
 from t4panel_telegram_install_paths import private_root
 from t4panel_write_transfer_format import OPERATION
 
+APPROVED = frozenset(('8863203143', '8973044179'))
+
 
 def stage_tree(stage, bot, operation):
-    checked_bot(bot)
+    if not isinstance(bot, str) or bot not in APPROVED:
+        raise ValueError('identity mapping is limited to the approved test bots')
     if not isinstance(operation, str) or not OPERATION.fullmatch(operation):
         raise ValueError('invalid recovery operation')
     stage = private_root(Path(stage), 0)
