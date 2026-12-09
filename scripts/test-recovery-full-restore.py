@@ -63,8 +63,9 @@ def transfer(paths):
 def restore_tree_and_sql(prepared, socket, expected_head):
     destination = prepared / 'restored' if (prepared / 'restored').is_dir() else prepared
     tree = destination / 'tree'
-    assert command(['git', '-C', str(tree), 'rev-parse', 'HEAD']).stdout == expected_head
-    command(['git', '-C', str(tree), 'fsck', '--full'])
+    git = ['git', '-c', f'safe.directory={tree}', '-C', str(tree)]
+    assert command(git + ['rev-parse', 'HEAD']).stdout == expected_head
+    command(git + ['fsck', '--full'])
     assert (tree / 'config.php').read_text() == 'modified private fixture\n'
     assert (tree / 'secret.txt').read_text() == 'untracked private fixture\n'
     client = ['mariadb', '--no-defaults', f'--socket={socket}', '-uroot']
