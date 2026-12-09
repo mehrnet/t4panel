@@ -1,0 +1,20 @@
+name: Closed recovery across two zones
+
+on:
+  push:
+    branches: [codex/t4panel-closed-recovery-two-zones]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Transfer and restore across two isolated container zones
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-closed-two-zones.py

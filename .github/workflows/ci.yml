@@ -856,6 +856,9 @@ jobs:
       - name: Transfer paired recovery data between isolated zones
         timeout-minutes: 6
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-two-containers.py
+      - name: Transfer closed recovery data between isolated zones
+        timeout-minutes: 8
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-closed-two-zones.py
       - name: Verify agent bundles
         env:
           T4PANEL_AGENT_TARGET: x86_64-unknown-linux-musl
