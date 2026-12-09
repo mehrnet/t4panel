@@ -31,6 +31,7 @@ def load(name, filename):
 INBOX = load('full_restore_inbox_fixture', 'test-live-recovery-inbox.py')
 TRANSPORT = load('full_restore_transport_fixture', 'test-recovery-inbox-tls.py')
 DB = load('full_restore_database_fixture', 'test-backup-mariadb.py')
+CLOSED = load('full_restore_closed_fixture', 'test-recovery-closed-capture.py')
 COORD, LIVE, FIXTURE, TRACKED, PAIR = INBOX.COORD, INBOX.LIVE, INBOX.FIXTURE, INBOX.TRACKED, INBOX.PAIR
 BOT, PEER = INBOX.BOT, INBOX.PEER
 
@@ -116,6 +117,23 @@ def restore_inbox(root, received, prepared):
     assert manager.state(BOT)['state'] == 'stopped' and readiness.enabled(PEER)
 
 
+def coordinated_package(manager, root, digest, paths):
+    context = root / 'coordinated-restore'
+    context.mkdir(mode=0o700)
+    telegram = CLOSED.setup_telegram(context, manager)
+    CLOSED.set_closure(manager, telegram[3])
+    result = CLOSED.take(manager, root, digest, paths, telegram, 'closed-set')
+    assert result['captured'] and result['telegramStateIncluded'] and not result['safeToActivate']
+    package = CLOSED.commands(paths, telegram, context)
+    from t4panel_telegram_state_snapshot import restore_staged
+    archive = package / 'telegram' / f'telegram-state-{BOT}-{PAIR.OPERATION}.tar.gz'
+    tag = json.loads((package / 'complete.json').read_bytes())['telegramTag']
+    staged = context / f'telegram-state-{BOT}-{PAIR.OPERATION}'
+    assert restore_staged(BOT, CLOSED.TOKEN, PAIR.OPERATION, PAIR.KEY, tag, archive, staged)['staged']
+    assert (staged / 'tree' / 'td.binlog').read_bytes() == b'synthetic closed Telegram state'
+    return package
+
+
 def exercise(root, source_socket, target_socket, binary, digest):
     paths = LIVE.inputs(root, source_socket)
     expected_head = prepare_tree(paths[0])
@@ -137,7 +155,8 @@ def exercise(root, source_socket, target_socket, binary, digest):
                      ValueError, 'receipt authentication failed')
         prepared = prepare_checks(received, root, paths[2])
         mapped = mapped_checks(received, root, paths[2])
-        package = complete_checks(received, root, paths[2])
+        complete_checks(received, root, paths[2])
+        package = coordinated_package(manager, root, digest, paths)
         complete_mapped = package / 'workspace' / mapped.name
         restore_tree_and_sql(complete_mapped, target_socket, expected_head)
         restore_journal(root, complete_mapped)

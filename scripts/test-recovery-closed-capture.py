@@ -142,7 +142,9 @@ def commands(paths, telegram, root):
     assert workspace_command.run(parsed, PAIR.KEY)['telegramStateIncluded']
     result = subprocess.run(base + ['prepare-from-closed'] + common +
         ['--mapping-file', str(mapping), '--workspace-dir', str(workspace)], check=True, capture_output=True)
-    assert json.loads(result.stdout)['telegramStateIncluded']
+    value = json.loads(result.stdout)
+    assert value['telegramStateIncluded']
+    return Path(value['path'])
 
 
 def exercise(manager, root, base, digest, paths):
