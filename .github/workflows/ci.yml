@@ -289,7 +289,7 @@ jobs:
              scripts/test-router-policy-api.py scripts/test-t4panel-lifecycle.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-live-recovery-systemd.py scripts/test-live-recovery-fixture.py scripts/test-live-recovery-boundaries.py scripts/test-live-recovery-coordinated.py scripts/test-live-recovery-cli.py scripts/test-live-recovery-inbox.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-inbox-tls.py scripts/test-recovery-inbox-command.py scripts/test-recovery-inbox-crash.py "$RUNNER_TEMP/agent/runtime/scripts/"
-          cp scripts/test-recovery-full-restore.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-recovery-full-restore.py scripts/test_recovery_workspace_fixture.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-provision-test-database-account.py scripts/test-dynamic-database-registry-http.py \
              scripts/test_dynamic_database_adoption.py scripts/test-database-runtime-php.py scripts/test-pilot-php-config-reload.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test_pilot_php_editor.py scripts/test_pilot_opcache_failures.py scripts/test_pilot_fpm_database.py "$RUNNER_TEMP/agent/runtime/scripts/"
