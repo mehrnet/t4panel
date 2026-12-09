@@ -80,7 +80,8 @@ def verify_workspace(path, source_root, bot, source, target, epoch, operation, k
     if not hmac.compare_digest(read_private(root, 'journal.json', wire.MAX_BYTES), snapshot):
         raise ValueError('prepared journal differs from the source set')
     expected_inbox = ['manifest.json', f'updates-{bot}.seal', f'updates-{bot}.sqlite3']
-    if sorted(os.listdir(root / 'inbox')) != sorted(expected_inbox) or inspect_inbox(bot, root / 'inbox') != (inbox, token):
+    inbox_root = private_root(root / 'inbox', 0)
+    if sorted(os.listdir(inbox_root)) != sorted(expected_inbox) or inspect_inbox(bot, inbox_root) != (inbox, token):
         raise ValueError('prepared inbox differs from the source set')
     check_tree(root, manifest)
     recovery.verify_set(source_root, bot, source, target, epoch, operation, key)

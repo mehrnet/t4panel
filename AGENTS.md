@@ -66,6 +66,10 @@ The test-pilot FPM cache helper is an uninstalled candidate. It only targets
 the pilot's config in its current local FPM pool, and does not change config,
 fence writers or establish that in-flight requests have drained. A verified
 invalidation is not authorization to revoke any old database credentials.
+The exact `2d1d4b3` reconstruction retry was verified against the existing
+private `8863203143` config snapshot without changing it or the live config,
+staged credentials or observed services. This point-in-time config copy is
+not a full backup or a writer fence and may now be stale.
 On 2026-12-08, the exact 910421f preparation candidate created an unattached,
 scoped runtime database account for `8863203143`. Its root-only credential and
 ready receipt remain in `/var/lib/t4panel-database-credentials` on Pizza. Do
@@ -109,6 +113,10 @@ The paired offline recovery capture and transfer also remain uninstalled. They
 hold the journal lock during a backup and authenticate the backup and retained
 write outcomes together, but do not fence PHP, cron, direct writers or older
 agents. An authenticated pair is not authorization to activate a target.
+An uninstalled workspace preparation candidate combines an authenticated
+recovery set's worktree, SQL snapshot, inbox and write outcomes in private
+staging. It does not import SQL, deploy the tree, restore the local Telegram
+state or establish source freshness or safe activation.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

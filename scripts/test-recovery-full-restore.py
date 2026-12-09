@@ -150,7 +150,8 @@ def crash_preparation(received, root, key, boundary):
 
 
 def tamper_checks(received, prepared):
-    for path in (prepared / 'journal.json', prepared / 'restored' / 'database.sql',
+    for path in (prepared / 'ready.json', prepared / 'journal.json',
+                 prepared / 'inbox' / f'updates-{BOT}.sqlite3', prepared / 'restored' / 'database.sql',
                  prepared / 'restored' / 'tree' / 'config.php'):
         original = path.read_bytes()
         before = path.stat()
@@ -169,6 +170,18 @@ def tamper_checks(received, prepared):
     assert verify(received, prepared)['verified']
 
 
+def command_checks(received, root, key):
+    parent = root / 'command-root'
+    parent.mkdir(mode=0o700)
+    base = [sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py'))]
+    common = ['--bot-id', BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET,
+              '--epoch', str(PAIR.EPOCH), '--operation', PAIR.OPERATION, '--key-file', str(key),
+              '--capture-dir', str(received), '--workspace-dir', str(parent)]
+    result = json.loads(command(base + ['prepare-workspace'] + common).stdout)
+    assert result['prepared'] and result['verified'] and not result['safeToActivate']
+    assert json.loads(command(base + ['verify-workspace'] + common).stdout)['verified']
+
+
 def prepare_checks(received, root, key):
     parent = root / 'prepared-root'
     parent.mkdir(mode=0o700)
@@ -178,11 +191,11 @@ def prepare_checks(received, root, key):
     assert result['prepared'] and result['verified'] and not result['reused']
     assert not result['safeToActivate'] and not result['sqlImported'] and not result['telegramStateIncluded']
     prepared = Path(result['path'])
+    assert prepared.stat().st_uid == 0 and prepared.stat().st_mode & 0o777 == 0o700
     assert prepare_workspace_fixture(received, parent, key)['reused']
-    command([sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py')), 'verify-workspace',
-             '--bot-id', BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET, '--epoch', str(PAIR.EPOCH),
-             '--operation', PAIR.OPERATION, '--key-file', str(key), '--capture-dir', str(received),
-             '--workspace-dir', str(parent)])
+    LIVE.denied(lambda: verify_workspace(prepared, received, PEER, PAIR.SOURCE, PAIR.TARGET,
+                                         PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY))
+    command_checks(received, root, key)
     for boundary in ('stage_created', 'backup_restored', 'journal_copied', 'inbox_restored',
                      'ready_sealed', 'after_publish'):
         crash_preparation(received, root, key, boundary)

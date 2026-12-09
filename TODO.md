@@ -662,6 +662,11 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   config replacement before rebinding the pilot. The private reconstruction
   candidate can resume an empty or intact interrupted stage, but refuses
   modified or unfamiliar files and never activates the config.
+  Exact `2d1d4b3` full [CI run 48191866928](https://github.com/mehrnet/t4panel/actions/runs/48191866928)
+  and isolated upgrade/rollback [run 48196191778](https://github.com/mehrnet/t4panel/actions/runs/48196191778)
+  passed. Its retry verified the existing private snapshot for `8863203143` on
+  Pizza without changing the snapshot, live config, staged credentials or
+  observed service identities. It did not activate or switch credentials.
 - [x] Prepare distinct test-bot panel and runtime credentials from a protected
   registry without attaching them or changing old accounts. Focused
   [run 48059806955](https://github.com/mehrnet/t4panel/actions/runs/48059806955)
@@ -830,6 +835,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
+  An uninstalled preparation candidate assembles an authenticated recovery set
+  into a private workspace with the worktree, SQL snapshot, update inbox and
+  write outcomes. Focused [CI run 48196293817](https://github.com/mehrnet/t4panel/actions/runs/48196293817)
+  exercised interruption, tampering and restoration to disposable MariaDB.
+  The candidate does not import a live database, deploy files, include
+  Telegram local-server state, authorize activation or provide an owner backup.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)
