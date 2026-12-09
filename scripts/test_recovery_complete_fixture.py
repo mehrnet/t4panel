@@ -89,6 +89,29 @@ def command_checks(received, root, key, archive, tag):
     assert json.loads(fixture.command(base + ['verify-complete-workspace'] + common).stdout)['verified']
 
 
+def reject_changes(package, received, parent, key, mapping, archive, tag):
+    fixture.LIVE.denied(lambda: verify(package, *COMMON[:-1], b'x' * 32, TOKEN))
+    fixture.LIVE.denied(lambda: verify(package, *COMMON, BOT + ':' + 'B' * 24))
+    wrong_epoch = (*COMMON[:3], PAIR.EPOCH + 1, *COMMON[4:])
+    fixture.LIVE.denied(lambda: verify(package, *wrong_epoch, TOKEN))
+    for path in (package / 'complete.json', package / 'source' / 'recovery' / 'backup' / 'backup.tar.gz',
+                 package / 'telegram' / archive.name):
+        original = path.read_bytes()
+        path.write_bytes(original + b'changed')
+        try:
+            fixture.LIVE.denied(lambda: verify(package, *COMMON, TOKEN))
+        finally:
+            path.write_bytes(original)
+    saved = mapping.read_bytes()
+    mapping.write_text(json.dumps({'schema': 1, 'users': {'0': pwd.getpwnam('daemon').pw_uid},
+                                   'groups': {'0': pwd.getpwnam('daemon').pw_gid}}))
+    try:
+        fixture.LIVE.denied(lambda: prepare(received, parent, key, mapping, archive, tag))
+    finally:
+        mapping.write_bytes(saved)
+    assert verify(package, *COMMON, TOKEN)['verified']
+
+
 def checks(received, root, key):
     archive, tag = telegram_fixture(root)
     parent = root / 'complete-root'
@@ -99,16 +122,8 @@ def checks(received, root, key):
     package = Path(result['path'])
     assert package.stat().st_uid == 0 and package.stat().st_mode & 0o777 == 0o700
     assert prepare(received, parent, key, mapping, archive, tag)['reused']
-    fixture.LIVE.denied(lambda: verify(package, *COMMON[:-1], b'x' * 32, TOKEN))
-    fixture.LIVE.denied(lambda: verify(package, *COMMON, BOT + ':' + 'B' * 24))
+    reject_changes(package, received, parent, key, mapping, archive, tag)
     telegram = package / 'telegram' / archive.name
-    original = telegram.read_bytes()
-    telegram.write_bytes(original + b'changed')
-    try:
-        fixture.LIVE.denied(lambda: verify(package, *COMMON, TOKEN))
-    finally:
-        telegram.write_bytes(original)
-    assert verify(package, *COMMON, TOKEN)['verified']
     staged = root / 'telegram-restored'
     staged.mkdir(mode=0o700)
     destination = staged / f'telegram-state-{BOT}-{PAIR.OPERATION}'
