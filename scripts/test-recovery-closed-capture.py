@@ -120,6 +120,7 @@ def held_capture(manager, root, base, digest, paths, telegram):
 
 
 def commands(paths, telegram, root):
+    import t4panel_recovery_workspace_command as workspace_command
     source, settings, service, _closure = telegram
     del source
     captured, key = paths[3] / 'closed-set', paths[2]
@@ -135,6 +136,10 @@ def commands(paths, telegram, root):
     mapping.chmod(0o600)
     workspace = root / 'closed-target'
     workspace.mkdir(mode=0o700)
+    parser = load('recovery_command', 'transfer-recovery-pair.py').argument_parser()
+    parsed = parser.parse_args(['prepare-from-closed'] + common +
+        ['--mapping-file', str(mapping), '--workspace-dir', str(workspace)])
+    assert workspace_command.run(parsed, PAIR.KEY)['telegramStateIncluded']
     result = subprocess.run(base + ['prepare-from-closed'] + common +
         ['--mapping-file', str(mapping), '--workspace-dir', str(workspace)], check=True, capture_output=True)
     assert json.loads(result.stdout)['telegramStateIncluded']
