@@ -46,6 +46,29 @@ test("browser login reuses the stored digest and exchanges a scoped grant with t
     { botId, username: "aex_test_2_bot", zoneId: "pizza", zoneEndpoint: "https://zone.example", accessToken: "fixture", expiresAt: now + 3600_000 });
 });
 
+test("additional zone routes cannot replace an existing zone", async (t) => {
+  const bot = "8863203143", password = "a".repeat(64), key = "b".repeat(64);
+  let assigned = "pizza";
+  const env = { ACCESS: { prepare: () => ({ bind: () => ({ first: async () => ({ zone: assigned }) }) }) },
+    ZONE_ROUTES: JSON.stringify({ pizza: { endpoint: "https://original.example", key } }),
+    EXTRA_ZONE_ROUTES: JSON.stringify({ pizza: { endpoint: "https://wrong.example", key },
+      "pizza-next": { endpoint: "https://new.example", key } }) };
+  const exchange = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ accessToken: "fixture", expiresAt: Date.now() + 30000 }));
+  const login = () => worker.fetch(new Request("https://t4panel-api.mehrnet.com/v1/bot-session", {
+    method: "POST", headers: { Origin: "https://t4panel.mehrnet.com",
+      Authorization: "Basic " + Buffer.from(bot + ":" + password).toString("base64") },
+  }), env);
+  assert.equal((await (await login()).json()).zoneEndpoint, "https://original.example");
+  assigned = "pizza-next";
+  assert.equal((await (await login()).json()).zoneEndpoint, "https://new.example");
+  env.EXTRA_ZONE_ROUTES = "invalid-json";
+  assert.equal((await login()).status, 503);
+  assigned = "pizza";
+  assert.equal((await login()).status, 200);
+  assert.equal(exchange.mock.callCount(), 3);
+});
+
 test("optional epoch sessions require an active matching authoritative owner", async (t) => {
   const bot = "8863203143", password = "a".repeat(64), key = "b".repeat(64);
   const db = new DatabaseSync(":memory:");

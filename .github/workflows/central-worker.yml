@@ -1,0 +1,51 @@
+name: Central login worker
+
+on:
+  push:
+    paths:
+      - api/**
+      - contracts/**
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - .github/workflows/central-worker.yml
+  pull_request:
+    paths:
+      - api/**
+      - contracts/**
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - .github/workflows/central-worker.yml
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @t4panel/contracts
+      - run: npm run check --workspace t4panel-api
+      - name: Bundle the tested central worker
+        run: |
+          ./node_modules/.bin/esbuild api/src/browser-worker.ts --bundle --format=esm --platform=neutral --outfile="$RUNNER_TEMP/central-worker.mjs"
+          cd "$RUNNER_TEMP"
+          sha256sum central-worker.mjs > central-worker.mjs.sha256
+          sha256sum --check central-worker.mjs.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-central-worker-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/central-worker.mjs
+            ${{ runner.temp }}/central-worker.mjs.sha256
+          if-no-files-found: error

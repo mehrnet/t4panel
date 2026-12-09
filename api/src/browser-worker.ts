@@ -5,6 +5,7 @@ interface Env {
     };
   };
   ZONE_ROUTES?: string;
+  EXTRA_ZONE_ROUTES?: string;
   ENFORCE_ACCESS_EPOCH?: string;
 }
 
@@ -23,7 +24,8 @@ const error = (status: number, code: string) => Response.json({ error: code }, {
 
 async function exchange(env: Env, botId: string, zoneId: string, username?: string, epoch?: number) {
   const zones = JSON.parse(env.ZONE_ROUTES ?? "{}") as Record<string, { endpoint: string; key: string }>;
-  const route = Object.hasOwn(zones, zoneId) ? zones[zoneId] : undefined;
+  const extra = Object.hasOwn(zones, zoneId) ? {} : JSON.parse(env.EXTRA_ZONE_ROUTES ?? "{}") as typeof zones;
+  const route = Object.hasOwn(zones, zoneId) ? zones[zoneId] : Object.hasOwn(extra, zoneId) ? extra[zoneId] : undefined;
   if (!route || !/^[0-9a-f]{64}$/.test(route.key)) return error(503, "zone_unavailable");
   const url = new URL(route.endpoint);
   if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
