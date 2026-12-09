@@ -112,6 +112,15 @@ The capture does not contact Telegram, prove the historical closure journal is
 correct, exclude other local API callers or direct writers, or authorize a
 target to start. It is limited to the approved test bots and remains uninstalled.
 
+`send-closed-complete` and `receive-closed-complete` transfer the coordinated
+set over mutually authenticated TLS with pinned peers. The receiver verifies
+the operation-bound outer receipt, the recovery data and the Telegram archive
+before publishing a root-only copy. Retries reuse only an identical verified
+set; incomplete receive stages are bounded and cleaned for that bot and
+operation. The transfer key and protected webhook configuration must already
+exist on both zones. Transfer does not establish exclusive Telegram ownership
+or start the target.
+
 `capture-with-inbox` extends the coordinated test-bot capture with a snapshot
 of its durable update inbox. It holds the bot's dispatch and intake locks
 alongside the lifecycle, PHP/scheduler and agent mutation locks until it

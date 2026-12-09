@@ -144,6 +144,9 @@ The coordinated closed-state capture candidate holds cooperating bot locks
 and checks recorded Telegram closure during backup, inbox and state capture.
 It cannot fence legacy or external writers and cannot prove the local Telegram
 server remains closed; do not treat it as authority to switch a live bot.
+The associated uninstalled pinned-mTLS transport verifies all components and
+the operation-bound receipt, but neither proves source completeness nor
+establishes exclusive Telegram ownership at the destination.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

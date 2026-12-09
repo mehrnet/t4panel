@@ -1,0 +1,22 @@
+name: Closed recovery transport
+
+on:
+  push:
+    branches: [codex/t4panel-closed-recovery-transport]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Exercise authenticated transfer and recovery commands
+        run: |
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-closed-tls.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-closed-command.py

@@ -5,7 +5,7 @@ from pathlib import Path
 ACTIONS = ('prepare-workspace', 'verify-workspace', 'inspect-workspace', 'plan-workspace-identities',
            'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
            'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-           'check-complete-target', 'prepare-from-closed')
+           'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete')
 
 
 def register(commands, common):
@@ -13,13 +13,13 @@ def register(commands, common):
         parser = commands.add_parser(action, parents=[common])
         if action not in ('verify-complete-workspace', 'inspect-complete-workspace', 'check-complete-target'):
             parser.add_argument('--capture-dir', required=True)
-        if action != 'plan-workspace-identities':
+        if action not in ('plan-workspace-identities', 'verify-coordinated-complete'):
             parser.add_argument('--workspace-dir', required=True)
         if action in ('plan-workspace-identities', 'prepare-mapped-workspace', 'prepare-complete-workspace',
                       'prepare-from-closed'):
             parser.add_argument('--mapping-file', required=True)
         if action in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-                      'check-complete-target', 'prepare-from-closed'):
+                      'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete'):
             parser.add_argument('--webhook-config-dir', required=True)
         if action == 'prepare-complete-workspace':
             parser.add_argument('--telegram-archive', required=True)
@@ -28,6 +28,11 @@ def register(commands, common):
 
 def run(args, key):
     common = (args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+    if args.command == 'verify-coordinated-complete':
+        from t4panel_recovery_closed_verify import verify as verify_closed
+        from t4panel_webhook_config import load
+        client, _target, _secret, _updates = load(args.bot_id, root=args.webhook_config_dir)
+        return verify_closed(args.capture_dir, *common, client._token)
     if args.command in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
                         'check-complete-target', 'prepare-from-closed'):
         from t4panel_recovery_complete import inspect as inspect_complete, names as complete_names, prepare as prepare_complete

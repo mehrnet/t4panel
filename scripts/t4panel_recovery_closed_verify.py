@@ -16,6 +16,7 @@ from t4panel_webhook_config import unique_fields
 from t4panel_write_transfer_format import encoded, identity
 
 DOMAIN = b't4panel-closed-recovery-v1\x00'
+FIELDS = {'schema', 'botId', 'source', 'target', 'epoch', 'operationId', 'setSha256', 'telegramTag', 'tag'}
 
 
 def receipt(root, bot, source, target, epoch, operation, key, telegram_tag):
@@ -27,6 +28,24 @@ def receipt(root, bot, source, target, epoch, operation, key, telegram_tag):
     return encoded(body)
 
 
+def validate(raw, bot, source, target, epoch, operation, key):
+    identity(bot, source, target, epoch, operation, key)
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= 4096:
+        raise ValueError('invalid closed recovery receipt')
+    value = json.loads(raw, object_pairs_hook=unique_fields)
+    if (not isinstance(value, dict) or set(value) != FIELDS or type(value['schema']) is not int
+            or value['schema'] != 1 or value['botId'] != bot or value['source'] != source
+            or value['target'] != target or type(value['epoch']) is not int or value['epoch'] != epoch
+            or value['operationId'] != operation or any(not isinstance(value[field], str)
+                or not TAG.fullmatch(value[field]) for field in ('setSha256', 'telegramTag', 'tag'))
+            or encoded(value) != raw):
+        raise ValueError('invalid closed recovery receipt')
+    body = {name: item for name, item in value.items() if name != 'tag'}
+    if not hmac.compare_digest(value['tag'], hmac.new(key, DOMAIN + encoded(body), hashlib.sha256).hexdigest()):
+        raise ValueError('closed recovery receipt authentication failed')
+    return value
+
+
 def verify(path, bot, source, target, epoch, operation, key, token):
     identity(bot, source, target, epoch, operation, key)
     derived = _key(bot, token, operation, key)
@@ -34,10 +53,8 @@ def verify(path, bot, source, target, epoch, operation, key, token):
     if sorted(os.listdir(root)) != ['closed.json', 'source', 'telegram']:
         raise ValueError('incomplete closed recovery set')
     raw = read_private(root, 'closed.json', 4096)
-    value = json.loads(raw, object_pairs_hook=unique_fields)
-    tag = value.get('telegramTag') if isinstance(value, dict) else None
-    if not isinstance(tag, str) or not TAG.fullmatch(tag):
-        raise ValueError('invalid Telegram state tag')
+    value = validate(raw, bot, source, target, epoch, operation, key)
+    tag = value['telegramTag']
     verify_set(root / 'source', bot, source, target, epoch, operation, key)
     telegram = private_root(root / 'telegram', 0)
     archive = f'telegram-state-{bot}-{operation}.tar.gz'

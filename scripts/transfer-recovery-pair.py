@@ -159,6 +159,8 @@ def argument_parser():
     full_sender.add_argument('--capture-dir', required=True)
     full_receiver = commands.add_parser('receive-with-inbox', parents=[common, network])
     full_receiver.add_argument('--destination-dir', required=True)
+    from t4panel_recovery_closed_command import register as register_closed
+    register_closed(commands, common, network)
     for action in ('capture', 'capture-live', 'capture-coordinated', 'capture-with-inbox', 'capture-coordinated-complete'):
         source = commands.add_parser(action, parents=[common])
         for name in ('journal', 'worktree', 'database', 'database-credentials', 'destination'):
@@ -178,9 +180,6 @@ def argument_parser():
     verify_source.add_argument('--capture-dir', required=True)
     verify_inbox = commands.add_parser('verify-with-inbox', parents=[common])
     verify_inbox.add_argument('--capture-dir', required=True)
-    verify_closed = commands.add_parser('verify-coordinated-complete', parents=[common])
-    verify_closed.add_argument('--capture-dir', required=True)
-    verify_closed.add_argument('--webhook-config-dir', required=True)
     from t4panel_recovery_workspace_command import register
     register(commands, common)
     for action in ('verify', 'import'):
@@ -209,18 +208,15 @@ def main(argv=None):
         elif args.command in ('send-with-inbox', 'receive-with-inbox'):
             from t4panel_recovery_inbox_command import receive as receive_full, transmit as transmit_full
             result = transmit_full(args, key) if args.command == 'send-with-inbox' else receive_full(args, key)
+        elif args.command in ('send-closed-complete', 'receive-closed-complete'):
+            from t4panel_recovery_closed_command import run as closed_transfer
+            result = closed_transfer(args, key)
         elif args.command == 'capture':
             result = capture_source(args)
         elif args.command == 'capture-live':
             result = capture_running(args)
         elif args.command in ('capture-coordinated', 'capture-with-inbox', 'capture-coordinated-complete'):
             result = capture_coordinated(args)
-        elif args.command == 'verify-coordinated-complete':
-            from t4panel_recovery_closed_verify import verify as verify_closed
-            from t4panel_webhook_config import load
-            client, _target, _secret, _updates = load(args.bot_id, root=args.webhook_config_dir)
-            result = verify_closed(args.capture_dir, args.bot_id, args.source, args.target,
-                                   args.epoch, args.operation, key, client._token)
         elif args.command == 'verify-with-inbox':
             from t4panel_recovery_inbox import verify_set
             result = verify_set(args.capture_dir, args.bot_id, args.source, args.target,
@@ -229,7 +225,7 @@ def main(argv=None):
                               'plan-workspace-identities', 'prepare-mapped-workspace',
                               'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
                               'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-                              'check-complete-target', 'prepare-from-closed'):
+                              'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete'):
             from t4panel_recovery_workspace_command import run
             result = run(args, key)
         elif args.command == 'verify-capture':
