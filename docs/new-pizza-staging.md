@@ -35,6 +35,18 @@ from successful [CI run 48332836569](https://github.com/mehrnet/t4panel/actions/
 The guard has executable mode 0755; the agent binary was not upgraded by this
 helper verification.
 
+The local Telegram compatibility bridge is installed from the checksum-verified
+artifact for `2497c3c3276c3f0b80c14be83ed1dca828901555`, built and tested in
+[CI run 48376360133](https://github.com/mehrnet/t4panel/actions/runs/48376360133).
+It is a shared service at `127.0.0.1:48082`. A name-constrained local CA and
+Caddy site serve the original `api.telegram.org` hostname on loopback; the
+dedicated host's `/etc/hosts` resolves that name locally. A daily timer checks
+the certificate. Caddy's runtime logger redacts request URIs. An external
+connection to the Telegram proxy was denied, an upstream failure returned 502
+without the synthetic token appearing in Caddy's journal, and a synthetic
+local media download succeeded while a different bot token was denied.
+See [local Telegram bridge](local-telegram-bridge.md).
+
 - The agent listens on `127.0.0.1:7310`. Dynamic worktrees, private staging,
   an empty database registry and sealed mutation fences are configured. Its
   writable filesystem scope was reviewed on this empty host before enabling
@@ -43,10 +55,11 @@ helper verification.
 - The dedicated Nginx router listens on `127.0.0.1:18443` with an empty,
   deny-by-default inventory. The agent's router policy watcher and the
   test-bot lifecycle socket are active. No tenant route is ready.
-- The shared scheduler is active with an empty roster and a freshly sealed
-  journal. The shared PHP-FPM unit is installed, with no tenant pools active.
-- The candidate update receiver/dispatcher unit is installed but disabled;
-  it needs bot-specific provisioning and ownership checks before activation.
+- The shared scheduler is active with an empty roster and a sealed journal.
+  A shared PHP 8.5 master is running for the fenced test-bot standby pool.
+- The candidate update receiver/dispatcher is running for the test-bot
+  standby inbox but is disabled at boot. Its webhook has not been registered
+  with Telegram; ownership checks and boot recovery remain necessary.
 - MariaDB is local. PHP 7.4 and 8.1 through 8.6 are installed from the Sury
   repository, with 8.2 as the CLI default. The existing runtime expects
   `/opt/t4panel/php/<version>` for versions other than 8.2; root-owned links
@@ -112,11 +125,54 @@ the agent, database, router and local Bot API listen on loopback.
   file/database checks passed again after reboot. These observations do not
   prove real bot delivery or production-scale behavior.
 
+## Test-bot preseed
+
+On 2026-12-09, a read-only copy of approved test bot `8863203143` was sent
+over SSH from the original Pizza host to the root-only directory
+`/var/lib/t4panel-preseed/8863203143-20261209`. It contains credentials and
+bot data; the directory is mode 0700 and the archives are mode 0600. The
+archive checksums were verified. A private preview restored the Git working
+tree at revision `6c0944b2cad4`, including its 13 modified or untracked
+entries. A SQL snapshot restored 29 InnoDB tables into a separate preview
+schema through a schema-scoped Unix-socket account; that account was denied
+access to MariaDB's system credentials.
+
+The original bot remained active during these copies. Files and SQL were
+captured at different times, the preview does not apply the original ACLs,
+and neither Telegram state nor pending updates were transferred. This is a
+preseed for isolated testing, not a consistent recovery point or an
+authorized activation. No webhook, scheduler or public route points to it.
+Take and verify a fresh drained copy before the actual cutover.
+
+A separate standby copy now exists under `/t4panel/8863203143`, owned by its
+dedicated runtime user. Its target database has separate scoped PHP and panel
+accounts, and its configuration points to the new database and test hostname.
+The agent can read the standby files and list all 29 tables through the staged
+HTTPS endpoint with a test session. Its lifecycle is `stopped`, PHP execution
+is fenced, the shared scheduler roster is empty, and the update receiver has
+not been registered with Telegram. The update receiver and PHP 8.5 master
+were started manually for the standby checks; neither is enabled for boot yet.
+
+The new proxied hostname `8863203143.mehrnet.com` is routed to this server
+with host-scoped strict origin TLS, while the original domains remain unchanged.
+It returns HTTP 421 while no public route is ready. This hostname and the
+target configuration are staging-only until the authorized bot's handoff.
+
+An independent copy of the real bot and database was run under an isolated
+network namespace with a fake Telegram server. A synthetic `/start` was
+delivered through PHP 8.5 using the bot's existing query-secret convention;
+its `sendMessage` calls reached only the fake server. The real cron dispatcher
+then ran with PHP 8.5 and PDO MySQL: ten jobs due during that rehearsal
+reported no errors. No real Telegram message was sent. This does not establish
+live delivery, complete package compatibility, or safe source ownership
+transfer.
+
 ## Remaining work before a cutover
 
 Finish integrated fresh-bot provisioning, per-bot PHP version control and
 runtime supervision; verify unmodified package behavior, local Telegram
-outgoing requests and local-file access; complete the durable webhook and
+outgoing requests and local-file access; add boot recovery for the standby PHP
+runtime and prepare its owner-login placement; complete the durable webhook and
 scheduler handoff, backups, isolated restores, write-aware rollback,
 monitoring, operator controls and representative capacity tests. Rehearse
 only the authorized test bots first, including recovery and pending updates.

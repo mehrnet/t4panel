@@ -29,6 +29,15 @@ staging zone is named explicitly.
 - [ ] Complete Botsaz feature parity, real test-bot handoff, backup and
   recovery, capacity testing and operator controls before moving old domains
   or proposing any production bot migration.
+- [x] Privately preseed and restore the authorized `8863203143` test bot's
+  working tree and database on the new zone without stopping its source. The
+  copies are intentionally quarantined and are not a consistent cutover
+  snapshot; see [the staging record](docs/new-pizza-staging.md#test-bot-preseed).
+- [x] Prepare that test bot's isolated standby worktree, database accounts,
+  PHP 8.5 pool, webhook inbox and scheduler configuration on the new zone.
+  Its route and scheduler remain fenced and the source still owns Telegram.
+  A network-isolated copy responded to a synthetic update and ran its cron
+  against a fake Telegram API. Boot recovery and live cutover remain open.
 - [x] Monorepo, workspace contracts, code-size checks and CI are in place.
 - [x] The web and central login Workers have separate custom domains;
   the central Worker uses D1 `t8panel` for credentials and placement.
