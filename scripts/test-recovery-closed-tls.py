@@ -51,12 +51,13 @@ def fixture(root, suffix='one'):
 
 
 def exchange(server, client, pins, destination, source_set, *, sender_key=KEY, receiver_key=KEY,
-             sender_token=TOKEN, receiver_token=TOKEN, receiver_epoch=EPOCH, client_pin=None,
+             sender_token=TOKEN, receiver_token=TOKEN, receiver_epoch=EPOCH, receiver_bot=BOT,
+             receiver_source=SOURCE, client_pin=None,
              server_pin=None, fault=lambda _stage: None):
     return INBOX.TLS.exchange(server, client,
         lambda secure: transport.send_closed(secure, source_set, BOT, SOURCE, TARGET, EPOCH, OPERATION,
             sender_key, sender_token, client_pin or pins[0], timeout=10),
-        lambda secure: transport.receive_closed(secure, destination, BOT, SOURCE, TARGET, receiver_epoch, OPERATION,
+        lambda secure: transport.receive_closed(secure, destination, receiver_bot, receiver_source, TARGET, receiver_epoch, OPERATION,
             receiver_key, receiver_token, server_pin or pins[1], timeout=10, fault=fault))
 
 
@@ -134,8 +135,18 @@ def exercise(root):
     final = stored(exchange(server, client, pins, destination, source))
     assert verify(final, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, TOKEN)['verified']
     stored(exchange(server, client, pins, destination, source), reused=True)
+    archive = final / 'telegram' / f'telegram-state-{BOT}-{OPERATION}.tar.gz'
+    original = archive.read_bytes()
+    archive.write_bytes(original + b'altered')
+    try:
+        sent, received = exchange(server, client, pins, destination, source)
+        assert isinstance(sent, Exception) and isinstance(received, ValueError)
+    finally:
+        archive.write_bytes(original)
+    stored(exchange(server, client, pins, destination, source), reused=True)
     for options in ({'client_pin': '0' * 64}, {'server_pin': '0' * 64}, {'sender_key': b'x' * 32},
                     {'receiver_key': b'x' * 32}, {'receiver_epoch': EPOCH + 1},
+                    {'receiver_source': 'other'}, {'receiver_bot': PEER, 'receiver_token': PEER + ':' + 'A' * 24},
                     {'receiver_token': BOT + ':' + 'B' * 24}):
         sent, received = exchange(server, client, pins, rejected, source, **options)
         assert isinstance(sent, Exception) and isinstance(received, Exception), options
