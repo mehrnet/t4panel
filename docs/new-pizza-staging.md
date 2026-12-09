@@ -65,6 +65,13 @@ registered in the production `ZONE_ROUTES` secret or assigned to a bot.
   denial passed. With a deliberately untrusted staging-origin certificate,
   Cloudflare returned HTTP 526; the valid origin certificate was restored and
   the health endpoint returned HTTP 200.
+- A temporary staging-only ingress route sent a browser-like HTTPS request
+  through Cloudflare, Caddy, the router and a synthetic tenant's PHP 8.5 FPM
+  pool. The script response succeeded and a request for its private config
+  returned 404. The route and synthetic tenant were removed afterward. A
+  Python urllib user agent received Cloudflare error 1010; non-browser client
+  access and applicable Cloudflare security rules must be verified before
+  relying on this ingress for bot traffic.
 - Two synthetic, disposable worktrees and MariaDB schemas passed file read,
   save, stale-write rejection, upload, copy, move, delete, scoped database
   reads and writes, and cross-bot denial. Ownership and mode were preserved

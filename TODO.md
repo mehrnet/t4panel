@@ -438,9 +438,14 @@ revocation and stale placement fail safely without affecting other bots.
   `sha256:84e67287003e2fc7d19a49b6580ca0e317b2f6caad5c71854d88161432d8a5be`.
   This does not verify a live zone's DNS, public origin certificate or
   Cloudflare settings.
-- [ ] Rehearse real origin TLS, DNS and Cloudflare ingress on isolated zone
-  infrastructure. `5.8.32.19` is not available for this until it is safely
-  re-isolated; no live zone has the candidate service installed.
+- [x] Rehearse real origin TLS, DNS and Cloudflare ingress on isolated zone
+  infrastructure. On the separate new Pizza staging host, a new proxied
+  hostname with strict origin TLS served a synthetic PHP tenant through Caddy,
+  the router and FPM, and denied its private configuration file. A deliberate
+  bad origin certificate produced HTTP 526. The temporary route and tenant
+  were removed; no production domain or bot was changed. A generic Python
+  HTTP client encountered Cloudflare error 1010, so non-browser compatibility
+  remains to be evaluated before using this configuration for bot traffic.
 - [x] Rehearse synthetic browser traffic through a temporary Cloudflare Quick
   Tunnel and the browser Caddy proxy using the exact verified agent. Focused
   [run 48086548957](https://github.com/mehrnet/t4panel/actions/runs/48086548957)
