@@ -12,6 +12,9 @@ and masked ACL before a synthetic process exits, checks that a writer holding
 an already-open directory descriptor is denied, refuses an unexpected ACL
 change, and restores the original ACL from the journal. This is a test of the
 mechanism, not an installed transaction or proof of the live directory state.
+It also checks an atomic [rename exchange](https://manpages.debian.org/bookworm/manpages-dev/renameat2.2.en.html)
+that keeps both synthetic inodes reachable after a process exits. That alone
+does not reconcile a writer that was already waiting on the old inode.
 
 A [Linux file lease](https://www.man7.org/linux/man-pages/man2/F_SETLEASE.2const.html)
 is associated with an open file description, and a conflicting open initiates

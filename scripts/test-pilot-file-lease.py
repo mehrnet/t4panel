@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import test_pilot_lease_acl as acl
+import test_pilot_lease_exchange as exchange
 
 
 def command(code, path, *, user=True):
@@ -122,9 +123,11 @@ def main():
             finally:
                 os.close(fd)
             acl.exercise(root)
+            exchange.exercise(root)
         print(json.dumps({'existingReaderRejected': True, 'conflictingOpenDetected': True,
                           'unprivilegedRenameDenied': True, 'replacementPrivate': True,
-                          'replacementWhileLeased': immediate, 'directoryAclRecovered': True},
+                          'replacementWhileLeased': immediate, 'directoryAclRecovered': True,
+                          'exchangedOriginalRecovered': True},
                          separators=(',', ':')))
     finally:
         while signal.sigtimedwait({signal.SIGIO}, 0) is not None:
