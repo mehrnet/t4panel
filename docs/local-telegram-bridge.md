@@ -45,6 +45,7 @@ For Caddy 2.6, the global logger filter uses an explicit `fields` block:
 ```caddyfile
 log {
     format filter {
+        wrap json
         fields {
             request>uri replace REDACTED
         }
