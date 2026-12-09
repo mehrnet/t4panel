@@ -130,12 +130,12 @@ def commands(paths, telegram, root):
               '--capture-dir', str(captured), '--webhook-config-dir', str(settings)]
     result = subprocess.run(base + ['verify-coordinated-complete'] + common, check=True, capture_output=True)
     assert json.loads(result.stdout)['verified']
-    mapping = root / 'closed-mapping.json'
+    workspace = root / 'closed-target'
+    workspace.mkdir(mode=0o700)
+    mapping = workspace / 'closed-mapping.json'
     mapping.write_text(json.dumps({'schema': 1, 'users': {'0': service.pw_uid},
                                    'groups': {'0': service.pw_gid}}))
     mapping.chmod(0o600)
-    workspace = root / 'closed-target'
-    workspace.mkdir(mode=0o700)
     parser = load('recovery_command', 'transfer-recovery-pair.py').argument_parser()
     parsed = parser.parse_args(['prepare-from-closed'] + common +
         ['--mapping-file', str(mapping), '--workspace-dir', str(workspace)])
