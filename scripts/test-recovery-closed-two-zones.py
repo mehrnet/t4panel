@@ -33,7 +33,7 @@ def run():
         BASE.docker('network', 'create', '--internal', network)
         try:
             assert json.loads(BASE.docker('network', 'inspect', network).stdout)[0]['Internal'] is True
-            BASE.docker('run', '-d', '--name', target, *BASE.base(network, target_credentials), image,
+            BASE.docker('run', '-d', '--name', target, *BASE.base(network, target_credentials), '--cap-add', 'FOWNER', image,
                         'python', '/t4/scripts/test-recovery-closed-zone-target.py', pins[1])
             BASE.wait_ready(target)
             networks = json.loads(BASE.docker('inspect', target).stdout)[0]['NetworkSettings']['Networks']

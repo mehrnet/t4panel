@@ -4,6 +4,7 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 import t4panel_backup_restore as restore
@@ -14,6 +15,16 @@ spec = importlib.util.spec_from_file_location('identity_map_fixture', Path(__fil
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
 BOT, OPERATION = fixture.BOT, 'a' * 32
+
+
+def capability_checks():
+    apply.require_capabilities()
+    code = ('import sys; sys.path.insert(0, sys.argv[1]); '
+            'from t4panel_recovery_identity_apply import require_capabilities; require_capabilities()')
+    for capability in ('chown', 'dac_override', 'fowner'):
+        result = subprocess.run(['setpriv', '--bounding-set=-' + capability, sys.executable, '-c', code,
+                                 str(Path(__file__).parent)], capture_output=True, timeout=5)
+        assert result.returncode != 0 and b'identity mapping requires CAP_CHOWN' in result.stderr
 
 
 def stage(root):
@@ -66,6 +77,7 @@ def exercise(root):
 def main():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner')
+    capability_checks()
     with tempfile.TemporaryDirectory(prefix='t4-identity-apply-') as name:
         exercise(Path(name))
     print('private mapped recovery preserved ACLs and denied an unrelated user')

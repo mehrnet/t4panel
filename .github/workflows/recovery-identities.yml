@@ -2,7 +2,7 @@ name: Recovery identity mapping
 
 on:
   push:
-    branches: [codex/t4panel-recovery-identities, codex/t4panel-recovery-apply, codex/t4panel-owner-merge]
+    branches: [codex/t4panel-recovery-identities, codex/t4panel-recovery-apply, codex/t4panel-owner-merge, codex/t4panel-closed-recovery-two-zones]
   workflow_dispatch:
 
 permissions:

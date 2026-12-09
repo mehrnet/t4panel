@@ -59,6 +59,11 @@ intact completed operation is read-only; a fully sealed stage can be verified
 and published after an interruption. Partial stages are left private and must
 be inspected with `inspect-mapped-workspace`. `verify-mapped-workspace` reauthenticates the source and checks
 contents, owners, modes, timestamps and supported attributes.
+Fresh identity mapping requires effective `CAP_CHOWN`, `CAP_DAC_OVERRIDE` and
+`CAP_FOWNER`: ownership is changed before modes, ACLs and timestamps are
+restored. The helper checks these capabilities before creating a mapping stage.
+They do not prove that the filesystem or an enclosing sandbox permits the
+operation; keep any failed stage private and inspect it before retrying.
 
 The mapped copy has no live effect: its parent remains root-only, SQL is not
 imported, and Telegram state, journal and inbox are not applied by this

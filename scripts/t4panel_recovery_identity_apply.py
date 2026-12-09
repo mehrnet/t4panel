@@ -13,6 +13,24 @@ from t4panel_telegram_install_paths import private_root
 from t4panel_write_transfer_format import OPERATION
 
 APPROVED = frozenset(('8863203143', '8973044179'))
+REQUIRED_CAPABILITIES = (1 << 0) | (1 << 1) | (1 << 3)
+
+
+def require_capabilities():
+    """Fail before changing ownership if root cannot restore the planned metadata."""
+    if os.geteuid() != 0:
+        raise PermissionError('identity mapping requires root')
+    with open('/proc/self/status', 'rb') as source:
+        status = source.read(65537)
+    entries = [line.split()[1:] for line in status.splitlines() if line.startswith(b'CapEff:')]
+    if len(status) > 65536 or len(entries) != 1 or len(entries[0]) != 1:
+        raise PermissionError('effective recovery capabilities cannot be observed')
+    try:
+        effective = int(entries[0][0], 16)
+    except ValueError:
+        raise PermissionError('effective recovery capabilities cannot be observed') from None
+    if effective & REQUIRED_CAPABILITIES != REQUIRED_CAPABILITIES:
+        raise PermissionError('identity mapping requires CAP_CHOWN, CAP_DAC_OVERRIDE and CAP_FOWNER')
 
 
 def stage_tree(stage, bot, operation):
@@ -87,8 +105,7 @@ def verify_tree(root, manifest, expected):
 
 
 def apply(stage, bot, operation, manifest, document):
-    if os.geteuid() != 0:
-        raise PermissionError('identity mapping requires root')
+    require_capabilities()
     root = stage_tree(stage, bot, operation)
     expected = identity.plan(manifest, document)
     if build.tree_entries(root) != manifest['files']:

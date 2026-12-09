@@ -98,6 +98,7 @@ def prepare(source_dir, workspace_dir, bot, source, target, epoch, operation, ke
         if os.listdir(stage) != ['tree'] or not os.path.lexists(stage / 'tree' / 'ready.json'):
             raise RuntimeError('interrupted identity mapping requires inspection')
         return publish(stage, parent, final, source_root, bot, source, target, epoch, operation, key, document, fault, True)
+    applied.require_capabilities()
     stage.mkdir(mode=0o700)
     _sync(parent)
     fault('stage_created')

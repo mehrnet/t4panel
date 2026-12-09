@@ -7,6 +7,7 @@ from pathlib import Path
 
 from t4panel_recovery_complete_copy import copy_file, copy_set
 from t4panel_recovery_complete_verify import receipt, verify
+from t4panel_recovery_identity_apply import require_capabilities
 from t4panel_recovery_identity_map import read_mapping
 from t4panel_recovery_identity_stage import prepare as prepare_mapped, same_mapping, names as mapped_names
 from t4panel_recovery_inbox import verify_set
@@ -112,6 +113,7 @@ def prepare(source_dir, workspace_dir, bot, source, target, epoch, operation, ke
         if os.listdir(stage) != ['tree'] or not os.path.lexists(stage / 'tree' / 'complete.json'):
             raise RuntimeError('interrupted recovery package requires inspection')
         return publish(stage, parent, final, source_root, common, token, document, telegram_tag, fault, True)
+    require_capabilities()
     stage.mkdir(mode=0o700)
     _sync(parent)
     fault('stage_created')

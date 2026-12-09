@@ -133,6 +133,9 @@ Merged named access ACL entries are accepted only when redundant or equivalent
 to the mapped owner/group; merged named default ACL entries are rejected.
 Inspect the entire source access policy and target memberships before opting in;
 do not infer safety from a sample or silently enable it for a recovery.
+Fresh metadata mapping requires effective `CAP_CHOWN`, `CAP_DAC_OVERRIDE` and
+`CAP_FOWNER`; those capabilities and root privilege are not a source fence or
+authorization to change a live tree.
 The offline complete-package candidate binds a copied recovery set and mapped
 worktree to a separately authenticated local Telegram state archive. It does
 not establish simultaneous capture, source drain, Telegram closure or target
