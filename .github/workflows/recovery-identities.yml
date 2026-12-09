@@ -2,7 +2,7 @@ name: Recovery identity mapping
 
 on:
   push:
-    branches: [codex/t4panel-recovery-identities]
+    branches: [codex/t4panel-recovery-identities, codex/t4panel-recovery-apply]
   workflow_dispatch:
 
 permissions:
@@ -20,3 +20,5 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq acl
       - name: Validate source-to-target identities and POSIX ACLs
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-identity-map.py
+      - name: Apply mappings to an isolated private worktree
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-recovery-identity-apply.py
