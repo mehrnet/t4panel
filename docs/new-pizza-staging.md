@@ -33,6 +33,8 @@ The previous agent release and both artifact sets remain under
   test-bot lifecycle socket are active. No tenant route is ready.
 - The shared scheduler is active with an empty roster and a freshly sealed
   journal. The shared PHP-FPM unit is installed, with no tenant pools active.
+- The candidate update receiver/dispatcher unit is installed but disabled;
+  it needs bot-specific provisioning and ownership checks before activation.
 - MariaDB is local. PHP 7.4 and 8.1 through 8.6 are installed from the Sury
   repository, with 8.2 as the CLI default. The existing runtime expects
   `/opt/t4panel/php/<version>` for versions other than 8.2; root-owned links
@@ -65,9 +67,10 @@ registered in the production `ZONE_ROUTES` secret or assigned to a bot.
   the health endpoint returned HTTP 200.
 - Two synthetic, disposable worktrees and MariaDB schemas passed file read,
   save, stale-write rejection, upload, copy, move, delete, scoped database
-  reads and writes, and cross-bot denial. Their trees, users, database
-  accounts and schemas were removed. The registry and scheduler roster were
-  empty afterwards.
+  reads and writes, and cross-bot denial. Ownership and mode were preserved
+  on save, and a query attempting to read the peer schema was denied. Their
+  trees, users, database accounts and schemas were removed. The registry and
+  scheduler roster were empty afterwards.
 - A separate synthetic tenant served a PHP 8.5 request through the shared
   FPM pool and loopback router. The shared scheduler ran its test cron using
   the same PHP version. Removing the synthetic PHP lock before scheduler
@@ -78,6 +81,11 @@ registered in the production `ZONE_ROUTES` secret or assigned to a bot.
   likewise retain the lock until the scheduler has acknowledged retirement.
   The scheduler ownership guard also needed executable mode on this host;
   its repository mode and packaged-artifact check were corrected afterwards.
+- With a fake token and secret, the candidate update service rejected an
+  invalid secret, durably accepted a synthetic webhook, delivered it to the
+  synthetic PHP tenant and suppressed a duplicate. The test service and its
+  synthetic inbox were stopped and removed. No Telegram webhook was changed
+  and no Telegram message was sent.
 - The host was rebooted. Swap, the agent, router, lifecycle socket, scheduler,
   MariaDB, Caddy and local Telegram service returned active. The synthetic
   file/database checks passed again after reboot. These observations do not
