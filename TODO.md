@@ -879,7 +879,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   Focused [CI run 48248270986](https://github.com/mehrnet/t4panel/actions/runs/48248270986)
   restored a synthetic closed set after an interrupted transfer between two
   containers with separate MariaDB servers and filesystems. It did not use a
-  real Telegram server or establish a production source fence.
+  real Telegram server or establish a production source fence. A separate CI
+  job repeats the two-zone rehearsal against the exact packaged runtime and
+  offline backup artifacts.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)

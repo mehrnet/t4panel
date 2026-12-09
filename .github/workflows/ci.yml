@@ -357,6 +357,39 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-cli.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 scripts/test-dynamic-database-registry-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
 
+  closed-recovery-two-zones-packaged:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ github.sha }}
+          path: ${{ runner.temp }}/agent
+      - name: Verify the exact artifacts and add synthetic fixtures
+        run: |
+          cd "$RUNNER_TEMP/agent"
+          sha256sum --check ./*.sha256
+          mkdir runtime
+          tar -xzf ./t4panel-runtime-config-*.tar.gz -C runtime
+          tar -xzf ./t4panel-backup-offline-*.tar.gz -C runtime
+          cp "$GITHUB_WORKSPACE/scripts/test-backup-two-zone.Dockerfile" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-two-containers.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-mariadb.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-transfer.py" \
+             "$GITHUB_WORKSPACE/scripts/test-tls-fixture.py" \
+             "$GITHUB_WORKSPACE/scripts/test-write-journal-transfer.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-pair.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-zone-source.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-closed-zone-source.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-closed-zone-target.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-closed-two-zones.py" runtime/scripts/
+      - name: Transfer and restore the packaged candidate across two isolated zones
+        run: sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-recovery-closed-two-zones.py"
+
   pilot-sidecar-packaged:
     needs: check
     runs-on: ubuntu-latest
