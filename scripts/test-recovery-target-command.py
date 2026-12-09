@@ -31,6 +31,7 @@ def command(args):
 def reject_without_fowner(args, workspace, prefix):
     result = subprocess.run(['setpriv', '--bounding-set=-fowner', *args], capture_output=True, timeout=30)
     assert result.returncode != 0
+    assert b'identity mapping requires CAP_CHOWN, CAP_DAC_OVERRIDE and CAP_FOWNER' in result.stderr
     assert not any(path.name.startswith(prefix) for path in workspace.iterdir())
 
 

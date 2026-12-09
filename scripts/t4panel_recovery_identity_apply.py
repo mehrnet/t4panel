@@ -16,6 +16,10 @@ APPROVED = frozenset(('8863203143', '8973044179'))
 REQUIRED_CAPABILITIES = (1 << 0) | (1 << 1) | (1 << 3)
 
 
+class MissingRecoveryCapabilities(PermissionError):
+    pass
+
+
 def require_capabilities():
     """Fail before changing ownership if root cannot restore the planned metadata."""
     if os.geteuid() != 0:
@@ -30,7 +34,7 @@ def require_capabilities():
     except ValueError:
         raise PermissionError('effective recovery capabilities cannot be observed') from None
     if effective & REQUIRED_CAPABILITIES != REQUIRED_CAPABILITIES:
-        raise PermissionError('identity mapping requires CAP_CHOWN, CAP_DAC_OVERRIDE and CAP_FOWNER')
+        raise MissingRecoveryCapabilities('identity mapping requires CAP_CHOWN, CAP_DAC_OVERRIDE and CAP_FOWNER')
 
 
 def stage_tree(stage, bot, operation):

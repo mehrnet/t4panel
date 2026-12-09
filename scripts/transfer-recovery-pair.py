@@ -14,6 +14,7 @@ from t4panel_live_recovery import capture_live
 from t4panel_recovery_capture import capture, verify_capture
 from t4panel_recovery_pair import make
 from t4panel_recovery_pair_tls import receive_pair, send_pair, verify_stored
+from t4panel_recovery_identity_apply import MissingRecoveryCapabilities
 from t4panel_write_transfer import import_journal
 from t4panel_write_transfer_format import MAX_BYTES
 from t4panel_write_transfer_services import require_stopped
@@ -235,6 +236,9 @@ def main(argv=None):
             result = inspect(args, key)
         print(json.dumps(result, separators=(',', ':')), flush=True)
         return 0
+    except MissingRecoveryCapabilities as error:
+        print(str(error), file=sys.stderr)
+        return 1
     except Exception:
         print('recovery set operation failed; keep both bots fenced and inspect the protected state', file=sys.stderr)
         return 1
