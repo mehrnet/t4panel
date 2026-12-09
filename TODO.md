@@ -17,6 +17,8 @@ A checked box describes the exact work stated in that box; it does not imply
 that an entire feature, production deployment or migration is complete.
 Deployment observations below are the last recorded state, not a fresh health
 check. Verify actual services, versions, grants and ownership before acting.
+Historical references to Pizza mean the original Botsaz zone unless the new
+staging zone is named explicitly.
 
 ## Current state
 

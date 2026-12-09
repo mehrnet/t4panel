@@ -22,6 +22,9 @@ history and package updates are separate operations. Keep the public router's
 mandatory blocked-path policy outside the tree, and keep the authenticated file
 manager's view independent of the public policy.
 
+Historical references to Pizza below mean the original Botsaz server at
+`85.17.118.197`, unless the new staging zone is named explicitly.
+
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.
@@ -181,8 +184,9 @@ a customer. See `docs/agent-contract.md` and `TODO.md`.
 The intended runtime uses t4panel-wide management services and a shared
 scheduler, with bot-specific runtime identities, PHP version selection, and
 execution isolation. Do not introduce a permanent systemd service or timer per
-bot as the target design. The experimental shared scheduler is not activated;
-follow `docs/shared-scheduler-pilot.md` and do not start it alongside an active
+bot as the target design. The experimental shared scheduler runs with an empty
+roster on the new staging zone; it is not activated for production bots.
+Follow `docs/shared-scheduler-pilot.md` and do not start it alongside an active
 legacy timer for the same bot.
 
 The test-bot webhook observation socket is an uninstalled candidate. Its

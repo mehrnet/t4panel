@@ -29,8 +29,9 @@ revision matches the saved one.
 
 ## Install prerequisites
 
-The service files are templates in `deploy/`; they are not installed or
-enabled on any live zone. GitHub Actions rehearses the agent, router, apply,
+The service files in `deploy/` are installed on the separate, empty
+[new Pizza staging zone](new-pizza-staging.md), but not on the original Pizza
+production zone. GitHub Actions rehearses the agent, router, apply,
 path, lifecycle socket and Caddy service units on an ephemeral runner. The
 Caddy fixture retains the production sandbox, confirms the service cannot
 read the tenant worktree, and tests internal TLS plus the Caddy-to-Nginx path
@@ -63,10 +64,9 @@ real DNS, public origin TLS and Cloudflare ingress before considering Pizza.
    inventory. Before stopping PHP-FPM, run the same command with `disable` and
    require success; withdrawal removes the marker before applying the new
    router inventory. A failed apply restores the previous marker and returns
-   an error. This helper is not yet wired into the bot lifecycle API, so a
-   The candidate lifecycle manager calls this helper; it is not installed on a
-   live zone. Do not stop a live runtime until its installed controller has
-   confirmed withdrawal.
+   an error. The candidate lifecycle manager calls this helper; its bridge is
+   installed on the empty staging zone. Do not stop a live runtime until its
+   controller has confirmed withdrawal.
 5. Configure the zone's Caddy ingress separately to proxy the intended bot
    hostnames to `127.0.0.1:18443`. Do not replace an existing public listener
    as part of this router rehearsal.
@@ -87,5 +87,6 @@ its pre-start assertion confirms the service cannot read the tenant tree. It
 exercises route withdrawal and restart through Caddy. The agent artifact
 digest is
 `sha256:84e67287003e2fc7d19a49b6580ca0e317b2f6caad5c71854d88161432d8a5be`.
-This does not prove live zone DNS, public origin certificates or Cloudflare
-ingress; a separate zone rehearsal remains required.
+That CI run did not prove public DNS or Cloudflare ingress. The separate
+[staging record](new-pizza-staging.md) describes the later hostname and
+origin-TLS checks; production bot routing remains unverified.

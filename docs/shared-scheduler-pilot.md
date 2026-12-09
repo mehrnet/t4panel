@@ -1,4 +1,7 @@
-# Shared scheduler candidate — CI only
+# Shared scheduler candidate — staging
+
+References to Pizza in the historical observations below mean the original
+Botsaz zone, unless the new staging zone is named explicitly.
 
 The agent now has a multi-tenant shared scheduler entry point (`scheduler`).
 It reads `/etc/t4panel-scheduler/bots.json`, a root-owned document with schema
@@ -51,7 +54,9 @@ the expected delegated service cgroup is unavailable, including for direct
 invocations. An explicit `T4PANEL_SCHEDULER_CGROUP=0` retains the older
 lock-only behavior for offline fixtures and must not be used in production.
 The candidate does not fence Botsaz, external processes, or a privileged actor
-moving processes between cgroups. It has not been installed on a zone.
+moving processes between cgroups. It is installed with an empty roster on the
+[new Pizza staging zone](new-pizza-staging.md), with synthetic cron execution
+verified; it has not been activated for production bots.
 
 The newer runner also checks for the known Botsaz scheduler immediately before
 preparing a production cgroup, rejecting an installed or unverifiable service
@@ -147,8 +152,9 @@ verified first installation, surviving cron and refusal after state-directory
 loss. Full run [46714501046](https://github.com/mehrnet/t4panel/actions/runs/46714501046)
 also rehearsed an existing journal and its preserved reservations under systemd,
 and rejected malformed or symlinked state. Neither candidate has been installed
-on Pizza. Whole-host loss, operator recovery, reboot and all handoff interruption
-boundaries still need verification.
+on the original Pizza zone. Whole-host loss, operator recovery and all handoff
+interruption boundaries still need verification; the empty staging zone has
+also been rebooted successfully.
 
 The unit reports one atomic status file per bot under
 `/run/t4panel-scheduler/` every five seconds. The API accepts only a fresh
