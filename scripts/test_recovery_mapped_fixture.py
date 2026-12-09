@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Exercise authenticated identity mapping inside a disposable full restore."""
+import grp
+import json
+import os
+from pathlib import Path
+import pwd
+import sys
+
+import t4panel_recovery_identity_stage as stage
+from t4panel_recovery_identity_verify import verify
+import test_recovery_workspace_fixture as fixture
+
+BOT, PAIR = fixture.BOT, fixture.PAIR
+
+
+def mapping_file(parent):
+    path = parent / 'identity.json'
+    path.write_text(json.dumps({'schema': 1, 'users': {'0': pwd.getpwnam('nobody').pw_uid},
+                                'groups': {'0': grp.getgrnam('nogroup').gr_gid}}))
+    path.chmod(0o600)
+    return path
+
+
+def prepare(received, parent, key, mapping, *, fault=lambda _stage: None):
+    return stage.prepare(received, parent, BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH,
+                         PAIR.OPERATION, PAIR.KEY, key, mapping, fault=fault)
+
+
+def inspect(received, mapped):
+    return verify(mapped, received, BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY)
+
+
+def crash(received, root, key, boundary):
+    parent = root / ('mapping-crash-' + boundary)
+    parent.mkdir(mode=0o700)
+    mapping = mapping_file(parent)
+    pid = os.fork()
+    if pid == 0:
+        def stop(point):
+            if point == boundary:
+                os._exit(73)
+        try:
+            prepare(received, parent, key, mapping, fault=stop)
+        except BaseException:
+            os._exit(74)
+        os._exit(75)
+    _, status = os.waitpid(pid, 0)
+    assert os.waitstatus_to_exitcode(status) == 73
+    partial, final = (parent / name for name in stage.names(BOT, PAIR.OPERATION))
+    assert partial.is_dir()
+    if boundary == 'after_publish':
+        assert final.is_dir() and not list(partial.iterdir())
+        assert prepare(received, parent, key, mapping)['reused'] and inspect(received, final)['verified']
+    elif boundary == 'ready_sealed':
+        assert not final.exists()
+        assert prepare(received, parent, key, mapping)['resumed']
+        assert not partial.exists() and inspect(received, final)['verified']
+    else:
+        assert not final.exists()
+        fixture.LIVE.denied(lambda: prepare(received, parent, key, mapping))
+
+
+def command_checks(received, root, key):
+    parent = root / 'mapped-command'
+    parent.mkdir(mode=0o700)
+    mapping = mapping_file(parent)
+    base = [sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py'))]
+    common = ['--bot-id', BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET,
+              '--epoch', str(PAIR.EPOCH), '--operation', PAIR.OPERATION, '--key-file', str(key),
+              '--capture-dir', str(received), '--workspace-dir', str(parent)]
+    result = json.loads(fixture.command(base + ['prepare-mapped-workspace'] + common
+                                        + ['--mapping-file', str(mapping)]).stdout)
+    assert result['prepared'] and result['metadataApplied'] and not result['safeToActivate']
+    assert json.loads(fixture.command(base + ['verify-mapped-workspace'] + common).stdout)['verified']
+
+
+def mapped_checks(received, root, key):
+    parent = root / 'mapped-root'
+    parent.mkdir(mode=0o700)
+    mapping = mapping_file(parent)
+    result = prepare(received, parent, key, mapping)
+    assert result['prepared'] and result['metadataApplied'] and not result['safeToActivate']
+    mapped = Path(result['path'])
+    tree = mapped / 'tree'
+    assert tree.stat().st_uid == pwd.getpwnam('nobody').pw_uid
+    assert (tree / 'config.php').stat().st_uid == pwd.getpwnam('nobody').pw_uid
+    assert prepare(received, parent, key, mapping)['reused']
+    target = tree / 'config.php'
+    before = target.stat()
+    os.chown(target, 0, -1)
+    try:
+        fixture.LIVE.denied(lambda: inspect(received, mapped))
+    finally:
+        os.chown(target, before.st_uid, -1)
+    assert inspect(received, mapped)['verified']
+    for boundary in ('stage_created', 'backup_restored', 'metadata_applied', 'ready_sealed', 'after_publish'):
+        crash(received, root, key, boundary)
+    command_checks(received, root, key)

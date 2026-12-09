@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 from test_recovery_workspace_fixture import prepare_checks
+from test_recovery_mapped_fixture import mapped_checks
 import t4panel_write_transfer as writes
 from t4panel_access_epoch import set_epoch
 from t4panel_source_fence import prepare
@@ -133,6 +134,7 @@ def exercise(root, source_socket, target_socket, binary, digest):
                                                    PAIR.EPOCH, PAIR.OPERATION, b'x' * 32),
                      ValueError, 'receipt authentication failed')
         prepared = prepare_checks(received, root, paths[2])
+        mapped_checks(received, root, paths[2])
         restore_tree_and_sql(prepared, target_socket, expected_head)
         restore_journal(root, prepared)
         restore_inbox(root, received, prepared)

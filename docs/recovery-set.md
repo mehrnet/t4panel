@@ -41,7 +41,23 @@ do not have enough metadata for this mapping.
 This command reports only a validated plan; it neither changes a file nor
 checks that the destination accounts belong to the intended bot. The operator
 must establish the correct target identities and isolation separately. Applying
-the plan, durable interruption recovery and safe activation remain open.
+the plan does not establish safe activation.
+
+`prepare-mapped-workspace` makes a separate, root-protected copy of the
+authenticated worktree and SQL snapshot, applies the validated ownership and
+ACL mapping, and verifies the resulting tree against that plan. It binds the
+source receipt, manifest and mapping into a new authenticated receipt. The
+original recovery set and prepared workspace remain untouched. Repeating an
+intact completed operation is read-only; a fully sealed stage can be verified
+and published after an interruption. Partial stages are left private and must
+be inspected. `verify-mapped-workspace` reauthenticates the source and checks
+contents, owners, modes, timestamps and supported attributes.
+
+The mapped copy has no live effect: its parent remains root-only, SQL is not
+imported, and Telegram state, journal and inbox are not applied by this
+command. The mapping is an operator assertion, not proof that the target IDs
+belong to this tenant. Verify target accounts, isolation, source freshness and
+all durable fences before any independent deployment or activation.
 
 ## Experimental capture with an update inbox
 
