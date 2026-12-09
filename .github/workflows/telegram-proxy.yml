@@ -1,0 +1,39 @@
+name: Telegram local API bridge
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_telegram_*.py'
+      - 'scripts/test-telegram-proxy-*.py'
+      - 'deploy/t4panel-telegram-proxy*'
+      - '.github/workflows/telegram-proxy.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_telegram_*.py'
+      - 'scripts/test-telegram-proxy-*.py'
+      - 'deploy/t4panel-telegram-proxy*'
+      - '.github/workflows/telegram-proxy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Check signed media access and isolation
+        run: python3 scripts/test-telegram-proxy-files.py
+      - name: Exercise loopback HTTP and streaming
+        run: python3 scripts/test-telegram-proxy-http.py
