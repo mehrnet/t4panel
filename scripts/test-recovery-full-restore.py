@@ -114,7 +114,7 @@ def restore_inbox(root, received, prepared):
     assert manager.state(BOT)['state'] == 'stopped' and readiness.enabled(PEER)
 
 
-def prepare(received, root, key, *, fault=lambda _stage: None):
+def prepare_workspace_fixture(received, root, key, *, fault=lambda _stage: None):
     return workspace.prepare_workspace(received, root, BOT, PAIR.SOURCE, PAIR.TARGET,
                                        PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY, key, fault=fault)
 
@@ -133,7 +133,7 @@ def crash_preparation(received, root, key, boundary):
             if stage == boundary:
                 os._exit(73)
         try:
-            prepare(received, parent, key, fault=stop)
+            prepare_workspace_fixture(received, parent, key, fault=stop)
         except BaseException:
             os._exit(74)
         os._exit(75)
@@ -143,10 +143,10 @@ def crash_preparation(received, root, key, boundary):
     assert stage.is_dir()
     if boundary == 'after_publish':
         assert final.is_dir() and not list(stage.iterdir())
-        assert prepare(received, parent, key)['reused'] and verify(received, final)['verified']
+        assert prepare_workspace_fixture(received, parent, key)['reused'] and verify(received, final)['verified']
     else:
         assert not final.exists()
-        LIVE.denied(lambda: prepare(received, parent, key))
+        LIVE.denied(lambda: prepare_workspace_fixture(received, parent, key))
 
 
 def tamper_checks(received, prepared):
@@ -174,11 +174,11 @@ def prepare_checks(received, root, key):
     parent.mkdir(mode=0o700)
     LIVE.denied(lambda: workspace.prepare_workspace(received, parent, BOT, PAIR.SOURCE, PAIR.TARGET,
                                                     PAIR.EPOCH + 1, PAIR.OPERATION, PAIR.KEY, key))
-    result = prepare(received, parent, key)
+    result = prepare_workspace_fixture(received, parent, key)
     assert result['prepared'] and result['verified'] and not result['reused']
     assert not result['safeToActivate'] and not result['sqlImported'] and not result['telegramStateIncluded']
     prepared = Path(result['path'])
-    assert prepare(received, parent, key)['reused']
+    assert prepare_workspace_fixture(received, parent, key)['reused']
     command([sys.executable, str(Path(__file__).with_name('transfer-recovery-pair.py')), 'verify-workspace',
              '--bot-id', BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET, '--epoch', str(PAIR.EPOCH),
              '--operation', PAIR.OPERATION, '--key-file', str(key), '--capture-dir', str(received),
