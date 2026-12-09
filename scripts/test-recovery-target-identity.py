@@ -49,6 +49,14 @@ def provision(name):
         raise
 
 
+def remove_group(name):
+    try:
+        grp.getgrnam(name)
+    except KeyError:
+        return
+    command('groupdel', name)
+
+
 def mapping():
     return {'schema': 1, 'users': {'0': pwd.getpwnam(TENANT).pw_uid,
                                     str(pwd.getpwnam('daemon').pw_uid): pwd.getpwnam(AGENT).pw_uid},
@@ -95,7 +103,7 @@ def main():
     finally:
         for name in reversed(created):
             command('userdel', name)
-            command('groupdel', name)
+            remove_group(name)
     print('dedicated target tenant observed; unrelated and shared identities rejected')
 
 

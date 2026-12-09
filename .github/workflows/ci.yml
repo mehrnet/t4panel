@@ -997,6 +997,7 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-backup-metadata.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-identity-map.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-identity-apply.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-target-identity.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-transfer.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-transfer-command.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-transfer-mariadb.py" \
@@ -1018,6 +1019,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-metadata.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-recovery-identity-map.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-recovery-identity-apply.py
+          sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-recovery-target-identity.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-sql-races.py
           sudo env GITHUB_ACTIONS=true PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mounts.py
           PYTHONPATH="$PWD/backup-extracted/scripts" python3 backup-tests/test-backup-mariadb.py
