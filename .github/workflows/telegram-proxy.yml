@@ -53,3 +53,30 @@ jobs:
         run: sudo python3 scripts/test-telegram-proxy-tls.py
       - name: Verify the service unit
         run: systemd-analyze verify deploy/t4panel-telegram-proxy.service deploy/t4panel-telegram-proxy-cert.service deploy/t4panel-telegram-proxy-cert.timer
+
+  package:
+    needs: [bridge, tls-and-unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Package the tested bridge
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-telegram-bridge.tar.gz" \
+            scripts/t4panel_telegram_files.py scripts/t4panel_telegram_http.py \
+            scripts/t4panel_telegram_proxy.py scripts/provision-telegram-proxy-cert.py \
+            deploy/t4panel-telegram-proxy.Caddyfile deploy/t4panel-telegram-proxy.service \
+            deploy/t4panel-telegram-proxy-cert.service deploy/t4panel-telegram-proxy-cert.timer \
+            docs/local-telegram-bridge.md
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-telegram-bridge.tar.gz > t4panel-telegram-bridge.tar.gz.sha256
+          sha256sum --check t4panel-telegram-bridge.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-telegram-bridge-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-telegram-bridge.tar.gz
+            ${{ runner.temp }}/t4panel-telegram-bridge.tar.gz.sha256
+          if-no-files-found: error
