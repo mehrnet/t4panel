@@ -59,6 +59,15 @@ command. The mapping is an operator assertion, not proof that the target IDs
 belong to this tenant. Verify target accounts, isolation, source freshness and
 all durable fences before any independent deployment or activation.
 
+`check-mapped-target` adds a read-only, point-in-time check of the target's
+existing `t4b<botId>` account and dedicated group. It rejects root or aliased
+IDs, shared tenant groups, unexpected supplementary groups, non-tenant file
+owners and mappings to unrelated accounts. Named ACL principals may refer to
+the dedicated tenant or the established t4panel agent and router identities.
+It does not create accounts or check which PHP pool, scheduler, agent or
+Telegram server is actually running. Account state can change after the check;
+its result still reports `safeToActivate: false`.
+
 ## Experimental capture with an update inbox
 
 `capture-with-inbox` extends the coordinated test-bot capture with a snapshot

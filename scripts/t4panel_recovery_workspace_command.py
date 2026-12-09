@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ACTIONS = ('prepare-workspace', 'verify-workspace', 'inspect-workspace', 'plan-workspace-identities',
-           'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace')
+           'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target')
 
 
 def register(commands, common):
@@ -47,4 +47,16 @@ def run(args, key):
     if args.command == 'inspect-mapped-workspace':
         from t4panel_recovery_identity_stage import inspect as inspect_mapped
         return inspect_mapped(args.capture_dir, args.workspace_dir, *common)
+    if args.command == 'check-mapped-target':
+        import json
+        from t4panel_recovery_identity_stage import names as mapped_names
+        from t4panel_recovery_identity_verify import verify as verify_mapped
+        from t4panel_recovery_target_identity import check_plan
+        from t4panel_recovery_workspace_verify import read_private, source_data
+        from t4panel_webhook_config import unique_fields
+        path = Path(args.workspace_dir) / mapped_names(args.bot_id, args.operation)[1]
+        verify_mapped(path, args.capture_dir, *common)
+        _receipt, _journal, manifest, _inbox, _token = source_data(args.capture_dir, *common)
+        document = json.loads(read_private(path, 'mapping.json', 128 * 1024), object_pairs_hook=unique_fields)
+        return {**check_plan(args.bot_id, manifest, document), 'operationId': args.operation, 'mappedSetVerified': True}
     raise ValueError('unknown recovery workspace command')

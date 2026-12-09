@@ -125,6 +125,9 @@ The identity-mapping candidate can apply an operator-provided mapping to a
 separate private recovery copy and verify it against the authenticated set.
 It does not prove that the target accounts belong to the bot or authorize
 SQL import, publication to a live tree, Telegram handoff or activation.
+The newer optional target check observes the named dedicated tenant account,
+group and allowed service principals, but does not attest the running pool or
+scheduler, keep identities unchanged, or authorize activation.
 The newer test-bot coordinated-capture candidate also holds cooperating
 lifecycle, scheduler/PHP, intake and agent locks, but it does not prove that
 legacy or detached workers, direct writers or Telegram have drained. Its

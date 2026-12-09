@@ -208,7 +208,7 @@ def main(argv=None):
                                 args.epoch, args.operation, key)
         elif args.command in ('prepare-workspace', 'verify-workspace', 'inspect-workspace',
                               'plan-workspace-identities', 'prepare-mapped-workspace',
-                              'verify-mapped-workspace', 'inspect-mapped-workspace'):
+                              'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target'):
             from t4panel_recovery_workspace_command import run
             result = run(args, key)
         elif args.command == 'verify-capture':
