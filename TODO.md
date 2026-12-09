@@ -853,6 +853,12 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   exercised authenticated verification, interrupted preparation, retries and
   conflicting mappings. It does not prove that the target accounts belong to
   the bot, import SQL, deploy files, or establish a safe Telegram handoff.
+  The optional target check observes the dedicated `t4b<botId>` account and
+  group and restricts mapped owners and ACL principals. Focused
+  [CI run 48240448819](https://github.com/mehrnet/t4panel/actions/runs/48240448819)
+  exercised real disposable accounts, shared-group rejection and the recovery
+  CLI. This point-in-time check does not attest the running PHP or scheduler,
+  ensure the observation remains current, or authorize activation.
 - [x] Add an authenticated offline recovery set that couples a backup to
   retained SQL-write outcomes for the same bot and transfer operation. Focused
   [CI run 48034520902](https://github.com/mehrnet/t4panel/actions/runs/48034520902)

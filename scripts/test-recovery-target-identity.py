@@ -72,6 +72,9 @@ def exercise(root):
     bad = copy.deepcopy(document)
     bad['users'][str(pwd.getpwnam('daemon').pw_uid)] = pwd.getpwnam('www-data').pw_uid
     fixture.reject(lambda: target.check_plan(BOT, manifest, bad))
+    bad_manifest = copy.deepcopy(manifest)
+    bad_manifest['filesystem']['entries'][0]['uid'] = pwd.getpwnam('daemon').pw_uid
+    fixture.reject(lambda: target.check_plan(BOT, bad_manifest, document))
     fixture.reject(lambda: target.check_plan('123', manifest, document))
     command('useradd', '--system', '--no-create-home', '--home-dir', '/nonexistent',
             '--shell', '/usr/sbin/nologin', '--gid', TENANT, PEER)
