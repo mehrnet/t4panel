@@ -157,6 +157,17 @@ def exercise(manager, root, base, digest, paths):
         assert not (paths[3] / 'wrong-closure').exists()
     finally:
         closure.write_bytes(saved)
+    original = closed.capture_telegram
+    def interrupt_closure(*args, **kwargs):
+        result = original(*args, **kwargs)
+        set_closure(manager, changed)
+        return result
+    try:
+        with patch.object(closed, 'capture_telegram', side_effect=interrupt_closure):
+            LIVE.denied(lambda: take(manager, root, digest, paths, telegram, 'changed-closure'))
+        assert not (paths[3] / 'changed-closure').exists()
+    finally:
+        closure.write_bytes(saved)
     commands(paths, telegram, root)
 
 

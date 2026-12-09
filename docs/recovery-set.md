@@ -94,8 +94,8 @@ become stale.
 Publication does not overwrite an existing package. `inspect-complete-workspace`
 reports absent, interrupted, sealed and published states without activation.
 A sealed interrupted stage can be verified and resumed; other partial stages
-remain private for operator inspection. The source set and Telegram archive must be captured separately
-under appropriate fences. This packaging step does not prove that they were
+remain private for operator inspection. When using separate inputs, capture the
+source set and Telegram archive under appropriate fences. This packaging step does not prove that they were
 captured at a consistent point, that the local API was closed, or that all
 writers were drained. It never imports SQL, installs Telegram state, starts a
 bot or authorizes activation. It is limited to the two approved test bots.
