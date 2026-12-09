@@ -49,7 +49,8 @@ def config(root, tls_port, proxy_port):
     site = site.replace("/etc/t4panel-telegram-proxy/server.pem", str(root / "cert/server.pem"))
     site = site.replace("127.0.0.1:48082", f"127.0.0.1:{proxy_port}")
     return ("{\n    admin off\n    auto_https disable_redirects\n    log {\n"
-            "        format filter {\n            request>uri replace REDACTED\n        }\n    }\n}\n" + site)
+            "        format filter {\n            fields {\n"
+            "                request>uri replace REDACTED\n            }\n        }\n    }\n}\n" + site)
 
 
 def run():

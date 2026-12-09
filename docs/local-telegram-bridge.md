@@ -40,6 +40,18 @@ configuration. Never overwrite another managed `/etc/hosts` entry or CA.
    API request, file downloads, external denial and service recovery. Enable
    the zone-wide certificate timer after verifying Caddy reloads correctly.
 
+For Caddy 2.6, the global logger filter uses an explicit `fields` block:
+
+```caddyfile
+log {
+    format filter {
+        fields {
+            request>uri replace REDACTED
+        }
+    }
+}
+```
+
 The system CA certificate expires after ten years; the leaf expires after one
 year and is renewed when fewer than 30 days remain. The daily timer reloads
 Caddy after checking it. Monitor both the timer and certificate expiry. An
