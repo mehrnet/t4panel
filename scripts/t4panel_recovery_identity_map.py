@@ -77,7 +77,8 @@ def translate_attributes(item, kind, users, groups, merged_users, merged_groups)
         if kind == 'link':
             raise ValueError('symlink extended attributes require manual recovery')
         if name == ACCESS:
-            reject_merged_acl(value, users, groups, merged_users, merged_groups)
+            value = acl.collapse_access(value, item['uid'], item['gid'], users, groups,
+                                        merged_users, merged_groups)
             value = acl.translate(value, users, groups, mode=item['mode'])
         elif name == DEFAULT and kind == 'dir':
             reject_merged_acl(value, users, groups, merged_users, merged_groups)

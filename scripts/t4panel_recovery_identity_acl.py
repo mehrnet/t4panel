@@ -49,3 +49,23 @@ def translate(content, users, groups, *, mode=None):
     if len(keys) != len(set(keys)):
         raise ValueError('POSIX ACL principals collide after mapping')
     return struct.pack('<I', VERSION) + b''.join(struct.pack('<HHI', *entry) for entry in mapped)
+
+
+def collapse_access(content, owner_uid, owner_gid, users, groups, merged_users, merged_groups):
+    entries = read_acl(content)
+    base = {tag: permission for tag, permission, _principal in entries if tag not in (USER, GROUP)}
+    mask = base.get(MASK, 7)
+    kept = []
+    for tag, permission, principal in entries:
+        if tag == USER and users.get(principal) in merged_users:
+            if (users[principal] != users[owner_uid]
+                    or (principal != owner_uid and permission & mask != base[USER_OBJ])):
+                raise ValueError('merged user ACL permissions cannot be preserved')
+            continue
+        if tag == GROUP and groups.get(principal) in merged_groups:
+            if (groups[principal] != groups[owner_gid]
+                    or permission & mask != base[GROUP_OBJ] & mask):
+                raise ValueError('merged group ACL permissions cannot be preserved')
+            continue
+        kept.append((tag, permission, principal))
+    return struct.pack('<I', VERSION) + b''.join(struct.pack('<HHI', *entry) for entry in kept)

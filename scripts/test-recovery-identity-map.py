@@ -136,6 +136,36 @@ def owner_merge(root, manifest):
     reject(lambda: identity.plan(mixed, document))
 
 
+def equivalent_merged_acl(root):
+    tree = root / 'merge-acl-source'
+    tree.mkdir(mode=0o700)
+    entry = tree / 'config.php'
+    entry.write_text('fixture')
+    source_uid = pwd.getpwnam('daemon').pw_uid
+    source_gid = grp.getgrnam('daemon').gr_gid
+    os.chown(entry, source_uid, source_gid)
+    entry.chmod(0o660)
+    subprocess.run(['setfacl', '-m', 'u:daemon:rwx', str(tree)], check=True)
+    subprocess.run(['setfacl', '-m', 'u:daemon:r', str(entry)], check=True)
+    sql = root / 'merge-acl.sql'
+    sql.write_text('SELECT 1;\n')
+    archive = root / 'merge-acl.tar.gz'
+    manifest = build.build(BOT, tree, sql, archive)
+    document = {'schema': 1, 'allowOwnerMerge': True,
+                'users': {'0': pwd.getpwnam('nobody').pw_uid, str(source_uid): pwd.getpwnam('nobody').pw_uid},
+                'groups': {'0': grp.getgrnam('nogroup').gr_gid, str(source_gid): grp.getgrnam('nogroup').gr_gid}}
+    expected = identity.plan(manifest, document)
+    operation = 'b' * 32
+    stage = root / f'.mapping-recovery-{BOT}-{operation}'
+    stage.mkdir(mode=0o700)
+    restore.restore(archive, stage / 'tree', BOT)
+    assert apply.apply(stage, BOT, operation, manifest, document)['metadataApplied']
+    apply.verify_tree(stage / 'tree' / 'tree', manifest, expected)
+    subprocess.run(['setfacl', '-m', 'u:daemon:rx', str(tree)], check=True)
+    mismatch = build.build(BOT, tree, sql, root / 'merge-acl-mismatch.tar.gz')
+    reject(lambda: identity.plan(mismatch, document))
+
+
 def main():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner')
@@ -148,6 +178,7 @@ def main():
         invalid(manifest, document, config)
         protected_mapping(root, document)
         owner_merge(root, manifest)
+        equivalent_merged_acl(root)
         assert before == (tree.stat().st_uid, config.stat().st_uid, os.getxattr(config, 'system.posix_acl_access'))
     print('explicit identity and POSIX ACL mapping validated without changing the source tree')
 
