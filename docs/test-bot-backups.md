@@ -16,6 +16,17 @@ format. A forcibly killed backup process or host failure may leave the bot
 stopped: inspect its lifecycle, route, locks and the destination before
 resuming or retrying. Do not silently overwrite an existing capture or key.
 
+The newer candidate records a protected per-bot operation before
+stopping it and records the exact stopped lifecycle state. After an
+interruption, inspect `/var/lib/t4panel-test-backups/journal/<botId>.json`
+and the bot's status. The operator can then invoke
+`recover-test-bot-backup.py <botId> <operationId>` from the checked artifact.
+It resumes only a matching, unchanged stopped state, or clears a record when
+the bot is already running. A different state, missing stopped-state identity,
+unresolved transition or changed journal fails closed for manual inspection.
+It does not delete any partial staging files or establish that a backup was
+published. There is no automatic recovery service.
+
 On 2026-12-10, focused [CI run 48639197510](https://github.com/mehrnet/t4panel/actions/runs/48639197510)
 passed for `146a9f45e3b16876fa81e9a5d2184db37c647304`. The tested archive was
 checksum-verified and extracted under `/root/t4panel-artifacts/146a9f4` on
@@ -39,3 +50,25 @@ The source set is point-in-time state. A later write, update or scheduler run
 makes it stale. Owner-facing downloads, scheduled backups, restore workflows,
 Telegram state handoff, write-outcome tracking and a tested reverse migration
 remain to be implemented before customer migration.
+
+Focused [CI run 48641822033](https://github.com/mehrnet/t4panel/actions/runs/48641822033)
+tested the `c4b87b7` journal and recovery using a killed synthetic backup,
+including a live peer and changed or ambiguous lifecycle states. The exact
+artifact was checksum-verified under `/root/t4panel-artifacts/c4b87b7` on
+`pizza-next`. An already-running synthetic recovery record was cleared for
+`8863203143` without changing its state; a journaled cold capture then resumed
+the bot and restored 29 tables and Git history in a network-isolated scratch
+instance. The peer remained running, both workspaces passed, and the journal
+was empty afterward. The newer set is
+`8863203143-d3b5ef3631f6502576e879cdd193f387`; its private off-zone copy was
+also checksum-verified. No live process was forcibly interrupted.
+
+The subsequent `130d5cc` candidate adds a best-effort bot resume if the
+journal's resume-phase write fails and validates database names before
+metadata queries. Focused [backup CI run 48643158550](https://github.com/mehrnet/t4panel/actions/runs/48643158550)
+and [database-fence run 48643158560](https://github.com/mehrnet/t4panel/actions/runs/48643158560)
+passed, including the injected journal failure and invalid SQL identifiers.
+The exact artifact was checksum-verified and staged under
+`/root/t4panel-artifacts/130d5cc`; it authenticated both existing sets and
+rejected an invalid identifier during a read-only preflight on the zone. No
+live cold capture has used this newer artifact.

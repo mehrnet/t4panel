@@ -364,6 +364,19 @@ a separate local copy; see [test-bot backups](test-bot-backups.md). The sets
 omit Telegram local-server state, do not fence privileged external writers and
 become stale once the bot resumes. They are not automatic rollback authority.
 
+A later journaled cold backup of `8863203143` used the checksum-verified
+`c4b87b7` artifact from [focused CI run 48641822033](https://github.com/mehrnet/t4panel/actions/runs/48641822033).
+The bot resumed, the peer stayed running, and the new capture restored 29
+tables with matching collation and valid Git history in a network-isolated
+scratch database. The backup journal was empty after completion. An
+already-running recovery record was also cleared without changing the bot's
+state; process-kill recovery was exercised only in CI. The private set has
+an independently checksum-verified off-zone copy.
+After the backup, both inboxes reported zero queued, leased or uncertain
+updates and idle workers. The second bot still retains the ten historical
+unverified legacy receipts described above; this check does not verify their
+delivery or any new user-visible reply.
+
 The file manager uploaded and edited a disposable PHP file for each test bot;
 the next request through Caddy, the router and the bot's PHP-FPM pool observed
 the change in 0.06 and 0.07 seconds. The probes reported OPcache disabled in

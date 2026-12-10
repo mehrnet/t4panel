@@ -91,6 +91,22 @@ staging zone is named explicitly.
   Telegram state, do not fence privileged external writers and become stale
   as soon as the bots resume; they do not authorize a cutover or rollback.
   See [test-bot backup operations](docs/test-bot-backups.md).
+- [x] Record an in-progress cold test-bot backup and provide a conservative
+  operator recovery command. Focused [CI run 48641822033](https://github.com/mehrnet/t4panel/actions/runs/48641822033)
+  passed for `c4b87b7`, including SIGKILL during capture, peer availability,
+  changed lifecycle state and ambiguous transitions. The exact artifact was
+  checked on `pizza-next`: an already-running test bot's synthetic recovery
+  record was cleared without a state change, and a journaled cold backup of
+  `8863203143` resumed and restored in an isolated database. Both bots and
+  cross-bot denial passed afterward. Interrupted operations with ambiguous
+  state still require operator reconciliation; no automatic recovery service
+  is enabled. The newer `130d5cc` candidate resumes on a journal-write
+  failure when possible and validates database identifiers before querying;
+  focused [backup run 48643158550](https://github.com/mehrnet/t4panel/actions/runs/48643158550)
+  and [database-fence run 48643158560](https://github.com/mehrnet/t4panel/actions/runs/48643158560)
+  passed. Its checked artifact is staged on the zone, where it authenticated
+  both existing sets and rejected an invalid database identifier without a
+  database connection. No cold capture was run with this newer artifact.
 - [x] Verify a disposable live PHP edit through the file manager and routed FPM
   pool for both test bots. The next requests observed the edit; OPcache was
   disabled, so cache-enabled revalidation and performance remain open.

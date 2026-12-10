@@ -77,6 +77,18 @@ of the sets and their authentication key exist outside the zone. The captures
 exclude local Telegram server state and do not fence privileged external
 writers; they become stale after the bots resume and do not authorize a live
 rollback or migration. See `docs/test-bot-backups.md`.
+The newer checksum-verified `c4b87b7` test-bot backup artifact from focused
+CI run 48641822033 records recoverable lifecycle state under the private
+backup journal. A synthetic already-running recovery and a journaled backup
+of `8863203143` passed on the new zone; its restored 29-table copy and Git
+integrity were checked in an isolated scratch instance. A SIGKILL recovery was
+tested only in CI. Ambiguous interrupted states remain for an operator to
+reconcile; there is no automatic backup-recovery service.
+The newer `130d5cc` backup artifact from focused CI runs 48643158550 and
+48643158560 is checksum-verified and staged under `/root/t4panel-artifacts`.
+It resumes the bot when possible if writing the journal's resume phase fails,
+and validates database identifiers before metadata queries. A read-only zone
+preflight authenticated the existing sets; no live capture used this version.
 
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
