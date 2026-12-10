@@ -352,6 +352,18 @@ history. Each scratch restore was removed. These are historical cutover
 snapshots; neither includes writes made after migration and neither is a
 current rollback point.
 
+New stopped-bot backup sets were subsequently captured from each running test
+bot in turn using the checksum-verified `146a9f4` artifact from focused
+[CI run 48639197510](https://github.com/mehrnet/t4panel/actions/runs/48639197510).
+Each bot resumed, and the peer stayed running. Separate network-isolated scratch
+restores verified the 29 and 72 base tables, `utf8mb4_unicode_ci` defaults and
+Git object integrity for the current worktrees. Both restored inbox snapshots
+contained zero queued or leased updates at capture. Each scratch instance was
+removed. The authenticated sets and key are kept privately on the zone and in
+a separate local copy; see [test-bot backups](test-bot-backups.md). The sets
+omit Telegram local-server state, do not fence privileged external writers and
+become stale once the bot resumes. They are not automatic rollback authority.
+
 The file manager uploaded and edited a disposable PHP file for each test bot;
 the next request through Caddy, the router and the bot's PHP-FPM pool observed
 the change in 0.06 and 0.07 seconds. The probes reported OPcache disabled in

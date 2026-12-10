@@ -79,6 +79,18 @@ staging zone is named explicitly.
   network-disabled databases on the new zone. Their 29 and 72 recorded table
   counts matched; the first snapshot also retained its Git history. These are
   historical snapshots and cannot recover later live writes.
+- [x] Cold-capture fresh, authenticated backups of both test bots one at a
+  time on `pizza-next`, with the other bot left running. The worktree, Git,
+  SQL, database defaults and durable inbox were captured under cooperating
+  fences. Focused [CI run 48639197510](https://github.com/mehrnet/t4panel/actions/runs/48639197510)
+  passed for `146a9f4`; the exact artifact was checksum-verified on the zone.
+  Each set restored in a separate network-isolated MariaDB, with 29 and 72
+  tables respectively, matching collation and valid Git history. Both test
+  bots resumed; workspace and cross-bot denial checks passed. Private copies
+  and the key were also retained off the zone. These snapshots exclude local
+  Telegram state, do not fence privileged external writers and become stale
+  as soon as the bots resume; they do not authorize a cutover or rollback.
+  See [test-bot backup operations](docs/test-bot-backups.md).
 - [x] Verify a disposable live PHP edit through the file manager and routed FPM
   pool for both test bots. The next requests observed the edit; OPcache was
   disabled, so cache-enabled revalidation and performance remain open.
@@ -928,6 +940,10 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
+  The test-bot-only stopped backup now records the database default charset,
+  collation and base-table count with the authenticated worktree, SQL and
+  durable inbox. Owner-facing backup and restoration, a write-aware recovery
+  protocol, Telegram-local state and external writer fencing remain open.
   An uninstalled preparation candidate assembles an authenticated recovery set
   into a private workspace with the worktree, SQL snapshot, update inbox and
   write outcomes. Focused [CI run 48196293817](https://github.com/mehrnet/t4panel/actions/runs/48196293817)

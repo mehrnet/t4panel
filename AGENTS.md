@@ -69,6 +69,15 @@ Historical cutover snapshots for both test bots restored in isolated scratch
 databases, but they predate live target writes and are not current rollback
 points. The two live PHP-FPM pools have OPcache disabled.
 
+Later, fresh stopped-bot backup sets were captured one test bot at a time using
+the checksum-verified `146a9f4` artifact from focused CI run 48639197510. Each
+was restored to a network-isolated scratch MariaDB with matching charset,
+collation, table count and Git integrity, and both bots resumed. Private copies
+of the sets and their authentication key exist outside the zone. The captures
+exclude local Telegram server state and do not fence privileged external
+writers; they become stale after the bots resume and do not authorize a live
+rollback or migration. See `docs/test-bot-backups.md`.
+
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.
