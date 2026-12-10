@@ -28,6 +28,10 @@ RECONCILE_SPEC = importlib.util.spec_from_file_location(
     "t4panel_fpm_reconciler", ROOT / "scripts/reconcile-fpm-pool.py")
 RECONCILE = importlib.util.module_from_spec(RECONCILE_SPEC)
 RECONCILE_SPEC.loader.exec_module(RECONCILE)
+READINESS_SPEC = importlib.util.spec_from_file_location(
+    "t4panel_fpm_reconcile_readiness", ROOT / "scripts/public-router-readiness.py")
+READINESS = importlib.util.module_from_spec(READINESS_SPEC)
+READINESS_SPEC.loader.exec_module(READINESS)
 BASELINE_USERS = set()
 BASELINE_GROUPS = set()
 
@@ -135,6 +139,13 @@ def setup_fixture(root, binary):
 
 def assert_ping(bot, version, run_root):
     RECONCILE._probe(bot, version, run_root, attempts=80)
+    READINESS.verify_runtime({"worktreeRoot": str(run_root.parent / "t4panel"),
+                              "runRoot": str(run_root)}, bot)
+    path = run_root / f"t4panel-{bot}" / "web.sock"
+    code = "import socket,sys;s=socket.socket(socket.AF_UNIX);s.connect(sys.argv[1]);s.close()"
+    agent = subprocess.run(["runuser", "-u", "t4panel-agent", "-G", "t4panel-router", "--",
+                            sys.executable, "-c", code, str(path)], capture_output=True, timeout=5)
+    assert agent.returncode == 0, "agent cannot observe the switched PHP socket"
 
 
 def verify_coordinator(root, config_root, run_root, masters, kwargs):

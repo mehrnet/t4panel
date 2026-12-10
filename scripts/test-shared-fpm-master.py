@@ -1,6 +1,8 @@
 """Exercise isolated shared PHP-FPM master serving and reload behavior."""
 import os
 from pathlib import Path
+import grp
+import pwd
 import signal
 import subprocess
 import sys
@@ -38,7 +40,7 @@ def agent_access(root, bot):
     socket_path = root / "run" / f"t4panel-{bot}" / "web.sock"
     code = ("import socket,sys; s=socket.socket(socket.AF_UNIX); "
             "s.connect(sys.argv[1]); s.close()")
-    result = subprocess.run(["runuser", "-u", "t4panel-agent", "--", sys.executable, "-c", code,
+    result = subprocess.run(["runuser", "-u", "t4panel-agent", "-G", "t4panel-router", "--", sys.executable, "-c", code,
                              str(socket_path)], capture_output=True, timeout=5)
     assert result.returncode == 0, "agent cannot observe the PHP socket"
 
@@ -62,6 +64,10 @@ def verify(root, config_root, bots, binary):
     try:
         for bot, script in zip(bots, scripts):
             assert wait_response(process, root, bot, script).endswith(bot.encode())
+            sock = (root / "run" / f"t4panel-{bot}" / "web.sock").stat()
+            assert (sock.st_uid, sock.st_gid, sock.st_mode & 0o777) == (
+                pwd.getpwnam("t4panel-router").pw_uid,
+                grp.getgrnam("t4panel-router").gr_gid, 0o660)
             subprocess.run(["setfacl", "-m", "u:t4panel-agent:--x", str(root / "run" / f"t4panel-{bot}")],
                            check=True)
             agent_access(root, bot)
