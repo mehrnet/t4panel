@@ -38,8 +38,20 @@ def run():
         assert result['worker']['state'] == 'blocked_uncertain'
         assert observe(status, PEER, owner=os.geteuid())['state'] == 'unknown'
         publish(status, BOT, 'idle', owner=os.geteuid(), clock=lambda: 100)
+        assert observe(status, BOT, owner=os.geteuid(), clock=lambda: 100) == {'state': 'idle', 'updatedAt': 100}
+        publish(status, BOT, 'idle', owner=os.geteuid(), clock=lambda: 100,
+                timing={'durationMs': 42, 'completedAt': 99})
+        assert observe(status, BOT, owner=os.geteuid(), clock=lambda: 100) == {
+            'state': 'idle', 'updatedAt': 100, 'lastSuccessMs': 42, 'lastSuccessAt': 99}
+        assert observe(status, PEER, owner=os.geteuid(), clock=lambda: 100)['state'] == 'unknown'
         assert observe(status, BOT, owner=os.geteuid(), clock=lambda: 161)['state'] == 'unknown'
         path = status / (BOT + '.json')
+        path.write_text('{"schema":2,"botId":"' + BOT + '","state":"idle","updatedAt":100,'
+                        '"lastSuccessMs":-1,"lastSuccessAt":99}')
+        assert observe(status, BOT, owner=os.geteuid(), clock=lambda: 100)['state'] == 'unknown'
+        publish(status, BOT, 'idle', owner=os.geteuid(), clock=lambda: 100,
+                timing={'durationMs': 0, 'completedAt': 101})
+        assert observe(status, BOT, owner=os.geteuid(), clock=lambda: 100) == {'state': 'idle', 'updatedAt': 100}
         path.chmod(0o644)
         assert observe(status, BOT, owner=os.geteuid(), clock=lambda: 100)['state'] == 'unknown'
         path.unlink()

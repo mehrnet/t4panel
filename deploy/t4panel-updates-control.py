@@ -29,6 +29,23 @@ def valid_id(value):
             and int(value) <= 9223372036854775807)
 
 
+def valid_worker(worker):
+    base = {'state', 'updatedAt'}
+    timed = base | {'lastSuccessMs', 'lastSuccessAt'}
+    if (not isinstance(worker, dict) or set(worker) not in (base, timed)
+            or not isinstance(worker['state'], str) or worker['state'] not in STATES | {'unknown'}):
+        return False
+    updated = worker['updatedAt']
+    if worker['state'] == 'unknown':
+        return updated is None and set(worker) == base
+    if type(updated) is not int or not 0 <= updated <= 8_640_000_000:
+        return False
+    if set(worker) == base:
+        return True
+    return (type(worker['lastSuccessMs']) is int and 0 <= worker['lastSuccessMs'] <= 3_600_000
+            and type(worker['lastSuccessAt']) is int and 0 <= worker['lastSuccessAt'] <= updated)
+
+
 def valid_status(data):
     inbox, worker = data.get('inbox'), data.get('worker')
     required = {'total', 'queued', 'leased', 'uncertain'}
@@ -36,11 +53,9 @@ def valid_status(data):
             or not required <= set(inbox) or set(inbox) - required - {'unverifiedReceipts', 'legacyFallbacks'}
             or any(type(value) is not int or value < 0 for value in inbox.values())
             or inbox['total'] != inbox['queued'] + inbox['leased'] or inbox['uncertain'] > inbox['leased']
-            or not isinstance(worker, dict) or set(worker) != {'state', 'updatedAt'}
-            or not isinstance(worker['state'], str) or worker['state'] not in STATES | {'unknown'}):
+            or not valid_worker(worker)):
         return False
-    return (worker['updatedAt'] is None if worker['state'] == 'unknown'
-            else type(worker['updatedAt']) is int and worker['updatedAt'] >= 0)
+    return True
 
 
 def valid_list(data):

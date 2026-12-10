@@ -55,6 +55,7 @@ def run():
         seen, delivered, stop = [], Event(), Event()
         def deliver(bot, _trees, _sockets, _script, update, **_kwargs):
             seen.append((bot, update['update_id']))
+            time.sleep(.02)
             delivered.set()
             return 200
         manager.start(BOT, timeout=0)
@@ -78,6 +79,15 @@ def run():
                     break
                 time.sleep(0.02)
             assert done and seen == [(BOT, 42)]
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                observation = observe(status_root, BOT, owner=os.geteuid())
+                if 'lastSuccessMs' in observation:
+                    break
+                time.sleep(.05)
+            assert observation['lastSuccessMs'] >= 20 and observation['lastSuccessAt'] > 0
+            stored = json.loads((status_root / (BOT + '.json')).read_text())
+            assert set(stored) == {'schema', 'botId', 'state', 'updatedAt', 'lastSuccessMs', 'lastSuccessAt'}
             assert request(port, BOT, body) == 200
             deadline = time.monotonic() + 10
             while True:

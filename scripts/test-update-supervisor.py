@@ -42,8 +42,31 @@ def verify_wake_during_idle_scan():
         supervisor.close()
 
 
+def verify_bot_timing():
+    calls = {BOT: 0, PEER: 0}
+    def work(bot):
+        calls[bot] += 1
+        return ({'state': 'succeeded', 'timing': {'durationMs': 12 if bot == BOT else 37, 'completedAt': 100}}
+                if calls[bot] == 1 else {'state': 'idle'})
+    supervisor = Supervisor([BOT, PEER], work, clock=lambda: 100.0)
+    try:
+        supervisor.step()
+        wait_for(lambda: len(supervisor.running) == 2 and all(future.done() for future in supervisor.running.values()))
+        supervisor.step()
+        assert supervisor.timing[BOT] == {'durationMs': 12, 'completedAt': 100}
+        assert supervisor.timing[PEER] == {'durationMs': 37, 'completedAt': 100}
+    finally:
+        supervisor.close()
+    fresh = Supervisor([BOT], work)
+    try:
+        assert fresh.timing == {}
+    finally:
+        fresh.close()
+
+
 def run():
     verify_wake_during_idle_scan()
+    verify_bot_timing()
     entered, peer_entered, release = Event(), Event(), Event()
     clock = [100.0]
     calls = []

@@ -50,6 +50,12 @@ def run():
               'worker': {'state': 'blocked_uncertain', 'updatedAt': 1}}
     response, calls = exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status)
     assert response == {'ok': True, 'data': status} and calls[0][-2:] == ['status', BOT]
+    status['worker'].update(lastSuccessMs=17, lastSuccessAt=1)
+    response, _calls = exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status)
+    assert response['data']['worker']['lastSuccessMs'] == 17
+    status['worker']['lastSuccessAt'] = 2
+    rejected(lambda: exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status))
+    status['worker']['lastSuccessAt'] = 1
     status['inbox']['unverifiedReceipts'] = 1
     response, _calls = exchange(json.dumps({'action': 'status', 'botId': BOT}).encode(), status)
     assert response['data']['inbox']['unverifiedReceipts'] == 1

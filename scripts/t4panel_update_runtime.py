@@ -72,9 +72,15 @@ class Runtime:
 
     def dispatch(self, bot):
         kwargs = {'deliver': self.deliver} if self.deliver is not None else {}
-        return run_one(bot, self.manager, settings_root=self.settings, webhook_root=self.webhooks,
-                       inbox_root=self.inbox, port=self.port, tree_root=self.trees,
-                       socket_root=self.sockets, **kwargs)
+        started = time.monotonic_ns()
+        result = run_one(bot, self.manager, settings_root=self.settings, webhook_root=self.webhooks,
+                         inbox_root=self.inbox, port=self.port, tree_root=self.trees,
+                         socket_root=self.sockets, **kwargs)
+        if result.get('state') == 'succeeded':
+            elapsed = (time.monotonic_ns() - started) // 1_000_000
+            if 0 <= elapsed <= 3_600_000:
+                result['timing'] = {'durationMs': elapsed, 'completedAt': int(time.time())}
+        return result
 
     def run(self, stop):
         receiver = Thread(target=self.server.serve_forever, daemon=True)
@@ -108,7 +114,8 @@ class Runtime:
                         state = ('running' if future is not None and not future.done()
                                  else self.supervisor.status.get(bot, 'starting'))
                         try:
-                            publish(self.status_root, bot, state, owner=self.manager.root_uid)
+                            publish(self.status_root, bot, state, owner=self.manager.root_uid,
+                                    timing=self.supervisor.timing.get(bot))
                         except (OSError, ValueError, InboxError):
                             pass
                     last_report = time.monotonic()

@@ -56,7 +56,8 @@ def bridge(listener, calls, done):
                         'startedAt': 1}], 'unverifiedReceipts': [{'updateId': '42', 'completedAt': 2}], 'limitedTo': 100}
             elif document['action'] == 'status':
                 data = {'botId': document['botId'], 'inbox': {'total': 1, 'queued': 0, 'leased': 1,
-                        'uncertain': 1, 'unverifiedReceipts': 1}, 'worker': {'state': 'unknown', 'updatedAt': None}}
+                        'uncertain': 1, 'unverifiedReceipts': 1}, 'worker': {'state': 'idle', 'updatedAt': 100,
+                        'lastSuccessMs': 42, 'lastSuccessAt': 99}}
             else:
                 data = {'botId': document['botId'], 'updateId': document['updateId'], 'decision': document['action']}
             connection.sendall((json.dumps({'ok': True, 'data': data}) + '\n').encode())
@@ -100,7 +101,8 @@ def run(binary):
                 assert status == 200 and json.loads(data)['uncertain'][0]['updateId'] == '9223372036854775807'
                 assert json.loads(data)['unverifiedReceipts'][0]['updateId'] == '42'
                 assert request(port, 'GET', path, grant(PEER))[0] == 401
-                assert request(port, 'GET', f'/v1/php/{BOT}/updates/status', grant(BOT))[0] == 200
+                status, data = request(port, 'GET', f'/v1/php/{BOT}/updates/status', grant(BOT))
+                assert status == 200 and json.loads(data)['worker']['lastSuccessMs'] == 42
                 payload = {'updateId': '9223372036854775807', 'decision': 'retry'}
                 status, data = request(port, 'POST', path, grant(BOT), payload)
                 assert status == 200 and json.loads(data)['updateId'] == payload['updateId']

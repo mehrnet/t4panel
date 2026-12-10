@@ -91,6 +91,12 @@ const setup = `
         php:{health:'unknown'},
         webhook,scheduler:{health:'unknown'},logs:{phpErrorTail:null}});
     }
+    if (url.pathname.endsWith('/updates/status')) {
+      const botId=url.pathname.split('/')[3];
+      const worker=window.__mode === 'webhook-new'
+        ? {state:'idle',updatedAt:100,lastSuccessMs:37,lastSuccessAt:99} : {state:'idle',updatedAt:100};
+      return Response.json({botId,inbox:{total:0,queued:0,leased:0,uncertain:0},worker});
+    }
     const parts = url.pathname.split('/');
     if (parts.length === 5 && parts[1] === 'v1' && parts[2] === 'files' && parts[4] === 'config.php') {
       if (init?.method === 'PUT') return new Response('', {status:423});
@@ -169,8 +175,10 @@ try {
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143` });
   await until(() => client.evaluate("document.body.textContent.includes('Webhook delivery')"), "old webhook status");
   assert.equal(await client.evaluate("document.body.textContent.includes('Local webhook URL')"), false);
+  assert.ok(await client.evaluate("document.body.textContent.includes('Last update processingNot observed')"));
   await client.evaluate("window.__mode='webhook-new'; [...document.querySelectorAll('button')].find(x => x.textContent === 'Refresh').click()");
   await until(() => client.evaluate("document.body.textContent.includes('Local pending updates')"), "webhook observation");
+  await until(() => client.evaluate("document.body.textContent.includes('Last update processing37 ms')"), "update timing");
   const observation = await client.evaluate("[...document.querySelectorAll('dl.placement div')].map(x => x.textContent)");
   assert.ok(observation.includes('Webhook deliveryunknown'));
   assert.ok(observation.includes('Local webhook URLmatching'));

@@ -17,12 +17,21 @@ STATES = frozenset(('starting', 'running', 'succeeded', 'idle', 'waiting', 'stop
 MAX_AGE = 60
 
 
-def publish(root, bot, state, *, owner=0, clock=time.time):
+def publish(root, bot, state, *, owner=0, clock=time.time, timing=None):
     checked_bot(bot)
     if state not in STATES:
         raise ValueError('invalid update worker state')
     root = _root(root, owner)
-    content = (json.dumps({'schema': 1, 'botId': bot, 'state': state, 'updatedAt': int(clock())},
+    now = int(clock())
+    data = {'schema': 1, 'botId': bot, 'state': state, 'updatedAt': now}
+    if timing is not None:
+        if (not isinstance(timing, dict) or set(timing) != {'durationMs', 'completedAt'}
+                or type(timing['durationMs']) is not int or not 0 <= timing['durationMs'] <= 3_600_000
+                or type(timing['completedAt']) is not int or timing['completedAt'] < 0):
+            raise ValueError('invalid update timing')
+        if timing['completedAt'] <= now:
+            data.update(schema=2, lastSuccessMs=timing['durationMs'], lastSuccessAt=timing['completedAt'])
+    content = (json.dumps(data,
                           separators=(',', ':')) + '\n').encode()
     fd, temporary = tempfile.mkstemp(prefix=f'.{bot}.', dir=root)
     try:
@@ -53,11 +62,19 @@ def observe(root, bot, *, owner=0, clock=time.time):
                 data = json.loads(source.read(4097), object_pairs_hook=unique_fields)
         finally:
             os.close(fd)
-        if (not isinstance(data, dict) or set(data) != {'schema', 'botId', 'state', 'updatedAt'}
-                or type(data['schema']) is not int or data['schema'] != 1 or data['botId'] != bot
+        if (not isinstance(data, dict) or type(data.get('schema')) is not int
+                or data['schema'] not in (1, 2) or data.get('botId') != bot
+                or set(data) != ({'schema', 'botId', 'state', 'updatedAt'} |
+                                 ({'lastSuccessMs', 'lastSuccessAt'} if data['schema'] == 2 else set()))
                 or data['state'] not in STATES or type(data['updatedAt']) is not int
                 or not 0 <= int(clock()) - data['updatedAt'] <= MAX_AGE):
             return {'state': 'unknown', 'updatedAt': None}
-        return {'state': data['state'], 'updatedAt': data['updatedAt']}
+        result = {'state': data['state'], 'updatedAt': data['updatedAt']}
+        if data['schema'] == 2:
+            if (type(data['lastSuccessMs']) is not int or not 0 <= data['lastSuccessMs'] <= 3_600_000
+                    or type(data['lastSuccessAt']) is not int or not 0 <= data['lastSuccessAt'] <= data['updatedAt']):
+                return {'state': 'unknown', 'updatedAt': None}
+            result.update(lastSuccessMs=data['lastSuccessMs'], lastSuccessAt=data['lastSuccessAt'])
+        return result
     except (OSError, ValueError, TypeError, InboxError):
         return {'state': 'unknown', 'updatedAt': None}

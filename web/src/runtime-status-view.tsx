@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import { RuntimeControls } from "./runtime-controls";
 import { SchedulerToggle } from "./scheduler-controls";
 import { UpdateControls } from "./update-controls";
+import type { UpdateStatus } from "./update-control-api";
 
 export type Report = {
   lifecycle: { state: string; canChange: boolean };
@@ -42,7 +43,7 @@ function SchedulerMetrics(props: { scheduler: Report["scheduler"] }) {
 }
 
 export function RuntimeStatusView(props: {
-  botId: string; report: Report; refresh: () => void;
+  botId: string; report: Report; worker?: UpdateStatus["worker"]; refresh: () => void;
 }) {
   return <>
     <dl class="placement">
@@ -53,6 +54,12 @@ export function RuntimeStatusView(props: {
         <div><dt>Local webhook URL</dt><dd>{props.report.webhook.urlState}</dd></div>
         <div><dt>Local pending updates</dt><dd>{props.report.webhook.pendingUpdates}</dd></div>
         <div><dt>Webhook observed</dt><dd>{when(props.report.webhook.observedAt)}</dd></div>
+      </Show>
+      <div title="Time spent processing the last confirmed update, excluding inbox waiting. Resets when the worker restarts.">
+        <dt>Last update processing</dt><dd>{props.worker?.lastSuccessMs === undefined ? "Not observed" : `${props.worker.lastSuccessMs} ms`}</dd>
+      </div>
+      <Show when={props.worker?.lastSuccessAt !== undefined}>
+        <div><dt>Update completed</dt><dd>{when(props.worker?.lastSuccessAt)}</dd></div>
       </Show>
       <div><dt>Scheduler</dt><dd>{props.report.scheduler.health}</dd></div>
       <div><dt>Scheduled runs</dt><dd>{props.report.scheduler.enabled == null ? "Unknown" : props.report.scheduler.enabled ? "Enabled" : "Disabled"}</dd></div>

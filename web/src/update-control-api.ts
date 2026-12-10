@@ -7,7 +7,7 @@ export type UpdateDecision = "retry" | "acknowledge";
 export type UpdateStatus = {
   botId: string;
   inbox: { total: number; queued: number; leased: number; uncertain: number; unverifiedReceipts?: number; legacyFallbacks?: number };
-  worker: { state: string; updatedAt: number | null };
+  worker: { state: string; updatedAt: number | null; lastSuccessMs?: number; lastSuccessAt?: number };
 };
 type UpdateList = { botId: string; uncertain: UncertainUpdate[]; unverifiedReceipts?: UnverifiedReceipt[]; limitedTo: 100 };
 type Resolution = { botId: string; updateId: string; decision: UpdateDecision };
@@ -52,9 +52,12 @@ function validStatus(value: unknown, botId: string): value is UpdateStatus {
       || total !== queued + leased || uncertain > leased
       || (unverifiedReceipts !== undefined && !count(unverifiedReceipts))
       || (legacyFallbacks !== undefined && !count(legacyFallbacks))) return false;
-  const { state, updatedAt } = value.worker;
+  const { state, updatedAt, lastSuccessMs, lastSuccessAt } = value.worker;
+  const noTiming = lastSuccessMs === undefined && lastSuccessAt === undefined;
+  const timing = count(lastSuccessMs) && lastSuccessMs <= 3_600_000 && timestamp(lastSuccessAt)
+    && timestamp(updatedAt) && lastSuccessAt <= updatedAt;
   return typeof state === "string" && workerStates.has(state)
-    && (state === "unknown" ? updatedAt === null : timestamp(updatedAt));
+    && (state === "unknown" ? updatedAt === null && noTiming : timestamp(updatedAt) && (noTiming || timing));
 }
 
 async function updateRequest(botId: string, path: "uncertain" | "status", resolution?: { updateId: string; decision: UpdateDecision }) {

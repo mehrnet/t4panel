@@ -18,6 +18,7 @@ class Supervisor:
         self.concurrency = concurrency
         self.executor = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix='update')
         self.running, self.next_run, self.failures, self.status = {}, {}, {}, {}
+        self.timing = {}
         self.pending_wakes = set()
         self.offset = 0
         self.closed = False
@@ -50,7 +51,8 @@ class Supervisor:
                 continue
             del self.running[bot]
             try:
-                state = future.result().get('state')
+                result = future.result()
+                state = result.get('state')
             except Exception:
                 state = 'unavailable'
             if state not in ('succeeded', 'idle', 'waiting', 'stopped', 'busy', 'retryable',
@@ -58,6 +60,12 @@ class Supervisor:
                              'blocked_inflight', 'lease_lost'):
                 state = 'unavailable'
             self.status[bot] = state
+            if state == 'succeeded' and isinstance(result.get('timing'), dict):
+                timing = result['timing']
+                if (set(timing) == {'durationMs', 'completedAt'}
+                        and type(timing['durationMs']) is int and 0 <= timing['durationMs'] <= 3_600_000
+                        and type(timing['completedAt']) is int and timing['completedAt'] >= 0):
+                    self.timing[bot] = dict(timing)
             failures = self.failures.get(bot, 0) + 1 if state in (
                 'retryable', 'configuration_error', 'unavailable', 'lease_lost') else 0
             self.failures[bot] = min(failures, 6)

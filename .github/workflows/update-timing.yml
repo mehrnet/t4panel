@@ -1,0 +1,82 @@
+name: Update processing timing
+
+on:
+  push:
+    branches:
+      - codex/isolated-workspace-preview
+    paths:
+      - scripts/t4panel_update_runtime.py
+      - scripts/t4panel_update_supervisor.py
+      - scripts/t4panel_update_status.py
+      - scripts/test-update-runtime.py
+      - scripts/test-update-supervisor.py
+      - scripts/test-update-status.py
+      - deploy/t4panel-updates-control.py
+      - scripts/test-update-control.py
+      - scripts/test-git-history-browser.mjs
+      - web/src/runtime-status.tsx
+      - web/src/runtime-status-view.tsx
+      - web/src/update-control-api.ts
+      - web/test/session.test.cjs
+      - .github/workflows/update-timing.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-update-status.py
+      - run: python3 scripts/test-update-supervisor.py
+      - run: python3 scripts/test-update-runtime.py
+      - run: python3 scripts/test-update-control.py
+      - run: python3 scripts/test-update-roster.py
+      - name: Package tested update worker and control
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-update-timing.tar.gz" \
+            scripts/t4panel_update_runtime.py scripts/t4panel_update_supervisor.py \
+            scripts/t4panel_update_status.py deploy/t4panel-updates-control.py
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-update-timing.tar.gz > t4panel-update-timing.tar.gz.sha256
+          sha256sum --check t4panel-update-timing.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-update-timing-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-update-timing.tar.gz
+            ${{ runner.temp }}/t4panel-update-timing.tar.gz.sha256
+          if-no-files-found: error
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check --workspace t4panel-web
+      - run: node scripts/check-source.mjs
+      - run: CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)" node scripts/test-git-history-browser.mjs
+      - name: Package tested web build
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-web.tar.gz" -C web/dist .
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-web.tar.gz > t4panel-web.tar.gz.sha256
+          sha256sum --check t4panel-web.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-timing-web-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-web.tar.gz
+            ${{ runner.temp }}/t4panel-web.tar.gz.sha256
+          if-no-files-found: error

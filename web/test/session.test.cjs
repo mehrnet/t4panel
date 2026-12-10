@@ -169,6 +169,29 @@ test('legacy completion visibility accepts older agents and rejects invalid reco
     worker: { state: 'unknown', updatedAt: null } });
   assert.equal((await updates.getUpdateStatus(bot)).status, 502);
 });
+test('update timing accepts old agents and rejects invalid or mismatched observations', async () => {
+  const updates = require(path.join(fixture, 'update-control-api.cjs'));
+  const bot = api.currentSession().botId;
+  api.currentSession().expiresAt = Date.now() + 3600000;
+  const response = worker => Response.json({ botId: bot,
+    inbox: { total: 0, queued: 0, leased: 0, uncertain: 0 }, worker });
+  global.fetch = async () => response({ state: 'idle', updatedAt: 100 });
+  assert.ok((await updates.getUpdateStatus(bot)).ok);
+  global.fetch = async () => response({ state: 'idle', updatedAt: 100, lastSuccessMs: 42, lastSuccessAt: 99 });
+  const measured = await updates.getUpdateStatus(bot);
+  assert.ok(measured.ok);
+  assert.equal(measured.data.worker.lastSuccessMs, 42);
+  for (const worker of [
+    { state: 'idle', updatedAt: 100, lastSuccessMs: -1, lastSuccessAt: 99 },
+    { state: 'idle', updatedAt: 100, lastSuccessMs: 3_600_001, lastSuccessAt: 99 },
+    { state: 'idle', updatedAt: 100, lastSuccessMs: 1, lastSuccessAt: 101 },
+    { state: 'idle', updatedAt: 100, lastSuccessMs: 1 },
+    { state: 'unknown', updatedAt: null, lastSuccessMs: 1, lastSuccessAt: 99 },
+  ]) {
+    global.fetch = async () => response(worker);
+    assert.equal((await updates.getUpdateStatus(bot)).status, 502);
+  }
+});
 test('Git history is bot-scoped and validates bounded responses and cursors', async () => {
   const { getGitHistory } = require(path.join(fixture, 'git-history-api.cjs'));
   const session = api.currentSession(), bot = session.botId;
