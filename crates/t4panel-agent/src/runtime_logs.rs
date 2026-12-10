@@ -26,7 +26,7 @@ fn tail_from(root: &Path, bot: &str, owner: u32) -> Option<String> {
         openat2(
             &root,
             bot,
-            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW,
             Mode::empty(),
             ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
         )
@@ -71,15 +71,20 @@ mod tests {
         let log = bot.join("php-error.log");
         std::fs::write(&log, vec![b'x'; 20000]).unwrap();
         std::fs::set_permissions(&log, std::fs::Permissions::from_mode(0o640)).unwrap();
+        // The agent can traverse this directory but cannot list its contents.
+        std::fs::set_permissions(&bot, std::fs::Permissions::from_mode(0o111)).unwrap();
         let owner = root.metadata().unwrap().uid();
         assert_eq!(
             tail_from(&root, "8863203143", owner).unwrap().len(),
             LIMIT as usize
         );
         assert!(tail_from(&root, "../8863203143", owner).is_none());
+        std::fs::set_permissions(&bot, std::fs::Permissions::from_mode(0o700)).unwrap();
         std::fs::remove_file(&log).unwrap();
         symlink(root.join("missing"), &log).unwrap();
+        std::fs::set_permissions(&bot, std::fs::Permissions::from_mode(0o111)).unwrap();
         assert!(tail_from(&root, "8863203143", owner).is_none());
+        std::fs::set_permissions(&bot, std::fs::Permissions::from_mode(0o700)).unwrap();
         std::fs::remove_dir_all(root).unwrap();
     }
 }
