@@ -16,7 +16,34 @@ def wait_for(predicate):
         time.sleep(0.01)
 
 
+def verify_wake_during_idle_scan():
+    entered, release, repeated = Event(), Event(), Event()
+    calls = []
+    def work(bot):
+        calls.append(bot)
+        if len(calls) == 1:
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError('fixture timed out')
+            return {'state': 'idle'}
+        repeated.set()
+        return {'state': 'succeeded'}
+    supervisor = Supervisor([BOT], work, clock=lambda: 100.0)
+    try:
+        supervisor.step()
+        assert entered.wait(5)
+        supervisor.wake(BOT)
+        release.set()
+        wait_for(lambda: supervisor.running[BOT].done())
+        supervisor.step()
+        assert repeated.wait(5), 'an update arriving during an idle scan lost its wake'
+    finally:
+        release.set()
+        supervisor.close()
+
+
 def run():
+    verify_wake_during_idle_scan()
     entered, peer_entered, release = Event(), Event(), Event()
     clock = [100.0]
     calls = []

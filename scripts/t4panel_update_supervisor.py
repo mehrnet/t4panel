@@ -18,6 +18,7 @@ class Supervisor:
         self.concurrency = concurrency
         self.executor = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix='update')
         self.running, self.next_run, self.failures, self.status = {}, {}, {}, {}
+        self.pending_wakes = set()
         self.offset = 0
         self.closed = False
 
@@ -34,6 +35,9 @@ class Supervisor:
     def wake(self, bot):
         if bot not in self.bots or self.closed:
             raise ValueError('unknown update supervisor bot')
+        if bot in self.running:
+            self.pending_wakes.add(bot)
+            return
         if self.status.get(bot) in (None, 'idle', 'waiting'):
             self.next_run.pop(bot, None)
 
@@ -58,6 +62,9 @@ class Supervisor:
                 'retryable', 'configuration_error', 'unavailable', 'lease_lost') else 0
             self.failures[bot] = min(failures, 6)
             delay = min(60, 2 ** failures) if failures else (0 if state == 'succeeded' else 5)
+            if bot in self.pending_wakes and state in ('idle', 'waiting'):
+                delay = 0
+            self.pending_wakes.discard(bot)
             self.next_run[bot] = now + delay
         ordered = self.bots[self.offset:] + self.bots[:self.offset]
         for bot in ordered:
