@@ -657,6 +657,8 @@ jobs:
         run: python3 scripts/test-t4panel-lifecycle.py
       - name: Test shared PHP selection and lifecycle coordination
         run: python3 scripts/test-shared-php-control.py
+      - name: Exercise shared PHP selection through the agent HTTP API
+        run: sudo python3 scripts/test-shared-php-http.py target/debug/t4panel-agent
       - name: Test persistent per-bot migration start fence
         run: python3 scripts/test-migration-fence.py
       - name: Test stopped source migration attestation
