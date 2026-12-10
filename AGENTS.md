@@ -52,6 +52,14 @@ a fresh drained reverse capture and a new Telegram ownership handoff. The
 source and target capture directories contain private data; see
 `docs/new-pizza-staging.md`. No customer bot or old Pizza domain was moved.
 
+The `pizza-next` agent is `8b7e32c930b14c2a62b4310b89757754cef894b7`,
+installed from full CI run 48577423625 after a sidecar test. The two test bots'
+workspace, runtime and peer-denial checks passed after the upgrade; the shared
+scheduler, update receiver and router were not restarted. Its scheduler CLI
+preparation helper is the separately tested `3f906ae` version from focused CI
+run 48581247506. See `docs/new-pizza-staging.md` for the scoped observations
+and do not treat them as customer migration readiness.
+
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.

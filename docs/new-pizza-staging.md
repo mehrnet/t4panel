@@ -300,6 +300,36 @@ was installed from the checksum-verified runtime artifact in full
 the status and uncertain-update endpoints then returned HTTP 200 for the
 second bot. Production-scale provisioning remains incomplete.
 
+The second bot's isolated Faoxima copy also uploaded a synthetic document and
+retrieved it through the local-file compatibility bridge against a fake
+Telegram service. No real Telegram recipient was contacted in that rehearsal.
+
+On 2026-12-10, disposable public files in each test worktree were reachable
+through the new zone's Caddy and Nginx route, while links into the peer tree or
+outside the worktree and the checked Git and config paths returned 403 or 404.
+All temporary fixtures were removed. This is a point-in-time check of the two
+test routes, not a general proof for every application route or PHP library.
+
+The scheduler's PHP CLI preparation now publishes its configuration by atomic
+rename and recovers recognized leftovers from an interrupted older hard-link
+publication. [Focused CI run 48581247506](https://github.com/mehrnet/t4panel/actions/runs/48581247506)
+passed process-interruption, unsafe-link, concurrent-creation and PHP
+inheritance tests for `3f906ae`. Its checksum-verified CLI helper was installed
+without restarting the scheduler; both test bots subsequently completed runs
+with zero recorded failures. This counter does not prove a job's business result.
+
+The new zone agent was upgraded to `8b7e32c930b14c2a62b4310b89757754cef894b7`
+from the checksum-verified artifact in [CI run 48577423625](https://github.com/mehrnet/t4panel/actions/runs/48577423625).
+Before the switch, a temporary sidecar exercised confirmed table operations,
+database-scope denial and cross-bot denial. After the switch, both
+test bots' file, database, runtime and update-status reads and peer denial
+passed. A disposable second-bot workspace test through the public zone endpoint
+exercised file creation, upload, save, stale-write conflict, copy, move and
+delete, as well as confirmed table creation and SQL writes; its files and table
+were removed. The shared scheduler, update receiver and router were not
+restarted. Schema changes can commit partially on MariaDB errors and live
+delivery for the second bot is still unobserved.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

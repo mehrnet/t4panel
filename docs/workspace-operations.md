@@ -141,18 +141,25 @@ extended schema response has not yet been activated on Pizza.
 
 `POST /v1/database/{bot}/query` accepts a JSON object with `sql` and requires
 an authenticated zone session belonging to that bot. It accepts a single
-SELECT, INSERT, UPDATE or DELETE statement without comments and permits one trailing semicolon.
+SELECT, INSERT, UPDATE or DELETE statement, or a supported CREATE TABLE,
+CREATE [UNIQUE] INDEX, ALTER TABLE, DROP TABLE, DROP INDEX, TRUNCATE TABLE or
+RENAME TABLE statement. Comments are rejected and one trailing semicolon is
+permitted. Database and account administration statements are not accepted.
 SELECT results are limited to 100 rows, 256 columns, and 1 MiB of cell content.
 The database driver still receives each individual database row before the
 agent can check that limit. Writes require explicit confirmation,
 the pilot edit gate, and the bot account's database privileges; it runs with
-strict SQL mode. A timed-out write can have an unknown outcome, and rollback
-depends on the table's storage engine. SELECT uses a
+strict SQL mode. MariaDB schema changes implicitly commit and may be partially
+applied even if the statement reports an error; inspect the schema before
+retrying. A timed-out write can have an unknown outcome, and rollback depends
+on the table's storage engine. SELECT uses a
 read-only transaction; database privileges remain the enforcement boundary.
 This is not a complete SQL sandbox: server functions and allowed cross-schema
 access depend on the configured database identity. Results are converted to
 UTF-8 text; binary values may be rejected. Five-second timeouts do not guarantee
-immediate termination of work already executing in the database server.
+immediate termination of work already executing in the database server. The
+schema-query agent is active on the separate `pizza-next` test zone as of
+2026-12-10; that does not change the original Pizza deployment.
 
 Both endpoints are deployed to the Pizza pilot. The Pizza pilot agent has a deployed `POST /v1/database/{bot}/rows` endpoint for transactional inserts
 and optimistic, full-row conditional deletes. It requires an owner session, the

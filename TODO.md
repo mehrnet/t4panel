@@ -64,6 +64,18 @@ staging zone is named explicitly.
   `pizza-next`. A network-isolated Faoxima rehearsal used the installed runner
   to finish a synthetic broadcast through a fake Telegram service; no real
   recipient was contacted.
+- [x] Recover an interrupted PHP CLI configuration setup without leaving a
+  permanent two-link file. Focused [CI run 48581247506](https://github.com/mehrnet/t4panel/actions/runs/48581247506)
+  passed interruption and concurrency checks for `3f906ae`; the verified
+  helper is installed on `pizza-next` and both test bots completed subsequent
+  scheduler runs. It is not evidence of full scheduler handoff readiness.
+- [x] Enable confirmed table and index SQL changes on the new zone agent.
+  Full [CI run 48577423625](https://github.com/mehrnet/t4panel/actions/runs/48577423625)
+  passed for `8b7e32c`; sidecar checks preceded the rollout, and a disposable
+  `8973044179` table was created, written and removed through the public zone
+  endpoint after the upgrade. The browser's empty-database query screen passed
+  focused [run 48580621057](https://github.com/mehrnet/t4panel/actions/runs/48580621057)
+  and awaits web deployment. MariaDB DDL is not transactional.
 - [x] Install shared PHP version control for `8863203143` on `pizza-next`.
   The owner endpoint reported seven installed versions and a stopped test bot
   switched 8.5 → 8.4 → 8.5 and resumed with healthy PHP, scheduler and webhook.
