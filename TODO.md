@@ -74,14 +74,21 @@ staging zone is named explicitly.
   passed for `8b7e32c`; sidecar checks preceded the rollout, and a disposable
   `8973044179` table was created, written and removed through the public zone
   endpoint after the upgrade. The browser's empty-database query screen passed
-  focused [run 48580621057](https://github.com/mehrnet/t4panel/actions/runs/48580621057)
-  and awaits web deployment. MariaDB DDL is not transactional.
+  focused [run 48583093128](https://github.com/mehrnet/t4panel/actions/runs/48583093128)
+  and its checked artifact is deployed as Worker version
+  `6205bb05-8d13-4de0-b733-e5b2779152f8`; the new and retained assets and
+  database route matched. MariaDB DDL is not transactional.
 - [x] Install shared PHP version control for `8863203143` on `pizza-next`.
   The owner endpoint reported seven installed versions and a stopped test bot
   switched 8.5 → 8.4 → 8.5 and resumed with healthy PHP, scheduler and webhook.
   The managed runtime's Faoxima path compatibility was exercised separately
   with an isolated `8973044179` copy and a fake Telegram server. Full customer
   provisioning and package parity remain open.
+- [x] Exercise the same shared PHP selector for `8973044179`: stop the test
+  bot, switch 8.2 → 8.3 → 8.2, and resume it. The peer stayed running and both
+  test bots subsequently reported reachable PHP and matching local webhooks
+  with zero pending updates. This does not establish version compatibility for
+  every unmodified Faoxima feature or support arbitrary bots.
 - [x] Monorepo, workspace contracts, code-size checks and CI are in place.
 - [x] The web and central login Workers have separate custom domains;
   the central Worker uses D1 `t8panel` for credentials and placement.

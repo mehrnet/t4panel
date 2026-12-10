@@ -330,6 +330,18 @@ were removed. The shared scheduler, update receiver and router were not
 restarted. Schema changes can commit partially on MariaDB errors and live
 delivery for the second bot is still unobserved.
 
+The second test bot's shared PHP selector was also exercised on the live new
+zone: while it was stopped, its version changed 8.2 → 8.3 → 8.2, then it
+resumed. The first test bot remained running. Both reported matching local
+webhooks, zero pending updates, reachable PHP and active schedulers afterward;
+this point-in-time check does not prove a user-visible reply.
+
+The browser workspace from [focused CI run 48583093128](https://github.com/mehrnet/t4panel/actions/runs/48583093128)
+was deployed as Worker version `6205bb05-8d13-4de0-b733-e5b2779152f8`.
+Its 36 current and retained assets and the test-bot database SPA route were
+verified. The browser can open the query editor for an empty database; confirmed
+table and index changes use the new zone agent's schema support.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

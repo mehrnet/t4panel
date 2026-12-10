@@ -871,13 +871,13 @@ jobs:
       - name: Install the official Caddy package for ingress integration
         timeout-minutes: 8
         run: |
-          sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
-          curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-          curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y --no-install-recommends ca-certificates curl gnupg
+          curl --retry 4 --retry-all-errors --connect-timeout 10 --max-time 40 -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+          curl --retry 4 --retry-all-errors --connect-timeout 10 --max-time 40 -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
           sudo chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg
           sudo chmod o+r /etc/apt/sources.list.d/caddy-stable.list
-          sudo apt-get update
-          sudo apt-get install -y caddy
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y caddy
           sudo systemctl stop caddy.service || true
       - name: Rehearse systemd router apply and Caddy ingress
         run: sudo python3 scripts/test-router-systemd.py
