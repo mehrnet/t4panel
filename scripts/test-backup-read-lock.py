@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Exercise bot-database read locks with disposable MariaDB instances."""
+import importlib.util
+import os
+from pathlib import Path
+import selectors
+import subprocess
+import sys
+import tempfile
+import time
+
+import t4panel_backup_read_lock as locks
+import t4panel_backup_sql as backup_sql
+
+SPEC = importlib.util.spec_from_file_location('backup_fixture', Path(__file__).with_name('test-backup-mariadb.py'))
+FIXTURE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(FIXTURE)
+
+
+def command(client, sql, timeout=10):
+    result = subprocess.run(client + ['-e', sql], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            timeout=timeout, check=False)
+    if result.returncode:
+        raise RuntimeError('disposable database command failed')
+    return result.stdout.decode().splitlines()
+
+
+def reject(action):
+    try:
+        action()
+    except (ValueError, RuntimeError, OSError):
+        return
+    raise AssertionError('unsafe database read lock was accepted')
+
+
+def block_one_bot(root, socket, client):
+    credentials = root / 'backup.cnf'
+    credentials.write_text('[client]\nuser=root\nprotocol=socket\nsocket=' + str(socket) + '\n')
+    credentials.chmod(0o600)
+    snapshot = root / 'snapshot.sql'
+    writer = None
+    try:
+        with locks.read_lock('backup_a', socket) as fence:
+            assert set(fence.tables) == {'items', 'odd`name'}
+            writer = subprocess.Popen(client + ['-e', 'INSERT INTO backup_a.items VALUES (2)'],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(.3)
+            assert writer.poll() is None, 'selected bot write was not blocked'
+            command(client, 'INSERT INTO backup_b.items VALUES (2)')
+            backup_sql.dump('backup_a', credentials, snapshot)
+            fence.verify()
+        assert writer.wait(timeout=10) == 0
+        assert command(client, 'SELECT COUNT(*) FROM backup_a.items; SELECT COUNT(*) FROM backup_b.items') == ['2', '2']
+        restored, restored_socket = FIXTURE.start_server(root, 'restored')
+        try:
+            target = locks.client(restored_socket)
+            command(target, 'CREATE DATABASE backup_a')
+            with snapshot.open('rb') as source:
+                result = subprocess.run(target + ['backup_a'], stdin=source, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, timeout=30, check=False)
+            assert result.returncode == 0
+            assert command(target, 'SELECT COUNT(*) FROM backup_a.items') == ['1']
+        finally:
+            FIXTURE.stop_server(restored)
+    finally:
+        if writer is not None and writer.poll() is None:
+            writer.terminate()
+            writer.wait(timeout=10)
+
+
+def lock_loss(socket):
+    def interrupted():
+        with locks.read_lock('backup_a', socket) as fence:
+            fence.process.terminate()
+            fence.process.wait(timeout=10)
+    reject(interrupted)
+
+
+def killed_parent(socket, client):
+    source = ('import sys,time; sys.path.insert(0,sys.argv[1]); '
+              'from t4panel_backup_read_lock import read_lock; '
+              'guard=read_lock("backup_a",sys.argv[2]); guard.__enter__(); '
+              'print("ready",flush=True); time.sleep(60)')
+    process = subprocess.Popen([sys.executable, '-c', source, str(Path(__file__).parent), str(socket)],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    writer = None
+    try:
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            assert selector.select(10) and process.stdout.readline() == b'ready\n'
+        writer = subprocess.Popen(client + ['-e', 'INSERT INTO backup_a.items VALUES (3)'],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(.3)
+        assert writer.poll() is None
+        process.kill()
+        process.wait(timeout=10)
+        assert writer.wait(timeout=10) == 0, 'orphaned database read lock did not release'
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
+        if writer is not None and writer.poll() is None:
+            writer.terminate()
+            writer.wait(timeout=10)
+        process.stdout.close()
+
+
+def run():
+    if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
+        raise RuntimeError('this fixture requires an isolated root CI runner')
+    with tempfile.TemporaryDirectory(prefix='t4-backup-lock-') as name:
+        root = Path(name)
+        server, socket = FIXTURE.start_server(root, 'source')
+        try:
+            client = locks.client(socket)
+            command(client, 'CREATE DATABASE backup_a; CREATE DATABASE backup_b; CREATE DATABASE empty_db; '
+                    'CREATE TABLE backup_a.items (id INT PRIMARY KEY); '
+                    'CREATE TABLE backup_a.`odd``name` (id INT); CREATE TABLE backup_b.items (id INT); '
+                    'INSERT INTO backup_a.items VALUES (1); INSERT INTO backup_b.items VALUES (1)')
+            block_one_bot(root, socket, client)
+            with locks.read_lock('empty_db', socket) as fence:
+                assert not fence.tables
+            reject(lambda: locks.inventory('missing_db', socket))
+            reject(lambda: locks.socket_identity(root / 'missing.sock'))
+            symlink = root / 'socket-link'
+            symlink.symlink_to(socket)
+            reject(lambda: locks.socket_identity(symlink))
+            lock_loss(socket)
+            killed_parent(socket, client)
+        finally:
+            FIXTURE.stop_server(server)
+    print('database read locks, peer availability, restore and interrupted-owner release passed')
+
+
+if __name__ == '__main__':
+    run()

@@ -850,6 +850,9 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y acl mariadb-server mariadb-client musl-tools nginx php-cli php-fpm
+      - name: Test bot-scoped database read locks and recovery
+        timeout-minutes: 3
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-read-lock.py
       - name: Test isolated shared-FPM runtime provisioning
         timeout-minutes: 2
         run: sudo python3 scripts/test-fpm-runtime-provision.py

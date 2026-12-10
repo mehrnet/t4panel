@@ -1,0 +1,43 @@
+name: Bot-scoped backup database locks
+
+on:
+  push:
+    branches:
+      - codex/isolated-workspace-preview
+    paths:
+      - scripts/t4panel_backup_read_lock.py
+      - scripts/t4panel_backup_sql.py
+      - scripts/t4panel_backup_manifest.py
+      - scripts/test-backup-read-lock.py
+      - scripts/test-backup-mariadb.py
+      - scripts/package-agent.sh
+      - .github/workflows/backup-read-lock.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq
+      - run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y -qq mariadb-server mariadb-client
+      - run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-read-lock.py
+      - name: Package tested database fence
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-backup-read-lock.tar.gz" scripts/t4panel_backup_read_lock.py
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-backup-read-lock.tar.gz > t4panel-backup-read-lock.tar.gz.sha256
+          sha256sum --check t4panel-backup-read-lock.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-backup-read-lock-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-backup-read-lock.tar.gz
+            ${{ runner.temp }}/t4panel-backup-read-lock.tar.gz.sha256
+          if-no-files-found: error
