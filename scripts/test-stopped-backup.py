@@ -117,6 +117,8 @@ def hold_and_capture(manager, root, key, guard, binding, base, client, operation
         raise result[0]
     assert result[0]['verified'] and not result[0]['safeToActivate']
     assert not result[0]['externalWritersFenced'] and not result[0]['telegramStateIncluded']
+    assert result[0]['databaseDefaultsCaptured'] and result[0]['baseTableCount'] == 1
+    assert result[0]['databaseDefaults'] == {'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}
     return destination
 
 
@@ -139,6 +141,15 @@ def tampering(root, destination, operation):
     finally:
         extra.unlink()
     assert backup_set.verify(destination, BOT, operation, KEY)['verified']
+    receipt = destination / 'set.json'
+    current = receipt.read_bytes()
+    metadata = json.loads(current)
+    legacy = backup_set.make(destination, BOT, operation, KEY, metadata['createdAt'])
+    receipt.write_bytes(legacy)
+    try:
+        assert not backup_set.verify(destination, BOT, operation, KEY)['databaseDefaultsCaptured']
+    finally:
+        receipt.write_bytes(current)
 
 
 def command_path(manager, root, digest, key):
@@ -156,6 +167,19 @@ def command_path(manager, root, digest, key):
     destination = root / 'private' / (BOT + '-' + result['operationId'])
     assert result['verified'] and backup_set.verify(destination, BOT, result['operationId'], KEY)['verified']
     assert manager.state(BOT)['state'] == 'running' and not stderr.getvalue()
+
+
+def isolated_restore(root, destination, key, operation):
+    scratch = root / 'scratch'
+    scratch.mkdir(mode=0o700)
+    cli = fixture.load('verify_stopped_backup_cli', 'verify-test-bot-backup.py')
+    result = cli.verify(BOT, operation, destination, key, scratch)
+    assert result['verified'] and result['gitIntegrityVerified'] and result['baseTableCount'] == 1
+    assert result['databaseDefaults']['collation'] == 'utf8mb4_unicode_ci'
+    assert (result['inboxTotal'], result['inboxQueued'], result['inboxLeased']) == (2, 1, 1)
+    assert not result['telegramStateIncluded'] and not result['safeToActivate']
+    assert not list(scratch.iterdir())
+    rejected(lambda: cli.verify(BOT, operation, destination, key, destination))
 
 
 def exercise(root, binary, digest, key, head, manager, readiness, socket, client, target_socket):
@@ -184,6 +208,7 @@ def exercise(root, binary, digest, key, head, manager, readiness, socket, client
         assert manager.state(BOT)['state'] == 'running'
         tampering(root, destination, operation)
         fixture.restore(root, destination, key, target_socket, head, operation)
+        isolated_restore(root, destination, key, operation)
         assert take_running(manager, root, key, guard, binding, '5' * 32)['verified']
         assert manager.state(BOT)['state'] == 'running' and readiness.enabled(PEER)
         command_path(manager, root, digest, key)
@@ -198,6 +223,7 @@ def main():
         binary, digest, key, head, manager, readiness = fixture.prepare(root, Path(sys.argv[1]).resolve())
         source, socket, client = TRACKED.fixture.start_database(root)
         try:
+            fixture.command(client + ['-e', 'ALTER DATABASE fence_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'])
             target, target_socket = fixture.DB.start_server(root, 'target')
             try:
                 exercise(root, binary, digest, key, head, manager, readiness, socket, client, target_socket)

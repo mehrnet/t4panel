@@ -42,6 +42,7 @@ def block_one_bot(root, socket, client):
     try:
         with locks.read_lock('backup_a', socket) as fence:
             assert set(fence.tables) == {'items', 'odd`name'}
+            assert fence.defaults == {'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}
             writer = subprocess.Popen(client + ['-e', 'INSERT INTO backup_a.items VALUES (2)'],
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(.3)
@@ -74,6 +75,15 @@ def lock_loss(socket):
             fence.process.terminate()
             fence.process.wait(timeout=10)
     reject(interrupted)
+
+
+def changed_defaults(socket, client):
+    with locks.read_lock('backup_a', socket) as fence:
+        command(client, 'ALTER DATABASE backup_a COLLATE utf8mb4_general_ci')
+        try:
+            reject(fence.verify)
+        finally:
+            command(client, 'ALTER DATABASE backup_a COLLATE utf8mb4_unicode_ci')
 
 
 def killed_parent(socket, client):
@@ -113,7 +123,8 @@ def run():
         server, socket = FIXTURE.start_server(root, 'source')
         try:
             client = locks.client(socket)
-            command(client, 'CREATE DATABASE backup_a; CREATE DATABASE backup_b; CREATE DATABASE empty_db; '
+            command(client, 'CREATE DATABASE backup_a CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; '
+                    'CREATE DATABASE backup_b; CREATE DATABASE empty_db; '
                     'CREATE TABLE backup_a.items (id INT PRIMARY KEY); '
                     'CREATE TABLE backup_a.`odd``name` (id INT); CREATE TABLE backup_b.items (id INT); '
                     'INSERT INTO backup_a.items VALUES (1); INSERT INTO backup_b.items VALUES (1)')
@@ -126,6 +137,7 @@ def run():
             symlink.symlink_to(socket)
             reject(lambda: locks.socket_identity(symlink))
             lock_loss(socket)
+            changed_defaults(socket, client)
             killed_parent(socket, client)
         finally:
             FIXTURE.stop_server(server)

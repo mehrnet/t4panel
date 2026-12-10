@@ -126,7 +126,8 @@ def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, sta
         finally:
             store.close()
         verify()
-        _write(snapshot / 'set.json', backup_set.make(snapshot, bot, operation, key, int(time.time())))
+        _write(snapshot / 'set.json', backup_set.make(snapshot, bot, operation, key, int(time.time()),
+                                                       defaults=db.defaults, base_table_count=len(db.tables)))
         backup_set.verify(snapshot, bot, operation, key)
         _sync(snapshot)
         cnf.unlink()

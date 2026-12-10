@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Restore an authenticated test-bot backup into a disposable local database."""
+import argparse
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+import t4panel_backup_auth as auth
+import t4panel_backup_bundle as backup
+import t4panel_backup_manifest as spec
+import t4panel_stopped_backup_set as backup_set
+from t4panel_lifecycle import checked_bot
+from t4panel_telegram_install_paths import private_root
+from t4panel_update_restore import inspect as inspect_inbox
+
+
+def command(args, *, source=None, timeout=120):
+    result = subprocess.run(args, stdin=source or subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, timeout=timeout, check=False)
+    if result.returncode:
+        raise RuntimeError('isolated restore command failed')
+    return result.stdout
+
+
+@contextmanager
+def scratch_database(root):
+    data, socket = root / 'mysql-data', root / 'mysql.sock'
+    command(['/usr/bin/mariadb-install-db', '--no-defaults', '--user=root', f'--datadir={data}',
+             '--auth-root-authentication-method=normal', '--skip-test-db'])
+    process = subprocess.Popen(['/usr/sbin/mariadbd', '--no-defaults', '--user=root', f'--datadir={data}',
+        f'--socket={socket}', f'--pid-file={root / "mysql.pid"}', f'--log-error={root / "mysql.log"}',
+        '--skip-networking', '--event-scheduler=OFF', '--innodb-buffer-pool-size=32M', '--max-connections=10'],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    client = ['/usr/bin/mariadb', '--no-defaults', '--protocol=socket', f'--socket={socket}',
+              '--user=root', '--batch', '--skip-column-names']
+    try:
+        for _ in range(200):
+            if process.poll() is not None:
+                raise RuntimeError('isolated database did not start')
+            check = subprocess.run(client + ['-e', 'SELECT 1'], stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=3, check=False)
+            if check.returncode == 0:
+                break
+            time.sleep(.1)
+        else:
+            raise TimeoutError('isolated database did not become ready')
+        yield client
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=10)
+
+
+def restore_sql(client, database, defaults, sql, expected_count):
+    charset, collation = defaults['characterSet'], defaults['collation']
+    if not spec.DATABASE.fullmatch(database):
+        raise ValueError('invalid restored database identity')
+    command(client + ['-e', f'CREATE DATABASE `{database}` CHARACTER SET {charset} COLLATE {collation}'])
+    with sql.open('rb') as source:
+        command(client + [database], source=source, timeout=300)
+    query = ("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='" + database +
+             "' AND TABLE_TYPE='BASE TABLE'; SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME "
+             "FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='" + database + "'")
+    lines = command(client + ['-e', query]).decode('ascii').splitlines()
+    if lines != [str(expected_count), charset + '\t' + collation]:
+        raise RuntimeError('restored database metadata does not match the backup')
+
+
+def check_git(tree):
+    if not (tree / '.git').is_dir():
+        return False
+    git = ['/usr/bin/git', '-c', f'safe.directory={tree}', '-C', str(tree)]
+    command(git + ['rev-parse', '--verify', 'HEAD'])
+    command(git + ['fsck', '--full'], timeout=120)
+    return True
+
+
+def verify(bot, operation, source, key_path, scratch_root):
+    checked_bot(bot)
+    if os.geteuid() != 0:
+        raise PermissionError('isolated test restore requires root')
+    source, parent = private_root(Path(source), 0), private_root(Path(scratch_root), 0)
+    if (source.name != bot + '-' + operation or source == parent or source in parent.parents
+            or parent in source.parents):
+        raise ValueError('unsafe isolated restore paths')
+    key = auth.read_key(key_path)
+    result = backup_set.verify(source, bot, operation, key)
+    if not result['databaseDefaultsCaptured']:
+        raise ValueError('backup lacks authenticated database defaults')
+    inbox, _token = inspect_inbox(bot, source / 'inbox')
+    with tempfile.TemporaryDirectory(prefix='t4panel-restore-', dir=parent) as name:
+        scratch = Path(name)
+        restored = scratch / 'restored'
+        manifest = backup.restore_bundle(bot, source / 'backup', key_path, restored)
+        git = check_git(restored / 'tree')
+        with scratch_database(scratch) as client:
+            restore_sql(client, manifest['database'], result['databaseDefaults'],
+                        restored / 'database.sql', result['baseTableCount'])
+        backup_set.verify(source, bot, operation, key)
+    return {'botId': bot, 'verified': True, 'baseTableCount': result['baseTableCount'],
+            'databaseDefaults': result['databaseDefaults'], 'gitIntegrityVerified': git,
+            'inboxTotal': inbox['total'], 'inboxQueued': inbox['queued'], 'inboxLeased': inbox['leased'],
+            'telegramStateIncluded': False, 'safeToActivate': False}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('bot_id')
+    parser.add_argument('operation')
+    parser.add_argument('--backup', required=True, type=Path)
+    parser.add_argument('--key-file', required=True, type=Path)
+    parser.add_argument('--scratch-root', required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        result = verify(args.bot_id, args.operation, args.backup, args.key_file, args.scratch_root)
+        print(json.dumps(result, separators=(',', ':')))
+        return 0
+    except Exception as error:
+        print('isolated test restore failed: ' + str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

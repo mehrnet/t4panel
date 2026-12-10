@@ -114,11 +114,14 @@ def restore(root, backup, key, target_socket, expected_head, operation):
     assert (tree / 'config.php').read_text() == 'modified private fixture\n'
     assert (tree / 'secret.txt').read_text() == 'untracked private fixture\n'
     client = ['mariadb', '--no-defaults', f'--socket={target_socket}', '-uroot']
-    command(client + ['-e', 'CREATE DATABASE fence_test'])
+    command(client + ['-e', 'CREATE DATABASE fence_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'])
     with (restored / 'database.sql').open('rb') as source:
         command(client + ['fence_test'], stdin=source)
     value = command(client + ['-N', '-e', 'SELECT value FROM fence_test.items WHERE id=1']).stdout.strip()
     assert value == b'initial'
+    defaults = command(client + ['-N', '-e', "SELECT DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA "
+                                  "WHERE SCHEMA_NAME='fence_test'"]).stdout.strip()
+    assert defaults == b'utf8mb4_unicode_ci'
     from t4panel_update_intake import set_paused
     from t4panel_update_snapshot_auth import restore_authenticated
     life, inbox = root / 'target-life', root / 'target-inbox'

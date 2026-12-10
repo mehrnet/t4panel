@@ -7,6 +7,7 @@ Checking the inventory does not detect a table created and removed between check
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import selectors
 import stat
 import subprocess
@@ -16,6 +17,7 @@ from t4panel_backup_manifest import DATABASE
 MAX_TABLES = 5000
 MAX_METADATA = 3 * 1024 * 1024
 READY = b't4panel-read-lock-ready\n'
+SQL_NAME = re.compile(r'[A-Za-z0-9_]{1,64}\Z', re.ASCII)
 
 
 def socket_identity(path):
@@ -54,6 +56,22 @@ def inventory(database, socket):
     return names
 
 
+def defaults(database, socket):
+    query = ("SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME "
+             "FROM information_schema.SCHEMATA WHERE BINARY SCHEMA_NAME = BINARY '" + database + "'")
+    result = subprocess.run(client(socket) + ['-e', query], stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=False)
+    if result.returncode or len(result.stdout) > 1024:
+        raise RuntimeError('database defaults query failed')
+    try:
+        fields = result.stdout.decode('ascii').strip().split('\t')
+    except UnicodeError as error:
+        raise ValueError('invalid database defaults') from error
+    if len(fields) != 2 or any(not SQL_NAME.fullmatch(value) for value in fields):
+        raise ValueError('invalid database defaults')
+    return {'characterSet': fields[0], 'collation': fields[1]}
+
+
 def quoted(value):
     return '`' + value.replace('`', '``') + '`'
 
@@ -84,9 +102,10 @@ def stop(process):
 
 
 class ReadFence:
-    def __init__(self, database, socket, identity, tables, process, timeout):
+    def __init__(self, database, socket, identity, tables, schema_defaults, process, timeout):
         self.database, self.socket, self.identity = database, socket, identity
         self.tables, self.process, self.timeout = tuple(tables), process, timeout
+        self.defaults = schema_defaults
 
     def verify(self):
         if socket_identity(self.socket) != self.identity:
@@ -102,6 +121,8 @@ class ReadFence:
                 raise RuntimeError('database read lock was lost during backup') from error
         if tuple(inventory(self.database, self.socket)) != self.tables:
             raise RuntimeError('database inventory changed during backup')
+        if defaults(self.database, self.socket) != self.defaults:
+            raise RuntimeError('database defaults changed during backup')
 
 
 @contextmanager
@@ -112,6 +133,7 @@ def read_lock(database, socket, *, timeout=30):
         raise ValueError('invalid database read-lock request')
     identity = socket_identity(socket)
     tables = inventory(database, socket)
+    schema_defaults = defaults(database, socket)
     process = None
     try:
         if tables:
@@ -121,7 +143,7 @@ def read_lock(database, socket, *, timeout=30):
             process.stdin.write(('LOCK TABLES ' + locks + "; SELECT 't4panel-read-lock-ready';\n").encode())
             process.stdin.flush()
             wait_ready(process, timeout)
-        fence = ReadFence(database, socket, identity, tables, process, timeout)
+        fence = ReadFence(database, socket, identity, tables, schema_defaults, process, timeout)
         fence.verify()
         yield fence
         fence.verify()
