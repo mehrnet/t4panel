@@ -769,6 +769,8 @@ jobs:
         run: python3 scripts/test-update-supervisor.py
       - name: Test isolated shared update runtime
         run: python3 scripts/test-update-runtime.py
+      - name: Test live update roster admission
+        run: python3 scripts/test-update-roster.py
       - name: Validate shared update service unit
         run: systemd-analyze verify deploy/t4panel-updates.service
       - name: Validate the local Telegram Bot API service unit

@@ -21,6 +21,16 @@ class Supervisor:
         self.offset = 0
         self.closed = False
 
+    def add(self, bots):
+        if self.closed or not isinstance(bots, (tuple, list)):
+            raise ValueError('invalid update supervisor addition')
+        for bot in bots:
+            checked_bot(bot)
+        combined = tuple(dict.fromkeys((*self.bots, *bots)))
+        if len(combined) > 2:
+            raise ValueError('invalid update supervisor addition')
+        self.bots = combined
+
     def wake(self, bot):
         if bot not in self.bots or self.closed:
             raise ValueError('unknown update supervisor bot')

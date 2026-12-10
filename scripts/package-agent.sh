@@ -83,7 +83,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
   scripts/t4panel_webhook_transition.py scripts/t4panel_webhook_journal.py scripts/t4panel_webhook_handoff.py \
   scripts/t4panel_webhook_lifecycle.py \
-  scripts/t4panel_update_store.py scripts/t4panel_update_identity.py scripts/provision-update-inbox.py \
+  scripts/t4panel_update_store.py scripts/t4panel_update_identity.py scripts/t4panel_update_roster.py scripts/provision-update-inbox.py \
   scripts/t4panel_legacy_inbox_scan.py scripts/t4panel_legacy_inbox_auth.py \
   scripts/t4panel_legacy_inbox_capture.py \
   scripts/t4panel_legacy_inbox_apply.py scripts/t4panel_legacy_inbox_import.py docs/legacy-inbox-import.md \
@@ -106,7 +106,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_update_resolution.py scripts/t4panel_update_admin.py \
   scripts/t4panel_update_lifecycle.py scripts/t4panel_update_worker.py \
   scripts/t4panel_update_supervisor.py scripts/t4panel_update_runtime.py scripts/t4panel_update_status.py \
-  deploy/t4panel-updates.service deploy/t4panel-updates.env.example \
+  deploy/t4panel-updates.service deploy/t4panel-updates.env.example deploy/t4panel-updates-roster.env.example \
   deploy/t4panel-telegram-api.service deploy/t4panel-telegram-api.env.example \
   scripts/t4panel_telegram_files.py scripts/t4panel_telegram_http.py scripts/t4panel_telegram_proxy.py \
   scripts/t4panel_session_bridge.py scripts/t4panel_session_bridge_auth.py deploy/t4panel-session-bridge.service \

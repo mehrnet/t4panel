@@ -1,0 +1,47 @@
+name: Update roster
+
+on:
+  push:
+    branches:
+      - codex/isolated-workspace-preview
+    paths:
+      - scripts/t4panel_update_roster.py
+      - scripts/t4panel_update_runtime.py
+      - scripts/t4panel_update_server.py
+      - scripts/t4panel_update_supervisor.py
+      - scripts/test-update-roster.py
+      - deploy/t4panel-updates-roster.env.example
+      - .github/workflows/update-roster.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-update-supervisor.py
+      - run: python3 scripts/test-update-runtime.py
+      - run: python3 scripts/test-update-server.py
+      - run: python3 scripts/test-update-roster.py
+      - name: Package the tested receiver changes
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-update-roster.tar.gz" \
+            scripts/t4panel_update_roster.py scripts/t4panel_update_runtime.py \
+            scripts/t4panel_update_server.py scripts/t4panel_update_supervisor.py \
+            deploy/t4panel-updates-roster.env.example
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-update-roster.tar.gz > t4panel-update-roster.tar.gz.sha256
+          sha256sum --check t4panel-update-roster.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-update-roster-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-update-roster.tar.gz
+            ${{ runner.temp }}/t4panel-update-roster.tar.gz.sha256
+          if-no-files-found: error

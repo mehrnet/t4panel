@@ -59,6 +59,12 @@ class Server(ThreadingHTTPServer):
         self.slots = BoundedSemaphore(concurrency)
         super().__init__((host, port), Handler)
 
+    def add_bots(self, bots):
+        combined = self.bots | frozenset(bots)
+        if not combined <= TEST_BOTS:
+            raise ValueError('invalid receiver bot addition')
+        self.bots = combined
+
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
             self.shutdown_request(request)
