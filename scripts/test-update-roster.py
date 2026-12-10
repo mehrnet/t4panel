@@ -90,8 +90,8 @@ def exercise(port, path, settings, webhook, inbox, manager, events):
     publish(path, [BOT, PEER])
     time.sleep(.6)
     assert request(port, PEER, 20) == 404
-    prepare_bot(PEER, port, settings, webhook, inbox)
     manager.start(PEER, timeout=0)
+    prepare_bot(PEER, port, settings, webhook, inbox)
     wait_for(lambda: request(port, PEER, 20) == 200)
     assert peer_done.wait(5), 'peer was blocked by the first bot'
     publish(path, [BOT])
