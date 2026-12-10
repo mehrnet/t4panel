@@ -94,7 +94,7 @@ fn executes_real_select_in_fixture() {
         .unwrap()
         .block_on(async {
             let opts = sqlx::mysql::MySqlConnectOptions::new()
-                .socket(socket)
+                .socket(&socket)
                 .username("root")
                 .database("test");
             let mut db = MySqlConnection::connect_with(&opts).await.unwrap();
