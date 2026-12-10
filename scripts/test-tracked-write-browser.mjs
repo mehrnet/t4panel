@@ -71,7 +71,8 @@ const setup = `
     accessToken:'fixture', expiresAt:Date.now()+3600000});
   sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
     accounts:[fixtureSession('8863203143'), fixtureSession('8973044179')], activeBot:'8863203143'}));
-  window.confirm=(text)=>{window.__confirmation=text; return true}; window.__mode=sessionStorage.getItem('fixture.trackingMode') || 'ready'; window.__calls=[];
+  window.confirm=(text)=>{window.__confirmation=text; return true}; window.__mode=new URL(location.href).searchParams.has('fixtureEmpty')
+    ? 'empty' : sessionStorage.getItem('fixture.trackingMode') || 'ready'; window.__calls=[];
   const normalFetch = window.fetch.bind(window);
   window.fetch = async (input, init={}) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
@@ -127,13 +128,19 @@ const setup = `
       return Response.json({table:body.table,rows:1,applied:body.apply,schemaVerified:true,existingKeyConflicts:0});
     }
     if (url.pathname.endsWith('/rows/batch-delete') && init.method === 'POST') return Response.json({ok:true,deleted:1});
-    if (url.pathname.endsWith('/query')) return Response.json({columns:[],rows:[],truncated:false,readOnly:false,affectedRows:1});
+    if (url.pathname.endsWith('/query')) {
+      if (window.__mode === 'empty' && init.method === 'POST') window.__created = true;
+      return Response.json({columns:[],rows:[],truncated:false,readOnly:false,affectedRows:1});
+    }
     if (url.searchParams.has('table')) {
       const second = Number(url.searchParams.get('offset')) === 25;
       const batch = window.__mode.startsWith('batch');
       return Response.json({columns:['id','value'],rows:[second ? ['2','second'] : ['1','old']],
         total:batch ? 26 : 1,nextOffset:batch && !second ? 25 : null,editing:{key:'id',columns:['value'],nullable:['value']}});
     }
+    if (window.__mode === 'empty') return Response.json(window.__created
+      ? {tables:['new_table'],rowCounts:{new_table:0},total:1,nextOffset:null}
+      : {tables:[],rowCounts:{},total:0,nextOffset:null});
     return Response.json({tables:['items'],rowCounts:{items:1},total:1,nextOffset:null});
   };
 `;
@@ -156,6 +163,14 @@ try {
   const write = async (sql) => {
     await client.evaluate(`{const el=document.querySelector('#database-sql'); el.value=${JSON.stringify(sql)}; el.dispatchEvent(new Event('input',{bubbles:true})); el.form.requestSubmit()}`);
   };
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/database?fixtureEmpty=1` });
+  await until(() => client.evaluate("!!document.querySelector('#database-sql')"), "query for an empty database");
+  await until(() => client.evaluate("document.querySelector('.database-query input[type=checkbox]')?.checked"), "empty database tracking capability");
+  await client.evaluate("document.querySelector('.database-query input[type=checkbox]').click()");
+  await write("CREATE TABLE new_table (id INT)");
+  await until(() => client.evaluate("document.querySelector('.explorer-list')?.textContent.includes('new_table')"), "new table after query");
+  assert.ok(await client.evaluate("window.__confirmation.includes('schema change')"));
+  assert.equal(await client.evaluate("JSON.parse(window.__calls.find(x=>x.path.endsWith('/query') && x.method==='POST').body).confirm_write"), true);
   await open("8863203143");
   await until(() => client.evaluate("document.querySelector('.database-query input[type=checkbox]')?.checked"), "tracking capability");
   await write("UPDATE items SET value='sensitive-fixture'");

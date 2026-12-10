@@ -9,7 +9,9 @@ on:
       - crates/t4panel-agent/src/database_query_schema.rs
       - crates/t4panel-agent/src/database_query_tests.rs
       - scripts/test-tracked-write-http.py
+      - scripts/test-tracked-write-browser.mjs
       - web/src/database-query.tsx
+      - web/src/database.tsx
       - .github/workflows/database-schema-query.yml
   workflow_dispatch:
 
@@ -64,4 +66,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check --workspace t4panel-web
+      - run: CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)" node scripts/test-tracked-write-browser.mjs
       - run: node scripts/check-source.mjs

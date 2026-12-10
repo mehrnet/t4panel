@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { createRead, Explorer, ExplorerEmpty, PageLinks, ReadResult } from "./explorer";
+import { createRead, Explorer, PageLinks, ReadResult } from "./explorer";
 import { DatabaseSchema } from "./database-schema";
 import { TableLinks } from "./database-table-list";
 import { readTablePage, type TablePage } from "./table-search";
@@ -144,7 +144,10 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
   const rows = createRead<RowPage>("database",
     () => props.table === null || mode() !== "data" ? false : databaseQuery(props.offset, props.table), props.onExpired);
   return <Show when={props.table !== null} fallback={
-    <ExplorerEmpty icon="table" title="Select a table" detail="Choose a table to browse its rows." />
+    <><div class="panel-head"><Icon name="database" /><h2>Query</h2>
+      <button class="database-refresh" type="button" aria-label="Refresh" title="Refresh" onClick={props.refreshTables}><Icon name="refresh" /></button>
+    </div><DatabaseQuery botId={props.botId} onExpired={props.onExpired} onChanged={props.refreshTables} />
+    <div class="explorer-pagination database-schema-footer" aria-hidden="true" /></>
   }>
     <div class="panel-head"><Icon name="table" /><h2 title={props.table ?? ""}>{props.table}</h2>
       <div class="database-modes" aria-label="Table view" role="group">
@@ -159,7 +162,7 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
       }}><Icon name="refresh" /></button>
     </div>
     <Show when={mode() === "data"} fallback={<>
-      <Show when={mode() === "schema"} fallback={<DatabaseQuery botId={props.botId} onExpired={props.onExpired} />}>
+      <Show when={mode() === "schema"} fallback={<DatabaseQuery botId={props.botId} onExpired={props.onExpired} onChanged={props.refreshTables} />}>
         <DatabaseSchema table={props.table ?? ""} onExpired={props.onExpired} refresh={refresh()} />
       </Show>
       <div class="explorer-pagination database-schema-footer" aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { createSignal, Show } from "solid-js";
+import { createEffect, createSignal, on, Show } from "solid-js";
 import { queryDatabase } from "./api";
 import { DatabaseQueryResult, type QueryResult } from "./database-query-result";
 import { writeOutcomeUnknown, writeOutcomeWarning } from "./database-write";
@@ -24,35 +24,38 @@ function queryError(status: number, write: boolean, schema: boolean) {
     : "The query could not be run. Check the statement and database permissions.";
 }
 
-export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
+export function DatabaseQuery(props: { botId: string; onExpired: () => void; onChanged: () => void }) {
   const [sql, setSql] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
   const [track, setTrack] = createSignal(true);
   const tracked = trackedWriteState(() => props.botId, props.onExpired);
+  createEffect(on(tracked.record, (record) => { if (record?.status === "completed") props.onChanged(); }, { defer: true }));
   const availability = trackedWriteAvailability(() => props.botId);
   const isSchemaWrite = () => /^\s*(create|alter|drop|truncate|rename)\s/i.test(sql());
   const isWrite = () => isSchemaWrite() || /^\s*(insert|update|delete)\s/i.test(sql());
   const [result, setResult] = createSignal<QueryResult>();
   async function run(event: SubmitEvent) {
     event.preventDefault();
-    const schema = isSchemaWrite(), write = isWrite();
+    const schema = isSchemaWrite(), write = isWrite(), botId = props.botId, statement = sql();
     if (write && availability() === "loading") return;
     if (write && !confirmWrite(!track() || availability() === "unsupported", schema)) return;
     setBusy(true); setError(""); setResult(undefined);
     if (write && track() && availability() !== "unsupported") {
-      await tracked.submit(sql());
+      await tracked.submit(statement);
       setBusy(false);
       return;
     }
-    const response = await queryDatabase(props.botId, sql(), write);
+    const response = await queryDatabase(botId, statement, write);
     setBusy(false);
+    if (props.botId !== botId) return;
     if (!response.ok) {
       if (response.status === 401) props.onExpired();
       setError(queryError(response.status, write, schema));
       return;
     }
     setResult(response.data);
+    if (write) props.onChanged();
   }
   return <div class="database-query">
     <form onSubmit={run}>
