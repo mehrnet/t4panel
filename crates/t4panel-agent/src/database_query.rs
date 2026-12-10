@@ -13,6 +13,9 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+#[path = "database_query_schema.rs"]
+mod schema;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Request {
@@ -60,7 +63,7 @@ pub(crate) fn query_for(request: &Request, can_write: bool) -> Result<(String, b
     let input = single_query(&request.sql)?;
     let write = ["INSERT", "UPDATE", "DELETE"]
         .iter()
-        .any(|word| keyword(input, word));
+        .any(|word| keyword(input, word)) || schema::is_write(input);
     if write && (!request.confirm_write || !can_write) {
         return Err(StatusCode::FORBIDDEN);
     }
@@ -158,13 +161,22 @@ pub(crate) async fn execute(
 
 pub(crate) async fn write_query(db: &mut MySqlConnection, sql: &str) -> Result<Value, StatusCode> {
     crate::database_edit::strict_writes(db).await?;
-    let mut tx = db.begin().await.map_err(db_error)?;
-    let result = sqlx::query(sql)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+    let result = if schema::is_write(sql) {
+        // MariaDB implicitly commits DDL. Do not claim a transaction can roll it back.
+        sqlx::query(sql)
+            .execute(&mut *db)
+            .await
+            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?
+    } else {
+        let mut tx = db.begin().await.map_err(db_error)?;
+        let result = sqlx::query(sql)
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+        tx.commit().await.map_err(db_error)?;
+        result
+    };
     let affected = result.rows_affected();
-    tx.commit().await.map_err(db_error)?;
     Ok(
         json!({"columns": [], "rows": [], "truncated": false, "readOnly": false, "affectedRows": affected}),
     )

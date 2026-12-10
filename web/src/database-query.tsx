@@ -6,7 +6,9 @@ import { trackedWriteState } from "./tracked-write-state";
 import { TrackedWriteControls } from "./tracked-write-controls";
 import { trackedWriteAvailability } from "./tracked-write-availability";
 
-function confirmWrite(untracked: boolean) {
+function confirmWrite(untracked: boolean, schema: boolean) {
+  if (schema) return window.confirm("Run this schema change? It can delete data and may be partially applied even if it fails."
+    + (untracked ? " A lost response may leave its outcome unknown." : ""));
   return window.confirm(untracked
     ? "Run this untracked write? It can change data, and a lost response may leave its outcome unknown."
     : "Run this write? It can change or delete data and may activate triggers.");
@@ -19,13 +21,14 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [track, setTrack] = createSignal(true);
   const tracked = trackedWriteState(() => props.botId, props.onExpired);
   const availability = trackedWriteAvailability(() => props.botId);
-  const isWrite = () => /^\s*(insert|update|delete)\s/i.test(sql());
+  const isSchemaWrite = () => /^\s*(create|alter|drop|truncate|rename)\s/i.test(sql());
+  const isWrite = () => isSchemaWrite() || /^\s*(insert|update|delete)\s/i.test(sql());
   const [result, setResult] = createSignal<QueryResult>();
   async function run(event: SubmitEvent) {
     event.preventDefault();
     const write = isWrite();
     if (write && availability() === "loading") return;
-    if (write && !confirmWrite(!track() || availability() === "unsupported")) return;
+    if (write && !confirmWrite(!track() || availability() === "unsupported", isSchemaWrite())) return;
     setBusy(true); setError(""); setResult(undefined);
     if (write && track() && availability() !== "unsupported") {
       await tracked.submit(sql());
@@ -38,7 +41,8 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
       if (response.status === 401) props.onExpired();
       setError(write && writeOutcomeUnknown(response.status)
         ? writeOutcomeWarning
-        : response.status === 400 ? "Enter one SELECT, INSERT, UPDATE or DELETE statement without comments."
+        : isSchemaWrite() && response.status === 422 ? "The schema change failed and may be partially applied. Inspect the database before retrying."
+        : response.status === 400 ? "Enter one supported query or table/index schema change without comments."
         : response.status === 403 ? "Database writes are not enabled for this bot."
         : response.status === 413 ? "The result is too large. Select fewer or shorter columns and try again."
         : response.status === 503 ? "The query timed out or the service is unavailable. The outcome may be unknown; refresh before retrying."
