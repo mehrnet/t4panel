@@ -44,7 +44,7 @@ function Accounts(props: { actions: AccountActions }) {
 
 function Header(props: { botId?: string; view?: WorkspaceView; actions?: AccountActions }) {
   return <><Show when={import.meta.env.VITE_T4PANEL_PREVIEW === "1"}>
-    <div class="preview-notice" role="status">Read-only preview: this is a copy of the bot; the original is still running.</div>
+    <div class="preview-notice" role="status">Read-only preview: changes are disabled in this workspace.</div>
   </Show><header class="top"><div class="top-inner">
     <span class="brand"><span class="mark"><Icon name="terminal" /></span>t4panel</span>
     <Show when={props.botId}>{(bot) =>
