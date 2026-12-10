@@ -31,7 +31,7 @@ jobs:
         run: cargo build --release --locked -p t4panel-agent
       - name: Package exact backup candidate
         run: |
-          tar -czf "$RUNNER_TEMP/t4panel-stopped-backup.tar.gz" scripts/t4panel_*.py scripts/public-router-readiness.py scripts/router-policy-inventory.py
+          tar -czf "$RUNNER_TEMP/t4panel-stopped-backup.tar.gz" scripts/t4panel_*.py scripts/provision-mutation-fence.py scripts/public-router-readiness.py scripts/router-policy-inventory.py
           cd "$RUNNER_TEMP"
           sha256sum t4panel-stopped-backup.tar.gz > t4panel-stopped-backup.tar.gz.sha256
           sha256sum --check t4panel-stopped-backup.tar.gz.sha256

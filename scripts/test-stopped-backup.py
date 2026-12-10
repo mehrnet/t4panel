@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import t4panel_stopped_backup as backup
 import t4panel_stopped_backup_set as backup_set
+from t4panel_backup_agent_guard import AgentGuard
 from t4panel_update_intake import set_paused
 import test_stopped_backup_fixture as fixture
 
@@ -132,8 +133,13 @@ def tampering(root, destination, operation):
 
 def exercise(root, binary, digest, key, head, manager, readiness, socket, client, target_socket):
     binding = fixture.binding(socket)
+    FIXTURE.WRITES.journal(root / 'journal')
+    with FIXTURE.agent(root, binary, socket):
+        rejected(lambda: AgentGuard(FIXTURE.UNIT, digest, root / 'fences', FIXTURE.WRITES.UID))
     with fixture.agent_without_journal(root, binary, socket) as (base, pid):
         rejected(lambda: fixture.guard(root, '0' * 64))
+        rejected(lambda: AgentGuard(FIXTURE.UNIT, digest, root / 'fences', FIXTURE.WRITES.UID,
+                                    registry=root / 'fences' / 'different.json'))
         guard = fixture.guard(root, digest)
         manager.start(BOT, timeout=0)
         rejected(lambda: take(manager, root, key, guard, binding, '0' * 32))

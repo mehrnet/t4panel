@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import pwd
 import shutil
 import subprocess
 from contextlib import contextmanager
@@ -67,8 +68,20 @@ def agent_without_journal(root, binary, socket):
     original = FIXTURE.configure
     def configure(*args, **kwargs):
         port, env = original(*args, **kwargs)
+        directory = root / 'registry'
+        directory.mkdir(mode=0o750)
+        group = pwd.getpwnam('nobody').pw_gid
+        os.chown(directory, 0, group)
+        registry = directory / 'databases.json'
+        peer = {'botId': PEER, 'socket': str(socket), 'database': 'peer_test',
+                'username': 'peer', 'password': 'fixture', 'writable': True}
+        registry.write_text(json.dumps({'schema': 1, 'bindings': [binding(socket), peer]}))
+        os.chown(registry, 0, group)
+        registry.chmod(0o640)
         lines = env.read_text().splitlines(keepends=True)
-        env.write_text(''.join(line for line in lines if not line.startswith('T4PANEL_AGENT_WRITE_JOURNAL=')))
+        excluded = ('T4PANEL_AGENT_WRITE_JOURNAL=', 'T4PANEL_AGENT_DATABASES=', 'T4PANEL_AGENT_DATABASE_EDIT_BOTS=')
+        env.write_text(''.join(line for line in lines if not line.startswith(excluded))
+                       + f"T4PANEL_AGENT_DATABASE_REGISTRY='{registry}'\n")
         return port, env
     with patch.object(FIXTURE, 'configure', side_effect=configure):
         with FIXTURE.agent(root, binary, socket) as agent:
@@ -76,7 +89,8 @@ def agent_without_journal(root, binary, socket):
 
 
 def guard(root, digest):
-    return AgentGuard(FIXTURE.UNIT, digest, root / 'fences', FIXTURE.WRITES.UID)
+    return AgentGuard(FIXTURE.UNIT, digest, root / 'fences', FIXTURE.WRITES.UID,
+                      registry=root / 'registry' / 'databases.json')
 
 
 def binding(socket):
