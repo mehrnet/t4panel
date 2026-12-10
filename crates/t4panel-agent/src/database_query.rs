@@ -63,7 +63,8 @@ pub(crate) fn query_for(request: &Request, can_write: bool) -> Result<(String, b
     let input = single_query(&request.sql)?;
     let write = ["INSERT", "UPDATE", "DELETE"]
         .iter()
-        .any(|word| keyword(input, word)) || schema::is_write(input);
+        .any(|word| keyword(input, word))
+        || schema::is_write(input);
     if write && (!request.confirm_write || !can_write) {
         return Err(StatusCode::FORBIDDEN);
     }

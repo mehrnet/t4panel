@@ -25,13 +25,20 @@ async fn test_update_and_delete(db: &mut MySqlConnection) {
 
 async fn test_schema_changes(root: &mut MySqlConnection, socket: &str) {
     sqlx::query("CREATE DATABASE t4_schema_peer")
-        .execute(&mut *root).await.unwrap();
+        .execute(&mut *root)
+        .await
+        .unwrap();
     sqlx::query("CREATE USER 't4_schema_owner'@'localhost' IDENTIFIED BY 'fixture-password'")
-        .execute(&mut *root).await.unwrap();
+        .execute(&mut *root)
+        .await
+        .unwrap();
     sqlx::query("GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX ON test.* TO 't4_schema_owner'@'localhost'")
         .execute(&mut *root).await.unwrap();
     let options = sqlx::mysql::MySqlConnectOptions::new()
-        .socket(socket).username("t4_schema_owner").password("fixture-password").database("test");
+        .socket(socket)
+        .username("t4_schema_owner")
+        .password("fixture-password")
+        .database("test");
     let mut scoped = crate::database_scope::connect(&options).await.unwrap();
     for sql in [
         "CREATE TABLE t4_schema_item (id INT PRIMARY KEY, label VARCHAR(32))",
@@ -45,16 +52,36 @@ async fn test_schema_changes(root: &mut MySqlConnection, socket: &str) {
         assert!(write_query(&mut scoped, sql).await.is_ok(), "{sql}");
     }
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM t4_schema_renamed")
-        .fetch_one(&mut scoped).await.unwrap();
+        .fetch_one(&mut scoped)
+        .await
+        .unwrap();
     assert_eq!(count, 0);
-    assert_eq!(write_query(&mut scoped, "CREATE TABLE t4_schema_peer.other (id INT)").await,
-               Err(StatusCode::UNPROCESSABLE_ENTITY));
-    assert_eq!(write_query(&mut scoped, "RENAME TABLE t4_schema_renamed TO t4_schema_peer.other").await,
-               Err(StatusCode::UNPROCESSABLE_ENTITY));
-    assert!(write_query(&mut scoped, "DROP TABLE t4_schema_renamed").await.is_ok());
+    assert_eq!(
+        write_query(&mut scoped, "CREATE TABLE t4_schema_peer.other (id INT)").await,
+        Err(StatusCode::UNPROCESSABLE_ENTITY)
+    );
+    assert_eq!(
+        write_query(
+            &mut scoped,
+            "RENAME TABLE t4_schema_renamed TO t4_schema_peer.other"
+        )
+        .await,
+        Err(StatusCode::UNPROCESSABLE_ENTITY)
+    );
+    assert!(
+        write_query(&mut scoped, "DROP TABLE t4_schema_renamed")
+            .await
+            .is_ok()
+    );
     drop(scoped);
-    sqlx::query("DROP USER 't4_schema_owner'@'localhost'").execute(&mut *root).await.unwrap();
-    sqlx::query("DROP DATABASE t4_schema_peer").execute(&mut *root).await.unwrap();
+    sqlx::query("DROP USER 't4_schema_owner'@'localhost'")
+        .execute(&mut *root)
+        .await
+        .unwrap();
+    sqlx::query("DROP DATABASE t4_schema_peer")
+        .execute(&mut *root)
+        .await
+        .unwrap();
 }
 #[test]
 fn executes_real_select_in_fixture() {
@@ -158,18 +185,39 @@ fn table_and_index_schema_changes_require_confirmation_and_one_statement() {
         "TRUNCATE TABLE item",
         "RENAME TABLE item TO renamed",
     ] {
-        let mut request = Request { sql: statement.into(), confirm_write: false };
-        assert_eq!(query_for(&request, true), Err(StatusCode::FORBIDDEN), "{statement}");
+        let mut request = Request {
+            sql: statement.into(),
+            confirm_write: false,
+        };
+        assert_eq!(
+            query_for(&request, true),
+            Err(StatusCode::FORBIDDEN),
+            "{statement}"
+        );
         request.confirm_write = true;
-        assert_eq!(query_for(&request, false), Err(StatusCode::FORBIDDEN), "{statement}");
+        assert_eq!(
+            query_for(&request, false),
+            Err(StatusCode::FORBIDDEN),
+            "{statement}"
+        );
         assert!(query_for(&request, true).unwrap().1, "{statement}");
     }
     for statement in [
-        "DROP DATABASE test", "CREATE USER fixture", "ALTER USER fixture",
+        "DROP DATABASE test",
+        "CREATE USER fixture",
+        "ALTER USER fixture",
         "CREATE TRIGGER t BEFORE INSERT ON item FOR EACH ROW SET @x=1",
-        "CREATE TABLE item (id INT); DROP TABLE other", "CREATE TABLE item (id INT) -- comment",
+        "CREATE TABLE item (id INT); DROP TABLE other",
+        "CREATE TABLE item (id INT) -- comment",
     ] {
-        let request = Request { sql: statement.into(), confirm_write: true };
-        assert_eq!(query_for(&request, true), Err(StatusCode::BAD_REQUEST), "{statement}");
+        let request = Request {
+            sql: statement.into(),
+            confirm_write: true,
+        };
+        assert_eq!(
+            query_for(&request, true),
+            Err(StatusCode::BAD_REQUEST),
+            "{statement}"
+        );
     }
 }
