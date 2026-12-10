@@ -18,6 +18,7 @@ import t4panel_stopped_backup_set as backup_set
 from t4panel_backup_agent_guard import AgentGuard
 from t4panel_update_intake import set_paused
 import test_stopped_backup_fixture as fixture
+import test_stopped_backup_interruption as interruption
 
 BOT, PEER, KEY = fixture.BOT, fixture.PEER, fixture.KEY
 FIXTURE, TRACKED = fixture.FIXTURE, fixture.TRACKED
@@ -42,7 +43,8 @@ def take_running(manager, root, key, guard, binding, operation):
     destination = root / 'private' / (BOT + '-' + operation)
     return backup.capture_running(manager, BOT, root / 'worktrees', lambda: binding,
                                   key, destination, operation, guard=guard,
-                                  fences=root / 'fences', inbox_root=root / 'inbox', timeout=1)
+                                  fences=root / 'fences', inbox_root=root / 'inbox',
+                                  recovery_root=root / 'backup-journal', timeout=1)
 
 
 def peer_available(base):
@@ -156,7 +158,8 @@ def command_path(manager, root, digest, key):
     cli = fixture.load('stopped_backup_cli', 'stopped-test-bot-backup.py')
     stdout, stderr = StringIO(), StringIO()
     args = ['stopped-test-bot-backup', BOT, '--agent-sha256', digest, '--key-file', str(key),
-            '--destination-root', str(root / 'private'), '--drain-timeout', '1']
+            '--destination-root', str(root / 'private'), '--recovery-root', str(root / 'backup-journal'),
+            '--drain-timeout', '1']
     with patch.object(cli, 'FENCES', root / 'fences'), patch.object(cli, 'INBOX', root / 'inbox'), \
             patch.object(cli, 'WORKTREES', root / 'worktrees'), patch.object(cli, 'AGENT_USER', 'nobody'), \
             patch.object(cli, 'REGISTRY', root / 'registry' / 'databases.json'), \
@@ -198,6 +201,7 @@ def exercise(root, binary, digest, key, head, manager, readiness, socket, client
             rejected(lambda: take_running(manager, root, key, guard, binding, '4' * 32))
         assert manager.state(BOT)['state'] == 'running' and readiness.enabled(BOT)
         assert not (root / 'private' / (BOT + '-' + '4' * 32)).exists()
+        assert not list((root / 'backup-journal').iterdir())
         manager.stop(BOT, timeout=0)
         hold_and_capture(manager, root, key, guard, binding, base, client, '1' * 32, change='binding')
         hold_and_capture(manager, root, key, guard, binding, base, client, '2' * 32, change='tree')
@@ -212,6 +216,7 @@ def exercise(root, binary, digest, key, head, manager, readiness, socket, client
         assert take_running(manager, root, key, guard, binding, '5' * 32)['verified']
         assert manager.state(BOT)['state'] == 'running' and readiness.enabled(PEER)
         command_path(manager, root, digest, key)
+        interruption.exercise(manager, root, key, guard, binding)
         assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
 
 

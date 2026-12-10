@@ -12,6 +12,7 @@ from contextlib import contextmanager
 import t4panel_backup_auth as auth
 import t4panel_backup_bundle as backup
 import t4panel_backup_read_lock as database_lock
+import t4panel_backup_transaction as transaction
 import t4panel_migration_fence as migration_fence
 import t4panel_stopped_backup_set as backup_set
 from t4panel_coordinated_recovery import check_locks
@@ -198,7 +199,7 @@ def capture(manager, bot, worktree_root, read_binding, key_path, destination, op
 
 
 def capture_running(manager, bot, worktree_root, read_binding, key_path, destination, operation,
-                    *, guard, fences, inbox_root, timeout=30):
+                    *, guard, fences, inbox_root, recovery_root, timeout=30):
     """Temporarily stop an approved running bot and resume it on ordinary failure."""
     checked_bot(bot)
     if type(timeout) not in (int, float) or not 0 <= timeout <= 300:
@@ -211,6 +212,7 @@ def capture_running(manager, bot, worktree_root, read_binding, key_path, destina
     auth.read_key(key_path)
     inbox_directory(inbox_root, manager.root_uid)
     guard.verify()
+    journal = transaction.Journal(recovery_root, bot, operation)
     with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
         operation_fd = manager._operation_lock(bot, blocking=False)
         try:
@@ -220,13 +222,19 @@ def capture_running(manager, bot, worktree_root, read_binding, key_path, destina
             state = manager.state(bot)
             if state['state'] != 'running' or state['draining'] or state['publicRoute'] != 'enabled':
                 raise RuntimeError('bot is not running and ready for a cold backup')
+            journal.write('preparing', None, create=True)
+            stopped = None
             try:
                 manager._stop_locked(bot, timeout)
+                stopped = transaction.state_stamp(manager, bot)
+                journal.write('stopped', stopped)
                 result = _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination,
                                         operation, guard, fences, inbox_root)
             finally:
+                journal.write('resuming', stopped)
                 manager._check_webhook_transition(bot)
                 manager._start_locked(bot, timeout)
+                journal.finish()
             if manager.state(bot)['state'] != 'running':
                 raise RuntimeError('bot did not resume after backup')
             return result

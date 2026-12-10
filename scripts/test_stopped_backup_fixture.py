@@ -46,6 +46,7 @@ def prepare(root, binary):
     (root / 'snapshot').mkdir(mode=0o755)
     private = root / 'private'
     private.mkdir(mode=0o700)
+    (root / 'backup-journal').mkdir(mode=0o700)
     key = private / 'key'
     key.write_bytes(KEY)
     key.chmod(0o600)

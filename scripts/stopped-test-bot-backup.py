@@ -18,6 +18,7 @@ FENCES = Path('/var/lib/t4panel-mutation-fences')
 INBOX = Path('/var/lib/t4panel-updates')
 WORKTREES = Path('/t4panel')
 AGENT_USER = 't4panel-agent'
+RECOVERY = Path('/var/lib/t4panel-test-backups/journal')
 
 
 def binding(bot):
@@ -46,6 +47,7 @@ def main():
     parser.add_argument('--agent-sha256', required=True)
     parser.add_argument('--key-file', required=True, type=Path)
     parser.add_argument('--destination-root', required=True, type=Path)
+    parser.add_argument('--recovery-root', type=Path, default=RECOVERY)
     parser.add_argument('--drain-timeout', type=float, default=30)
     args = parser.parse_args()
     try:
@@ -58,6 +60,7 @@ def main():
         result = capture_running(manager(), args.bot_id, WORKTREES, lambda: binding(args.bot_id),
                                  args.key_file, args.destination_root / (args.bot_id + '-' + operation),
                                  operation, guard=agent, fences=FENCES, inbox_root=INBOX,
+                                 recovery_root=args.recovery_root,
                                  timeout=args.drain_timeout)
         print(json.dumps(result, separators=(',', ':')))
         return 0
