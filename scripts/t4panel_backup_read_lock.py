@@ -36,6 +36,8 @@ def client(socket):
 
 
 def inventory(database, socket):
+    if not isinstance(database, str) or not DATABASE.fullmatch(database):
+        raise ValueError('invalid database identity')
     query = ("SELECT 't4panel-schema-present' FROM information_schema.SCHEMATA WHERE BINARY SCHEMA_NAME = BINARY '" +
              database + "'; SELECT HEX(TABLE_NAME) FROM information_schema.TABLES WHERE BINARY TABLE_SCHEMA = BINARY '" +
              database + "' AND TABLE_TYPE='BASE TABLE' ORDER BY BINARY TABLE_NAME LIMIT 5001")
@@ -57,6 +59,8 @@ def inventory(database, socket):
 
 
 def defaults(database, socket):
+    if not isinstance(database, str) or not DATABASE.fullmatch(database):
+        raise ValueError('invalid database identity')
     query = ("SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME "
              "FROM information_schema.SCHEMATA WHERE BINARY SCHEMA_NAME = BINARY '" + database + "'")
     result = subprocess.run(client(socket) + ['-e', query], stdin=subprocess.DEVNULL,

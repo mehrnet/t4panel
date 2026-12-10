@@ -132,6 +132,10 @@ def run():
             with locks.read_lock('empty_db', socket) as fence:
                 assert not fence.tables
             reject(lambda: locks.inventory('missing_db', socket))
+            injection = "backup_a'; DROP DATABASE backup_b; -- "
+            reject(lambda: locks.inventory(injection, socket))
+            reject(lambda: locks.defaults(injection, socket))
+            assert command(client, 'SELECT COUNT(*) FROM backup_b.items') == ['2']
             reject(lambda: locks.socket_identity(root / 'missing.sock'))
             symlink = root / 'socket-link'
             symlink.symlink_to(socket)
