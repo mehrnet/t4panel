@@ -25,6 +25,33 @@ manager's view independent of the public policy.
 Historical references to Pizza below mean the original Botsaz server at
 `85.17.118.197`, unless the new staging zone is named explicitly.
 
+On 2026-12-10, test bot `8863203143` was cold-migrated from the original
+Pizza pilot to the dedicated `pizza-next` zone at `150.40.127.15`. Its
+authoritative worktree, database, local Telegram state, webhook and shared
+scheduler are now on the new zone. Its production browser placement points to
+`pizza-next`; the old test-only proxy temporarily relays existing sessions.
+The original pilot's PHP worker, webhook listener, timer and panel agent are
+stopped. Its worktree drain marker and immutable Telegram-state placeholder
+must remain in place. Do not query or reopen the old local Bot API for this
+bot, restart its old runtime, or copy its pre-cutover data over the live
+target. The source and target private capture directories are recorded in
+`docs/new-pizza-staging.md`. Once the target accepted writes, recovery back to
+the source requires a fresh, drained reverse capture and a new Telegram
+ownership handoff. This migration did not move other customer bots or change
+the original Pizza domains.
+
+Later on 2026-12-10, the other approved test bot, `8973044179`, was also
+cold-migrated from the original Botsaz zone to `pizza-next`. Its working tree,
+database, local Telegram state, webhook and shared scheduler are now on the
+new zone, with PHP 8.2 and central placement `pizza-next`. The old deployment
+is stopped, its database account remains locked, and its drain marker,
+frozen legacy inbox and immutable Telegram-state placeholder must remain in
+place. Never reopen its old local Bot API state or overwrite the live target
+from the preseed or cutover snapshot. Once target writes began, rollback needs
+a fresh drained reverse capture and a new Telegram ownership handoff. The
+source and target capture directories contain private data; see
+`docs/new-pizza-staging.md`. No customer bot or old Pizza domain was moved.
+
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.
@@ -184,21 +211,22 @@ a customer. See `docs/agent-contract.md` and `TODO.md`.
 The intended runtime uses t4panel-wide management services and a shared
 scheduler, with bot-specific runtime identities, PHP version selection, and
 execution isolation. Do not introduce a permanent systemd service or timer per
-bot as the target design. The experimental shared scheduler runs with an empty
-roster on the new staging zone; it is not activated for production bots.
+bot as the target design. The new zone's shared scheduler now runs both
+authorized test bots; customer bots remain on Botsaz.
 Follow `docs/shared-scheduler-pilot.md` and do not start it alongside an active
 legacy timer for the same bot.
 
-The test-bot webhook observation socket is an uninstalled candidate. Its
+The test-bot webhook observation socket is installed on the new zone. Its
 reported URL state and pending count are only a point-in-time local Bot API
 observation; they do not prove delivery, ownership, or a drained queue.
 
 ## Live safety
 
-A separate t4panel-only staging zone at `150.40.127.15` is documented in
-`docs/new-pizza-staging.md`. It has no production bot placement and uses its
-own staging hostname. Its services can be rehearsed in isolation; verify the
-current state before changing it. The original Pizza domains and customer
+A separate t4panel-only zone at `150.40.127.15` is documented in
+`docs/new-pizza-staging.md`. It now hosts both authorized test bots, so
+changes to its shared services can affect them. Use
+disposable infrastructure for disruptive rehearsals and verify the current
+state before changing it. The original Pizza domains and customer
 placements must remain unchanged until feature parity and migration readiness
 are established, with a separately authorized customer rollout.
 

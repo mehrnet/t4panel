@@ -1,5 +1,12 @@
 # Shared PHP-FPM pools
 
+On 2026-12-10, the dedicated `pizza-next` zone ran test bots `8863203143`
+and `8973044179` with shared PHP-FPM masters, lifecycle control and a shared scheduler. The first bot's
+owner-facing version selector was exercised through PHP 8.5 → 8.4 → 8.5 while
+the bot was stopped and drained; the bot then resumed. These observations do
+not establish general provisioning or authorize a customer rollout. See the
+[zone record](new-pizza-staging.md).
+
 `scripts/render-fpm-pool.py` renders a pool section for one bot. It validates
 the bot ID, PHP version, and normalized zone roots, then derives the tenant
 user, worktree, socket, and log paths. Each bot gets a separate FPM pool and
@@ -43,9 +50,9 @@ The FPM reconciler does not create the drain marker or stop public ingress and
 scheduler launches. The candidate [lifecycle manager](bot-lifecycle.md) now
 owns that order, calls route readiness, waits for the scheduler and PHP locks,
 and leaves the marker in place while stopped. The agent exposes owner-session
-start/stop actions through a root socket bridge. This code and its CI tests are
-not installed on live zones; the installed systemd sandbox and Telegram webhook
-registration contract still require rehearsal.
+start/stop actions through a root socket bridge. This is installed for the
+authorized test bots on `pizza-next`; general tenant provisioning and a full
+multi-bot handoff remain open.
 GitHub Actions rehearses two test IDs (`8863203143` and `8973044179`) against
 real PHP-FPM, including a PHP-version switch, peer-bot availability, injected
 reload/probe/validation failures and recovery after a simulated process crash.
@@ -82,17 +89,14 @@ shared-master runner, runtime provisioner, service template, bootstrap and this
 document. The complete CI run for the renderer and bootstrap is
 [46408610097](https://github.com/mehrnet/t4panel/actions/runs/46408610097).
 
-The pool renderer, staging helper, runtime provisioner, transaction
-reconciler, and lifecycle manager are candidate components only. Worktree ACL
-changes and Telegram webhook ownership remain outside the lifecycle manager.
-No live zone uses these pool files yet. The generated bootstrap is not active
-on the test bots. Keep the current per-bot pilot services in place until the
-installed lifecycle and rollback are rehearsed in isolation.
+Worktree ACL changes and Telegram webhook ownership remain outside the
+lifecycle manager. The new zone uses these components for two test bots; the
+original Botsaz zone has not been switched to them.
 
 `deploy/t4panel-php-fpm@.service` is the candidate one-master-per-version
 systemd unit. It validates the config before start and reload, sends PHP-FPM's
 graceful reload signal, and allows only the shared master to stop/restart. The
-unit is packaged but is not installed or enabled on a zone. In CI,
+unit is installed on the dedicated test zone. In CI,
 `systemd-analyze verify` checks the unit; a real FPM master serves both fixture
 bots over FastCGI, rejects an invalid reload candidate while the existing
 workers keep serving, and serves both pools after a valid graceful reload.

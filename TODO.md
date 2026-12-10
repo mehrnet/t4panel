@@ -26,7 +26,7 @@ staging zone is named explicitly.
   Pizza DNS or production bot placements. Swap, isolated services, staging
   HTTPS, seven PHP versions, synthetic workspace isolation and a reboot were
   verified. See [the staging record](docs/new-pizza-staging.md).
-- [ ] Complete Botsaz feature parity, real test-bot handoff, backup and
+- [ ] Complete Botsaz feature parity, observed test-bot delivery, backup and
   recovery, capacity testing and operator controls before moving old domains
   or proposing any production bot migration.
 - [x] Privately preseed and restore the authorized `8863203143` test bot's
@@ -35,10 +35,41 @@ staging zone is named explicitly.
   snapshot; see [the staging record](docs/new-pizza-staging.md#test-bot-preseed).
 - [x] Prepare that test bot's isolated standby worktree, database accounts,
   PHP 8.5 pool, webhook inbox and scheduler configuration on the new zone.
-  Its route and scheduler remain fenced and the source still owns Telegram.
+  Its route and scheduler were fenced while the source owned Telegram.
   A network-isolated copy responded to a synthetic update and ran its cron
   against a fake Telegram API. The test bot's stopped fence and shared services
-  survived a new-zone reboot. Live cutover remains open.
+  survived a new-zone reboot. The subsequent cold cutover is recorded below.
+- [x] Publish a separate read-only workspace preview for the test bot. It
+  now authenticates against the current central credential and is restricted
+  to that bot; the temporary copied password digest was removed. Install and
+  exercise the bounded session bridge, including an actual pre-cutover session.
+- [x] Cold-migrate `8863203143` to `pizza-next` with a drained tree and SQL
+  snapshot, a closed Telegram state transfer and a test-bot-only source fence.
+  Its webhook, shared scheduler, workspace writes and old-session relay are
+  active. Eleven inbound updates reached durable completion receipts with no
+  queued updates at the time checked; the message content and user-visible
+  replies were not inspected. Write-aware rollback remains open.
+- [x] Cold-migrate the second approved test bot, `8973044179`, from the shared
+  Botsaz runtime to `pizza-next`. A drained fresh capture restored all 72
+  database tables, the worktree and closed local Telegram state. The old bot
+  remains stopped and fenced; the new webhook, PHP 8.2 scheduler, owner login,
+  file/database access and cross-bot denial were checked. No source updates
+  were pending during capture; ten legacy completion markers are retained as
+  unverified. A network-isolated copy responded through a fake Telegram server;
+  an actual user-visible reply and write-aware reverse migration remain open.
+- [x] Preserve the selected PHP CLI version and managed bootstrap for scheduled
+  child processes. [Focused CI run 48549338560](https://github.com/mehrnet/t4panel/actions/runs/48549338560)
+  and [full CI run 48549338609](https://github.com/mehrnet/t4panel/actions/runs/48549338609)
+  passed for `4f5bdbd`; the checksum-verified scheduler files are active on
+  `pizza-next`. A network-isolated Faoxima rehearsal used the installed runner
+  to finish a synthetic broadcast through a fake Telegram service; no real
+  recipient was contacted.
+- [x] Install shared PHP version control for `8863203143` on `pizza-next`.
+  The owner endpoint reported seven installed versions and a stopped test bot
+  switched 8.5 → 8.4 → 8.5 and resumed with healthy PHP, scheduler and webhook.
+  The managed runtime's Faoxima path compatibility was exercised separately
+  with an isolated `8973044179` copy and a fake Telegram server. Full customer
+  provisioning and package parity remain open.
 - [x] Monorepo, workspace contracts, code-size checks and CI are in place.
 - [x] The web and central login Workers have separate custom domains;
   the central Worker uses D1 `t8panel` for credentials and placement.
@@ -134,11 +165,11 @@ staging zone is named explicitly.
   Capacity policy, API roster updates, installed systemd handoff, webhook
   control and live activation remain separate gates. See
   [shared scheduler](docs/shared-scheduler-pilot.md).
-- [ ] Complete the scheduler handoff and full runtime supervision. The shared
-  scheduler pilot is not activated; the recorded first test bot still uses a
-  per-bot timer and the second remains in the Botsaz scheduler roster. Durable lifecycle state now fences the candidate PHP
-  bootstrap, shared scheduler and legacy cron runner, but Telegram webhook
-  registration and installed systemd handoff remain open. See [scheduler pilot](docs/shared-scheduler-pilot.md)
+- [ ] Complete the scheduler handoff and full runtime supervision. Both
+  authorized test bots now use the shared scheduler on `pizza-next`.
+  Durable lifecycle state fences the candidate PHP
+  bootstrap, shared scheduler and legacy cron runner, but general webhook
+  registration and automated systemd handoff remain open. See [scheduler pilot](docs/shared-scheduler-pilot.md)
   and [lifecycle control](docs/bot-lifecycle.md).
   The uninstalled Botsaz draft also fences selected lifecycle and webhook
   operations; [CI run 47649073313](https://github.com/mehrnet/botsaz-zone/actions/runs/47649073313)
@@ -1687,6 +1718,17 @@ end to end without concurrent writers or lost accepted updates.
 - [ ] Cut over only authorized test bots first. Verify the backup and handoff,
   observe health and logs, and keep recovery available. Do not move customer
   bots without a separately authorized production rollout.
+  On 2026-12-10, `8863203143` was cold-migrated to the new `pizza-next`
+  zone with a fresh fenced snapshot and closed local Telegram state. The new
+  webhook, shared scheduler, existing-session relay, owner workspace and
+  scoped file operations were verified. Eleven incoming updates received
+  completion receipts; user-visible reply content and a write-aware reverse
+  migration still need an observed rehearsal. See
+  [new Pizza staging](docs/new-pizza-staging.md#test-bot-cutover).
+  The second test bot was subsequently cold-migrated with its fresh database,
+  files, closed Telegram state and historical inbox markers. Both schedulers
+  have run on the new zone; real inbound delivery of the second bot and
+  write-aware recovery remain unverified.
 - [ ] Migrate consumer clients and retire legacy credentials and services only
   after the appropriate observation window and a successful recovery exercise.
 

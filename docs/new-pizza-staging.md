@@ -1,10 +1,10 @@
 # New Pizza staging zone
 
 On 2026-12-09, `150.40.127.15` was prepared as a separate t4panel-only
-staging zone. It does not own any bot, and the original Pizza domains,
-production placements and shared Botsaz services were not changed. The zone
-is not ready to replace Botsaz. Only the two approved test bots are in scope
-for a later live rehearsal.
+zone. On 2026-12-10, the authorized test bot `8863203143` was cold-migrated
+to it. The original Pizza domains and other Botsaz deployments remain in
+place. This single-bot migration does not establish production parity or
+authorize migration of customer bots.
 
 The host is a Debian 13 KVM VM with four vCPUs, 3.8 GiB RAM and a 50 GB disk.
 It has an 8 GiB swap file in addition to its original 512 MiB swap partition;
@@ -22,11 +22,14 @@ the provider's caching behavior is unknown. The probe files were deleted.
 
 ## Installed staging services
 
-The installed agent and router use the checksum-verified artifacts for
+The original installed agent and router used the checksum-verified artifacts for
 `02816b3e34075485f876b3dda151ee52caba0750` from successful
 [CI run 48324413864](https://github.com/mehrnet/t4panel/actions/runs/48324413864).
-The installed agent binary SHA-256 is
-`eca8a5700db7e9095e1a2a5ee82d58d012bfc634c141cb25975cf44e0cafd168`.
+The agent was subsequently upgraded to `e330a872ea2a3ca2c36999f8d904624d72493ced`
+from successful [CI run 48534581487](https://github.com/mehrnet/t4panel/actions/runs/48534581487).
+The shared PHP runtime fixes were installed from checksum-verified focused
+[CI run 48539332167](https://github.com/mehrnet/t4panel/actions/runs/48539332167),
+revision `43400865638a715b6088befd64dfcef558d87d1d`.
 The previous agent release and both artifact sets remain under
 `/opt/t4panel-agent/releases` and `/root/t4panel-artifacts` respectively.
 The scheduler ownership guard and Telegram service unit also match the
@@ -48,29 +51,28 @@ local media download succeeded while a different bot token was denied.
 See [local Telegram bridge](local-telegram-bridge.md).
 
 - The agent listens on `127.0.0.1:7310`. Dynamic worktrees, private staging,
-  an empty database registry and sealed mutation fences are configured. Its
+  a database registry and sealed mutation fences are configured. Its
   writable filesystem scope was reviewed on this empty host before enabling
   the `CAP_CHOWN` drop-in needed to preserve file ownership. The capability
   applies to the agent's full writable scope; re-audit it if that scope changes.
-- The dedicated Nginx router listens on `127.0.0.1:18443` with an empty,
-  deny-by-default inventory. The agent's router policy watcher and the
-  test-bot lifecycle socket are active. No tenant route is ready.
-- The shared scheduler is active with an empty roster and a sealed journal.
-  A shared PHP 8.5 master is running for the fenced test-bot standby pool.
-- The candidate update receiver/dispatcher is running for the test-bot
-  standby inbox. Its webhook has not been registered with Telegram;
-  ownership checks remain necessary.
+- The dedicated Nginx router listens on `127.0.0.1:18443` with a
+  deny-by-default inventory and the test-bot route enabled. The agent's
+  router policy watcher and test-bot lifecycle socket are active.
+- The shared scheduler has one enabled test-bot entry and a sealed journal.
+  The test bot uses a shared PHP 8.5 master and a dedicated runtime identity.
+- The update receiver/dispatcher is running for the test bot. Its local
+  Telegram webhook is registered with the durable receiver.
 - MariaDB is local. PHP 7.4 and 8.1 through 8.6 are installed from the Sury
   repository, with 8.2 as the CLI default. The existing runtime expects
   `/opt/t4panel/php/<version>` for versions other than 8.2; root-owned links
   point those paths at the installed system binaries and CLI configuration.
-  These links are a staging compatibility layout, not proof that the current
-  pilot-specific version selector supports general tenant provisioning.
+  These links are a staging compatibility layout. The test bot's selector was
+  exercised through a real 8.5 → 8.4 → 8.5 switch while the bot was drained.
 - The local Telegram Bot API runs at `127.0.0.1:48081` in local mode using
   the digest-pinned image in `deploy/t4panel-telegram-api.service`. Its root-only
-  environment file holds Telegram application credentials; no bot tokens or
-  bot state were copied. The data parent is root-private. Per-tenant access to
-  locally downloaded files still needs a safe design and verification.
+  environment file holds Telegram application credentials. The closed test
+  bot's state was transferred during the cutover. The data parent is private;
+  the local compatibility bridge mediates per-bot file access.
 
 Caddy listens on public port 443. The separate staging hostname
 `t4panel-pizza-next.mehrnet.com` is a new proxied record and uses a Cloudflare
@@ -78,8 +80,9 @@ Origin CA certificate, expiring on 2027-12-09. A configuration rule applies
 strict origin validation to that hostname only; the existing zone-wide SSL
 mode and other hostnames were not changed. Its Caddy admin API is a Unix
 socket in a mode-0700 directory, and Caddy cannot read `/t4panel`. The IP
-site uses an internally issued staging certificate. The staging zone is not
-registered in the production `ZONE_ROUTES` secret or assigned to a bot.
+site uses an internally issued staging certificate. The production login
+Worker retains the existing `ZONE_ROUTES` secret and uses a separate
+`EXTRA_ZONE_ROUTES` secret for the new zone.
 Unused Avahi discovery and its socket were disabled on the dedicated host;
 the agent, database, router and local Bot API listen on loopback.
 
@@ -137,26 +140,43 @@ entries. A SQL snapshot restored 29 InnoDB tables into a separate preview
 schema through a schema-scoped Unix-socket account; that account was denied
 access to MariaDB's system credentials.
 
-The original bot remained active during these copies. Files and SQL were
+The original bot remained active during these initial copies. Files and SQL were
 captured at different times, the preview does not apply the original ACLs,
 and neither Telegram state nor pending updates were transferred. This is a
 preseed for isolated testing, not a consistent recovery point or an
-authorized activation. No webhook, scheduler or public route points to it.
-Take and verify a fresh drained copy before the actual cutover.
+authorized activation. A separate drained capture was taken for the cutover
+described below.
 
-A separate standby copy now exists under `/t4panel/8863203143`, owned by its
+A separate standby copy was prepared under `/t4panel/8863203143`, owned by its
 dedicated runtime user. Its target database has separate scoped PHP and panel
 accounts, and its configuration points to the new database and test hostname.
-The agent can read the standby files and list all 29 tables through the staged
-HTTPS endpoint with a test session. Its lifecycle is `stopped`, PHP execution
-is fenced, the shared scheduler roster is empty, and the update receiver has
-not been registered with Telegram. The update receiver and shared PHP 8.5
-master are enabled at boot.
+The agent read the standby files and listed all 29 tables through the staged
+HTTPS endpoint with a test session. It remained fenced until the live handoff.
 
 The new proxied hostname `8863203143.mehrnet.com` is routed to this server
 with host-scoped strict origin TLS, while the original domains remain unchanged.
-It returns HTTP 421 while no public route is ready. This hostname and the
-target configuration are staging-only until the authorized bot's handoff.
+It returned HTTP 421 while the public route was fenced and is now the test
+bot's new public hostname.
+
+The separate [workspace preview](https://t4panel-preview.mehrnet.com) uses
+`t4panel-api-preview.mehrnet.com`. It initially used the isolated D1 database
+`t4panel-test-preview`; after cutover, the preview login was restricted to
+`8863203143` and bound to the current central credential database. The copied
+password digest was removed from the preview database so it cannot become a
+stale alternate credential. The zone proxy rejects workspace mutations from
+the preview origin. The preview build displays a read-only notice and comes
+from checksum-verified [CI run 48525638791](https://github.com/mehrnet/t4panel/actions/runs/48525638791).
+End-to-end tests exercised current-credential sign-in, session exchange,
+files and tables, peer denial and write rejection. Temporary test credentials
+were removed, and the original test-bot password digest was restored.
+
+The temporary cross-zone session bridge is installed and enabled for the test
+bot with a time-limited mapping. Its checksum-verified artifact was built by
+[CI run 48386441471](https://github.com/mehrnet/t4panel/actions/runs/48386441471).
+An isolated mapping with synthetic source credentials verified session
+translation, refresh and peer denial before the real mapping was installed.
+The old, test-only panel proxy now relays existing sessions to the new zone;
+the old panel agent remains stopped.
 
 An independent copy of the real bot and database was run under an isolated
 network namespace with a fake Telegram server. A synthetic `/start` was
@@ -175,11 +195,116 @@ fence before the shared PHP, update and scheduler services started. PHP
 returned 503 for the stopped bot, the public route remained closed, the
 scheduler roster stayed empty, and the Telegram bridge and swap came back.
 
-## Remaining work before a cutover
+## Test-bot cutover
 
-Finish integrated fresh-bot provisioning, per-bot PHP version control and
-runtime supervision; verify unmodified package behavior, local Telegram
-outgoing requests and local-file access; prepare its owner-login placement;
+On 2026-12-10, the old test-only timer, webhook listener, PHP worker and panel
+agent were stopped after a drain marker was set. The test schema's tables were
+held under a read lock during capture and handoff. A fresh archive includes
+the Git tree, SQL, legacy inbox and closed local Telegram state; its checksums
+were verified on the target, and all 29 restored table counts matched. The
+source backup is under `/var/lib/t4panel-cutover/8863203143` on old Pizza and
+the target copy is under `/var/lib/t4panel-cutover-incoming/8863203143`.
+Both locations contain private bot data and are root-only.
+
+The old local webhook was removed with `drop_pending_updates=false`, then the
+local bot instance was closed. A bot-specific immutable directory prevents the
+old shared Bot API from reopening the transferred state. The same image was
+rehearsed separately: a request for a fenced synthetic bot failed without
+stopping the server or blocking another synthetic bot. The new local API
+confirmed the test bot identity and its new webhook, with zero pending updates
+at the time of inspection. No synthetic message was sent to real Telegram.
+
+The new lifecycle and public route are running; the shared scheduler is
+enabled and has completed real runs under PHP 8.5 with no reported job errors.
+The production login placement now points only this bot to `pizza-next`.
+Fresh logins and a session issued before the move both accessed the target;
+file upload, editing, deletion, cross-bot denial and private public-path
+blocking were checked. A disposable table also passed database querying,
+inline editing, stale-write rejection and a confirmed SQL write, and was then
+removed. The scoped Git-history socket was installed from the verified runtime
+artifact and history was checked through both new and pre-migration sessions.
+The pre-migration snapshot is not a current rollback
+after the target has accepted writes: reverse migration must first capture
+the new authoritative data and Telegram state while draining the target.
+
+On 2026-12-10, the update inbox for `8863203143` held eleven verified
+completion receipts and zero queued updates. The check did not inspect message
+contents or verify what the user saw. The owner runtime view reported reachable
+PHP, a matching local webhook and an active scheduler, with 88 successful and
+zero failed scheduler runs at one observation. The managed PHP error log was
+readable by the agent while its access log remained private.
+
+The second authorized test bot, `8973044179`, was initially copied from the original Botsaz
+zone. A point-in-time copy of its Faoxima 1.2.0 files and InnoDB database was
+placed in root-only preseed directories on both hosts. That copy was taken while
+the source was live and is not a cutover backup. A network-isolated rehearsal
+used a separate MariaDB instance, synthetic bot credentials and a fake
+Telegram server. With the compatibility bootstrap, `/start` reached the fake
+server through the durable dispatcher, and the shared PHP 8.2 cron runner exited
+successfully. No real Telegram messages were sent during that rehearsal.
+
+Later on 2026-12-10, the second bot was cold-migrated to `pizza-next`.
+The original deployment was marked stopped and its test-only drain marker,
+legacy inbox and old local Telegram state were fenced without restarting the
+shared Botsaz services. Its dedicated database account was locked and its
+tables were held under a read lock during capture. The old webhook was removed
+with `drop_pending_updates=false`, and the local bot was closed before its
+state was transferred. A temporary operator connection closed while the read
+lock was held; the test database account remained locked, the source fences
+remained in place, and the read lock was reacquired before transfer. Checksums
+and all source table counts still matched. The source read lock was released
+only after target ownership was established; the source account remains locked.
+
+The fresh capture resides in root-only `/var/lib/t4panel-cutover/8973044179`
+on the original host and `/var/lib/t4panel-cutover-incoming/8973044179` on
+the new zone. It includes the working tree, SQL, legacy inbox and closed local
+Telegram state; both copies contain private bot data. All 72 restored table
+counts matched. The new tree retains upstream Faoxima v1.2.0 Git history at
+`a96ccf23a6693bf52313e1f0f78ea000ef702111`, with the captured package and
+tenant files in the working tree. A prior standby and its database backup were
+retained. The preseed and cutover capture are not valid rollback copies once
+the target has accepted writes.
+
+There were no pending legacy inbox files at capture. Ten older completion
+markers did not contain payload hashes and were retained as unverified, not
+asserted to be completed with known content. The new update-status socket
+reports those markers and zero queued or uncertain updates at the observation.
+The new local Telegram server confirmed the bot identity and the expected
+webhook, with zero Telegram pending updates. Its PHP 8.2 scheduler was enabled;
+115 runs had succeeded and none failed at a later observation. That counter
+does not prove every package-level job completed its intended work. A static
+file was served through the separate test hostname `8973044179.mehrnet.com`;
+the package returned HTTP 403 at its root. Fresh owner login, file and database
+listing, Git history, runtime status, update status, peer denial and a
+temporary relay for pre-cutover sessions were checked. No real test message
+was sent, and user-visible inbound delivery remains unobserved.
+
+The scheduler now gives PHP CLI descendants an inherited managed bootstrap and
+a `php` executable pinned to the bot's selected version. The exact focused
+[CI run 48549338560](https://github.com/mehrnet/t4panel/actions/runs/48549338560)
+and [full CI run 48549338609](https://github.com/mehrnet/t4panel/actions/runs/48549338609)
+passed for `4f5bdbd`. The checksum-verified scheduler files were installed
+without restarting the scheduler; the first test bot continued running and an
+isolated Faoxima copy passed the fake-Telegram webhook and cron rehearsal.
+A further private-network rehearsal configured a single synthetic broadcast
+recipient in the copied bot, ran its actual scheduled broadcast job, observed
+two sends to the fake Telegram service, and verified the synthetic queue was
+removed. This did not send a real message or prove live recipient delivery.
+
+The update receiver uses a protected, append-only test-bot roster. The second
+bot was admitted without restarting the first bot's receiver. Focused
+[CI run 48542943791](https://github.com/mehrnet/t4panel/actions/runs/48542943791)
+covered roster admission and a wake-up race. The owner update-control socket
+was installed from the checksum-verified runtime artifact in full
+[CI run 48549338609](https://github.com/mehrnet/t4panel/actions/runs/48549338609);
+the status and uncertain-update endpoints then returned HTTP 200 for the
+second bot. Production-scale provisioning remains incomplete.
+
+## Remaining work before customer migration
+
+Finish integrated fresh-bot provisioning, general per-bot PHP version control and
+runtime supervision; verify unmodified package behavior, actual second-bot
+inbound delivery, local Telegram outgoing requests and local-file access;
 complete the durable webhook and
 scheduler handoff, backups, isolated restores, write-aware rollback,
 monitoring, operator controls and representative capacity tests. Rehearse
