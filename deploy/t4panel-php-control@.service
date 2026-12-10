@@ -12,6 +12,7 @@ StandardInput=socket
 StandardOutput=socket
 StandardError=journal
 TimeoutStartSec=360
+RuntimeMaxSec=360
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

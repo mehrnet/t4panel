@@ -42,7 +42,7 @@ fn parse(response: &[u8], bot: &str, requested: Option<&str>) -> Result<String, 
 pub(crate) fn exchange(bot: &str, version: Option<&str>) -> Result<String, StatusCode> {
     let mut socket = UnixStream::connect(SOCKET).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     socket
-        .set_read_timeout(Some(Duration::from_secs(340)))
+        .set_read_timeout(Some(Duration::from_secs(370)))
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let request = match version {
         Some(value) => json!({"action":"change","botId":bot,"version":value}),

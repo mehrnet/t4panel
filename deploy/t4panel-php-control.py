@@ -44,6 +44,7 @@ def serve(sock, *, uid=None, manager_factory=manager, reconciler_factory=load_re
     if len(line) > 256 or not line.endswith(b"\n") or trailing:
         raise ValueError("invalid PHP control request size")
     request = parse(json.loads(line, object_pairs_hook=unique_fields))
+    sock.settimeout(360)
     control, reconciler = manager_factory(), reconciler_factory()
     if request["action"] == "status":
         result = status(request["botId"], control, reconciler)
