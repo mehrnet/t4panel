@@ -10,6 +10,8 @@ import signal
 import subprocess
 import sys
 import tempfile
+import t4panel_php_control as PHP_CONTROL
+from t4panel_lifecycle import Manager
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,6 +138,36 @@ def assert_ping(bot, version, run_root):
     RECONCILE._probe(bot, version, run_root, attempts=80)
 
 
+def verify_coordinator(root, config_root, run_root, masters, kwargs):
+    state = root / "lifecycle"
+    state.mkdir(mode=0o755)
+    class Readiness:
+        def __init__(self):
+            self.routes = {bot: False for bot in BOT_IDS}
+        def enabled(self, bot):
+            return self.routes[bot]
+        def set(self, action, bot):
+            self.routes[bot] = action == "enable"
+    manager = Manager(Readiness(), state_root=state, runtime_root=run_root / "t4panel-runtime",
+                      scheduler_lock_root=root / "locks", fpm_transaction_root=config_root / ".transactions",
+                      group_for_bot=lambda bot: grp.getgrnam("t4b" + bot).gr_gid)
+    class Adapter:
+        def current_version(self, bot):
+            return RECONCILE.current_version(bot, config_root)
+        def reconcile(self, bot, version):
+            return RECONCILE.reconcile(bot, version, **kwargs)
+    adapter = Adapter()
+    manager.start(BOT_IDS[0])
+    result = PHP_CONTROL.change(BOT_IDS[0], "8.2", manager, adapter, check=lambda _v: None)
+    assert result["changed"] and manager.state(BOT_IDS[0])["state"] == "running"
+    assert_ping(BOT_IDS[0], "8.2", run_root)
+    assert_ping(BOT_IDS[1], "8.2", run_root)
+    result = PHP_CONTROL.change(BOT_IDS[0], "8.5", manager, adapter, check=lambda _v: None)
+    assert result["changed"] and manager.state(BOT_IDS[0])["state"] == "running"
+    assert_ping(BOT_IDS[0], "8.5", run_root)
+    assert_ping(BOT_IDS[1], "8.2", run_root)
+
+
 def verify(root, binary):
     (config_root, _log_root, _worktrees, run_root, _bootstrap,
      masters, kwargs) = setup_fixture(root, binary)
@@ -234,6 +266,7 @@ def verify(root, binary):
         assert RECONCILE.current_version(BOT_IDS[0], config_root) == "8.5"
         assert_ping(BOT_IDS[0], "8.5", run_root)
         assert_ping(BOT_IDS[1], "8.2", run_root)
+        verify_coordinator(root, config_root, run_root, masters, kwargs)
     finally:
         masters.stop_all()
 

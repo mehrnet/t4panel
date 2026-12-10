@@ -84,11 +84,7 @@ mod tests {
             Err(StatusCode::BAD_GATEWAY)
         );
         assert_eq!(
-            parse(
-                br#"{"ok":false,"error":"unavailable"}"#,
-                "8863203143",
-                None
-            ),
+            parse(br#"{"ok":false,"error":"unavailable"}"#, "8863203143", None),
             Err(StatusCode::UNPROCESSABLE_ENTITY)
         );
     }
