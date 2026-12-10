@@ -8,6 +8,7 @@ on:
       - crates/t4panel-agent/src/database_query.rs
       - crates/t4panel-agent/src/database_query_schema.rs
       - crates/t4panel-agent/src/database_query_tests.rs
+      - scripts/test-tracked-write-http.py
       - web/src/database-query.tsx
       - .github/workflows/database-schema-query.yml
   workflow_dispatch:
@@ -46,6 +47,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server mariadb-client
       - run: python3 scripts/test-mariadb.py
+      - run: cargo build --locked -p t4panel-agent
+      - run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10

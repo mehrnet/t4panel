@@ -1,9 +1,9 @@
 # New Pizza staging zone
 
 On 2026-12-09, `150.40.127.15` was prepared as a separate t4panel-only
-zone. On 2026-12-10, the authorized test bot `8863203143` was cold-migrated
-to it. The original Pizza domains and other Botsaz deployments remain in
-place. This single-bot migration does not establish production parity or
+zone. On 2026-12-10, the authorized test bots `8863203143` and `8973044179`
+were cold-migrated to it. The original Pizza domains and other Botsaz deployments remain in
+place. These test migrations do not establish production parity or
 authorize migration of customer bots.
 
 The host is a Debian 13 KVM VM with four vCPUs, 3.8 GiB RAM and a 50 GB disk.
@@ -56,22 +56,22 @@ See [local Telegram bridge](local-telegram-bridge.md).
   the `CAP_CHOWN` drop-in needed to preserve file ownership. The capability
   applies to the agent's full writable scope; re-audit it if that scope changes.
 - The dedicated Nginx router listens on `127.0.0.1:18443` with a
-  deny-by-default inventory and the test-bot route enabled. The agent's
+  deny-by-default inventory and both test-bot routes enabled. The agent's
   router policy watcher and test-bot lifecycle socket are active.
-- The shared scheduler has one enabled test-bot entry and a sealed journal.
-  The test bot uses a shared PHP 8.5 master and a dedicated runtime identity.
-- The update receiver/dispatcher is running for the test bot. Its local
-  Telegram webhook is registered with the durable receiver.
+- The shared scheduler has two enabled test-bot entries and a sealed journal.
+  The bots use shared PHP 8.5 and 8.2 masters with dedicated runtime identities.
+- The update receiver/dispatcher is running for both test bots. Their local
+  Telegram webhooks are registered with the durable receiver.
 - MariaDB is local. PHP 7.4 and 8.1 through 8.6 are installed from the Sury
   repository, with 8.2 as the CLI default. The existing runtime expects
   `/opt/t4panel/php/<version>` for versions other than 8.2; root-owned links
   point those paths at the installed system binaries and CLI configuration.
-  These links are a staging compatibility layout. The test bot's selector was
+  These links are a staging compatibility layout. The first test bot's selector was
   exercised through a real 8.5 → 8.4 → 8.5 switch while the bot was drained.
 - The local Telegram Bot API runs at `127.0.0.1:48081` in local mode using
   the digest-pinned image in `deploy/t4panel-telegram-api.service`. Its root-only
   environment file holds Telegram application credentials. The closed test
-  bot's state was transferred during the cutover. The data parent is private;
+  bots' state was transferred during the cutovers. The data parent is private;
   the local compatibility bridge mediates per-bot file access.
 
 Caddy listens on public port 443. The separate staging hostname

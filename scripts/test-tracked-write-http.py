@@ -270,6 +270,36 @@ def multi_bot_writes(base, client, first, peer):
     assert value.strip() == 'peer-tracked'
 
 
+def schema_queries(base, client, first, peer):
+    path = f'/v1/database/{FIRST}/query'
+    statement = 'CREATE TABLE schema_http (id INT PRIMARY KEY, label VARCHAR(32))'
+    code, raw = worktrees.call(base, 'POST', path, peer, {'sql': statement, 'confirm_write': True})
+    worktrees.expect(code, 401, raw)
+    code, raw = worktrees.call(base, 'POST', path, first, {'sql': statement, 'confirm_write': False})
+    worktrees.expect(code, 403, raw)
+    code, raw = worktrees.call(base, 'POST', path, first, {'sql': statement, 'confirm_write': True})
+    worktrees.expect(code, 200, raw)
+    assert json.loads(raw)['readOnly'] is False
+    code, raw = worktrees.call(base, 'POST', path, first, {
+        'sql': 'CREATE TABLE peer_test.schema_http (id INT)', 'confirm_write': True})
+    worktrees.expect(code, 422, raw)
+    count = subprocess.check_output(client + ['-N', '-e', "SELECT COUNT(*) FROM information_schema.tables "
+                                            "WHERE table_schema='peer_test' AND table_name='schema_http'"],
+                                    text=True).strip()
+    assert count == '0'
+    operation = '3' * 32
+    sql = 'ALTER TABLE schema_http ADD COLUMN extra INT'
+    code, raw = submit(base, first, operation, sql)
+    worktrees.expect(code, 202, raw)
+    assert await_status(base, operation, first, 'completed')['affectedRows'] == 0
+    code, raw = submit(base, first, operation, sql)
+    worktrees.expect(code, 202, raw)
+    assert json.loads(raw)['status'] == 'completed'
+    code, raw = worktrees.call(base, 'POST', path, first, {
+        'sql': 'DROP TABLE schema_http', 'confirm_write': True})
+    worktrees.expect(code, 200, raw)
+
+
 def main():
     binary = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix="t4panel-tracked-sql-") as temporary:
@@ -301,6 +331,7 @@ def main():
             log.close()
             process, log, base = start(binary, root, socket_path, [FIRST, PEER])
             multi_bot_writes(base, client, first, peer)
+            schema_queries(base, client, first, peer)
         finally:
             if process and process.poll() is None:
                 process.kill()
