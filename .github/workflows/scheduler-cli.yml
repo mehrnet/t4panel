@@ -1,0 +1,46 @@
+name: Scheduler PHP CLI inheritance
+
+on:
+  push:
+    branches:
+      - codex/isolated-workspace-preview
+    paths:
+      - deploy/shared-scheduler/run-cron.py
+      - deploy/runtime/php/bootstrap.php
+      - scripts/t4panel_scheduler_cli.py
+      - scripts/test-scheduler-cli.py
+      - scripts/test-runtime-bootstrap.py
+      - scripts/t4panel_scheduler_handoff.py
+      - scripts/test-scheduler-handoff.py
+      - .github/workflows/scheduler-cli.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq php-cli
+      - run: sudo python3 scripts/test-runtime-bootstrap.py
+      - run: sudo python3 scripts/test-scheduler-cli.py
+      - run: sudo python3 scripts/test-scheduler-handoff.py
+      - name: Package the tested scheduler files
+        run: |
+          tar -czf "$RUNNER_TEMP/scheduler-cli.tar.gz" \
+            scripts/t4panel_scheduler_cli.py deploy/shared-scheduler/run-cron.py
+          cd "$RUNNER_TEMP"
+          sha256sum scheduler-cli.tar.gz > scheduler-cli.tar.gz.sha256
+          sha256sum --check scheduler-cli.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-scheduler-cli-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/scheduler-cli.tar.gz
+            ${{ runner.temp }}/scheduler-cli.tar.gz.sha256
+          if-no-files-found: error

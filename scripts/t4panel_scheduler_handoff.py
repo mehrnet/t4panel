@@ -26,7 +26,9 @@ TIMER_SHA256 = "305e8581495c7c24f86392dac7676a76482528173d79605d64d2cb6da532f563
 SERVICE_SHA256 = "02938c52fdaf8fc9941c3e40e6e640a4d717f9a1d75ebb55a22ac54ea5a11f3b"
 LEGACY_RUNNER = Path("/etc/t4panel-pizza-pilot/run-cron.sh")
 FENCED_RUNNER_SHA256 = "67da10fba2e1296af6b27f590cff6016b15d8734b687cce441491cb1f1d1d9d0"
-SHARED_RUNNER_SHA256 = "b6fdbe2fd582317a56ec165bc53a17f3d75b781c24fcd52a646e5f6207a598dd"
+SHARED_RUNNER_SHA256 = "aa413f9bec5a612fd531cd338122f4b76f962ebaa7f7a4c03beb4cff1dd1ab3e"
+CLI_MODULE = Path("/usr/local/libexec/t4panel/t4panel_scheduler_cli.py")
+CLI_SHA256 = "b8e2bbfa8840425da3575713aeb68a0dd861951fa74b086975742cf303be2dc3"
 EXTERNAL_MODULE = Path("/usr/local/libexec/t4panel/t4panel_scheduler_external.py")
 EXTERNAL_SHA256 = "499616a8237bbe630e3eba19e21bcc89de2167347dda32a8ade0f63605149350"
 ENTRYPOINT_MODULE = Path("/usr/local/libexec/t4panel/t4panel_scheduler_entrypoint.py")
@@ -78,6 +80,8 @@ def verify_legacy_runner():
         raise RuntimeError("legacy runner does not match the verified ownership-fenced runner")
     if runner_digest(control.RUNNER) != SHARED_RUNNER_SHA256:
         raise RuntimeError("shared runner does not match the verified ownership-fenced runner")
+    if runner_digest(CLI_MODULE) != CLI_SHA256:
+        raise RuntimeError("scheduler CLI configuration does not match the verified candidate")
     if runner_digest(EXTERNAL_MODULE) != EXTERNAL_SHA256:
         raise RuntimeError("external scheduler guard does not match the verified candidate")
     if runner_digest(ENTRYPOINT_MODULE) != ENTRYPOINT_SHA256:

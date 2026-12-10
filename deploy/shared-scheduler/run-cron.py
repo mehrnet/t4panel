@@ -13,6 +13,7 @@ import sys
 
 import t4panel_scheduler_entrypoint as entrypoint
 import t4panel_scheduler_cgroup as cgroup
+import t4panel_scheduler_cli as cli
 import t4panel_scheduler_external as external
 
 
@@ -181,7 +182,9 @@ def execute(bot, tree, script, runtime, user, version, group=None):
     bootstrap = secure_root_file(BOOTSTRAP)
     if not bootstrap:
         raise ValueError("managed PHP bootstrap is empty")
-    env = ["PATH=/usr/bin:/bin", f"PHPRC={phprc}", f"PHP_INI_SCAN_DIR={scan}",
+    bin_dir, inherited_scan = cli.prepare(version, php, BOOTSTRAP)
+    env = [f"PATH={bin_dir}:/usr/bin:/bin", f"PHPRC={phprc}",
+           f"PHP_INI_SCAN_DIR={scan}:{inherited_scan}",
            f"BOTSAZ_INSTANCE_DIR={tree}", f"BOTSAZ_RELEASE_DIR={tree}",
            "BOTSAZ_TENANT_ROOT=/t4panel", "BOTSAZ_LOCAL_TELEGRAM=1",
            "T4PANEL_SCHEDULER=1", f"T4PANEL_BOT_ID={bot}",

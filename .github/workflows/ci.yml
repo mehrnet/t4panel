@@ -862,6 +862,9 @@ jobs:
       - name: Test PHP execution drain and isolation bootstrap
         timeout-minutes: 2
         run: sudo python3 scripts/test-runtime-bootstrap.py
+      - name: Test inherited PHP CLI bootstrap and version selection
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-scheduler-cli.py
       - name: Install the official Caddy package for ingress integration
         timeout-minutes: 8
         run: |
@@ -927,6 +930,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_unit_profile.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_external.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_cgroup.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_scheduler_cli.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_local_webhook.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_telegram_proxy.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-telegram-proxy-cert.py'

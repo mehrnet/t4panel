@@ -112,6 +112,7 @@ def install_fixture(agent):
     for source in (REPO / "deploy/shared-scheduler/run-cron.py",
                    REPO / "deploy/shared-scheduler/t4panel_scheduler_entrypoint.py",
                    REPO / "scripts/t4panel_scheduler_cgroup.py",
+                   REPO / "scripts/t4panel_scheduler_cli.py",
                    REPO / "scripts/t4panel_scheduler_external.py",
                    REPO / "scripts/check-t4panel-lifecycle.py",
                    REPO / "scripts/check-t4panel-scheduler-owner.py",

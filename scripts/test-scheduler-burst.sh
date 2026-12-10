@@ -7,6 +7,7 @@ docker run -i --rm --network none -e "T4PANEL_TEST_BURST_MODE=${T4PANEL_TEST_BUR
   -v "$repo/deploy/shared-scheduler/run-cron.py:/run-cron.py:ro" \
   -v "$repo/deploy/shared-scheduler/t4panel_scheduler_entrypoint.py:/t4panel_scheduler_entrypoint.py:ro" \
   -v "$repo/scripts/t4panel_scheduler_cgroup.py:/t4panel_scheduler_cgroup.py:ro" \
+  -v "$repo/scripts/t4panel_scheduler_cli.py:/t4panel_scheduler_cli.py:ro" \
   -v "$repo/scripts/t4panel_scheduler_external.py:/t4panel_scheduler_external.py:ro" \
   -v "$repo/scripts/check-t4panel-lifecycle.py:/check-t4panel-lifecycle.py:ro" \
   -v "$repo/scripts/check-t4panel-scheduler-owner.py:/check-t4panel-scheduler-owner.py:ro" \
@@ -31,6 +32,7 @@ chmod 0666 /tmp/burst-count
 install -m 0755 /run-cron.py /usr/local/libexec/t4panel/run-cron.py
 install -m 0644 /t4panel_scheduler_entrypoint.py /usr/local/libexec/t4panel/t4panel_scheduler_entrypoint.py
 install -m 0644 /t4panel_scheduler_cgroup.py /usr/local/libexec/t4panel/t4panel_scheduler_cgroup.py
+install -m 0644 /t4panel_scheduler_cli.py /usr/local/libexec/t4panel/t4panel_scheduler_cli.py
 install -m 0644 /t4panel_scheduler_external.py /usr/local/libexec/t4panel/t4panel_scheduler_external.py
 install -m 0755 /check-t4panel-lifecycle.py /usr/local/libexec/t4panel/check-t4panel-lifecycle.py
 install -m 0755 /check-t4panel-scheduler-owner.py /usr/local/libexec/t4panel/check-t4panel-scheduler-owner.py
