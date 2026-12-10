@@ -68,7 +68,17 @@ def exercise(port, calls):
 def main(binary):
     if os.geteuid() != 0 or SOCKET.exists():
         raise RuntimeError("fixture requires root and an unused control socket")
+    created_directory = not DIRECTORY.exists()
     DIRECTORY.mkdir(mode=0o755, parents=True, exist_ok=True)
+    try:
+        run_fixture(binary)
+    finally:
+        if created_directory:
+            DIRECTORY.rmdir()
+    print("shared PHP HTTP authorization and socket contract passed")
+
+
+def run_fixture(binary):
     stop, calls = Event(), []
     with tempfile.TemporaryDirectory(prefix="t4panel-php-http-") as root, socket.socket(socket.AF_UNIX) as listener:
         listener.bind(str(SOCKET))
@@ -101,7 +111,6 @@ def main(binary):
             stop.set()
             thread.join(timeout=5)
             SOCKET.unlink(missing_ok=True)
-    print("shared PHP HTTP authorization and socket contract passed")
 
 
 if __name__ == "__main__":
