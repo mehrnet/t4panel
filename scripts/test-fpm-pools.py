@@ -103,6 +103,7 @@ def validate_pools(binary, root):
         assert f"ping.response = t4panel-pong-{bot}-php-8.2" in (
             shared_version / f"{bot}.conf").read_text()
     ensure_account("t4panel-router")
+    ensure_account("t4panel-agent")
     parse_master(binary, root / "fpm-8.2.conf", shared_version)
     verify_shared_master_unit()
     alternate_version = pool_root / "8.5"

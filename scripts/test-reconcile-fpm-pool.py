@@ -32,8 +32,7 @@ BASELINE_USERS = set()
 BASELINE_GROUPS = set()
 
 
-def ensure_router():
-    name = "t4panel-router"
+def ensure_account(name):
     try:
         pwd.getpwnam(name)
         return
@@ -272,12 +271,12 @@ def verify(root, binary):
 
 
 def cleanup_identities():
-    for user in ("t4panel-router", *["t4b" + bot for bot in BOT_IDS]):
+    for user in ("t4panel-router", "t4panel-agent", *["t4b" + bot for bot in BOT_IDS]):
         if user not in BASELINE_USERS and subprocess.run(
                 ["getent", "passwd", user], check=False,
                 stdout=subprocess.DEVNULL).returncode == 0:
             subprocess.run(["userdel", user], check=False)
-    for group in ("t4panel-router", *["t4b" + bot for bot in BOT_IDS]):
+    for group in ("t4panel-router", "t4panel-agent", *["t4b" + bot for bot in BOT_IDS]):
         if group not in BASELINE_GROUPS and subprocess.run(
                 ["getent", "group", group], check=False,
                 stdout=subprocess.DEVNULL).returncode == 0:
@@ -290,7 +289,8 @@ def main():
     BASELINE_USERS.update(account.pw_name for account in pwd.getpwall())
     BASELINE_GROUPS.update(group.gr_name for group in grp.getgrall())
     try:
-        ensure_router()
+        ensure_account("t4panel-router")
+        ensure_account("t4panel-agent")
         with tempfile.TemporaryDirectory(prefix="t4-fpm-reconcile-") as directory:
             verify(Path(directory), php_fpm_binary())
     finally:

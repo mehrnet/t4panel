@@ -21,8 +21,7 @@ baseline_users = set()
 baseline_groups = set()
 
 
-def ensure_router():
-    name = "t4panel-router"
+def ensure_account(name):
     try:
         pwd.getpwnam(name)
         return
@@ -100,6 +99,9 @@ def verify(root):
         can_traverse = run_as("t4panel-router", "import os,sys; os.listdir(sys.argv[1])",
                               socket_dir)
         assert can_traverse.returncode == 0, can_traverse.stderr
+        agent_traverse = run_as("t4panel-agent", "import os,sys; os.stat(sys.argv[1])", socket_dir / "web.sock")
+        assert "Permission denied" not in agent_traverse.stderr
+        assert run_as("t4panel-agent", "import os,sys; os.listdir(sys.argv[1])", socket_dir).returncode != 0
     write_runtime = run_as("t4b" + BOT_IDS[0],
                            "import pathlib,sys; pathlib.Path(sys.argv[1], 'escape').touch()",
                            run_root / "t4panel-runtime" / BOT_IDS[0])
@@ -127,7 +129,7 @@ def verify(root):
 
 
 def cleanup():
-    candidates = ["t4panel-router", *["t4b" + bot for bot in BOT_IDS]]
+    candidates = ["t4panel-router", "t4panel-agent", *["t4b" + bot for bot in BOT_IDS]]
     for user in candidates:
         if user not in baseline_users and subprocess.run(
                 ["getent", "passwd", user], check=False,
@@ -146,7 +148,8 @@ def main():
     baseline_users.update(account.pw_name for account in pwd.getpwall())
     baseline_groups.update(group.gr_name for group in grp.getgrall())
     try:
-        ensure_router()
+        ensure_account("t4panel-router")
+        ensure_account("t4panel-agent")
         with tempfile.TemporaryDirectory(prefix="t4-fpm-provision-") as directory:
             verify(Path(directory))
     finally:

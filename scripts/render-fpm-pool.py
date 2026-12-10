@@ -46,6 +46,7 @@ env[T4PANEL_LIFECYCLE_STATE_ROOT] = /var/lib/t4panel-lifecycle
 listen = {runtime}/web.sock
 listen.owner = t4panel-router
 listen.group = t4panel-router
+listen.acl_users = t4panel-router,t4panel-agent
 listen.mode = 0660
 listen.backlog = 128
 pm = ondemand

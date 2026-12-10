@@ -34,6 +34,15 @@ def wait_response(process, root, bot, script):
     raise AssertionError(f"shared PHP-FPM pool {bot} did not answer: {last_error!r}")
 
 
+def agent_access(root, bot):
+    socket_path = root / "run" / f"t4panel-{bot}" / "web.sock"
+    code = ("import socket,sys; s=socket.socket(socket.AF_UNIX); "
+            "s.connect(sys.argv[1]); s.close()")
+    result = subprocess.run(["runuser", "-u", "t4panel-agent", "--", sys.executable, "-c", code,
+                             str(socket_path)], capture_output=True, timeout=5)
+    assert result.returncode == 0, "agent cannot observe the PHP socket"
+
+
 def verify(root, config_root, bots, binary):
     scripts = []
     for bot in bots:
@@ -47,6 +56,9 @@ def verify(root, config_root, bots, binary):
     try:
         for bot, script in zip(bots, scripts):
             assert wait_response(process, root, bot, script).endswith(bot.encode())
+            subprocess.run(["setfacl", "-m", "u:t4panel-agent:--x", str(root / "run" / f"t4panel-{bot}")],
+                           check=True)
+            agent_access(root, bot)
         pool = config_root / "8.2" / "pools" / f"{bots[0]}.conf"
         original = pool.read_bytes()
         pool.write_bytes(original + b"unknown_directive = yes\n")

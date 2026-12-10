@@ -185,6 +185,12 @@ def provision(bot, run_root=RUN_ROOT, lock_root=Path("/run/lock")):
             root, "t4panel-" + bot, 0, router_group.gr_gid, 0o750)
         descriptors.append(socket_dir)
         validate_socket_directory(socket_dir, router.pw_uid, router_group.gr_gid)
+        try:
+            pwd.getpwnam("t4panel-agent")
+        except KeyError:
+            pass
+        else:
+            command("setfacl", "-m", "u:t4panel-agent:--x", str(Path(run_root) / ("t4panel-" + bot)))
         runtime_base, base_created = ensure_directory(root, "t4panel-runtime", 0, 0, 0o755)
         descriptors.append(runtime_base)
         runtime, runtime_created = ensure_directory(
