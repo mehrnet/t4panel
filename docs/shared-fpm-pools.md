@@ -22,6 +22,28 @@ bot's ID, worktree, and runtime paths are passed into its pool. FPM worker
 termination timeout is left unset. OPcache remains disabled until live-file
 revalidation is verified for the shared master.
 
+On 2026-12-10, isolated synthetic FPM masters on `pizza-next` exercised PHP
+8.2.36 and 8.5.13 under a 50% CPU quota with two different pool users and no
+network. The 24-module fixture's median FastCGI request took about 4.6–4.7 ms
+with the cache disabled and 1.2–1.4 ms with it enabled. These are synthetic,
+sequential measurements under throttling, not bot throughput or a capacity
+estimate. Both versions served stale included code for all eight atomic edits
+whose modification timestamps differed only within the same second, despite
+checking timestamps every request. With the shared cache API unrestricted,
+the peer pool could list cached script paths and request a cache reset; with
+`opcache.restrict_api` set to a root-controlled path, those two calls were
+denied. The peer could not execute the other pool's unreadable script in this
+fixture. The live pools were not changed. The reproducible synthetic fixture
+is `scripts/bench-shared-fpm-opcache.py`; run it only in an isolated,
+resource-limited environment with `T4PANEL_SYNTHETIC_BENCH=1`.
+
+The [PHP OPcache configuration reference](https://www.php.net/manual/en/opcache.configuration.php)
+describes the timestamp and permission settings. A shared FPM master also
+shares its OPcache across pools, so cache controls require particular care;
+see the [PHP issue on shared FPM cache behavior](https://bugs.php.net/bug.php?id=81704).
+Enabling caching still requires immediate and external-write invalidation,
+cross-tenant isolation, recovery and real workload tests.
+
 Each pool also exposes an internal PHP-FPM ping response that identifies the
 bot and selected PHP version. The root reconciler probes this FastCGI response
 after a pool switch; it does not expose the ping route through the public web

@@ -82,6 +82,11 @@ staging zone is named explicitly.
 - [x] Verify a disposable live PHP edit through the file manager and routed FPM
   pool for both test bots. The next requests observed the edit; OPcache was
   disabled, so cache-enabled revalidation and performance remain open.
+- [x] Rehearse shared OPcache with isolated synthetic PHP 8.2 and 8.5 pools on
+  the new zone. Same-second edits served stale included code; an unrestricted
+  peer could inspect cached script paths and reset the shared cache. A
+  root-controlled API restriction blocked those actions in the fixture. The
+  live pools remain uncached; see [shared FPM pools](docs/shared-fpm-pools.md).
 - [x] Enable confirmed table and index SQL changes on the new zone agent.
   Full [CI run 48577423625](https://github.com/mehrnet/t4panel/actions/runs/48577423625)
   passed for `8b7e32c`; sidecar checks preceded the rollout, and a disposable
