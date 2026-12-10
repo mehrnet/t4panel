@@ -69,6 +69,19 @@ staging zone is named explicitly.
   passed interruption and concurrency checks for `3f906ae`; the verified
   helper is installed on `pizza-next` and both test bots completed subsequent
   scheduler runs. It is not evidence of full scheduler handoff readiness.
+- [x] Measure and show the last confirmed update processing time per bot.
+  [Full CI run 48601558335](https://github.com/mehrnet/t4panel/actions/runs/48601558335)
+  and [focused run 48601558304](https://github.com/mehrnet/t4panel/actions/runs/48601558304)
+  passed for `f8bf0f8`; the receiver and web artifacts are deployed on the test
+  zone and workspace. The metric excludes inbox waiting, is ephemeral and has
+  not yet been observed on an actual post-deployment update.
+- [x] Restore both test-bot cutover snapshots into separate disposable,
+  network-disabled databases on the new zone. Their 29 and 72 recorded table
+  counts matched; the first snapshot also retained its Git history. These are
+  historical snapshots and cannot recover later live writes.
+- [x] Verify a disposable live PHP edit through the file manager and routed FPM
+  pool for both test bots. The next requests observed the edit; OPcache was
+  disabled, so cache-enabled revalidation and performance remain open.
 - [x] Enable confirmed table and index SQL changes on the new zone agent.
   Full [CI run 48577423625](https://github.com/mehrnet/t4panel/actions/runs/48577423625)
   passed for `8b7e32c`; sidecar checks preceded the rollout, and a disposable

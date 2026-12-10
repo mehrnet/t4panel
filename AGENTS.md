@@ -60,6 +60,15 @@ preparation helper is the separately tested `3f906ae` version from focused CI
 run 48581247506. See `docs/new-pizza-staging.md` for the scoped observations
 and do not treat them as customer migration readiness.
 
+The `pizza-next` update receiver files now match the checksum-verified
+`f8bf0f8` artifact from CI run 48601558304. It reports an ephemeral
+per-bot last-successful update duration, without message content; no real
+post-rollout timing sample has been observed. The matching web build was
+deployed as Worker version `bc70137a-1778-4f8d-9a12-f779959f70a7`.
+Historical cutover snapshots for both test bots restored in isolated scratch
+databases, but they predate live target writes and are not current rollback
+points. The two live PHP-FPM pools have OPcache disabled.
+
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.

@@ -342,6 +342,35 @@ Its 36 current and retained assets and the test-bot database SPA route were
 verified. The browser can open the query editor for an empty database; confirmed
 table and index changes use the new zone agent's schema support.
 
+Both protected cutover snapshots were restored without touching the live bots
+into disposable, network-disabled MariaDB instances on the new zone. The
+first snapshot's Git revision, Git object integrity, private configuration,
+recorded root/config ownership and mode, and all 29 recorded table counts
+matched. The second snapshot's release and tenant-file overlay and all 72
+recorded table counts matched. Its original capture did not contain Git
+history. Each scratch restore was removed. These are historical cutover
+snapshots; neither includes writes made after migration and neither is a
+current rollback point.
+
+The file manager uploaded and edited a disposable PHP file for each test bot;
+the next request through Caddy, the router and the bot's PHP-FPM pool observed
+the change in 0.06 and 0.07 seconds. The probes reported OPcache disabled in
+both pools, and the fixtures were removed. This observation does not establish
+OPcache revalidation or performance with caching enabled.
+
+The update receiver and overview now report the wall-clock time of the last
+successfully processed update, excluding inbox waiting. The observation is
+kept in memory, contains no message data, and resets on worker restart. Focused
+[CI run 48601558304](https://github.com/mehrnet/t4panel/actions/runs/48601558304)
+and [full CI run 48601558335](https://github.com/mehrnet/t4panel/actions/runs/48601558335)
+passed for `f8bf0f8`. The checksum-verified receiver files were installed after
+the two inboxes drained, with a copy of the previous receiver retained; the
+agent, scheduler and router stayed running. Both test-bot workspaces and update
+statuses passed after restart. The tested web artifact was deployed as Worker
+version `bc70137a-1778-4f8d-9a12-f779959f70a7`; its 44 current and retained
+assets and the database SPA route matched. No real update was sent to generate
+a timing sample, so the first real measurement remains unobserved.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and
