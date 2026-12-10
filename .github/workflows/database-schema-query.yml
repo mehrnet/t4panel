@@ -34,6 +34,7 @@ jobs:
           name: schema-query-rust-format
           path: ${{ runner.temp }}/rust-format.patch
           if-no-files-found: error
+      - run: git diff --exit-code -- crates/t4panel-agent/src
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -47,6 +48,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server mariadb-client
       - run: python3 scripts/test-mariadb.py
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo build --locked -p t4panel-agent
       - run: sudo python3 scripts/test-tracked-write-http.py target/debug/t4panel-agent
   web:

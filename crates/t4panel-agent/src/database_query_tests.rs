@@ -40,39 +40,7 @@ async fn test_schema_changes(root: &mut MySqlConnection, socket: &str) {
         .password("fixture-password")
         .database("test");
     let mut scoped = crate::database_scope::connect(&options).await.unwrap();
-    for sql in [
-        "CREATE TABLE t4_schema_item (id INT PRIMARY KEY, label VARCHAR(32))",
-        "CREATE INDEX t4_schema_index ON t4_schema_item (label)",
-        "ALTER TABLE t4_schema_item ADD COLUMN extra INT",
-        "INSERT INTO t4_schema_item (id,label) VALUES (1,'fixture')",
-        "TRUNCATE TABLE t4_schema_item",
-        "RENAME TABLE t4_schema_item TO t4_schema_renamed",
-        "DROP INDEX t4_schema_index ON t4_schema_renamed",
-    ] {
-        assert!(write_query(&mut scoped, sql).await.is_ok(), "{sql}");
-    }
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM t4_schema_renamed")
-        .fetch_one(&mut scoped)
-        .await
-        .unwrap();
-    assert_eq!(count, 0);
-    assert_eq!(
-        write_query(&mut scoped, "CREATE TABLE t4_schema_peer.other (id INT)").await,
-        Err(StatusCode::UNPROCESSABLE_ENTITY)
-    );
-    assert_eq!(
-        write_query(
-            &mut scoped,
-            "RENAME TABLE t4_schema_renamed TO t4_schema_peer.other"
-        )
-        .await,
-        Err(StatusCode::UNPROCESSABLE_ENTITY)
-    );
-    assert!(
-        write_query(&mut scoped, "DROP TABLE t4_schema_renamed")
-            .await
-            .is_ok()
-    );
+    exercise_schema_changes(&mut scoped).await;
     drop(scoped);
     sqlx::query("DROP USER 't4_schema_owner'@'localhost'")
         .execute(&mut *root)
@@ -82,6 +50,42 @@ async fn test_schema_changes(root: &mut MySqlConnection, socket: &str) {
         .execute(&mut *root)
         .await
         .unwrap();
+}
+
+async fn exercise_schema_changes(scoped: &mut MySqlConnection) {
+    for sql in [
+        "CREATE TABLE t4_schema_item (id INT PRIMARY KEY, label VARCHAR(32))",
+        "CREATE INDEX t4_schema_index ON t4_schema_item (label)",
+        "ALTER TABLE t4_schema_item ADD COLUMN extra INT",
+        "INSERT INTO t4_schema_item (id,label) VALUES (1,'fixture')",
+        "TRUNCATE TABLE t4_schema_item",
+        "RENAME TABLE t4_schema_item TO t4_schema_renamed",
+        "DROP INDEX t4_schema_index ON t4_schema_renamed",
+    ] {
+        assert!(write_query(scoped, sql).await.is_ok(), "{sql}");
+    }
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM t4_schema_renamed")
+        .fetch_one(&mut *scoped)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    assert_eq!(
+        write_query(scoped, "CREATE TABLE t4_schema_peer.other (id INT)").await,
+        Err(StatusCode::UNPROCESSABLE_ENTITY)
+    );
+    assert_eq!(
+        write_query(
+            scoped,
+            "RENAME TABLE t4_schema_renamed TO t4_schema_peer.other"
+        )
+        .await,
+        Err(StatusCode::UNPROCESSABLE_ENTITY)
+    );
+    assert!(
+        write_query(scoped, "DROP TABLE t4_schema_renamed")
+            .await
+            .is_ok()
+    );
 }
 #[test]
 fn executes_real_select_in_fixture() {
