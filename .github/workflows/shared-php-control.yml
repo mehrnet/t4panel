@@ -1,0 +1,47 @@
+name: Shared PHP control
+
+on:
+  push:
+    branches:
+      - codex/isolated-workspace-preview
+    paths:
+      - scripts/t4panel_php_control.py
+      - scripts/test-shared-php-control.py
+      - scripts/t4panel_lifecycle.py
+      - scripts/test-t4panel-lifecycle.py
+      - deploy/t4panel-php-control*
+      - crates/t4panel-agent/src/php_versions.rs
+      - crates/t4panel-agent/src/shared_php.rs
+      - .github/workflows/shared-php-control.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all
+      - run: git diff -- crates/t4panel-agent/src > "$RUNNER_TEMP/rust-format.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-php-rust-format
+          path: ${{ runner.temp }}/rust-format.patch
+          if-no-files-found: error
+  coordinator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-t4panel-lifecycle.py
+      - run: python3 scripts/test-shared-php-control.py

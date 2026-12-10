@@ -1,0 +1,16 @@
+[Unit]
+Description=t4panel shared PHP version control socket
+After=systemd-tmpfiles-setup.service t4panel-agent.service
+Requires=t4panel-agent.service
+
+[Socket]
+ListenStream=/run/t4panel-lifecycle/php-control.sock
+SocketUser=root
+SocketGroup=t4panel-agent
+SocketMode=0660
+Accept=yes
+MaxConnections=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

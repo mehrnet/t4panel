@@ -35,6 +35,8 @@ def fixture(root):
     state, runtime_root, lock_root = (root / "state", root / "runtime", root / "locks")
     for path in (state, runtime_root, lock_root):
         path.mkdir(mode=0o755)
+    transactions = root / "transactions"
+    transactions.mkdir(mode=0o700)
     gid = os.getegid()
     for bot in BOTS:
         runtime = runtime_root / bot
@@ -52,6 +54,7 @@ def fixture(root):
     manager = LIFECYCLE.Manager(
         readiness, state_root=state, runtime_root=runtime_root,
         scheduler_lock_root=lock_root, root_uid=os.geteuid(),
+        fpm_transaction_root=transactions,
         group_for_bot=lambda _bot: gid,
     )
     return manager, readiness, runtime_root, lock_root
@@ -88,6 +91,16 @@ def verify():
         stopped = manager.stop(BOTS[0], timeout=0)
         assert stopped["state"] == "stopped" and stopped["publicRoute"] == "disabled"
         assert manager._marker_exists(BOTS[0])
+        transaction = manager.fpm_transaction_root / (BOTS[0] + ".json")
+        transaction.touch()
+        try:
+            manager.start(BOTS[0])
+        except RuntimeError as error:
+            assert "PHP-FPM transaction" in str(error)
+        else:
+            raise AssertionError("start bypassed an unresolved PHP-FPM transaction")
+        assert manager.state(BOTS[0])["state"] == "stopped"
+        transaction.unlink()
         assert readiness.enabled(BOTS[1])
         assert manager.state(BOTS[1])["state"] == "unknown"
         original_active = LIFECYCLE.cgroup.active

@@ -1,0 +1,19 @@
+[Unit]
+Description=t4panel shared PHP version control request
+After=systemd-tmpfiles-setup.service t4panel-agent.service
+Requires=t4panel-agent.service
+
+[Service]
+Type=exec
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /usr/local/libexec/t4panel/t4panel-php-control.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=360
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/etc/t4panel/php-fpm /etc/t4panel-router/ready /run /var/lib/t4panel-lifecycle /var/lib/t4panel-router /var/log/t4panel

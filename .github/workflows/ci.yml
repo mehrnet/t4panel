@@ -655,6 +655,8 @@ jobs:
         run: python3 scripts/test-pilot-control-identities.py
       - name: Test bot lifecycle drain and rollback
         run: python3 scripts/test-t4panel-lifecycle.py
+      - name: Test shared PHP selection and lifecycle coordination
+        run: python3 scripts/test-shared-php-control.py
       - name: Test persistent per-bot migration start fence
         run: python3 scripts/test-migration-fence.py
       - name: Test stopped source migration attestation

@@ -25,7 +25,12 @@ fn authorize(state: &FileAccess, bot: &str, headers: &HeaderMap) -> Result<(), S
         .duration_since(UNIX_EPOCH)
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .as_secs();
-    if bot != crate::worktree::BOT
+    let allowed = if crate::shared_php::enabled()? {
+        crate::lifecycle::controls_available(bot)
+    } else {
+        bot == crate::worktree::BOT
+    };
+    if !allowed
         || !crate::browser_grant::session_bot(token, &state.key, &state.zone, now, "zone")
             .is_some_and(|(subject, _)| subject == bot)
     {
@@ -89,6 +94,10 @@ pub(crate) async fn read(
 ) -> Result<Json<Value>, StatusCode> {
     authorize(&state, &bot, &headers)?;
     tokio::task::spawn_blocking(move || {
+        if crate::shared_php::enabled()? {
+            let current = crate::shared_php::exchange(&bot, None)?;
+            return Ok(Json(json!({"current":current,"installed":installed()})));
+        }
         let raw = std::fs::read_to_string("/etc/t4panel-pizza-pilot/php-version.env")
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         let current = raw
@@ -121,6 +130,10 @@ pub(crate) async fn change(
     tokio::task::spawn_blocking(move || {
         let _fence =
             crate::mutation_fence::acquire_authorized(&bot, &headers, &state.key, &state.zone)?;
+        if crate::shared_php::enabled()? {
+            let version = crate::shared_php::exchange(&bot, Some(&change.version))?;
+            return Ok(Json(json!({"ok":true,"version":version})));
+        }
         use std::io::{Read, Write};
         use std::os::unix::net::UnixStream;
         let mut socket = UnixStream::connect("/run/t4panel-8863203143-php-control.sock")

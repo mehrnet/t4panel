@@ -26,6 +26,7 @@ BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
 STATE_ROOT = Path("/var/lib/t4panel-lifecycle")
 RUNTIME_ROOT = Path("/run/t4panel-runtime")
 SCHEDULER_LOCK_ROOT = Path("/run/lock")
+FPM_TRANSACTION_ROOT = Path("/etc/t4panel/php-fpm/.transactions")
 STATES = frozenset(("starting", "running", "stopping", "stopped"))
 
 
@@ -37,12 +38,13 @@ def checked_bot(bot):
 
 class Manager:
     def __init__(self, readiness, *, state_root=STATE_ROOT, runtime_root=RUNTIME_ROOT,
-                 scheduler_lock_root=SCHEDULER_LOCK_ROOT, root_uid=0,
+                 scheduler_lock_root=SCHEDULER_LOCK_ROOT, fpm_transaction_root=FPM_TRANSACTION_ROOT, root_uid=0,
                  group_for_bot=None, clock=time.time, sleeper=time.sleep):
         self.readiness = readiness
         self.state_root = Path(state_root)
         self.runtime_root = Path(runtime_root)
         self.scheduler_lock_root = Path(scheduler_lock_root)
+        self.fpm_transaction_root = Path(fpm_transaction_root)
         self.root_uid = root_uid
         self.group_for_bot = group_for_bot or (lambda bot: grp.getgrnam("t4b" + bot).gr_gid)
         self.clock = clock
@@ -293,9 +295,17 @@ class Manager:
         if transition is not None and transition['phase'] != 'confirmed':
             raise RuntimeError('unresolved webhook transition requires reconciliation')
 
+    def _check_fpm_transaction(self, bot):
+        try:
+            (self.fpm_transaction_root / f"{bot}.json").lstat()
+        except FileNotFoundError:
+            return
+        raise RuntimeError("unresolved PHP-FPM transaction requires recovery")
+
     def _start_with_webhook_locked(self, bot, timeout, attach):
         """Keep PHP and cron fenced until webhook attachment is confirmed."""
         migration_fence.assert_unfenced(self, bot)
+        self._check_fpm_transaction(bot)
         self._write_state(bot, "starting")
         self._ensure_marker(bot)
         try:
@@ -312,6 +322,7 @@ class Manager:
 
     def _start_locked(self, bot, timeout):
         migration_fence.assert_unfenced(self, bot)
+        self._check_fpm_transaction(bot)
         previous = self._read_state(bot)
         marker_existed = self._marker_exists(bot)
         route_enabled = self.readiness.enabled(bot)

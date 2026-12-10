@@ -1,0 +1,3 @@
+# Enable only after the shared PHP control socket and pool inventory are installed.
+[Service]
+Environment=T4PANEL_AGENT_SHARED_PHP=1
