@@ -24,10 +24,10 @@ def rejects(action):
     raise AssertionError('unsafe CLI configuration was accepted')
 
 
-def check_concurrent_creation(root, php):
+def check_concurrent_creation(root, php, bootstrap):
     program = ('import sys; sys.path.insert(0,sys.argv[1]); import t4panel_scheduler_cli as c; '
                'c.prepare("8.5",sys.argv[2],sys.argv[3],root=__import__("pathlib").Path(sys.argv[4]))')
-    command = [sys.executable, '-c', program, str(REPO / 'scripts'), php, str(BOOTSTRAP), str(root)]
+    command = [sys.executable, '-c', program, str(REPO / 'scripts'), php, str(bootstrap), str(root)]
     workers = [subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(12)]
     for worker in workers:
         stdout, stderr = worker.communicate(timeout=20)
@@ -36,7 +36,7 @@ def check_concurrent_creation(root, php):
         assert not stdout
 
 
-def check_php_child(root, php):
+def check_php_child(root, php, bootstrap):
     bot_root, runtime_root = root / 'bots', root / 'runtime'
     bot_root.mkdir()
     runtime_root.mkdir()
@@ -56,7 +56,7 @@ def check_php_child(root, php):
     parent.write_text("<?php if (getenv('T4_TEST_DRAIN') === '1') touch(getenv('T4_TEST_MARKER')); "
                       "$cmd = 'php ' . escapeshellarg(getenv('T4_TEST_CHILD')) . ' 2>/dev/null'; "
                       "exec($cmd, $output, $status); echo $status;\n")
-    bin_dir, scan = cli.prepare('8.5', php, BOOTSTRAP, root=root)
+    bin_dir, scan = cli.prepare('8.5', php, bootstrap, root=root)
     result = tree / 'result.json'
     env = {'PATH': bin_dir + ':/usr/bin:/bin', 'PHP_INI_SCAN_DIR': scan,
            'T4PANEL_BOT_ID': BOT, 'T4PANEL_TENANT_ROOT': str(bot_root),
@@ -65,7 +65,7 @@ def check_php_child(root, php):
            'T4_TEST_CHILD': str(child), 'T4_TEST_RESULT': str(result),
            'T4_TEST_MARKER': str(runtime / 'draining'), 'T4_TEST_DRAIN': '0'}
     command = ['/usr/sbin/runuser', '-u', 'nobody', '--', php, '-d',
-               'auto_prepend_file=' + str(BOOTSTRAP), str(parent)]
+               'auto_prepend_file=' + str(bootstrap), str(parent)]
     first = subprocess.run(command, env=env, capture_output=True, text=True, timeout=20)
     assert first.returncode == 0 and first.stdout == '0', first.stderr
     values = json.loads(result.read_text())
@@ -77,18 +77,18 @@ def check_php_child(root, php):
     assert stopped.returncode == 0 and stopped.stdout == '75' and not result.exists(), stopped.stderr
 
 
-def check_unsafe(root, php):
-    rejects(lambda: cli.prepare('../bad', php, BOOTSTRAP, root=root))
-    rejects(lambda: cli.prepare('8.5', '/tmp/../unsafe', BOOTSTRAP, root=root))
-    bin_dir, scan = cli.prepare('8.4', php, BOOTSTRAP, root=root)
+def check_unsafe(root, php, bootstrap):
+    rejects(lambda: cli.prepare('../bad', php, bootstrap, root=root))
+    rejects(lambda: cli.prepare('8.5', '/tmp/../unsafe', bootstrap, root=root))
+    bin_dir, scan = cli.prepare('8.4', php, bootstrap, root=root)
     alias, config = Path(bin_dir) / 'php', Path(scan) / '99-t4panel.ini'
     alias.unlink()
     alias.symlink_to('/usr/bin/false')
-    rejects(lambda: cli.prepare('8.4', php, BOOTSTRAP, root=root))
+    rejects(lambda: cli.prepare('8.4', php, bootstrap, root=root))
     alias.unlink()
     alias.symlink_to(php)
     config.write_text('auto_prepend_file = /tmp/untrusted.php\n')
-    rejects(lambda: cli.prepare('8.4', php, BOOTSTRAP, root=root))
+    rejects(lambda: cli.prepare('8.4', php, bootstrap, root=root))
 
 
 def main():
@@ -100,9 +100,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix='t4-scheduler-cli-') as name:
         root = Path(name)
         root.chmod(0o755)
-        check_concurrent_creation(root, binary)
-        check_php_child(root, binary)
-        check_unsafe(root, binary)
+        bootstrap = root / 'bootstrap.php'
+        shutil.copyfile(BOOTSTRAP, bootstrap)
+        bootstrap.chmod(0o644)
+        check_concurrent_creation(root, binary, bootstrap)
+        check_php_child(root, binary, bootstrap)
+        check_unsafe(root, binary, bootstrap)
     print('inherited PHP bootstrap, selected PHP alias, drain and concurrent provisioning passed')
 
 
