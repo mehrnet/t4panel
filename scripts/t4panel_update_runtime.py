@@ -116,7 +116,7 @@ class Runtime:
                         try:
                             publish(self.status_root, bot, state, owner=self.manager.root_uid,
                                     timing=self.supervisor.timing.get(bot))
-                        except (OSError, ValueError, InboxError):
+                        except (OSError, TypeError, ValueError, InboxError):
                             pass
                     last_report = time.monotonic()
         finally:
