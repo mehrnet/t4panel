@@ -128,6 +128,10 @@ class Journal:
             os.close(directory)
 
 
+def is_running(state):
+    return state['state'] == 'running' and not state['draining'] and state['publicRoute'] == 'enabled'
+
+
 def recover(manager, bot, operation, root, *, timeout=30):
     """Resume only if the protected record and stopped state still match."""
     checked_bot(bot)
@@ -139,7 +143,7 @@ def recover(manager, bot, operation, root, *, timeout=30):
         try:
             record = journal.read()
             state = manager.state(bot)
-            if state['state'] == 'running' and not state['draining'] and state['publicRoute'] == 'enabled':
+            if is_running(state):
                 journal.finish()
                 return {'botId': bot, 'operationId': operation, 'outcome': 'already_running'}
             if (record['phase'] not in ('stopped', 'resuming') or record['stoppedState'] is None
@@ -150,7 +154,25 @@ def recover(manager, bot, operation, root, *, timeout=30):
             manager._check_fpm_transaction(bot)
             journal.write('resuming', record['stoppedState'])
             manager._start_locked(bot, timeout)
+            if not is_running(manager.state(bot)):
+                raise RuntimeError('backup recovery could not confirm the running bot')
             journal.finish()
             return {'botId': bot, 'operationId': operation, 'outcome': 'resumed'}
         finally:
             os.close(operation_fd)
+
+
+def resume(manager, bot, timeout, journal, stopped):
+    """Keep the bot available even if recording the resume phase fails."""
+    journal_error = None
+    try:
+        journal.write('resuming', stopped)
+    except Exception as error:
+        journal_error = error
+    manager._check_webhook_transition(bot)
+    manager._start_locked(bot, timeout)
+    if not is_running(manager.state(bot)):
+        raise RuntimeError('backup could not confirm the resumed bot')
+    if journal_error is not None:
+        raise RuntimeError('backup journal update failed; bot resumed, inspect its journal') from journal_error
+    journal.finish()

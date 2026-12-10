@@ -231,10 +231,7 @@ def capture_running(manager, bot, worktree_root, read_binding, key_path, destina
                 result = _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination,
                                         operation, guard, fences, inbox_root)
             finally:
-                journal.write('resuming', stopped)
-                manager._check_webhook_transition(bot)
-                manager._start_locked(bot, timeout)
-                journal.finish()
+                transaction.resume(manager, bot, timeout, journal, stopped)
             if manager.state(bot)['state'] != 'running':
                 raise RuntimeError('bot did not resume after backup')
             return result

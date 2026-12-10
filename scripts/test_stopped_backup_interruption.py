@@ -111,11 +111,29 @@ def stale_and_ambiguous(manager, root):
     assert not list(directory.iterdir())
 
 
+def journal_write_failure(manager, root, key, guard, binding):
+    operation = '9' * 32
+    original = transaction.Journal.write
+    def fail_resume(journal, phase, stopped, **kwargs):
+        if phase == 'resuming':
+            raise OSError('synthetic journal write failure')
+        return original(journal, phase, stopped, **kwargs)
+    with patch.object(transaction.Journal, 'write', fail_resume), \
+            patch.object(backup, '_copy', side_effect=RuntimeError('synthetic capture failure')):
+        rejected(lambda: backup.capture_running(manager, BOT, root / 'worktrees', lambda: binding, key,
+            root / 'private' / (BOT + '-' + operation), operation, guard=guard,
+            fences=root / 'fences', inbox_root=root / 'inbox', recovery_root=root / 'backup-journal'))
+    assert manager.state(BOT)['state'] == 'running' and manager.readiness.enabled(PEER)
+    assert transaction.Journal(root / 'backup-journal', BOT, operation).read()['phase'] == 'stopped'
+    assert transaction.recover(manager, BOT, operation, root / 'backup-journal', timeout=1)['outcome'] == 'already_running'
+
+
 def exercise(manager, root, key, guard, binding):
     previous = manager.readiness
     manager.readiness = DiskReadiness(root / 'readiness.json')
     try:
         kill_during_capture(manager, root, key, guard, binding)
         stale_and_ambiguous(manager, root)
+        journal_write_failure(manager, root, key, guard, binding)
     finally:
         manager.readiness = previous
