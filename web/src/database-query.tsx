@@ -14,6 +14,16 @@ function confirmWrite(untracked: boolean, schema: boolean) {
     : "Run this write? It can change or delete data and may activate triggers.");
 }
 
+function queryError(status: number, write: boolean, schema: boolean) {
+  return write && writeOutcomeUnknown(status) ? writeOutcomeWarning
+    : schema && status === 422 ? "The schema change failed and may be partially applied. Inspect the database before retrying."
+    : status === 400 ? "Enter one supported query or table/index schema change without comments."
+    : status === 403 ? "Database writes are not enabled for this bot."
+    : status === 413 ? "The result is too large. Select fewer or shorter columns and try again."
+    : status === 503 ? "The query timed out or the service is unavailable. The outcome may be unknown; refresh before retrying."
+    : "The query could not be run. Check the statement and database permissions.";
+}
+
 export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [sql, setSql] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -26,9 +36,9 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
   const [result, setResult] = createSignal<QueryResult>();
   async function run(event: SubmitEvent) {
     event.preventDefault();
-    const write = isWrite();
+    const schema = isSchemaWrite(), write = isWrite();
     if (write && availability() === "loading") return;
-    if (write && !confirmWrite(!track() || availability() === "unsupported", isSchemaWrite())) return;
+    if (write && !confirmWrite(!track() || availability() === "unsupported", schema)) return;
     setBusy(true); setError(""); setResult(undefined);
     if (write && track() && availability() !== "unsupported") {
       await tracked.submit(sql());
@@ -39,14 +49,7 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void }) {
     setBusy(false);
     if (!response.ok) {
       if (response.status === 401) props.onExpired();
-      setError(write && writeOutcomeUnknown(response.status)
-        ? writeOutcomeWarning
-        : isSchemaWrite() && response.status === 422 ? "The schema change failed and may be partially applied. Inspect the database before retrying."
-        : response.status === 400 ? "Enter one supported query or table/index schema change without comments."
-        : response.status === 403 ? "Database writes are not enabled for this bot."
-        : response.status === 413 ? "The result is too large. Select fewer or shorter columns and try again."
-        : response.status === 503 ? "The query timed out or the service is unavailable. The outcome may be unknown; refresh before retrying."
-        : "The query could not be run. Check the statement and database permissions.");
+      setError(queryError(response.status, write, schema));
       return;
     }
     setResult(response.data);

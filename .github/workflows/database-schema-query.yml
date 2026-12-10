@@ -59,3 +59,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check --workspace t4panel-web
+      - run: node scripts/check-source.mjs
