@@ -43,6 +43,7 @@ def prepare(root, binary):
     FIXTURE.fences(root / 'fences')
     for name in ('life', 'worktrees', 'inbox'):
         (root / name).mkdir(mode=0o755)
+    (root / 'snapshot').mkdir(mode=0o755)
     private = root / 'private'
     private.mkdir(mode=0o700)
     key = private / 'key'
@@ -81,7 +82,10 @@ def agent_without_journal(root, binary, socket):
         lines = env.read_text().splitlines(keepends=True)
         excluded = ('T4PANEL_AGENT_WRITE_JOURNAL=', 'T4PANEL_AGENT_DATABASES=', 'T4PANEL_AGENT_DATABASE_EDIT_BOTS=')
         env.write_text(''.join(line for line in lines if not line.startswith(excluded))
-                       + f"T4PANEL_AGENT_DATABASE_REGISTRY='{registry}'\n")
+                       + f"T4PANEL_AGENT_DATABASE_REGISTRY='{registry}'\n"
+                       + f"T4PANEL_AGENT_FILE_ROOT='{root / 'snapshot'}'\n"
+                       + f"T4PANEL_AGENT_WORKTREE_PARENT='{root / 'worktrees'}'\n"
+                       + "T4PANEL_AGENT_DYNAMIC_WORKTREES='1'\n")
         return port, env
     with patch.object(FIXTURE, 'configure', side_effect=configure):
         with FIXTURE.agent(root, binary, socket) as agent:
@@ -90,7 +94,7 @@ def agent_without_journal(root, binary, socket):
 
 def guard(root, digest):
     return AgentGuard(FIXTURE.UNIT, digest, root / 'fences', FIXTURE.WRITES.UID,
-                      registry=root / 'registry' / 'databases.json')
+                      registry=root / 'registry' / 'databases.json', worktrees=root / 'worktrees')
 
 
 def binding(socket):

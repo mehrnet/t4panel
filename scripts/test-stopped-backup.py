@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Rehearse a stopped-bot backup against a real agent and disposable MariaDB."""
 import fcntl
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -33,6 +36,13 @@ def take(manager, root, key, guard, binding, operation):
     return backup.capture(manager, BOT, root / 'worktrees', lambda: binding,
                           key, destination, operation, guard=guard,
                           fences=root / 'fences', inbox_root=root / 'inbox')
+
+
+def take_running(manager, root, key, guard, binding, operation):
+    destination = root / 'private' / (BOT + '-' + operation)
+    return backup.capture_running(manager, BOT, root / 'worktrees', lambda: binding,
+                                  key, destination, operation, guard=guard,
+                                  fences=root / 'fences', inbox_root=root / 'inbox', timeout=1)
 
 
 def peer_available(base):
@@ -131,6 +141,23 @@ def tampering(root, destination, operation):
     assert backup_set.verify(destination, BOT, operation, KEY)['verified']
 
 
+def command_path(manager, root, digest, key):
+    cli = fixture.load('stopped_backup_cli', 'stopped-test-bot-backup.py')
+    stdout, stderr = StringIO(), StringIO()
+    args = ['stopped-test-bot-backup', BOT, '--agent-sha256', digest, '--key-file', str(key),
+            '--destination-root', str(root / 'private'), '--drain-timeout', '1']
+    with patch.object(cli, 'FENCES', root / 'fences'), patch.object(cli, 'INBOX', root / 'inbox'), \
+            patch.object(cli, 'WORKTREES', root / 'worktrees'), patch.object(cli, 'AGENT_USER', 'nobody'), \
+            patch.object(cli, 'REGISTRY', root / 'registry' / 'databases.json'), \
+            patch.object(cli, 'manager', return_value=manager), patch.object(sys, 'argv', args), \
+            redirect_stdout(stdout), redirect_stderr(stderr):
+        assert cli.main() == 0, stderr.getvalue()
+    result = json.loads(stdout.getvalue())
+    destination = root / 'private' / (BOT + '-' + result['operationId'])
+    assert result['verified'] and backup_set.verify(destination, BOT, result['operationId'], KEY)['verified']
+    assert manager.state(BOT)['state'] == 'running' and not stderr.getvalue()
+
+
 def exercise(root, binary, digest, key, head, manager, readiness, socket, client, target_socket):
     binding = fixture.binding(socket)
     FIXTURE.WRITES.journal(root / 'journal')
@@ -143,6 +170,10 @@ def exercise(root, binary, digest, key, head, manager, readiness, socket, client
         guard = fixture.guard(root, digest)
         manager.start(BOT, timeout=0)
         rejected(lambda: take(manager, root, key, guard, binding, '0' * 32))
+        with patch.object(backup, '_copy', side_effect=RuntimeError('injected snapshot failure')):
+            rejected(lambda: take_running(manager, root, key, guard, binding, '4' * 32))
+        assert manager.state(BOT)['state'] == 'running' and readiness.enabled(BOT)
+        assert not (root / 'private' / (BOT + '-' + '4' * 32)).exists()
         manager.stop(BOT, timeout=0)
         hold_and_capture(manager, root, key, guard, binding, base, client, '1' * 32, change='binding')
         hold_and_capture(manager, root, key, guard, binding, base, client, '2' * 32, change='tree')
@@ -153,6 +184,9 @@ def exercise(root, binary, digest, key, head, manager, readiness, socket, client
         assert manager.state(BOT)['state'] == 'running'
         tampering(root, destination, operation)
         fixture.restore(root, destination, key, target_socket, head, operation)
+        assert take_running(manager, root, key, guard, binding, '5' * 32)['verified']
+        assert manager.state(BOT)['state'] == 'running' and readiness.enabled(PEER)
+        command_path(manager, root, digest, key)
         assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
 
 

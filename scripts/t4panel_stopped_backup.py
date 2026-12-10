@@ -12,6 +12,7 @@ from contextlib import contextmanager
 import t4panel_backup_auth as auth
 import t4panel_backup_bundle as backup
 import t4panel_backup_read_lock as database_lock
+import t4panel_migration_fence as migration_fence
 import t4panel_stopped_backup_set as backup_set
 from t4panel_coordinated_recovery import check_locks
 from t4panel_database_registry_validate import binding as validate_binding
@@ -86,6 +87,17 @@ def check_stopped(manager, bot):
         raise RuntimeError('bot must be stopped and drained before backup')
 
 
+def checked_destination(destination, operation, bot, tree):
+    destination = Path(destination)
+    if (not isinstance(operation, str) or not backup_set.OPERATION.fullmatch(operation)
+            or not destination.is_absolute() or destination.name != bot + '-' + operation):
+        raise ValueError('invalid stopped backup destination')
+    parent = private_root(destination.parent, 0)
+    if parent == tree or tree in parent.parents or os.path.lexists(destination):
+        raise ValueError('unsafe or existing stopped backup destination')
+    return parent
+
+
 def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, stage, operation,
                    guard, fences, inbox_root, state_fd, runtime_locks, dispatch, intake, fence_dir, fence,
                    parent, destination, verify_tree):
@@ -125,57 +137,97 @@ def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, sta
         return backup_set.verify(destination, bot, operation, key)
 
 
-def capture(manager, bot, worktree_root, read_binding, key_path, destination, operation,
-            *, guard, fences, inbox_root):
-    """The caller must fence privileged external writers; Telegram state is not captured."""
+def _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination, operation,
+                   guard, fences, inbox_root):
     checked_bot(bot)
     if (os.geteuid() != 0 or manager.root_uid != 0 or not isinstance(operation, str)
             or not backup_set.OPERATION.fullmatch(operation)):
         raise ValueError('invalid stopped backup request')
     binding, key = checked_binding(bot, read_binding), auth.read_key(key_path)
     destination = Path(destination)
-    if not destination.is_absolute() or destination.name != bot + '-' + operation:
-        raise ValueError('invalid stopped backup destination')
-    parent = private_root(destination.parent, 0)
     tree = checked_tree(worktree_root, bot)
-    if parent == tree or tree in parent.parents or os.path.lexists(destination):
-        raise ValueError('unsafe or existing stopped backup destination')
+    parent = checked_destination(destination, operation, bot, tree)
     inbox_root = inbox_directory(inbox_root, manager.root_uid)
     state_fd = os.open(manager.state_root, DIR)
     stage = parent / ('.stopped-' + bot + '-' + operation + '-' + secrets.token_hex(16))
     try:
         verify_fence_root(manager.state_root, state_fd)
-        with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
-            operation_fd = manager._operation_lock(bot, blocking=False)
+        check_stopped(manager, bot)
+        with manager._wait_for_drain(bot, 0) as runtime:
+            store = UpdateStore(bot, inbox_root, owner=manager.root_uid)
             try:
-                check_stopped(manager, bot)
-                with manager._wait_for_drain(bot, 0) as runtime:
-                    store = UpdateStore(bot, inbox_root, owner=manager.root_uid)
-                    try:
-                        dispatch = dispatch_lock(store)
-                    finally:
-                        store.close()
-                    if dispatch is None:
-                        raise RuntimeError('update dispatcher is busy')
-                    try:
-                        with intake_lock(bot, inbox_root, exclusive=True, owner=manager.root_uid) as intake:
-                            fence_dir, fence = open_fence(fences, bot)
-                            try:
-                                stage.mkdir(mode=0o700)
-                                with pin_tree(worktree_root, bot) as (pinned, verify_tree):
-                                    result = capture_locked(manager, bot, pinned, binding, read_binding, key_path, key,
-                                        stage, operation, guard, fences, inbox_root, state_fd, runtime,
-                                        dispatch, intake, fence_dir, fence, parent, destination, verify_tree)
-                                os.rmdir(stage)
-                                return result
-                            finally:
-                                os.close(fence)
-                                os.close(fence_dir)
-                    finally:
-                        os.close(dispatch)
+                dispatch = dispatch_lock(store)
             finally:
-                os.close(operation_fd)
+                store.close()
+            if dispatch is None:
+                raise RuntimeError('update dispatcher is busy')
+            try:
+                with intake_lock(bot, inbox_root, exclusive=True, owner=manager.root_uid) as intake:
+                    fence_dir, fence = open_fence(fences, bot)
+                    try:
+                        stage.mkdir(mode=0o700)
+                        with pin_tree(worktree_root, bot) as (pinned, verify_tree):
+                            result = capture_locked(manager, bot, pinned, binding, read_binding, key_path, key,
+                                stage, operation, guard, fences, inbox_root, state_fd, runtime,
+                                dispatch, intake, fence_dir, fence, parent, destination, verify_tree)
+                        os.rmdir(stage)
+                        return result
+                    finally:
+                        os.close(fence)
+                        os.close(fence_dir)
+            finally:
+                os.close(dispatch)
     finally:
         os.close(state_fd)
         if stage.is_dir():
             shutil.rmtree(stage)
+
+
+def capture(manager, bot, worktree_root, read_binding, key_path, destination, operation,
+            *, guard, fences, inbox_root):
+    """Capture an already stopped bot; external writers and Telegram are not fenced."""
+    checked_bot(bot)
+    with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
+        operation_fd = manager._operation_lock(bot, blocking=False)
+        try:
+            return _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination,
+                                  operation, guard, fences, inbox_root)
+        finally:
+            os.close(operation_fd)
+
+
+def capture_running(manager, bot, worktree_root, read_binding, key_path, destination, operation,
+                    *, guard, fences, inbox_root, timeout=30):
+    """Temporarily stop an approved running bot and resume it on ordinary failure."""
+    checked_bot(bot)
+    if type(timeout) not in (int, float) or not 0 <= timeout <= 300:
+        raise ValueError('invalid drain timeout')
+    if os.geteuid() != 0 or manager.root_uid != 0:
+        raise ValueError('stopped backup requires root-owned lifecycle state')
+    tree = checked_tree(worktree_root, bot)
+    checked_destination(destination, operation, bot, tree)
+    checked_binding(bot, read_binding)
+    auth.read_key(key_path)
+    inbox_directory(inbox_root, manager.root_uid)
+    guard.verify()
+    with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
+        operation_fd = manager._operation_lock(bot, blocking=False)
+        try:
+            manager._check_webhook_transition(bot)
+            manager._check_fpm_transaction(bot)
+            migration_fence.assert_unfenced(manager, bot)
+            state = manager.state(bot)
+            if state['state'] != 'running' or state['draining'] or state['publicRoute'] != 'enabled':
+                raise RuntimeError('bot is not running and ready for a cold backup')
+            try:
+                manager._stop_locked(bot, timeout)
+                result = _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination,
+                                        operation, guard, fences, inbox_root)
+            finally:
+                manager._check_webhook_transition(bot)
+                manager._start_locked(bot, timeout)
+            if manager.state(bot)['state'] != 'running':
+                raise RuntimeError('bot did not resume after backup')
+            return result
+        finally:
+            os.close(operation_fd)
