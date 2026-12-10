@@ -115,6 +115,8 @@ def validate_pools(binary, root):
 
 
 def verify_shared_master_unit():
+    agent_dropin = (ROOT / "deploy/t4panel-agent-shared-php.conf.example").read_text()
+    assert "SupplementaryGroups=t4panel-router\n" in agent_dropin
     unit = Path("/etc/systemd/system/t4panel-php-fpm@8.2.service")
     helper_directory = Path("/usr/local/libexec/t4panel")
     helper = helper_directory / "shared-fpm-master.py"

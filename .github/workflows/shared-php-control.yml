@@ -68,3 +68,26 @@ jobs:
       - run: sudo python3 scripts/test-runtime-bootstrap.py
       - run: sudo python3 scripts/test-fpm-pools.py
       - run: sudo python3 scripts/test-reconcile-fpm-pool.py
+
+  bundle:
+    needs: [format, coordinator, fpm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Package the tested PHP runtime changes
+        run: |
+          tar -czf "$RUNNER_TEMP/shared-php-runtime.tar.gz" \
+            scripts/render-fpm-pool.py deploy/runtime/php/bootstrap.php \
+            deploy/t4panel-agent-shared-php.conf.example
+          cd "$RUNNER_TEMP"
+          sha256sum shared-php-runtime.tar.gz > shared-php-runtime.tar.gz.sha256
+          sha256sum --check shared-php-runtime.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-shared-php-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/shared-php-runtime.tar.gz
+            ${{ runner.temp }}/shared-php-runtime.tar.gz.sha256
+          if-no-files-found: error
