@@ -146,6 +146,12 @@ def validate_root_apply(binary, root, roots):
     first = stage(BOT_IDS[0], "8.2")
     assert first == {"botId": BOT_IDS[0], "phpVersion": "8.2",
                      "changed": True, "active": False}
+    error_log = logs / BOT_IDS[0] / "php-error.log"
+    error_log.write_text("synthetic PHP error")
+    assert subprocess.run(["runuser", "-u", "t4panel-agent", "--", "cat", str(error_log)],
+                          capture_output=True, text=True, check=True).stdout == "synthetic PHP error"
+    assert subprocess.run(["runuser", "-u", "t4panel-agent", "--", "cat", str(logs / BOT_IDS[0] / "access.log")],
+                          capture_output=True).returncode != 0
     pool = config_root / "8.2" / "pools" / (BOT_IDS[0] + ".conf")
     original = pool.read_bytes()
     assert stage(BOT_IDS[0], "8.2")["changed"] is False

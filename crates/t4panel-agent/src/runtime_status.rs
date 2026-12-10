@@ -6,13 +6,11 @@ use axum::{
 };
 use serde_json::{Value, json};
 use std::{
-    io::{Read, Seek, SeekFrom},
+    io::Read,
     os::unix::net::UnixStream,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
-
-const LOG_LIMIT: u64 = 16 * 1024;
 
 fn scheduler_status_path(bot: &str) -> Option<std::path::PathBuf> {
     crate::bot_id::valid(bot)
@@ -74,16 +72,6 @@ fn php_health(path: &str) -> &'static str {
     }
 }
 
-fn log_tail(tree: &std::fs::File) -> Option<String> {
-    let mut file = crate::worktree_actions::open_file(tree, "error_log").ok()?;
-    let len = file.metadata().ok()?.len();
-    file.seek(SeekFrom::Start(len.saturating_sub(LOG_LIMIT)))
-        .ok()?;
-    let mut bytes = Vec::new();
-    file.take(LOG_LIMIT).read_to_end(&mut bytes).ok()?;
-    Some(String::from_utf8_lossy(&bytes).into_owned())
-}
-
 pub(crate) async fn read(
     State(access): State<Arc<FileAccess>>,
     Path(bot): Path<String>,
@@ -100,8 +88,7 @@ pub(crate) async fn read(
         json!({"health":"unknown"})
     };
     tokio::task::spawn_blocking(move || {
-        let tree = access.worktrees.open(&bot).ok().flatten();
-        let logs = tree.as_ref().and_then(log_tail);
+        let logs = crate::runtime_logs::tail(&bot);
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
@@ -143,11 +130,6 @@ mod tests {
         let _listener = UnixListener::bind(&path).unwrap();
         assert_eq!(php_health(path.to_str().unwrap()), "reachable");
         assert_eq!(php_health(dir.join("missing").to_str().unwrap()), "unknown");
-        std::fs::write(dir.join("error_log"), vec![b'x'; 20000]).unwrap();
-        assert_eq!(
-            log_tail(&std::fs::File::open(&dir).unwrap()).unwrap().len(),
-            LOG_LIMIT as usize
-        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 

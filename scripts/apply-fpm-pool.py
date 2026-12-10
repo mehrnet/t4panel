@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import pwd
 import stat
 import subprocess
 import sys
@@ -82,6 +83,15 @@ def prepare_bot_logs(logs, bot):
     os.chmod(directory, 0o750)
     for name in ("access.log", "php-error.log"):
         prepare_log_file(directory / name, group_id, 0o660)
+    try:
+        pwd.getpwnam("t4panel-agent")
+    except KeyError:
+        return
+    for path, permissions in ((directory, "--x"), (directory / "php-error.log", "r--")):
+        result = subprocess.run(["setfacl", "-m", "u:t4panel-agent:" + permissions, str(path)],
+                                capture_output=True, timeout=10, check=False)
+        if result.returncode:
+            raise RuntimeError("could not grant the agent read-only PHP error-log access")
 
 
 def php_fpm_binary(version):

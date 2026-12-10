@@ -12,6 +12,9 @@ on:
       - scripts/render-fpm-pool.py
       - scripts/test-fpm-runtime-provision.py
       - scripts/test-fpm-pools.py
+      - scripts/apply-fpm-pool.py
+      - crates/t4panel-agent/src/runtime_logs.rs
+      - crates/t4panel-agent/src/runtime_status.rs
       - scripts/t4panel_lifecycle.py
       - scripts/test-t4panel-lifecycle.py
       - deploy/t4panel-php-control*
