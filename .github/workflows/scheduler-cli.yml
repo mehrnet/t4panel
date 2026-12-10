@@ -9,6 +9,7 @@ on:
       - deploy/runtime/php/bootstrap.php
       - scripts/t4panel_scheduler_cli.py
       - scripts/test-scheduler-cli.py
+      - scripts/test-scheduler-cli-crash.py
       - scripts/test-runtime-bootstrap.py
       - scripts/t4panel_scheduler_handoff.py
       - scripts/test-scheduler-handoff.py
@@ -29,6 +30,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq php-cli
       - run: sudo python3 scripts/test-runtime-bootstrap.py
       - run: sudo python3 scripts/test-scheduler-cli.py
+      - run: sudo python3 scripts/test-scheduler-cli-crash.py
       - run: sudo python3 scripts/test-scheduler-handoff.py
       - name: Package the tested scheduler files
         run: |

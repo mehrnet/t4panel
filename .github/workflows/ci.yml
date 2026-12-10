@@ -865,6 +865,9 @@ jobs:
       - name: Test inherited PHP CLI bootstrap and version selection
         timeout-minutes: 2
         run: sudo python3 scripts/test-scheduler-cli.py
+      - name: Test scheduler PHP CLI interruption recovery
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-scheduler-cli-crash.py
       - name: Install the official Caddy package for ingress integration
         timeout-minutes: 8
         run: |

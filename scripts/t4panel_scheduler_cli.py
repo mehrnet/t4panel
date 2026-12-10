@@ -33,6 +33,28 @@ def symlink(path, target):
         raise ValueError('unsafe scheduler PHP CLI executable alias')
 
 
+def recover_temporary_files(version_dir, destination):
+    """Remove only interrupted, root-owned files from this locked version."""
+    try:
+        published = destination.lstat()
+    except FileNotFoundError:
+        published = None
+    with os.scandir(version_dir) as entries:
+        for index, entry in enumerate(entries):
+            if index >= 1024:
+                raise ValueError('too many scheduler PHP CLI preparation files')
+            if not re.fullmatch(r'\.cli-ini-[0-9a-f]{32}', entry.name):
+                continue
+            info = entry.stat(follow_symlinks=False)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+                    or stat.S_IMODE(info.st_mode) not in (0o600, 0o644) or info.st_size > 4096):
+                continue
+            legacy_link = (published is not None and info.st_nlink == 2
+                           and (info.st_dev, info.st_ino) == (published.st_dev, published.st_ino))
+            if info.st_nlink == 1 or legacy_link:
+                os.unlink(entry.path)
+
+
 def ini_file(path, bootstrap):
     contents = f'auto_prepend_file = "{bootstrap}"\n'.encode('ascii')
     if not os.path.lexists(path):
@@ -46,12 +68,10 @@ def ini_file(path, bootstrap):
         finally:
             os.close(descriptor)
         try:
-            try:
-                os.link(temporary, path, follow_symlinks=False)
-            except FileExistsError:
-                pass
+            # The protected directory and per-version lock exclude cooperating writers.
+            os.rename(temporary, path)
         finally:
-            temporary.unlink()
+            temporary.unlink(missing_ok=True)
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     try:
         info = os.fstat(descriptor)
@@ -89,6 +109,7 @@ def prepare(version, php, bootstrap, *, root=Path('/run/lock')):
         directory(bin_dir)
         directory(scan_dir)
         symlink(bin_dir / 'php', php)
+        recover_temporary_files(version_dir, scan_dir / '99-t4panel.ini')
         ini_file(scan_dir / '99-t4panel.ini', str(bootstrap))
         if sorted(os.listdir(bin_dir)) != ['php'] or sorted(os.listdir(scan_dir)) != ['99-t4panel.ini']:
             raise ValueError('unexpected scheduler PHP CLI configuration')
