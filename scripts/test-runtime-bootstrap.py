@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise per-bot execution setup and drain locking with PHP CLI."""
 import fcntl
+import json
 import os
 from pathlib import Path
 import shutil
@@ -44,6 +45,15 @@ def php_run(binary, env, root, name, code):
         [binary, "-d", "auto_prepend_file=" + str(BOOTSTRAP), str(script)],
         env=env, capture_output=True, text=True, check=False,
     )
+
+
+def verify_legacy_paths(binary, env, root, expected):
+    untrusted = dict(env, BOTSAZ_INSTANCE_DIR='/wrong/instance', BOTSAZ_RELEASE_DIR='/wrong/release')
+    code = ("echo json_encode([BOTSAZ_INSTANCE_DIR, BOTSAZ_RELEASE_DIR, "
+            "getenv('BOTSAZ_INSTANCE_DIR'), getenv('BOTSAZ_RELEASE_DIR'), "
+            "$_ENV['BOTSAZ_INSTANCE_DIR'], $_ENV['BOTSAZ_RELEASE_DIR']]);")
+    result = php_run(binary, untrusted, root, 'legacy-paths.php', code)
+    assert result.returncode == 0 and json.loads(result.stdout) == [str(expected)] * 6
 
 
 def verify_lock(binary, runtime, env, root):
@@ -116,6 +126,7 @@ def main():
         runtime_root.mkdir()
         lifecycle_root.mkdir(mode=0o755)
         runtime, env = tenant_environment("8863203143", worktrees, runtime_root, lifecycle_root)
+        verify_legacy_paths(binary, env, root, worktrees / '8863203143')
         verify_lock(binary, runtime, env, root)
         verify_shutdown_lock(binary, runtime, env, root)
         (runtime / "draining").touch()
@@ -139,6 +150,7 @@ def main():
         assert fenced.returncode == 75 and not fenced.stdout
         assert subprocess.run([sys.executable, guard, '8863203143'], env=guard_env, check=False).returncode == 75
         _, other_env = tenant_environment("8973044179", worktrees, runtime_root, lifecycle_root)
+        verify_legacy_paths(binary, other_env, root, worktrees / '8973044179')
         peer = php_run(binary, other_env, root, 'migration-peer.php', "echo 'peer';")
         assert peer.returncode == 0 and peer.stdout == 'peer'
         state.write_text('{"schema":1,"botId":"8863203143","state":"running","updatedAt":3}\n')

@@ -92,6 +92,18 @@ if ($gateStatus !== 0) {
 define('T4PANEL_BOT_ID', $botId);
 define('T4PANEL_BOT_ROOT', $botRoot);
 
+// Existing Botsaz packages use these paths for their private files and cron.
+// Both paths now refer to this bot's one live t4panel working tree.
+define('BOTSAZ_INSTANCE_DIR', $botRoot);
+define('BOTSAZ_RELEASE_DIR', $botRoot);
+foreach (['BOTSAZ_INSTANCE_DIR', 'BOTSAZ_RELEASE_DIR'] as $legacyPath) {
+    $_ENV[$legacyPath] = $botRoot;
+    if (function_exists('putenv')) {
+        putenv($legacyPath . '=' . $botRoot);
+    }
+}
+unset($legacyPath);
+
 $script = $_SERVER['SCRIPT_FILENAME'] ?? '';
 $scriptDirectory = basename(dirname($script));
 $workingDirectory = in_array($scriptDirectory, ['cronbot', 'cron', 'payment'], true)

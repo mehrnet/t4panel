@@ -47,7 +47,13 @@ def verify(root, config_root, bots, binary):
     scripts = []
     for bot in bots:
         script = root / "worktrees" / bot / "probe.php"
-        script.write_text('<?php echo getenv("T4PANEL_BOT_ID");\n')
+        script.write_text('<?php '
+                          'if (BOTSAZ_INSTANCE_DIR !== T4PANEL_BOT_ROOT || '
+                          'BOTSAZ_RELEASE_DIR !== T4PANEL_BOT_ROOT || '
+                          'getenv("BOTSAZ_INSTANCE_DIR") !== T4PANEL_BOT_ROOT || '
+                          'getenv("BOTSAZ_RELEASE_DIR") !== T4PANEL_BOT_ROOT) { '
+                          'http_response_code(500); exit; } '
+                          'echo getenv("T4PANEL_BOT_ID");\n')
         scripts.append(script)
     process = subprocess.Popen(
         [sys.executable, str(MASTER_SCRIPT), "serve", "8.2",

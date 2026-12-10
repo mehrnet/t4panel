@@ -12,6 +12,9 @@ on:
       - scripts/render-fpm-pool.py
       - scripts/test-fpm-runtime-provision.py
       - scripts/test-fpm-pools.py
+      - scripts/test-shared-fpm-master.py
+      - scripts/test-runtime-bootstrap.py
+      - deploy/runtime/php/bootstrap.php
       - scripts/apply-fpm-pool.py
       - crates/t4panel-agent/src/runtime_logs.rs
       - crates/t4panel-agent/src/runtime_status.rs
@@ -62,5 +65,6 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq acl php-fpm
       - run: sudo python3 scripts/test-fpm-runtime-provision.py
+      - run: sudo python3 scripts/test-runtime-bootstrap.py
       - run: sudo python3 scripts/test-fpm-pools.py
       - run: sudo python3 scripts/test-reconcile-fpm-pool.py
