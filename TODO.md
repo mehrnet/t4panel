@@ -180,6 +180,7 @@ staging zone is named explicitly.
 - [x] Correct the owner overview to say that saved files update the live
   working tree and link to single-table row import/export. Workspace
   [CI run 48719164360](https://github.com/mehrnet/t4panel/actions/runs/48719164360)
+  and [full CI run 48719154991](https://github.com/mehrnet/t4panel/actions/runs/48719154991)
   passed for `c8e750e`; the verified web artifact was deployed as Worker
   version `1000c86d-1e16-4b5b-8945-f830d72bf026`. All 51 current and retained
   assets and both test-bot SPA routes matched. Full database/bot backups and
