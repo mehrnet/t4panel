@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Launch test-bot backup verification in a constrained, disposable container."""
+from contextlib import contextmanager
+import fcntl
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
@@ -13,8 +16,9 @@ import time
 import t4panel_backup_auth as auth
 import t4panel_backup_capacity as capacity
 import t4panel_stopped_backup_set as backup_set
+import t4panel_verify_journal as journal
 from t4panel_lifecycle import checked_bot
-from t4panel_telegram_install_paths import private_root
+from t4panel_telegram_install_paths import DIR, private_root
 
 DOCKER = ['/usr/bin/docker', '--host', 'unix:///var/run/docker.sock']
 ENV = {'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent'}
@@ -22,6 +26,31 @@ IMAGE = re.compile(r'sha256:[0-9a-f]{64}\Z', re.ASCII)
 CONTAINER = re.compile(r'[0-9a-f]{64}\Z', re.ASCII)
 TIMEOUT = 600
 OUTPUT_LIMIT = 64 * 1024
+GLOBAL_ROOT = Path('/var/lib/t4panel-test-backups')
+
+
+@contextmanager
+def global_slot():
+    root = private_root(GLOBAL_ROOT, 0)
+    directory = os.open(root, DIR)
+    try:
+        fd = os.open('.contained-verify.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     0o600, dir_fd=directory)
+        try:
+            opened = os.fstat(fd)
+            named = os.stat('.contained-verify.lock', dir_fd=directory, follow_symlinks=False)
+            parent, current = os.fstat(directory), root.lstat()
+            if (not stat.S_ISREG(opened.st_mode) or opened.st_uid != 0 or opened.st_nlink != 1
+                    or stat.S_IMODE(opened.st_mode) != 0o600 or opened.st_dev != os.fstat(directory).st_dev
+                    or (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino)
+                    or (parent.st_dev, parent.st_ino) != (current.st_dev, current.st_ino)):
+                raise ValueError('unsafe global verification lock')
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield
+        finally:
+            os.close(fd)
+    finally:
+        os.close(directory)
 
 
 def docker(args, *, check=True):
@@ -128,18 +157,34 @@ def checked_result(result, bot):
 def verify(bot, operation, source, key, scratch, image):
     if os.geteuid() != 0:
         raise PermissionError('isolated backup verification requires root')
+    with global_slot():
+        previous = journal.read(GLOBAL_ROOT)
+        if previous is not None:
+            terminate('t4panel-verify-' + previous, previous)
+            journal.clear(GLOBAL_ROOT, previous)
+        if docker(['ps', '-a', '--filter', 'label=org.t4panel.verify', '--format', '{{.ID}}']).stdout.strip():
+            raise RuntimeError('a previous verification container still exists; inspect it first')
+        return verify_locked(bot, operation, source, key, scratch, image)
+
+
+def verify_locked(bot, operation, source, key, scratch, image):
     source, key, scratch = paths(bot, operation, source, key, scratch)
     with capacity.slot(scratch):
         directory = Path(tempfile.mkdtemp(prefix='t4panel-container-', dir=scratch))
         clean = False
+        marked = False
         label = secrets.token_hex(16)
         name = 't4panel-verify-' + label
         try:
             args = arguments(bot, operation, source, key, image, name, directory / 'cid', label)
+            journal.create(GLOBAL_ROOT, label)
+            marked = True
             return checked_result(execute(args, directory), bot)
         finally:
             try:
-                terminate(name, label)
+                if marked:
+                    terminate(name, label)
+                    journal.clear(GLOBAL_ROOT, label)
                 clean = True
             finally:
                 if clean:

@@ -5,4 +5,4 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
 COPY scripts/t4panel_*.py scripts/verify-test-bot-backup.py /opt/t4panel/
 ENV PYTHONDONTWRITEBYTECODE=1
 WORKDIR /opt/t4panel
-ENTRYPOINT ["/usr/local/bin/python3", "/opt/t4panel/verify-test-bot-backup.py"]
+ENTRYPOINT ["/usr/bin/timeout", "--signal=TERM", "--kill-after=10s", "600s", "/usr/local/bin/python3", "/opt/t4panel/verify-test-bot-backup.py"]

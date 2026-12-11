@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ import t4panel_backup_build as build
 import t4panel_isolated_restore as isolated
 import t4panel_stopped_backup_set as backup_set
 import t4panel_update_snapshot as snapshot
+import t4panel_verify_journal as journal
 from t4panel_update_store import UpdateStore
 
 BOT = '8863203143'
@@ -142,8 +144,52 @@ print("tmpfs limit passed")
         (scratch / 'limit.cid').unlink(missing_ok=True)
 
 
+def orphan_probe(source, key, scratch, image):
+    name, label = 't4panel-verify-' + 'd' * 32, 'd' * 32
+    args = isolated.arguments(BOT, OP, source, key, image, name, scratch / 'orphan.cid', label)
+    try:
+        identifier = run(args).stdout.decode().strip()
+        assert isolated.CONTAINER.fullmatch(identifier)
+        reject(lambda: isolated.verify(BOT, OP, source, key, scratch, image))
+        assert isolated.docker(['inspect', identifier], check=False).returncode == 0
+    finally:
+        isolated.terminate(name, label)
+        (scratch / 'orphan.cid').unlink(missing_ok=True)
+
+
+def killed_launcher_probe(source, key, scratch, image):
+    name, label = 't4panel-verify-' + 'e' * 32, 'e' * 32
+    args = isolated.arguments(BOT, OP, source, key, image, name, scratch / 'killed.cid', label)
+    index = args.index(image)
+    args = args[:index] + ['--entrypoint', '/usr/bin/sleep', image, '30']
+    pid = os.fork()
+    if pid == 0:
+        try:
+            with isolated.global_slot():
+                journal.create(isolated.GLOBAL_ROOT, label)
+                identifier = run(args).stdout.decode().strip()
+                isolated.docker(['start', identifier])
+                os.kill(os.getpid(), signal.SIGKILL)
+        except BaseException:
+            os._exit(2)
+        os._exit(3)
+    _, status = os.waitpid(pid, 0)
+    try:
+        assert os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGKILL
+        assert journal.read(isolated.GLOBAL_ROOT) == label
+        assert isolated.docker(['inspect', name], check=False).returncode == 0
+        result = isolated.verify(BOT, OP, source, key, scratch, image)
+        assert result['verified'] and journal.read(isolated.GLOBAL_ROOT) is None
+        assert isolated.docker(['inspect', name], check=False).returncode != 0
+    finally:
+        isolated.terminate(name, label)
+        (scratch / 'killed.cid').unlink(missing_ok=True)
+
+
 def exercise(root, image):
     source, key, scratch = prepare_backup(root)
+    entrypoint = json.loads(isolated.docker(['image', 'inspect', image]).stdout)[0]['Config']['Entrypoint']
+    assert entrypoint[:4] == ['/usr/bin/timeout', '--signal=TERM', '--kill-after=10s', '600s']
     host_secret = root / 'host-secret'
     host_secret.write_text('not mounted')
     direct = subprocess.run([sys.executable, str(Path(__file__).with_name('verify-test-bot-backup.py')),
@@ -152,6 +198,10 @@ def exercise(root, image):
     assert direct.returncode != 0 and b'use the contained verifier' in direct.stderr
     sandbox_probe(source, key, scratch, image, host_secret)
     tmpfs_limit_probe(source, key, scratch, image)
+    with isolated.global_slot():
+        reject(lambda: isolated.verify(BOT, OP, source, key, scratch, image))
+    orphan_probe(source, key, scratch, image)
+    killed_launcher_probe(source, key, scratch, image)
     result = isolated.verify(BOT, OP, source, key, scratch, image)
     assert result['verified'] and result['containerIsolated'] and result['gitIntegrityVerified']
     assert result['baseTableCount'] == 1 and result['inboxQueued'] == 1
@@ -176,5 +226,9 @@ if __name__ == '__main__':
     if os.geteuid() != 0 or len(sys.argv) != 2 or not isolated.IMAGE.fullmatch(sys.argv[1]):
         raise SystemExit('usage: sudo test-isolated-backup-verifier.py IMAGE_ID')
     with tempfile.TemporaryDirectory(prefix='t4panel-container-test-') as name:
-        exercise(Path(name), sys.argv[1])
+        root = Path(name)
+        global_root = root / 'global'
+        global_root.mkdir(mode=0o700)
+        with patch.object(isolated, 'GLOBAL_ROOT', global_root):
+            exercise(root, sys.argv[1])
     print('isolated backup restore, scope, tampering, timeout and container boundary passed')
