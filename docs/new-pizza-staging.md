@@ -420,6 +420,19 @@ rehearsal. A later read-only status check on 2026-12-11 observed a successful
 update for `8863203143` taking 562 ms after dispatch, with no queued or
 uncertain updates. This does not inspect content or confirm a user-visible reply.
 
+On 2026-12-11 the checksum-verified `8270d6f` agent and Git-history bridge
+replaced the `8b7e32c` agent on `pizza-next`, following the exact-artifact
+isolated upgrade and rollback in [run 48762401726](https://github.com/mehrnet/t4panel/actions/runs/48762401726).
+The root-owned Git mapping and database bindings still named only the two test
+bots. The switch held both bots' cooperating lifecycle and agent mutation locks;
+the scheduler, update receiver and router stayed active. Both histories and
+cross-bot denial passed locally and through public HTTPS. The old release and
+bridge remain available for rollback. Afterwards both lifecycle states were
+running, and each inbox had zero queued, leased or uncertain updates. The
+second bot still had ten historical unverified receipts; these were preserved.
+Scheduler counters showed no failed or interrupted runs at the observation.
+This check did not send a Telegram message or establish a user-visible reply.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

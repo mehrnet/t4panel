@@ -52,10 +52,14 @@ a fresh drained reverse capture and a new Telegram ownership handoff. The
 source and target capture directories contain private data; see
 `docs/new-pizza-staging.md`. No customer bot or old Pizza domain was moved.
 
-The `pizza-next` agent is `8b7e32c930b14c2a62b4310b89757754cef894b7`,
-installed from full CI run 48577423625 after a sidecar test. The two test bots'
-workspace, runtime and peer-denial checks passed after the upgrade; the shared
-scheduler, update receiver and router were not restarted. Its scheduler CLI
+The `pizza-next` agent is `8270d6fe7f8d73bab25641baa1e7c7d561e77d2d`,
+installed from full CI run 48758921807 after an exact-artifact upgrade and
+rollback rehearsal in run 48762401726. Its executable SHA-256 is
+`e75cf9cf3141b2bb11bdc25aca355bb8c410a59fda18b8c12c392db41d4a222e`.
+The two test bots' Git history and peer-denial checks passed through the local
+agent and public zone HTTPS route. The shared scheduler, update receiver and
+router were not restarted. The previous `8b7e32c` release and previous Git
+bridge remain available for rollback. Its scheduler CLI
 preparation helper is the separately tested `3f906ae` version from focused CI
 run 48581247506. See `docs/new-pizza-staging.md` for the scoped observations
 and do not treat them as customer migration readiness.
@@ -68,8 +72,9 @@ showed a 562 ms successful update for `8863203143`; this does not establish a
 user-visible reply. The later `eb926b3` web build passed workspace CI run
 48759463380 and is deployed as Worker version
 `af75dd89-457e-4a6b-9495-6013630c3b77`. The old hashed assets remain available.
-It shows the Git history control for tenants and tolerates older agents; the
-generalized Git-history zone-agent candidate is not yet installed.
+It shows the Git history control for tenants and tolerates older agents. The
+generalized Git-history agent and bridge are installed on `pizza-next`, with
+the mapping still limited to the two authorized test bots.
 On 2026-12-11, each test bot's runtime identity used its selected PHP CLI and
 FPM pool to call `getMe` through the TLS loopback Telegram compatibility route.
 The local API returned the expected bot ID for each; temporary FPM probe files

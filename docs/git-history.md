@@ -15,8 +15,8 @@ required, and an unconfigured bot receives an unavailable response. The
 workspace shows the control for all bots and reports an unavailable or older
 agent when necessary. Some older agents return 401 for unsupported bot IDs;
 the workspace does not sign out an otherwise locally valid session for that
-response. The currently deployed zone remains limited to the two
-designated test bots; the generalized candidate is not yet installed. On
+response. The generalized agent and bridge are installed on `pizza-next`,
+whose mapping remains limited to the two designated test bots. On
 2026-12-10, the socket and bridge from the checksum-verified `02816b3`
 runtime artifact were enabled on the new `pizza-next` zone for `8863203143`.
 History through both a new session and a pre-migration session succeeded;
@@ -24,6 +24,17 @@ peer and direct-socket requests were denied. The runtime identity could read
 its own Git metadata but not the checked host credentials or isolated peer
 rehearsal. This does not establish that Git update, recovery, HTTPS push or
 general provisioning are complete.
+
+On 2026-12-11, the exact `8b7e32c` baseline and `8270d6f` candidate artifacts
+passed a network-isolated systemd upgrade and rollback in
+[run 48762401726](https://github.com/mehrnet/t4panel/actions/runs/48762401726).
+The candidate came from successful full
+[CI run 48758921807](https://github.com/mehrnet/t4panel/actions/runs/48758921807).
+After a read-only sidecar check and a locked preflight, the candidate agent and
+bridge were installed on `pizza-next`. Both test-bot histories returned ready
+and cross-bot requests were denied through the local agent and public HTTPS.
+The previous binary and bridge were retained. This was not a browser-session
+test, a third live tenant, a Git push, or a customer rollout.
 
 ## Boundary
 

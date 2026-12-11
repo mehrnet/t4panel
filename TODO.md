@@ -750,17 +750,21 @@ revocation and stale placement fail safely without affecting other bots.
   all six downloaded artifacts passed their SHA-256 checks.
   Isolated deployment and live activation remain open. See
   [Git history](docs/git-history.md).
-- [ ] Generalize read-only Git history to explicitly configured tenants. The
-  source candidate replaces the two-ID checks with a bounded root-owned
-  identity mapping and bot-scoped owner authorization. Its synthetic
-  additional-tenant, cross-bot, missing-identity and older-agent checks must
-  pass in CI before any rollout; keep the live mapping limited to test bots.
+- [x] Generalize read-only Git history to explicitly configured tenants. Full
+  [CI run 48758921807](https://github.com/mehrnet/t4panel/actions/runs/48758921807)
+  passed for `8270d6f`, including a synthetic additional tenant, cross-bot and
+  missing-identity checks. Exact installed and candidate agent artifacts passed
+  the isolated upgrade/rollback [run 48762401726](https://github.com/mehrnet/t4panel/actions/runs/48762401726).
+  The candidate agent and bridge are active on `pizza-next`; the mapping still
+  contains only the two approved test bots. Both histories and peer denial
+  passed through public HTTPS after the switch. This does not provision tenants
+  or add Git write, recovery, or package-update operations.
 - [x] Deploy the compatible Git history workspace for any bot without signing
   out locally valid sessions when older agents return 401. Workspace
   [CI run 48759463380](https://github.com/mehrnet/t4panel/actions/runs/48759463380)
   passed for `eb926b3`; Worker version
   `af75dd89-457e-4a6b-9495-6013630c3b77` serves the verified artifact and 59
-  current and retained assets. The generalized zone agent is not yet deployed.
+  current and retained assets.
 - [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by
   authenticated Git Smart HTTPS. Define conflict handling, access controls and
   safe behavior for uncommitted edits before enabling pushes.

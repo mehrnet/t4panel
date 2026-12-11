@@ -1,8 +1,8 @@
 # Agent upgrade and rollback
 
 The original-Pizza observations below are historical. The two authorized
-test bots now run on `pizza-next`; its installed agent is `8b7e32c` from
-[CI run 48577423625](https://github.com/mehrnet/t4panel/actions/runs/48577423625).
+test bots now run on `pizza-next`; its installed agent is `8270d6f` from
+[CI run 48758921807](https://github.com/mehrnet/t4panel/actions/runs/48758921807).
 The shared agent serves both bots, so stopping it interrupts both workspaces.
 Recheck the running binary, placement, persistent state and recovery path
 before changing it; see [the staging record](new-pizza-staging.md). Customer
@@ -125,6 +125,15 @@ the isolated service. Supply independently verified artifact details and
 compare the planned rollout's configuration and persistent state separately;
 this fixture does not test Telegram, database traffic or the installed Pizza
 service.
+
+On 2026-12-11, [run 48762401726](https://github.com/mehrnet/t4panel/actions/runs/48762401726)
+rehearsed the exact `8b7e32c` installed baseline and `8270d6f` candidate.
+The candidate was then installed on `pizza-next` with both test bots' lifecycle
+and agent mutation locks held. Its bridge and executable were checksum-verified;
+the old release and bridge remain under `/opt/t4panel-agent/releases/8b7e32c`
+and `/root/t4panel-artifacts/8270d6f/rollback`. Both histories and cross-bot
+denial passed after the restart. The other shared services stayed active; this
+did not rehearse or switch a customer zone.
 
 ## Test-host reassessment
 
