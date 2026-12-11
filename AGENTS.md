@@ -153,9 +153,13 @@ do not use it to inspect untrusted backups. The newer `4365c2b` image and tools
 under `/root/t4panel-artifacts/4365c2b` pass the key through stdin rather than a
 mount and restored both test backups. Its platform image ID is
 `sha256:2e4c90bf330ae2c2ef100b3b4301fb802a06faa35afa9df60bc6534375939fc8`.
-The key remains in verifier process memory while SQL and Git run in the same
-container. A newer process-memory protection candidate is under test; do not
-treat the existing container as a boundary against arbitrary untrusted code.
+The newer `f5de049` image and tools under `/root/t4panel-artifacts/f5de049`
+also make the verifier process non-dumpable before it checks the backup. Its
+platform image ID is
+`sha256:b44f3b327a7849dc6f444b41125e326358bcb2f3ff22b52ebd9331b4afbc3956`.
+Run 48809947597 tested that a child cannot open its parent's memory, and both
+test sets restored again on `pizza-next`. The key remains in verifier memory;
+do not treat a container as protection against a compromised verifier or host.
 
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
