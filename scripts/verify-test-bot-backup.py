@@ -100,7 +100,7 @@ def check_git(tree, *, check_space=None, scratch=None):
     return True
 
 
-def verify(bot, operation, source, key_path, scratch_root):
+def verify(bot, operation, source, key_path, scratch_root, *, key_bytes=None):
     checked_bot(bot)
     if os.geteuid() != 0:
         raise PermissionError('isolated test restore requires root')
@@ -108,7 +108,7 @@ def verify(bot, operation, source, key_path, scratch_root):
     if (source.name != bot + '-' + operation or source == parent or source in parent.parents
             or parent in source.parents):
         raise ValueError('unsafe isolated restore paths')
-    key = auth.read_key(key_path)
+    key = auth.read_key(key_path) if key_bytes is None else auth.checked_key(key_bytes)
     result = backup_set.verify(source, bot, operation, key)
     if not result['databaseDefaultsCaptured']:
         raise ValueError('backup lacks authenticated database defaults')
@@ -117,7 +117,8 @@ def verify(bot, operation, source, key_path, scratch_root):
         with tempfile.TemporaryDirectory(prefix='t4panel-restore-', dir=parent) as name:
             scratch = Path(name)
             restored = scratch / 'restored'
-            manifest = backup.restore_bundle(bot, source / 'backup', key_path, restored, check_space=space.verify)
+            manifest = backup.restore_bundle(bot, source / 'backup', key_path, restored,
+                                             check_space=space.verify, key_bytes=key)
             git = check_git(restored / 'tree', check_space=space.verify, scratch=scratch)
             with scratch_database(scratch, space.verify) as client:
                 restore_sql(client, manifest['database'], result['databaseDefaults'],
@@ -149,7 +150,9 @@ def main():
     parser.add_argument('bot_id')
     parser.add_argument('operation')
     parser.add_argument('--backup', required=True, type=Path)
-    parser.add_argument('--key-file', required=True, type=Path)
+    key = parser.add_mutually_exclusive_group(required=True)
+    key.add_argument('--key-file', type=Path)
+    key.add_argument('--key-stdin', action='store_true')
     parser.add_argument('--scratch-root', required=True, type=Path)
     parser.add_argument('--unsafe-host', action='store_true',
                         help='allow execution outside the contained verifier on disposable infrastructure')
@@ -157,7 +160,9 @@ def main():
     try:
         if not args.unsafe_host and not container_hint():
             raise RuntimeError('use the contained verifier; host execution requires --unsafe-host')
-        result = verify(args.bot_id, args.operation, args.backup, args.key_file, args.scratch_root)
+        key_bytes = auth.checked_key(sys.stdin.buffer.read(4097)) if args.key_stdin else None
+        result = verify(args.bot_id, args.operation, args.backup, args.key_file, args.scratch_root,
+                        key_bytes=key_bytes)
         print(json.dumps(result, separators=(',', ':')))
         return 0
     except Exception as error:

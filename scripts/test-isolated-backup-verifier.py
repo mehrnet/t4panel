@@ -15,6 +15,7 @@ import t4panel_isolated_restore as isolated
 import t4panel_stopped_backup_set as backup_set
 import t4panel_update_snapshot as snapshot
 import t4panel_verify_journal as journal
+import test_isolated_backup_key as key_checks
 from t4panel_update_store import UpdateStore
 
 BOT = '8863203143'
@@ -44,7 +45,8 @@ def prepare_tree(root):
     run(['git', '-C', str(tree), '-c', 'user.name=Fixture', '-c',
          'user.email=fixture@example.invalid', 'commit', '-qm', 'initial'])
     sql = root / 'database.sql'
-    sql.write_text('CREATE TABLE items (id INT PRIMARY KEY, value TEXT); INSERT INTO items VALUES (1, "fixture");\n')
+    sql.write_text('CREATE TABLE items (id INT PRIMARY KEY CHECK(id=1), value TEXT); '
+                   'INSERT INTO items VALUES (IF(LOAD_FILE("/input/key") IS NULL,1,2), "fixture");\n')
     return tree, sql
 
 
@@ -84,7 +86,7 @@ def prepare_backup(root):
 
 def sandbox_probe(source, key, scratch, image, host_secret):
     name, label = 't4panel-verify-' + 'b' * 32, 'b' * 32
-    args = isolated.arguments(BOT, OP, source, key, image, name, scratch / 'probe.cid', label)
+    args = isolated.arguments(BOT, OP, source, image, name, scratch / 'probe.cid', label)
     index = args.index(image)
     code = '''import os,socket,pathlib
 s=dict(x.split(":",1) for x in pathlib.Path("/proc/self/status").read_text().splitlines() if ":" in x)
@@ -93,6 +95,7 @@ assert {n for _,n in socket.if_nameindex()}=={"lo"}
 assert pathlib.Path("/sys/fs/cgroup/memory.max").read_text().strip()=="1073741824"
 assert pathlib.Path("/sys/fs/cgroup/memory.swap.max").read_text().strip()=="0"
 assert not pathlib.Path(HOST_SECRET).exists() and not pathlib.Path("/var/run/docker.sock").exists()
+assert not pathlib.Path("/input/key").exists()
 for p in ("/input/key","/etc/t4panel-probe"):
  try: open(p,"ab").close(); raise AssertionError("read-only path was writable")
  except OSError: pass
@@ -110,7 +113,7 @@ print("sandbox boundary passed")
         assert settings['Memory'] == settings['MemorySwap'] == 1024 ** 3
         assert settings['PidsLimit'] == 128 and settings['NetworkMode'] == 'none'
         assert {item['Destination'] for item in details['Mounts'] if item['Type'] == 'bind'} == {
-            '/input/' + BOT + '-' + OP, '/input/key'}
+            '/input/' + BOT + '-' + OP}
         assert 'size=5g' in settings['Tmpfs']['/scratch'] and 'noexec' in settings['Tmpfs']['/scratch']
         output = isolated.docker(['start', '--attach', identifier]).stdout.decode()
         assert output.strip() == 'sandbox boundary passed'
@@ -121,7 +124,7 @@ print("sandbox boundary passed")
 
 def tmpfs_limit_probe(source, key, scratch, image):
     name, label = 't4panel-verify-' + 'c' * 32, 'c' * 32
-    args = isolated.arguments(BOT, OP, source, key, image, name, scratch / 'limit.cid', label)
+    args = isolated.arguments(BOT, OP, source, image, name, scratch / 'limit.cid', label)
     option = args.index('/scratch:rw,noexec,nosuid,nodev,size=5g,mode=0700')
     args[option] = args[option].replace('size=5g', 'size=2m')
     index = args.index(image)
@@ -146,7 +149,7 @@ print("tmpfs limit passed")
 
 def orphan_probe(source, key, scratch, image):
     name, label = 't4panel-verify-' + 'd' * 32, 'd' * 32
-    args = isolated.arguments(BOT, OP, source, key, image, name, scratch / 'orphan.cid', label)
+    args = isolated.arguments(BOT, OP, source, image, name, scratch / 'orphan.cid', label)
     try:
         identifier = run(args).stdout.decode().strip()
         assert isolated.CONTAINER.fullmatch(identifier)
@@ -159,7 +162,7 @@ def orphan_probe(source, key, scratch, image):
 
 def killed_launcher_probe(source, key, scratch, image):
     name, label = 't4panel-verify-' + 'e' * 32, 'e' * 32
-    args = isolated.arguments(BOT, OP, source, key, image, name, scratch / 'killed.cid', label)
+    args = isolated.arguments(BOT, OP, source, image, name, scratch / 'killed.cid', label)
     index = args.index(image)
     args = args[:index] + ['--entrypoint', '/usr/bin/sleep', image, '30']
     pid = os.fork()
@@ -198,6 +201,7 @@ def exercise(root, image):
     assert direct.returncode != 0 and b'use the contained verifier' in direct.stderr
     sandbox_probe(source, key, scratch, image, host_secret)
     tmpfs_limit_probe(source, key, scratch, image)
+    key_checks.exercise(BOT, OP, source, scratch, image)
     with isolated.global_slot():
         reject(lambda: isolated.verify(BOT, OP, source, key, scratch, image))
     orphan_probe(source, key, scratch, image)
@@ -206,6 +210,7 @@ def exercise(root, image):
     assert result['verified'] and result['containerIsolated'] and result['gitIntegrityVerified']
     assert result['baseTableCount'] == 1 and result['inboxQueued'] == 1
     assert not result['telegramStateIncluded'] and not result['safeToActivate']
+    assert KEY.decode() not in json.dumps(result)
     assert host_secret.read_text() == 'not mounted'
     assert [item.name for item in scratch.iterdir()] == ['.backup-capacity.lock']
     reject(lambda: isolated.verify(PEER, OP, source, key, scratch, image))

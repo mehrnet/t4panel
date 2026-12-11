@@ -136,6 +136,22 @@ and SQL as host root; do not use it on a live host. The container shares the
 host kernel and does not strictly cap scratch-disk growth. Backups remain
 authenticated but unencrypted, stale after capture, and omit Telegram state.
 
+Prefer the newer `9872cb0` contained verifier staged under
+`/root/t4panel-artifacts/9872cb0`, whose platform image ID is
+`sha256:2ebb0921b20abf577c71a1d436b6e6e18423998a6dab2eb98fa30f673714e5d1`.
+The exact packaged tools and image passed GitHub Actions run 48806723838,
+including killed-launcher recovery. Both test backups restored on `pizza-next`
+using private tmpfs scratch, a 1 GiB memory limit and no swap; a separate zone
+probe verified those cgroup settings. A root-protected global lock serializes
+new verifier instances, and a journal allows a later invocation to clean up a
+recognized orphan. Unknown containers fail closed. Older helpers ignore this
+lock. The effective scratch capacity is less than 1 GiB because database and
+verifier memory share that limit; oversized restores fail rather than filling
+the zone disk. These captures remain stale and omit Telegram state.
+The `9872cb0` container still mounts the backup authentication key read-only;
+do not use it to inspect untrusted backups. A stdin-only key candidate is
+under development and must be tested before it replaces that verifier.
+
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.

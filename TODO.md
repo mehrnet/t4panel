@@ -1029,12 +1029,16 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   network or Linux capabilities, a read-only root filesystem and bounded CPU,
   memory, process count and time. The older verifier executes Git and SQL with
   host-root privileges and should be used only on disposable infrastructure.
-  Container isolation still shares the host kernel, and scratch disk growth is
-  not strictly capped. These old sets are not fresh or suitable for activation.
-  The newer `887bb65` candidate moves scratch to a container-local tmpfs charged
-  to its memory limit. Synthetic boundary and restore checks passed in
-  [run 48767099321](https://github.com/mehrnet/t4panel/actions/runs/48767099321);
-  exact packaged-launcher and test-zone rehearsals are pending.
+  The newer `9872cb0` candidate uses container-local tmpfs charged to a 1 GiB
+  no-swap memory limit instead of writable host scratch. Packaged-launcher,
+  synthetic restore, concurrent-run rejection and killed-launcher recovery
+  passed in [run 48806723838](https://github.com/mehrnet/t4panel/actions/runs/48806723838).
+  Both test backups restored again on `pizza-next`; a live-zone probe confirmed
+  the memory and swap limits. Container isolation still shares the host kernel,
+  larger backups can exceed the memory limit, and older tools do not take the
+  new global lock. These old sets are not fresh or suitable for activation.
+  A newer candidate passes the authentication key through stdin instead of
+  mounting it into the container; its packaged and zone checks are pending.
   The test-bot-only stopped backup now records the database default charset,
   collation and base-table count with the authenticated worktree, SQL and
   durable inbox. Owner-facing backup and restoration, a write-aware recovery

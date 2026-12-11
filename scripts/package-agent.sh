@@ -148,7 +148,16 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_sql.py scripts/t4panel_backup_read_lock.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
   scripts/t4panel_backup_agent_guard.py scripts/t4panel_backup_capacity.py scripts/t4panel_backup_transaction.py scripts/t4panel_stopped_backup.py scripts/t4panel_stopped_backup_set.py \
   scripts/stopped-test-bot-backup.py scripts/recover-test-bot-backup.py scripts/verify-test-bot-backup.py \
-  scripts/t4panel_isolated_restore.py scripts/verify-test-bot-backup-container.py \
+  scripts/t4panel_isolated_restore.py scripts/t4panel_verify_journal.py scripts/verify-test-bot-backup-container.py \
+  scripts/t4panel_access_epoch.py scripts/t4panel_access_gate.py scripts/t4panel_source_fence.py \
+  scripts/t4panel_database_registry_validate.py scripts/t4panel_database_registry_writer.py scripts/t4panel_fastcgi.py \
+  scripts/t4panel_lifecycle.py scripts/t4panel_migration_attestation.py scripts/t4panel_migration_fence.py \
+  scripts/t4panel_scheduler_cgroup.py scripts/t4panel_scheduler_control.py scripts/t4panel_scheduler_external.py \
+  scripts/t4panel_scheduler_owner.py scripts/t4panel_scheduler_roster.py \
+  scripts/t4panel_update_attempts.py scripts/t4panel_update_dispatch.py scripts/t4panel_update_fastcgi.py \
+  scripts/t4panel_update_identity.py scripts/t4panel_update_intake.py scripts/t4panel_update_receipts.py \
+  scripts/t4panel_update_restore.py scripts/t4panel_update_snapshot.py scripts/t4panel_update_snapshot_auth.py \
+  scripts/t4panel_update_store.py scripts/t4panel_webhook_journal.py scripts/t4panel_webhook_transition.py \
   scripts/t4panel_backup_transfer.py scripts/t4panel_backup_transfer_auth.py scripts/t4panel_backup_transfer_command.py \
   scripts/t4panel_recovery_pair.py scripts/t4panel_recovery_pair_tls.py scripts/t4panel_recovery_pair_stages.py \
   scripts/t4panel_recovery_capture.py \

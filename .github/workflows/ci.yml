@@ -1082,6 +1082,10 @@ jobs:
           tar -tzf ./t4panel-backup-offline-*.tar.gz | grep -F 'scripts/t4panel_tls_transport.py'
           mkdir backup-extracted backup-tests
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C backup-extracted
+          python3 backup-extracted/scripts/verify-test-bot-backup-container.py --help >/dev/null
+          python3 backup-extracted/scripts/verify-test-bot-backup.py --help >/dev/null
+          python3 backup-extracted/scripts/stopped-test-bot-backup.py --help >/dev/null
+          python3 backup-extracted/scripts/recover-test-bot-backup.py --help >/dev/null
           cp "$GITHUB_WORKSPACE/scripts/test-backup-archive.py" "$GITHUB_WORKSPACE/scripts/test-backup-mariadb.py" \
              "$GITHUB_WORKSPACE/scripts/test-backup-metadata.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-identity-map.py" \

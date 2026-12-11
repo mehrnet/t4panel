@@ -158,19 +158,41 @@ the loaded image, and its revision label matched `b2e5fe3`. Both existing
 capacity lock, no verification container remained, and both bots and shared
 services stayed running.
 
-Use the checksum-verified operator tools under
-`/root/t4panel-artifacts/b2e5fe3/tools/scripts`, a root-owned private scratch
+Use the newer checksum-verified operator tools under
+`/root/t4panel-artifacts/9872cb0/tools/scripts`, a root-owned private scratch
 root and the exact verified platform image ID when invoking
 `verify-test-bot-backup-container.py`. The image is a local CI artifact; the
 launcher refuses image tags and does not pull from a registry. The older direct
 helper now requires an explicit `--unsafe-host` outside a contained runtime;
 that check is a guard against accidental use, not proof of isolation.
 
-The container shares the host kernel and is not equivalent to a separate
-machine. The disk reserve is checked but scratch-disk growth is not strictly
+The `b2e5fe3` container shares the host kernel and is not equivalent to a separate
+machine. Its disk reserve is checked but scratch-disk growth is not strictly
 capped, and unrelated writers do not take its lock. An interrupted or
 unreachable Docker daemon may leave a private scratch directory for inspection;
 do not remove it while a verification container might still be using it. The
 backups and keys are authenticated, not encrypted. These restores use old
 point-in-time captures and do not test a live handoff, external writer drain,
 Telegram state recovery, or a customer-facing backup and restore workflow.
+
+The newer `9872cb0` packaged verifier passed
+[CI run 48806723838](https://github.com/mehrnet/t4panel/actions/runs/48806723838),
+including a killed launcher, automatic cleanup of its recorded container,
+concurrent-run rejection and tmpfs exhaustion. The exact image and tools were
+checksum-verified and staged under `/root/t4panel-artifacts/9872cb0` on
+`pizza-next`; the platform image ID is
+`sha256:2ebb0921b20abf577c71a1d436b6e6e18423998a6dab2eb98fa30f673714e5d1`.
+It again restored the two existing sets with 29 and 72 tables and intact Git
+history. Both bots and the shared services remained running, and no verifier
+container or in-flight journal remained afterwards.
+
+This version mounts no writable host scratch inside the container. Its 5 GiB
+tmpfs is charged to a 1 GiB container memory limit with swap disabled; a zone
+probe confirmed those cgroup settings. The actual space available for a
+restore is smaller than 1 GiB because MariaDB, Git and the verifier share the
+same memory limit. A larger restore can fail or be killed within the container;
+it is not silently retried with more resources. The launcher serializes its
+own versions through a protected global lock and records each container before
+starting it. A later invocation cleans up a recorded orphan; an unrecognized
+verifier container is left for inspection. The older `b2e5fe3` launcher does
+not participate in this lock and should not be run concurrently.

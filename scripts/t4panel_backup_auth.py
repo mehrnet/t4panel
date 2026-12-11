@@ -12,6 +12,12 @@ DOMAIN = b"t4panel-backup-v1\x00"
 MAX_ARCHIVE = spec.MAX_TOTAL + spec.MAX_FILE + spec.MAX_MANIFEST + 128 * 1024 * 1024
 
 
+def checked_key(key):
+    if not isinstance(key, bytes) or not 32 <= len(key) <= 4096:
+        raise ValueError('invalid backup authentication key')
+    return key
+
+
 def read_key(path):
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     try:
@@ -23,7 +29,7 @@ def read_key(path):
         key = os.read(descriptor, 4097)
         if len(key) != info.st_size:
             raise ValueError("backup authentication key changed while reading")
-        return key
+        return checked_key(key)
     finally:
         os.close(descriptor)
 

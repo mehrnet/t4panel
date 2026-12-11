@@ -75,27 +75,27 @@ def paths(bot, operation, source, key, scratch):
         if any(ord(char) < 32 or char == ',' for char in str(path)):
             raise ValueError('unsupported container mount path')
     private_root(key.parent, 0)
-    backup_set.verify(source, bot, operation, auth.read_key(key))
-    return source, key, scratch
+    secret = auth.read_key(key)
+    backup_set.verify(source, bot, operation, secret)
+    return source, secret, scratch
 
 
-def arguments(bot, operation, source, key, image, name, cidfile, label):
+def arguments(bot, operation, source, image, name, cidfile, label):
     if not IMAGE.fullmatch(image):
         raise ValueError('an exact container image ID is required')
     if docker(['image', 'inspect', '--format', '{{.Id}}', image]).stdout.decode().strip() != image:
         raise ValueError('container image identity does not match')
     mount = lambda src, dst, readonly=False: ('type=bind,source=' + str(src) + ',target=' + dst
                                                 + (',readonly' if readonly else ''))
-    return DOCKER + ['create', '--rm', '--pull=never', '--name', name, '--cidfile', str(cidfile),
+    return DOCKER + ['create', '--rm', '--interactive', '--pull=never', '--name', name, '--cidfile', str(cidfile),
         '--label', 'org.t4panel.verify=' + label, '--network=none', '--read-only', '--cap-drop=ALL',
         '--security-opt=no-new-privileges', '--pids-limit=128', '--memory=1g', '--memory-swap=1g',
         '--cpus=1', '--user=0:0', '--cgroupns=private', '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=64m',
         '--tmpfs', '/run:rw,noexec,nosuid,nodev,size=16m', '--log-driver=none',
         '--tmpfs', '/scratch:rw,noexec,nosuid,nodev,size=5g,mode=0700',
-        '--mount', mount(source, '/input/' + bot + '-' + operation, True),
-        '--mount', mount(key, '/input/key', True), image,
+        '--mount', mount(source, '/input/' + bot + '-' + operation, True), image,
         bot, operation, '--backup', '/input/' + bot + '-' + operation,
-        '--key-file', '/input/key', '--scratch-root', '/scratch']
+        '--key-stdin', '--scratch-root', '/scratch']
 
 
 def terminate(name, label):
@@ -110,16 +110,19 @@ def terminate(name, label):
         raise RuntimeError('verification container still exists; scratch retained')
 
 
-def execute(args, directory):
+def execute(args, directory, secret):
+    secret = auth.checked_key(secret)
     created = subprocess.run(args, env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL, timeout=30, check=True).stdout.decode().strip()
     if not CONTAINER.fullmatch(created):
         raise RuntimeError('invalid verification container identity')
     with tempfile.TemporaryFile(dir=directory) as output:
-        process = subprocess.Popen(DOCKER + ['start', '--attach', created], env=ENV,
-                                   stdin=subprocess.DEVNULL, stdout=output,
+        process = subprocess.Popen(DOCKER + ['start', '--attach', '--interactive', created], env=ENV,
+                                   stdin=subprocess.PIPE, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True)
         try:
+            process.stdin.write(secret)
+            process.stdin.close()
             deadline = time.monotonic() + TIMEOUT
             while process.poll() is None:
                 if time.monotonic() >= deadline or os.fstat(output.fileno()).st_size > OUTPUT_LIMIT:
@@ -168,7 +171,7 @@ def verify(bot, operation, source, key, scratch, image):
 
 
 def verify_locked(bot, operation, source, key, scratch, image):
-    source, key, scratch = paths(bot, operation, source, key, scratch)
+    source, secret, scratch = paths(bot, operation, source, key, scratch)
     with capacity.slot(scratch):
         directory = Path(tempfile.mkdtemp(prefix='t4panel-container-', dir=scratch))
         clean = False
@@ -176,10 +179,10 @@ def verify_locked(bot, operation, source, key, scratch, image):
         label = secrets.token_hex(16)
         name = 't4panel-verify-' + label
         try:
-            args = arguments(bot, operation, source, key, image, name, directory / 'cid', label)
+            args = arguments(bot, operation, source, image, name, directory / 'cid', label)
             journal.create(GLOBAL_ROOT, label)
             marked = True
-            return checked_result(execute(args, directory), bot)
+            return checked_result(execute(args, directory, secret), bot)
         finally:
             try:
                 if marked:
