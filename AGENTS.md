@@ -91,6 +91,12 @@ The newer `130d5cc` backup artifact from focused CI runs 48643158550 and
 It resumes the bot when possible if writing the journal's resume phase fails,
 and validates database identifiers before metadata queries. A read-only zone
 preflight authenticated the existing sets; no live capture used this version.
+The newer checksum-verified `3b0b9b4` artifact from focused CI run 48716646221
+adds bounded disk use and a shared destination-directory lock for stopped
+test-bot backups. A synthetic low-space check and a real bounded capture and
+isolated 72-table restore of `8973044179` passed on `pizza-next`; its new set
+has a checksum-verified off-zone copy. Other writers and older backup tools do
+not participate in this lock, so the disk reserve is not an absolute guarantee.
 
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it

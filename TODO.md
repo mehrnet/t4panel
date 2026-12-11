@@ -108,6 +108,16 @@ staging zone is named explicitly.
   passed. Its checked artifact is staged on the zone, where it authenticated
   both existing sets and rejected an invalid database identifier without a
   database connection. No cold capture was run with this newer artifact.
+- [x] Bound disk use for the operator-only stopped test-bot backup. The
+  `3b0b9b4` candidate serializes captures using the same protected directory,
+  checks free space before stopping a bot, and caps SQL, archive and inbox
+  snapshots. [Focused CI run 48716646221](https://github.com/mehrnet/t4panel/actions/runs/48716646221)
+  tested low space, concurrent attempts, each size limit and a reserve failure
+  during a dump. The exact artifact was checksum-verified on `pizza-next`;
+  a synthetic low-space preflight left both bots running, and a bounded
+  `8973044179` backup resumed and restored 72 tables in isolated MariaDB.
+  Its off-zone copy matched by checksum. Other writers or older backup tools
+  are not serialized, and the headroom check cannot reserve disk against them.
 - [x] Verify a disposable live PHP edit through the file manager and routed FPM
   pool for both test bots. The next requests observed the edit; OPcache was
   disabled, so cache-enabled revalidation and performance remain open.

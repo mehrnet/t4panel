@@ -72,3 +72,23 @@ The exact artifact was checksum-verified and staged under
 `/root/t4panel-artifacts/130d5cc`; it authenticated both existing sets and
 rejected an invalid identifier during a read-only preflight on the zone. No
 live cold capture has used this newer artifact.
+
+The `3b0b9b4` test-bot candidate serializes captures using the same protected
+destination directory and checks available space before stopping a bot. It
+requires at least 4 GiB plus 64 MiB free at preflight, including a 1 GiB
+reserve. SQL dumps are capped at 512 MiB, compressed archives at 2 GiB and
+inbox snapshots at 1 GiB. It rechecks the reserve during the dump, archive
+write and inbox copy. These limits apply to this operator-only candidate, not
+to all offline tools or a future customer backup product. Older helpers,
+different destination directories and other filesystem writers do not take
+this lock; concurrent writes can still consume the reserve between checks.
+
+[Focused CI run 48716646221](https://github.com/mehrnet/t4panel/actions/runs/48716646221)
+exercised low space, concurrent capture, all three size limits and a reserve
+failure during a dump. The exact artifact was checksum-verified under
+`/root/t4panel-artifacts/3b0b9b4` on `pizza-next`. A synthetic low-space
+preflight left both bots running; a subsequent bounded `8973044179` capture
+resumed the bot and restored its 72 tables, original collation and Git history
+in network-isolated scratch MariaDB. Its set is
+`8973044179-813739200d5a5cba5b52fa16bc04a3f9`; a private off-zone copy was
+checksum-verified. Both workspaces and cross-bot denial passed afterward.
