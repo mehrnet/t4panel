@@ -1031,8 +1031,10 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   host-root privileges and should be used only on disposable infrastructure.
   Container isolation still shares the host kernel, and scratch disk growth is
   not strictly capped. These old sets are not fresh or suitable for activation.
-  A newer candidate moves restore scratch to a container-local tmpfs charged to
-  the container's memory limit; its CI and test-zone rehearsal are pending.
+  The newer `887bb65` candidate moves scratch to a container-local tmpfs charged
+  to its memory limit. Synthetic boundary and restore checks passed in
+  [run 48767099321](https://github.com/mehrnet/t4panel/actions/runs/48767099321);
+  exact packaged-launcher and test-zone rehearsals are pending.
   The test-bot-only stopped backup now records the database default charset,
   collation and base-table count with the authenticated worktree, SQL and
   durable inbox. Owner-facing backup and restoration, a write-aware recovery

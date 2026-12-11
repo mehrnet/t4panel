@@ -29,8 +29,17 @@ jobs:
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -f scripts/t4panel-backup-verifier.Dockerfile -t "t4panel-backup-verifier:$GITHUB_SHA" .
           docker image inspect --format '{{.Id}}' "t4panel-backup-verifier:$GITHUB_SHA" > "$RUNNER_TEMP/image-id"
+      - name: Package the exact launcher
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-contained-verifier-tools.tar.gz" \
+            scripts/t4panel_*.py scripts/verify-test-bot-backup*.py scripts/test-isolated-backup-verifier.py
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-contained-verifier-tools.tar.gz > t4panel-contained-verifier-tools.tar.gz.sha256
+          sha256sum --check t4panel-contained-verifier-tools.tar.gz.sha256
+          mkdir contained-verifier-tools
+          tar -xzf t4panel-contained-verifier-tools.tar.gz -C contained-verifier-tools
       - name: Rehearse restore and sandbox boundaries
-        run: sudo python3 scripts/test-isolated-backup-verifier.py "$(cat "$RUNNER_TEMP/image-id")"
+        run: sudo python3 "$RUNNER_TEMP/contained-verifier-tools/scripts/test-isolated-backup-verifier.py" "$(cat "$RUNNER_TEMP/image-id")"
       - name: Check image identity validation
         run: python3 scripts/test-backup-image-identity.py
       - name: Export the exact tested image
@@ -49,4 +58,6 @@ jobs:
             ${{ runner.temp }}/t4panel-backup-verifier-image.tar.gz.sha256
             ${{ runner.temp }}/image-id
             ${{ runner.temp }}/image-config-id
+            ${{ runner.temp }}/t4panel-contained-verifier-tools.tar.gz
+            ${{ runner.temp }}/t4panel-contained-verifier-tools.tar.gz.sha256
           if-no-files-found: error
