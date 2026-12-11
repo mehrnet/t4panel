@@ -44,7 +44,8 @@ The test bots resumed and cross-bot access denial was verified afterward.
 Their private copies and authentication key were also copied to this
 operator's local private t4panel data directory and compared to the zone by
 SHA-256. Preserve the separately stored key: without it, the sets cannot be
-authenticated. Both the sets and key contain or protect private bot data.
+authenticated. The sets are authenticated, not encrypted, and contain private
+bot data; keep both the sets and key in protected storage.
 
 The source set is point-in-time state. A later write, update or scheduler run
 makes it stale. Owner-facing downloads, scheduled backups, restore workflows,
