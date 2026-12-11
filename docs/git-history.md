@@ -9,8 +9,12 @@ an unborn HEAD are reported separately. An unavailable or older zone agent
 returns an unavailable message. The Pizza pilot was previously observed with
 an upstream ref but no HEAD; re-check the live tree before making assumptions.
 
-This is limited to the two designated test bots; the workspace hides its
-control for other bots while the server is similarly restricted. On
+The newer source candidate accepts any valid bot ID that has an explicit entry
+in its root-owned identity mapping. A bot-scoped owner session is still
+required, and an unconfigured bot receives an unavailable response. The
+workspace shows the control for all bots and reports an unavailable or older
+agent when necessary. The currently deployed zone remains limited to the two
+designated test bots; the generalized candidate is not yet installed. On
 2026-12-10, the socket and bridge from the checksum-verified `02816b3`
 runtime artifact were enabled on the new `pizza-next` zone for `8863203143`.
 History through both a new session and a pre-migration session succeeded;
@@ -26,7 +30,7 @@ The agent verifies the zone, session and bot before contacting a Unix socket.
 Only the `t4panel-agent` Unix identity can request the root-owned bridge. The
 bridge accepts only a bot ID and a bounded cursor; it never accepts a shell
 command, repository path or Git arguments from the browser. Root-owned
-configuration binds each approved test bot to its dedicated runtime identity.
+configuration binds each configured bot to its dedicated runtime identity.
 The bridge checks that the identity and primary group are distinct, opens the
 bot's real `.git` directory without following directory symlinks, and starts a
 fixed read-only Git command as that bot's UID and primary GID without
@@ -37,7 +41,7 @@ allows at most two concurrent history requests, with excess requests rejected
 instead of filling the server's blocking worker pool.
 
 The agent is a trusted mediator, not a sandbox for a compromised agent: it is
-authorized to ask the bridge for either configured bot. A dedicated UID and
+authorized to ask the bridge for any configured bot. A dedicated UID and
 group alone do not prove filesystem isolation. Before any activation, inspect
 the effective filesystem permissions and ACLs for every tenant and sensitive
 host path, including the pilot's legacy identity, and prove that a bot UID
@@ -49,7 +53,8 @@ running Git as root or opening another tenant's files.
 ## Configuration and activation
 
 The candidate reads `/etc/t4panel/git-history.json` owned by root with mode
-`0600`, beneath root-owned protected directories. For example, an isolated
+`0600`, beneath root-owned protected directories. It supports at most 2,048
+entries and is limited to 256 KiB. For example, an isolated
 fixture can map the first test bot to `t4b8863203143` and the second to
 `t4b8973044179`:
 

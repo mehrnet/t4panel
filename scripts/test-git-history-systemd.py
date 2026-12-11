@@ -15,6 +15,7 @@ import time
 
 SOURCE = Path(__file__).resolve().parents[1]
 BOT = '8863203143'
+THIRD, UNCONFIGURED = '7654321098', '7654321099'
 LIB = Path('/usr/local/libexec/t4panel')
 ROOT = Path('/t4panel')
 CONFIG = Path('/etc/t4panel')
@@ -55,7 +56,8 @@ def setup():
         unit.write_text(content.replace('[Service]\n', f'[Service]\nEnvironment=LD_LIBRARY_PATH={library}\n'))
     (UNIT / 't4panel-agent.service').write_text('[Service]\nType=oneshot\nExecStart=/bin/true\nRemainAfterExit=yes\n')
     path = CONFIG / 'git-history.json'
-    path.write_text(json.dumps({'schema': 1, 'worktreeRoot': '/t4panel', 'bots': {BOT: 't4b' + BOT}}))
+    path.write_text(json.dumps({'schema': 1, 'worktreeRoot': '/t4panel',
+                                'bots': {bot: 't4b' + bot for bot in (BOT, THIRD)}}))
     path.chmod(0o600)
     tree = ROOT / BOT
     tree.mkdir(mode=0o700)
@@ -72,6 +74,13 @@ def setup():
     for args in (('init', '-q'), ('commit', '-q', '--allow-empty', '-m', 'socket fixture')):
         subprocess.run(['/usr/bin/git', '-C', str(tree), *args], env=env, user=user.pw_uid,
                        group=user.pw_gid, extra_groups=(), check=True, capture_output=True)
+    third = ROOT / THIRD
+    third.mkdir(mode=0o700)
+    third_user = pwd.getpwnam('t4b' + THIRD)
+    os.chown(third, third_user.pw_uid, third_user.pw_gid)
+    for args in (('init', '-q'), ('commit', '-q', '--allow-empty', '-m', 'third fixture')):
+        subprocess.run(['/usr/bin/git', '-C', str(third), *args], env=env, user=third_user.pw_uid,
+                       group=third_user.pw_gid, extra_groups=(), check=True, capture_output=True)
     command('systemctl', 'daemon-reload')
     command('systemctl', 'start', 't4panel-git-history.socket')
 
@@ -146,6 +155,10 @@ def verify_agent(binary):
         assert status == 200 and result['botId'] == BOT and result['commits'][0]['subject'] == 'socket fixture'
         assert result['truncated'] is False
         assert agent_request(port, '8973044179', key)[0] == 401
+        third_status, third_body = agent_request(port, THIRD, key, path_bot=THIRD)
+        assert third_status == 200 and json.loads(third_body)['commits'][0]['subject'] == 'third fixture'
+        assert agent_request(port, BOT, key, path_bot=THIRD)[0] == 401
+        assert agent_request(port, UNCONFIGURED, key, path_bot=UNCONFIGURED)[0] == 503
     finally:
         process.terminate()
         try:
@@ -156,13 +169,13 @@ def verify_agent(binary):
         process.stderr.close()
 
 
-def agent_request(port, bot, key):
+def agent_request(port, bot, key, *, path_bot=BOT):
     now = int(time.time())
     claims = f'zone:{bot}:pizza:{now + 1800}:{now + 3600}'
     token = claims + '.' + hmac.new(key, claims.encode(), hashlib.sha256).hexdigest()
     connection = HTTPConnection('127.0.0.1', port, timeout=25)
     try:
-        connection.request('GET', f'/v1/git/{BOT}/history', headers={'Authorization': 'Bearer ' + token})
+        connection.request('GET', f'/v1/git/{path_bot}/history', headers={'Authorization': 'Bearer ' + token})
         response = connection.getresponse()
         return response.status, response.read()
     finally:

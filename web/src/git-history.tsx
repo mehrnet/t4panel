@@ -70,7 +70,5 @@ function GitHistoryDialog(props: { botId: string; onExpired: () => void }) {
 }
 
 export function GitHistory(props: { botId: string; onExpired: () => void }) {
-  return <Show when={props.botId === "8863203143" || props.botId === "8973044179"}>
-    <GitHistoryDialog botId={props.botId} onExpired={props.onExpired} />
-  </Show>;
+  return <GitHistoryDialog botId={props.botId} onExpired={props.onExpired} />;
 }

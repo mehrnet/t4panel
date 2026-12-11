@@ -12,8 +12,8 @@ from t4panel_git_config import identity, load, open_git
 from t4panel_git_history import _page, history
 from t4panel_git_exec import MAX_OUTPUT, _read
 
-BOT, PEER = '8863203143', '8973044179'
-NAMES = ('t4panel-agent', 't4b' + BOT, 't4b' + PEER)
+BOT, PEER, THIRD = '8863203143', '8973044179', '7654321098'
+NAMES = ('t4panel-agent', 't4b' + BOT, 't4b' + PEER, 't4b' + THIRD)
 
 
 def fail(function, *args):
@@ -60,14 +60,15 @@ def make_repository(tree, bot, count):
 
 
 def check_history(root):
-    tree, peer = tree_for(root, BOT), tree_for(root, PEER)
-    settings = {'worktreeRoot': str(root), 'bots': {BOT: 't4b' + BOT, PEER: 't4b' + PEER}}
+    tree, peer, third = tree_for(root, BOT), tree_for(root, PEER), tree_for(root, THIRD)
+    settings = {'worktreeRoot': str(root), 'bots': {bot: 't4b' + bot for bot in (BOT, PEER, THIRD)}}
     assert history(BOT, config=settings)['state'] == 'not_repository'
     git(tree, 't4b' + BOT, 'init', '-q')
     assert history(BOT, config=settings)['state'] == 'no_head'
     shutil.rmtree(tree / '.git')
     make_repository(tree, BOT, 55)
     make_repository(peer, PEER, 1)
+    make_repository(third, THIRD, 1)
     name = 't4b' + BOT
     marker = tree / 'should-not-run'
     executable = tree / 'malicious'
@@ -87,6 +88,10 @@ def check_history(root):
     assert more['commits'][-1]['subject'] == f'fixture {BOT} 0'
     assert not ({item['id'] for item in page['commits']} & {item['id'] for item in more['commits']})
     assert history(PEER, config=settings)['commits'][0]['subject'] == f'fixture {PEER} 0'
+    assert history(THIRD, config=settings)['commits'][0]['subject'] == f'fixture {THIRD} 0'
+    unavailable = {**settings, 'bots': {**settings['bots'], '7654321099': 't4b7654321099'}}
+    assert history(BOT, config=unavailable)['state'] == 'ready'
+    fail(lambda: history('7654321099', config=unavailable))
     fail(lambda: history(BOT, 'a' * 40 + ':100001', config=settings))
     fail(identity, '12345', settings['bots'])
     check_identity_guards(settings)
@@ -134,7 +139,8 @@ def check_git_directory_isolation(root, tree, peer, settings):
 
 def check_config(root):
     path = root / 'settings.json'
-    document = {'schema': 1, 'worktreeRoot': '/t4panel', 'bots': {BOT: 't4b' + BOT, PEER: 't4b' + PEER}}
+    document = {'schema': 1, 'worktreeRoot': '/t4panel',
+                'bots': {bot: 't4b' + bot for bot in (BOT, PEER, THIRD)}}
     path.write_text(json.dumps(document))
     path.chmod(0o600)
     assert load(path) == document
@@ -142,6 +148,12 @@ def check_config(root):
     fail(load, path)
     path.chmod(0o600)
     document['bots'][BOT] = 'www-data'
+    path.write_text(json.dumps(document))
+    fail(load, path)
+    document['bots'] = {str(10000000000 + i): 't4b' + str(10000000000 + i) for i in range(2048)}
+    path.write_text(json.dumps(document))
+    assert len(load(path)['bots']) == 2048
+    document['bots']['12345'] = 't4b12345'
     path.write_text(json.dumps(document))
     fail(load, path)
     path.unlink()

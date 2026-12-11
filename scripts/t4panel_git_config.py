@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Load a root-owned, test-bot-only Git history identity mapping."""
+"""Load a bounded, root-owned Git history identity mapping."""
 import json
 import os
 from pathlib import Path
@@ -8,11 +8,19 @@ import pwd
 import re
 import stat
 
-from t4panel_lifecycle import checked_bot
 from t4panel_webhook_config import unique_fields
 
 CONFIG = Path('/etc/t4panel/git-history.json')
 USER = re.compile(r'[a-z_][a-z0-9_-]{0,31}\Z', re.ASCII)
+BOT = re.compile(r'[1-9][0-9]{0,19}\Z', re.ASCII)
+MAX_BYTES = 256 * 1024
+MAX_BOTS = 2048
+
+
+def checked_bot(bot):
+    if not isinstance(bot, str) or BOT.fullmatch(bot) is None:
+        raise ValueError('invalid Git history bot ID')
+    return bot
 
 
 def load(path=CONFIG):
@@ -33,15 +41,19 @@ def load(path=CONFIG):
     try:
         info = os.fstat(descriptor)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
-                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 4096):
+                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > MAX_BYTES):
             raise ValueError('unsafe Git history configuration')
-        data = json.loads(os.read(descriptor, 4097), object_pairs_hook=unique_fields)
+        with os.fdopen(descriptor, 'rb', closefd=False) as source:
+            raw = source.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            raise ValueError('Git history configuration exceeds its size limit')
+        data = json.loads(raw, object_pairs_hook=unique_fields)
     finally:
         os.close(descriptor)
     if (not isinstance(data, dict) or set(data) != {'schema', 'worktreeRoot', 'bots'}
             or type(data['schema']) is not int or data['schema'] != 1
             or data['worktreeRoot'] != '/t4panel' or not isinstance(data['bots'], dict)
-            or not 1 <= len(data['bots']) <= 2):
+            or not 1 <= len(data['bots']) <= MAX_BOTS):
         raise ValueError('invalid Git history configuration')
     for bot, user in data['bots'].items():
         checked_bot(bot)
@@ -62,7 +74,10 @@ def identity(bot, bindings):
     name = bindings.get(bot)
     if name is None:
         raise ValueError('Git history is not configured for this bot')
-    account = pwd.getpwnam(name)
+    try:
+        account = pwd.getpwnam(name)
+    except KeyError:
+        raise ValueError('Git runtime identity is unavailable') from None
     agent = pwd.getpwnam('t4panel-agent')
     if (account.pw_uid == 0 or account.pw_gid == 0 or account.pw_uid == agent.pw_uid
             or account.pw_gid == agent.pw_gid):
@@ -77,7 +92,10 @@ def identity(bot, bindings):
     if set(groups[0].gr_mem) - {name, 't4panel-agent'}:
         raise ValueError('Git runtime group has unexpected members')
     for other, username in bindings.items():
-        peer = pwd.getpwnam(username)
+        try:
+            peer = pwd.getpwnam(username)
+        except KeyError:
+            continue
         if other != bot and (peer.pw_uid == account.pw_uid or peer.pw_gid == account.pw_gid):
             raise ValueError('Git runtime identities and groups are not isolated')
     return account

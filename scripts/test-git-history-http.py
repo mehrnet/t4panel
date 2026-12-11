@@ -13,7 +13,7 @@ import tempfile
 from threading import Event, Thread
 import time
 
-BOT, PEER, KEY = '8863203143', '8973044179', b'k' * 32
+BOT, PEER, THIRD, KEY = '8863203143', '8973044179', '7654321098', b'k' * 32
 DIRECTORY = Path('/run/t4panel-lifecycle')
 SOCKET = DIRECTORY / 'git-history.sock'
 
@@ -115,7 +115,11 @@ def verify(port, process, calls, held, release):
     assert request(port, path + '?unknown=true', grant(BOT))[0] == 400
     cursor = 'a' * 40 + ':50'
     assert request(port, path + '?cursor=' + cursor, grant(BOT))[0] == 200
-    assert calls == [{'botId': BOT, 'cursor': None}, {'botId': BOT, 'cursor': cursor}]
+    third_path = f'/v1/git/{THIRD}/history'
+    assert request(port, third_path, grant(THIRD))[0] == 200
+    assert request(port, third_path, grant(BOT))[0] == 401
+    assert calls == [{'botId': BOT, 'cursor': None}, {'botId': BOT, 'cursor': cursor},
+                     {'botId': THIRD, 'cursor': None}]
     responses = []
     def blocked_request():
         responses.append(request(port, path + '?cursor=' + 'a' * 40 + ':100', grant(BOT))[0])

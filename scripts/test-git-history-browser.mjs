@@ -161,7 +161,11 @@ try {
   await until(() => client.evaluate("window.__aborted"), "closed-dialog cancellation");
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/12345/filemanager` });
   await until(() => client.evaluate("!!document.querySelector('.explorer') && location.pathname.startsWith('/12345/')"), "non-pilot workspace");
-  assert.equal(await client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), false);
+  await until(() => client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), "non-pilot history button");
+  await client.evaluate("window.__mode='old'; document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('unavailable on this zone')"), "non-pilot older agent fallback");
+  assert.ok(await client.evaluate("window.__calls.some(x => x.includes('/v1/git/12345/history'))"));
+  await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click()");
   await client.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager` });
   await until(() => client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), "mobile history button");

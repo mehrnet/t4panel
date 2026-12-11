@@ -750,6 +750,11 @@ revocation and stale placement fail safely without affecting other bots.
   all six downloaded artifacts passed their SHA-256 checks.
   Isolated deployment and live activation remain open. See
   [Git history](docs/git-history.md).
+- [ ] Generalize read-only Git history to explicitly configured tenants. The
+  source candidate replaces the two-ID checks with a bounded root-owned
+  identity mapping and bot-scoped owner authorization. Its synthetic
+  additional-tenant, cross-bot, missing-identity and older-agent checks must
+  pass in CI before any rollout; keep the live mapping limited to test bots.
 - [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by
   authenticated Git Smart HTTPS. Define conflict handling, access controls and
   safe behavior for uncommitted edits before enabling pushes.

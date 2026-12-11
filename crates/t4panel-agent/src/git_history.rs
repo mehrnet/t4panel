@@ -30,7 +30,7 @@ pub(crate) fn routes() -> axum::Router<Arc<FileAccess>> {
 }
 
 fn authorized(token: &str, bot: &str, zone: &str, key: &[u8; 32], now: u64) -> bool {
-    crate::lifecycle::controls_available(bot)
+    crate::bot_id::valid(bot)
         && crate::browser_grant::session_bot(token, key, zone, now, "zone")
             .is_some_and(|(subject, _)| subject == bot)
 }
@@ -131,6 +131,12 @@ mod tests {
         assert!(authorized(&token, "8863203143", "pizza", &key, 100));
         assert!(!authorized(&token, "8973044179", "pizza", &key, 100));
         assert!(!authorized(&token, "8863203143", "pasta", &key, 100));
+        let claims = "zone:7654321098:pizza:3700:28900";
+        let mut mac = Hmac::<Sha256>::new_from_slice(&key).unwrap();
+        mac.update(claims.as_bytes());
+        let third = format!("{claims}.{:x}", mac.finalize().into_bytes());
+        assert!(authorized(&third, "7654321098", "pizza", &key, 100));
+        assert!(!authorized(&third, "8863203143", "pizza", &key, 100));
         assert!(valid_cursor(&format!("{}:50", "a".repeat(40))));
         assert!(!valid_cursor(&format!("{}:100001", "a".repeat(40))));
         assert!(!valid_cursor(&format!("{}:01", "a".repeat(40))));
