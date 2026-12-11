@@ -13,7 +13,9 @@ The newer source candidate accepts any valid bot ID that has an explicit entry
 in its root-owned identity mapping. A bot-scoped owner session is still
 required, and an unconfigured bot receives an unavailable response. The
 workspace shows the control for all bots and reports an unavailable or older
-agent when necessary. The currently deployed zone remains limited to the two
+agent when necessary. Some older agents return 401 for unsupported bot IDs;
+the workspace does not sign out an otherwise locally valid session for that
+response. The currently deployed zone remains limited to the two
 designated test bots; the generalized candidate is not yet installed. On
 2026-12-10, the socket and bridge from the checksum-verified `02816b3`
 runtime artifact were enabled on the new `pizza-next` zone for `8863203143`.

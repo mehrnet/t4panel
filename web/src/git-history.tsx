@@ -1,4 +1,5 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { currentSession } from "./api";
 import { getGitHistory, type History } from "./git-history-api";
 import { Icon } from "./icon";
 
@@ -20,7 +21,8 @@ function createHistoryState(props: { botId: string; onExpired: () => void }) {
     if (generation !== current || props.botId !== bot) return;
     setBusy(false);
     if (!result.ok) {
-      if (result.status === 401) props.onExpired();
+      const session = currentSession();
+      if (result.status === 401 && (!session || session.botId !== bot || session.expiresAt <= Date.now())) props.onExpired();
       setError("Git history is unavailable on this zone. Try again later.");
       return;
     }

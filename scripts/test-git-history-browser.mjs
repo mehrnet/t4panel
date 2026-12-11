@@ -111,6 +111,7 @@ const setup = `
       if (window.__mode === 'no_head') return Response.json({botId,state:'no_head',commits:[],nextCursor:null,truncated:false});
       if (window.__mode === 'not_repository') return Response.json({botId,state:'not_repository',commits:[],nextCursor:null,truncated:false});
       if (window.__mode === 'old') return new Response('{}', {status:404});
+      if (window.__mode === 'old-unauthorized') return new Response('{}', {status:401});
       if (window.__mode === 'slow') {
         window.__pending=true;
         await new Promise((_, reject) => init.signal.addEventListener('abort', () => {
@@ -162,9 +163,10 @@ try {
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/12345/filemanager` });
   await until(() => client.evaluate("!!document.querySelector('.explorer') && location.pathname.startsWith('/12345/')"), "non-pilot workspace");
   await until(() => client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), "non-pilot history button");
-  await client.evaluate("window.__mode='old'; document.querySelector('[aria-label=\"Git history\"]').click()");
+  await client.evaluate("window.__mode='old-unauthorized'; document.querySelector('[aria-label=\"Git history\"]').click()");
   await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('unavailable on this zone')"), "non-pilot older agent fallback");
   assert.ok(await client.evaluate("window.__calls.some(x => x.includes('/v1/git/12345/history'))"));
+  assert.ok(await client.evaluate("location.pathname.startsWith('/12345/')"), "older agent must not sign out a valid account");
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click()");
   await client.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager` });
