@@ -65,8 +65,10 @@ The `pizza-next` update receiver files now match the checksum-verified
 per-bot last-successful update duration without message content. On
 2026-12-11, a later read-only status check
 showed a 562 ms successful update for `8863203143`; this does not establish a
-user-visible reply. The matching web build was deployed as Worker version
-`bc70137a-1778-4f8d-9a12-f779959f70a7`.
+user-visible reply. The later `c8e750e` web build passed workspace CI run
+48719164360 and is deployed as Worker version
+`1000c86d-1e16-4b5b-8945-f830d72bf026`. The old hashed assets remain available;
+the update changes owner-facing connection guidance, not the zone agent.
 Historical cutover snapshots for both test bots restored in isolated scratch
 databases, but they predate live target writes and are not current rollback
 points. The two live PHP-FPM pools have OPcache disabled.

@@ -164,6 +164,13 @@ staging zone is named explicitly.
   See the [deployment record](docs/deployment-2026-12-08.md).
 - [x] The browser supports bot-scoped sign-in, multiple accounts and direct
   zone token refresh. File saves are bound to the account that opened them.
+- [x] Correct the owner overview to say that saved files update the live
+  working tree and link to single-table row import/export. Workspace
+  [CI run 48719164360](https://github.com/mehrnet/t4panel/actions/runs/48719164360)
+  passed for `c8e750e`; the verified web artifact was deployed as Worker
+  version `1000c86d-1e16-4b5b-8945-f830d72bf026`. All 51 current and retained
+  assets and both test-bot SPA routes matched. Full database/bot backups and
+  Git access remain separate unfinished features.
 - [x] File and database browsing and selected write operations exist for the
   first pilot. The recorded Pizza pilot includes a live working tree for
   `8863203143`; verify its present contents and runtime owner before use.

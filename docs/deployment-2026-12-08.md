@@ -49,3 +49,13 @@ For subsequent workspace-only releases, the `Workspace artifact` GitHub
 Actions workflow builds and tests the web package and browser fixtures on an
 isolated runner, then publishes a checksummed static archive. It does not
 deploy the archive or alter an API Worker or zone service.
+
+On 2026-12-11, the workspace from commit `c8e750e` was deployed as Worker
+version `1000c86d-1e16-4b5b-8945-f830d72bf026` after
+[workspace CI run 48719164360](https://github.com/mehrnet/t4panel/actions/runs/48719164360)
+passed its build, checks and Chromium fixtures. The overview now describes
+file saves as changes to the live working tree and links to the existing
+single-table row import/export screen. The exact archive checksum was verified;
+the previous index matched the recorded deployment before the update. After
+deployment, the index, both test-bot SPA routes and all 51 current and retained
+assets matched the staged files. No API Worker or zone service changed.
