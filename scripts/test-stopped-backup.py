@@ -19,6 +19,7 @@ from t4panel_backup_agent_guard import AgentGuard
 from t4panel_update_intake import set_paused
 import test_stopped_backup_fixture as fixture
 import test_stopped_backup_interruption as interruption
+import test_stopped_backup_capacity as capacity_checks
 
 BOT, PEER, KEY = fixture.BOT, fixture.PEER, fixture.KEY
 FIXTURE, TRACKED = fixture.FIXTURE, fixture.TRACKED
@@ -217,6 +218,7 @@ def exercise(root, binary, digest, key, head, manager, readiness, socket, client
         assert manager.state(BOT)['state'] == 'running' and readiness.enabled(PEER)
         command_path(manager, root, digest, key)
         interruption.exercise(manager, root, key, guard, binding)
+        capacity_checks.exercise(manager, root, key, guard, binding)
         assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
 
 

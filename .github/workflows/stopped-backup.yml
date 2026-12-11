@@ -7,12 +7,14 @@ on:
     paths:
       - 'scripts/t4panel_stopped_backup*.py'
       - 'scripts/t4panel_backup_*.py'
+      - 'scripts/t4panel_update_snapshot.py'
       - 'scripts/stopped-test-bot-backup.py'
       - 'scripts/verify-test-bot-backup.py'
       - 'scripts/recover-test-bot-backup.py'
       - 'scripts/test-stopped-backup.py'
       - 'scripts/test_stopped_backup_fixture.py'
       - 'scripts/test_stopped_backup_interruption.py'
+      - 'scripts/test_stopped_backup_capacity.py'
       - 'scripts/package-agent.sh'
       - '.github/workflows/stopped-backup.yml'
   workflow_dispatch:

@@ -11,6 +11,7 @@ from contextlib import contextmanager
 
 import t4panel_backup_auth as auth
 import t4panel_backup_bundle as backup
+import t4panel_backup_capacity as capacity
 import t4panel_backup_read_lock as database_lock
 import t4panel_backup_transaction as transaction
 import t4panel_migration_fence as migration_fence
@@ -101,7 +102,7 @@ def checked_destination(destination, operation, bot, tree):
 
 def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, stage, operation,
                    guard, fences, inbox_root, state_fd, runtime_locks, dispatch, intake, fence_dir, fence,
-                   parent, destination, verify_tree):
+                   parent, destination, verify_tree, space):
     snapshot = stage / 'tree'
     snapshot.mkdir(mode=0o700)
     cnf = stage / 'database.cnf'
@@ -113,17 +114,19 @@ def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, sta
             verify_seal(fence_dir, bot, os.fstat(fence), manager.root_uid)
             guard.verify()
             verify_tree()
+            space.verify()
             check_stopped(manager, bot)
             if checked_binding(bot, read_binding) != binding or not hmac.compare_digest(auth.read_key(key_path), key):
                 raise RuntimeError('backup binding or key changed')
             db.verify()
         verify()
-        backup.create(bot, tree, binding['database'], cnf, key_path, snapshot / 'backup')
+        backup.create(bot, tree, binding['database'], cnf, key_path, snapshot / 'backup',
+                      max_sql_bytes=space.sql, max_archive_bytes=space.archive, check_space=space.verify)
         inbox = snapshot / 'inbox'
         inbox.mkdir(mode=0o700)
         store = UpdateStore(bot, inbox_root, owner=manager.root_uid)
         try:
-            _copy(store, inbox)
+            _copy(store, inbox, max_bytes=space.inbox, check_space=space.verify)
         finally:
             store.close()
         verify()
@@ -140,7 +143,7 @@ def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, sta
 
 
 def _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination, operation,
-                   guard, fences, inbox_root):
+                   guard, fences, inbox_root, space):
     checked_bot(bot)
     if (os.geteuid() != 0 or manager.root_uid != 0 or not isinstance(operation, str)
             or not backup_set.OPERATION.fullmatch(operation)):
@@ -171,7 +174,7 @@ def _capture_owned(manager, bot, worktree_root, read_binding, key_path, destinat
                         with pin_tree(worktree_root, bot) as (pinned, verify_tree):
                             result = capture_locked(manager, bot, pinned, binding, read_binding, key_path, key,
                                 stage, operation, guard, fences, inbox_root, state_fd, runtime,
-                                dispatch, intake, fence_dir, fence, parent, destination, verify_tree)
+                                dispatch, intake, fence_dir, fence, parent, destination, verify_tree, space)
                         os.rmdir(stage)
                         return result
                     finally:
@@ -189,11 +192,12 @@ def capture(manager, bot, worktree_root, read_binding, key_path, destination, op
             *, guard, fences, inbox_root):
     """Capture an already stopped bot; external writers and Telegram are not fenced."""
     checked_bot(bot)
-    with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
+    parent = checked_destination(destination, operation, bot, checked_tree(worktree_root, bot))
+    with capacity.slot(parent) as space, control_lock(bot, root=manager.state_root, owner=manager.root_uid):
         operation_fd = manager._operation_lock(bot, blocking=False)
         try:
             return _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination,
-                                  operation, guard, fences, inbox_root)
+                                  operation, guard, fences, inbox_root, space)
         finally:
             os.close(operation_fd)
 
@@ -207,13 +211,13 @@ def capture_running(manager, bot, worktree_root, read_binding, key_path, destina
     if os.geteuid() != 0 or manager.root_uid != 0:
         raise ValueError('stopped backup requires root-owned lifecycle state')
     tree = checked_tree(worktree_root, bot)
-    checked_destination(destination, operation, bot, tree)
+    parent = checked_destination(destination, operation, bot, tree)
     checked_binding(bot, read_binding)
     auth.read_key(key_path)
     inbox_directory(inbox_root, manager.root_uid)
     guard.verify()
     journal = transaction.Journal(recovery_root, bot, operation)
-    with control_lock(bot, root=manager.state_root, owner=manager.root_uid):
+    with capacity.slot(parent) as space, control_lock(bot, root=manager.state_root, owner=manager.root_uid):
         operation_fd = manager._operation_lock(bot, blocking=False)
         try:
             manager._check_webhook_transition(bot)
@@ -229,7 +233,7 @@ def capture_running(manager, bot, worktree_root, read_binding, key_path, destina
                 stopped = transaction.state_stamp(manager, bot)
                 journal.write('stopped', stopped)
                 result = _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination,
-                                        operation, guard, fences, inbox_root)
+                                        operation, guard, fences, inbox_root, space)
             finally:
                 transaction.resume(manager, bot, timeout, journal, stopped)
             if manager.state(bot)['state'] != 'running':

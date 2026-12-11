@@ -7,6 +7,7 @@ import signal
 import stat
 import subprocess
 import tempfile
+import time
 
 import t4panel_backup_manifest as spec
 
@@ -28,7 +29,30 @@ def checked_credentials(path):
         raise
 
 
-def dump(database, credentials, destination, timeout=300, max_bytes=spec.MAX_FILE):
+def wait_for_dump(process, timeout, check_space):
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            if check_space is not None:
+                check_space()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('database snapshot timed out')
+            try:
+                return process.wait(timeout=min(1, remaining))
+            except subprocess.TimeoutExpired:
+                pass
+    except BaseException:
+        if process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+        raise
+
+
+def dump(database, credentials, destination, timeout=300, max_bytes=spec.MAX_FILE, *, check_space=None):
     """The caller must fence all application and external database writers first."""
     if (not isinstance(database, str) or not spec.DATABASE.fullmatch(database)
             or type(timeout) is not int or not 1 <= timeout <= MAX_TIMEOUT
@@ -53,12 +77,7 @@ def dump(database, credentials, destination, timeout=300, max_bytes=spec.MAX_FIL
             process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=output, stderr=errors,
                                        pass_fds=(credentials_fd,), start_new_session=True,
                                        preexec_fn=restrict_output)
-            try:
-                status = process.wait(timeout=timeout)
-            except subprocess.TimeoutExpired as error:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
-                raise TimeoutError("database snapshot timed out") from error
+            status = wait_for_dump(process, timeout, check_space)
             if status != 0:
                 raise RuntimeError("database snapshot command failed")
             output.flush()

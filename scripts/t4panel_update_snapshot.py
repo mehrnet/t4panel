@@ -50,14 +50,29 @@ def _sync(root):
         os.close(fd)
 
 
-def _copy(store, destination):
+def _copy(store, destination, *, max_bytes=None, check_space=None):
+    if max_bytes is not None and (type(max_bytes) is not int or max_bytes < 1):
+        raise ValueError('invalid inbox snapshot size limit')
+    if max_bytes is not None:
+        pages = store.db.execute('PRAGMA page_count').fetchone()[0]
+        page_size = store.db.execute('PRAGMA page_size').fetchone()[0]
+        if pages * page_size > max_bytes:
+            raise ValueError('update inbox exceeds snapshot size limit')
     path = destination / f'updates-{store.bot}.sqlite3'
     _write(path, b'')
     target = sqlite3.connect(path.as_uri() + '?mode=rw', uri=True, isolation_level=None, timeout=5)
     try:
         target.execute('PRAGMA foreign_keys = ON')
         target.execute('PRAGMA synchronous = EXTRA')
-        store.db.backup(target)
+        if max_bytes is None and check_space is None:
+            store.db.backup(target)
+        else:
+            def progress(_status, _remaining, total):
+                if max_bytes is not None and total * page_size > max_bytes:
+                    raise ValueError('update inbox exceeds snapshot size limit')
+                if check_space is not None:
+                    check_space()
+            store.db.backup(target, pages=128, progress=progress)
         if target.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
             raise RuntimeError('update inbox snapshot integrity check failed')
         token = read(store.root, store.bot, store.owner)

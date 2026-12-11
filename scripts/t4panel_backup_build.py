@@ -28,14 +28,19 @@ class DigestReader:
 
 
 class BoundedWriter:
-    def __init__(self, target, limit):
+    def __init__(self, target, limit, check_space=None):
         self.target = target
         self.limit = limit
         self.written = 0
+        self.check_space = check_space
+        self.checked = -1024 * 1024
 
     def write(self, data):
         if self.written + len(data) > self.limit:
             raise ValueError("backup archive exceeds size limit")
+        if self.check_space is not None and self.written - self.checked >= 1024 * 1024:
+            self.check_space()
+            self.checked = self.written
         count = self.target.write(data)
         if count != len(data):
             raise OSError("short backup archive write")
@@ -150,7 +155,10 @@ def add_worktree(archive, root, entries):
         os.close(root_fd)
 
 
-def build(bot, tree, sql, destination, *, database=None):
+def build(bot, tree, sql, destination, *, database=None, max_archive_bytes=None, check_space=None):
+    limit = auth.MAX_ARCHIVE if max_archive_bytes is None else max_archive_bytes
+    if type(limit) is not int or not 1 <= limit <= auth.MAX_ARCHIVE:
+        raise ValueError('invalid backup archive size limit')
     tree, sql, destination = Path(tree), Path(sql), Path(destination)
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("refusing to overwrite an existing backup")
@@ -170,7 +178,7 @@ def build(bot, tree, sql, destination, *, database=None):
     try:
         os.fchmod(descriptor, 0o600)
         with os.fdopen(descriptor, "wb") as output:
-            bounded = BoundedWriter(output, auth.MAX_ARCHIVE)
+            bounded = BoundedWriter(output, limit, check_space)
             with tarfile.open(fileobj=bounded, mode="w:gz", format=tarfile.PAX_FORMAT) as archive:
                 info = tarfile.TarInfo("manifest.json")
                 info.size = len(content)
@@ -185,7 +193,7 @@ def build(bot, tree, sql, destination, *, database=None):
             os.fsync(output.fileno())
         if tree_entries(tree) != entries or metadata.capture(tree, entries) != filesystem:
             raise ValueError("snapshot changed while creating archive")
-        if os.stat(temporary).st_size > auth.MAX_ARCHIVE:
+        if os.stat(temporary).st_size > limit:
             raise ValueError("backup archive exceeds size limit")
         os.link(temporary, destination, follow_symlinks=False)
         directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)

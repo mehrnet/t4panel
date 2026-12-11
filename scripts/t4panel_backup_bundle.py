@@ -14,7 +14,8 @@ import t4panel_backup_restore as restore
 import t4panel_backup_sql as sql
 
 
-def create(bot, tree, database, credentials, key_path, destination):
+def create(bot, tree, database, credentials, key_path, destination, *, max_sql_bytes=None,
+           max_archive_bytes=None, check_space=None):
     """The caller must fence all writers and provide a stable worktree snapshot."""
     if not isinstance(bot, str) or not spec.BOT.fullmatch(bot):
         raise ValueError("invalid bot ID")
@@ -26,8 +27,10 @@ def create(bot, tree, database, credentials, key_path, destination):
     try:
         snapshot = staging / "snapshot.sql"
         archive = staging / "backup.tar.gz"
-        sql.dump(database, credentials, snapshot)
-        build.build(bot, tree, snapshot, archive, database=database)
+        sql.dump(database, credentials, snapshot, max_bytes=spec.MAX_FILE if max_sql_bytes is None else max_sql_bytes,
+                 check_space=check_space)
+        build.build(bot, tree, snapshot, archive, database=database, max_archive_bytes=max_archive_bytes,
+                    check_space=check_space)
         snapshot.unlink()
         with archive.open("rb") as source:
             tag = auth.signature(source, bot, key)
