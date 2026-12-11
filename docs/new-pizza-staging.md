@@ -11,7 +11,7 @@ It has an 8 GiB swap file in addition to its original 512 MiB swap partition;
 both were active after a reboot. There were about 33 GiB free after setup.
 Swap is disk-backed and does not replace physical memory. The host clock was
 initially one hour fast; it was corrected, set to UTC and synchronized with
-`systemd-timesyncd`. Capacity and backup headroom remain unverified.
+`systemd-timesyncd`. Sustained workload capacity remains unverified.
 The guest reports `vda` as rotational, which does not establish the provider's
 physical storage type. On the otherwise empty VM, a short queue-depth-one
 probe against disposable 64 MiB files issued 1,024 direct 4 KiB reads and
@@ -19,6 +19,11 @@ probe against disposable 64 MiB files issued 1,024 direct 4 KiB reads and
 2,105 write IOPS including a final fsync (0.916 ms p95). These are momentary
 guest-side measurements, not sustained swap or concurrent workload results;
 the provider's caching behavior is unknown. The probe files were deleted.
+
+A read-only check on 2026-12-11 found both swap devices active and unused,
+roughly 32 GiB free on the root filesystem and no failed systemd units. The
+only non-loopback listeners were SSH on port 22 and HTTPS on port 443 (TCP and
+UDP). This is a point-in-time observation, not a capacity or firewall audit.
 
 ## Installed staging services
 
