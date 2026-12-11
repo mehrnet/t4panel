@@ -36,12 +36,16 @@ def _read(process, timeout=TIMEOUT):
         selector.close()
 
 
-def run(git, account, arguments):
+def run(git, account, arguments, *, tree=None):
     command = ['/usr/bin/git', '--no-pager', '-c', 'safe.directory=*', '-c', 'core.hooksPath=/dev/null',
                '-c', 'core.fsmonitor=false', '-c', 'log.showSignature=false',
-               f'--git-dir=/proc/self/fd/{git}', *arguments]
+               f'--git-dir=/proc/self/fd/{git}']
+    if tree is not None:
+        command.append(f'--work-tree=/proc/self/fd/{tree}')
+    command.extend(arguments)
+    descriptors = (git,) if tree is None else (git, tree)
     process = subprocess.Popen(command, cwd='/', env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL, pass_fds=(git,), user=account.pw_uid,
+                               stderr=subprocess.DEVNULL, pass_fds=descriptors, user=account.pw_uid,
                                group=account.pw_gid, extra_groups=(), start_new_session=True)
     try:
         return _read(process)

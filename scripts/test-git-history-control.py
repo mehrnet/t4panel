@@ -43,9 +43,13 @@ if __name__ == '__main__':
     valid = json.dumps({'botId': BOT, 'cursor': None}).encode() + b'\n'
     result = exchange(valid, os.geteuid())
     assert result['ok'] and result['data']['state'] == 'no_head' and calls == [(BOT, None)]
+    control.changes = lambda bot: {'botId': bot, 'state': 'ready', 'changes': [], 'truncated': False}
+    status = json.dumps({'botId': BOT, 'action': 'changes'}).encode() + b'\n'
+    assert exchange(status, os.geteuid())['data']['state'] == 'ready'
     rejected(valid, os.geteuid() + 1)
     rejected(b'{"botId":"1","botId":"2","cursor":null}\n', os.geteuid())
     rejected(b'{"botId":"1","cursor":null,"action":"execute"}\n', os.geteuid())
+    rejected(b'{"botId":"1","cursor":null,"action":"changes"}\n', os.geteuid())
     rejected(b'x' * 257 + b'\n', os.geteuid())
     rejected(valid + b'x', os.geteuid())
     assert len(calls) == 1

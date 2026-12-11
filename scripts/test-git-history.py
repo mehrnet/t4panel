@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise Git history on an isolated runner with genuinely distinct UIDs."""
 import json
+import importlib.util
 import os
 from pathlib import Path
 import pwd
@@ -10,10 +11,14 @@ import tempfile
 
 from t4panel_git_config import identity, load, open_git
 from t4panel_git_history import _page, history
+from t4panel_git_changes import changes
 from t4panel_git_exec import MAX_OUTPUT, _read
 
 BOT, PEER, THIRD = '8863203143', '8973044179', '7654321098'
 NAMES = ('t4panel-agent', 't4b' + BOT, 't4b' + PEER, 't4b' + THIRD)
+spec = importlib.util.spec_from_file_location('git_changes_fixture', Path(__file__).with_name('test-git-history-changes.py'))
+CHANGES = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(CHANGES)
 
 
 def fail(function, *args):
@@ -63,6 +68,7 @@ def check_history(root):
     tree, peer, third = tree_for(root, BOT), tree_for(root, PEER), tree_for(root, THIRD)
     settings = {'worktreeRoot': str(root), 'bots': {bot: 't4b' + bot for bot in (BOT, PEER, THIRD)}}
     assert history(BOT, config=settings)['state'] == 'not_repository'
+    assert changes(BOT, config=settings)['state'] == 'not_repository'
     git(tree, 't4b' + BOT, 'init', '-q')
     assert history(BOT, config=settings)['state'] == 'no_head'
     shutil.rmtree(tree / '.git')
@@ -96,6 +102,7 @@ def check_history(root):
     fail(identity, '12345', settings['bots'])
     check_identity_guards(settings)
     check_git_directory_isolation(root, tree, peer, settings)
+    CHANGES.exercise(root, git, fail)
 
 
 def check_identity_guards(settings):

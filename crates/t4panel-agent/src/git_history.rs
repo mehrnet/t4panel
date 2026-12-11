@@ -25,8 +25,14 @@ struct Parameters {
     cursor: Option<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoParameters {}
+
 pub(crate) fn routes() -> axum::Router<Arc<FileAccess>> {
-    axum::Router::new().route("/v1/git/{bot}/history", get(list))
+    axum::Router::new()
+        .route("/v1/git/{bot}/history", get(list))
+        .route("/v1/git/{bot}/changes", get(changes))
 }
 
 fn authorized(token: &str, bot: &str, zone: &str, key: &[u8; 32], now: u64) -> bool {
@@ -49,12 +55,7 @@ fn valid_cursor(cursor: &str) -> bool {
         && offset.parse::<u32>().is_ok_and(|value| value <= 100_000)
 }
 
-async fn list(
-    State(state): State<Arc<FileAccess>>,
-    Path(bot): Path<String>,
-    Query(parameters): Query<Parameters>,
-    headers: HeaderMap,
-) -> Result<Json<Value>, StatusCode> {
+fn authorize(state: &FileAccess, bot: &str, headers: &HeaderMap) -> Result<(), StatusCode> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -64,9 +65,19 @@ async fn list(
         .duration_since(UNIX_EPOCH)
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .as_secs();
-    if !authorized(token, &bot, &state.zone, &state.key, now) {
+    if !authorized(token, bot, &state.zone, &state.key, now) {
         return Err(StatusCode::UNAUTHORIZED);
     }
+    Ok(())
+}
+
+async fn list(
+    State(state): State<Arc<FileAccess>>,
+    Path(bot): Path<String>,
+    Query(parameters): Query<Parameters>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, StatusCode> {
+    authorize(&state, &bot, &headers)?;
     if parameters
         .cursor
         .as_deref()
@@ -79,19 +90,43 @@ async fn list(
         .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        exchange(&bot, parameters.cursor)
+        exchange(&bot, parameters.cursor, false)
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
     .map(Json)
 }
 
-fn exchange(bot: &str, cursor: Option<String>) -> Result<Value, StatusCode> {
+async fn changes(
+    State(state): State<Arc<FileAccess>>,
+    Path(bot): Path<String>,
+    Query(_parameters): Query<NoParameters>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, StatusCode> {
+    authorize(&state, &bot, &headers)?;
+    let permit = PERMITS
+        .try_acquire()
+        .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        exchange(&bot, None, true)
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map(Json)
+}
+
+fn exchange(bot: &str, cursor: Option<String>, changes: bool) -> Result<Value, StatusCode> {
     let mut socket = UnixStream::connect(SOCKET).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     socket
         .set_read_timeout(Some(Duration::from_secs(20)))
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    let mut request = serde_json::to_vec(&json!({"botId":bot,"cursor":cursor}))
+    let payload = if changes {
+        json!({"botId":bot,"action":"changes"})
+    } else {
+        json!({"botId":bot,"cursor":cursor})
+    };
+    let mut request = serde_json::to_vec(&payload)
         .map_err(|_| StatusCode::BAD_REQUEST)?;
     request.push(b'\n');
     socket

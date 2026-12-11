@@ -101,7 +101,7 @@ def identity(bot, bindings):
     return account
 
 
-def open_git(root, bot):
+def open_repository(root, bot):
     checked_bot(bot)
     root = Path(root)
     if not root.is_absolute() or os.path.realpath(root) != str(root):
@@ -119,13 +119,22 @@ def open_git(root, bot):
             try:
                 git = os.open('.git', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=tree)
             except FileNotFoundError:
-                return None
+                os.close(tree)
+                return None, None
             git_info = os.fstat(git)
             if git_info.st_dev != info.st_dev or git_info.st_mode & 0o002:
                 os.close(git)
                 raise ValueError('unsafe Git directory')
-            return git
-        finally:
+            return tree, git
+        except BaseException:
             os.close(tree)
+            raise
     finally:
         os.close(parent)
+
+
+def open_git(root, bot):
+    tree, git = open_repository(root, bot)
+    if tree is not None:
+        os.close(tree)
+    return git

@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { currentSession } from "./api";
 import { getGitHistory, type History } from "./git-history-api";
+import { GitChangesView } from "./git-changes";
 import { Icon } from "./icon";
 
 function createHistoryState(props: { botId: string; onExpired: () => void }) {
@@ -50,22 +51,29 @@ function HistoryContents(props: { history: History; busy: boolean; load: (cursor
 
 function GitHistoryDialog(props: { botId: string; onExpired: () => void }) {
   const state = createHistoryState(props);
+  const [view, setView] = createSignal<"history" | "changes">("history");
   let dialog!: HTMLDialogElement;
   let trigger!: HTMLButtonElement;
-  createEffect(on(() => props.botId, () => { state.reset(); dialog?.close(); }, { defer: true }));
-  function open() { state.reset(); dialog.showModal(); void state.load(null); }
+  createEffect(on(() => props.botId, () => { state.reset(); setView("history"); dialog?.close(); }, { defer: true }));
+  function open() { state.reset(); setView("history"); dialog.showModal(); void state.load(null); }
   return <>
     <button class="explorer-action-button" type="button" ref={trigger} aria-label="Git history" title="Git history"
       aria-haspopup="dialog" onClick={open}><Icon name="history" /></button>
     <dialog class="file-action-dialog git-history-dialog" ref={dialog} aria-labelledby="git-history-title"
-      onClose={() => { if (!dialog.open) { state.reset(); trigger.focus(); } }}>
+      onClose={() => { if (!dialog.open) { state.reset(); setView("history"); trigger.focus(); } }}>
       <header class="file-action-heading"><div><h2 id="git-history-title">Git history</h2>
-        <p>Saved commits are shown here. File edits remain live without a commit.</p></div>
+        <p>{view() === "history" ? "Saved commits are shown here. File edits remain live without a commit." : "Review uncommitted changes."}</p></div>
         <button type="button" class="file-action-close" aria-label="Close" onClick={() => dialog.close()}>×</button></header>
       <div class="file-action-fields">
-        <Show when={state.error()}><p class="error" role="alert">{state.error()}</p></Show>
-        <Show when={state.data()}>{(history) => <HistoryContents history={history()} busy={state.busy()} load={state.load} />}</Show>
-        <Show when={state.busy()}><p role="status">Loading history…</p></Show>
+        <div class="git-modes" role="group" aria-label="Git views">
+          <button type="button" aria-pressed={view() === "history"} onClick={() => setView("history")}>History</button>
+          <button type="button" aria-pressed={view() === "changes"} onClick={() => setView("changes")}>Changes</button>
+        </div>
+        <Show when={view() === "history"} fallback={<GitChangesView botId={props.botId} onExpired={props.onExpired} />}>
+          <Show when={state.error()}><p class="error" role="alert">{state.error()}</p></Show>
+          <Show when={state.data()}>{(history) => <HistoryContents history={history()} busy={state.busy()} load={state.load} />}</Show>
+          <Show when={state.busy()}><p role="status">Loading history…</p></Show>
+        </Show>
       </div>
     </dialog>
   </>;

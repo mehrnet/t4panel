@@ -74,6 +74,7 @@ def setup():
     for args in (('init', '-q'), ('commit', '-q', '--allow-empty', '-m', 'socket fixture')):
         subprocess.run(['/usr/bin/git', '-C', str(tree), *args], env=env, user=user.pw_uid,
                        group=user.pw_gid, extra_groups=(), check=True, capture_output=True)
+    (tree / 'untracked.txt').write_text('synthetic untracked file')
     third = ROOT / THIRD
     third.mkdir(mode=0o700)
     third_user = pwd.getpwnam('t4b' + THIRD)
@@ -159,6 +160,10 @@ def verify_agent(binary):
         assert third_status == 200 and json.loads(third_body)['commits'][0]['subject'] == 'third fixture'
         assert agent_request(port, BOT, key, path_bot=THIRD)[0] == 401
         assert agent_request(port, UNCONFIGURED, key, path_bot=UNCONFIGURED)[0] == 503
+        change_status, change_body = agent_request(port, BOT, key, endpoint='changes')
+        assert change_status == 200 and json.loads(change_body)['changes'][0]['path'] == 'untracked.txt'
+        assert agent_request(port, THIRD, key, endpoint='changes')[0] == 401
+        assert agent_request(port, UNCONFIGURED, key, path_bot=UNCONFIGURED, endpoint='changes')[0] == 503
     finally:
         process.terminate()
         try:
@@ -169,13 +174,13 @@ def verify_agent(binary):
         process.stderr.close()
 
 
-def agent_request(port, bot, key, *, path_bot=BOT):
+def agent_request(port, bot, key, *, path_bot=BOT, endpoint='history'):
     now = int(time.time())
     claims = f'zone:{bot}:pizza:{now + 1800}:{now + 3600}'
     token = claims + '.' + hmac.new(key, claims.encode(), hashlib.sha256).hexdigest()
     connection = HTTPConnection('127.0.0.1', port, timeout=25)
     try:
-        connection.request('GET', f'/v1/git/{path_bot}/history', headers={'Authorization': 'Bearer ' + token})
+        connection.request('GET', f'/v1/git/{path_bot}/{endpoint}', headers={'Authorization': 'Bearer ' + token})
         response = connection.getresponse()
         return response.status, response.read()
     finally:

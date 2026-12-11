@@ -112,6 +112,9 @@ const setup = `
       if (window.__mode === 'not_repository') return Response.json({botId,state:'not_repository',commits:[],nextCursor:null,truncated:false});
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'old-unauthorized') return new Response('{}', {status:401});
+      if (url.pathname.endsWith('/changes')) return Response.json({botId,state:'ready',truncated:false,
+        changes:[{path:'<img src=x onerror=alert(1)>',index:' ',worktree:'M'},
+                 {path:'new.txt',index:'?',worktree:'?'}]});
       if (window.__mode === 'slow') {
         window.__pending=true;
         await new Promise((_, reject) => init.signal.addEventListener('abort', () => {
@@ -146,6 +149,15 @@ try {
   await until(() => client.evaluate("document.querySelectorAll('.git-history-list strong').length === 51"), "next history page");
   assert.equal(await client.evaluate("document.querySelectorAll('.git-history-list strong')[50].textContent"), "Second commit");
   assert.equal(await client.evaluate("window.__calls.filter(x => x.includes('/v1/git/')).length"), 2);
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Changes').click()");
+  await until(() => client.evaluate("document.querySelector('.git-changes-list strong')?.textContent"), "working-tree changes");
+  assert.equal(await client.evaluate("document.querySelector('.git-changes-list strong').textContent"), "<img src=x onerror=alert(1)>");
+  assert.equal(await client.evaluate("document.querySelector('.git-changes-list strong').children.length"), 0);
+  assert.ok(await client.evaluate("document.querySelector('.git-changes-list').textContent.includes('Untracked')"));
+  await client.evaluate("document.querySelector('[aria-label=\"Refresh changes\"]').click()");
+  await until(() => client.evaluate("window.__calls.filter(x => x.endsWith('/changes')).length === 2"), "changes refresh");
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'History').click()");
+  assert.equal(await client.evaluate("document.querySelectorAll('.git-history-list strong').length"), 51);
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='no_head'");
   await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
   await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('No HEAD commit')"), "unborn HEAD state");
@@ -167,6 +179,9 @@ try {
   await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('unavailable on this zone')"), "non-pilot older agent fallback");
   assert.ok(await client.evaluate("window.__calls.some(x => x.includes('/v1/git/12345/history'))"));
   assert.ok(await client.evaluate("location.pathname.startsWith('/12345/')"), "older agent must not sign out a valid account");
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Changes').click()");
+  await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('Git changes are unavailable')"), "older agent changes fallback");
+  assert.ok(await client.evaluate("location.pathname.startsWith('/12345/')"));
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click()");
   await client.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager` });

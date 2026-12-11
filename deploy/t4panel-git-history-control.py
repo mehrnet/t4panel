@@ -7,6 +7,7 @@ import struct
 import sys
 
 from t4panel_git_history import history
+from t4panel_git_changes import changes
 from t4panel_webhook_config import unique_fields
 
 
@@ -20,9 +21,14 @@ def serve(sock):
     if len(line) > 256 or not line.endswith(b'\n') or trailing:
         raise ValueError('invalid request size')
     request = json.loads(line, object_pairs_hook=unique_fields)
-    if not isinstance(request, dict) or set(request) != {'botId', 'cursor'}:
-        raise ValueError('invalid Git history request')
-    result = history(request['botId'], request['cursor'])
+    if not isinstance(request, dict):
+        raise ValueError('invalid Git request')
+    if set(request) == {'botId', 'cursor'}:
+        result = history(request['botId'], request['cursor'])
+    elif set(request) == {'botId', 'action'} and request['action'] == 'changes':
+        result = changes(request['botId'])
+    else:
+        raise ValueError('invalid Git request')
     response = json.dumps({'ok': True, 'data': result}, ensure_ascii=False, separators=(',', ':')).encode() + b'\n'
     if len(response) > 131072:
         raise ValueError('Git history response exceeds limit')

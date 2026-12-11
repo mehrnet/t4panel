@@ -768,6 +768,8 @@ revocation and stale placement fail safely without affecting other bots.
 - [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by
   authenticated Git Smart HTTPS. Define conflict handling, access controls and
   safe behavior for uncommitted edits before enabling pushes.
+  A read-only working-tree changes view is under test; it does not create
+  snapshots, restore files or modify the Git index.
 - [ ] Implement pinned upstream package imports and a reviewed three-way
   merge. Provide a pre-change recovery point and handle interrupted updates.
 

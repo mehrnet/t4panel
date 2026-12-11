@@ -45,11 +45,15 @@ def bridge(listener, calls, done, held, release):
             with connection.makefile('rb') as source:
                 document = json.loads(source.readline(257))
             calls.append(document)
-            if document['cursor'] == 'a' * 40 + ':100':
+            if document.get('cursor') == 'a' * 40 + ':100':
                 held.set()
                 release.wait(5)
-            result = {'botId': document['botId'], 'state': 'ready', 'nextCursor': None, 'truncated': False,
-                      'commits': [{'id': 'a' * 40, 'committedAt': 1, 'author': 'owner', 'subject': 'fixture'}]}
+            if document.get('action') == 'changes':
+                result = {'botId': document['botId'], 'state': 'ready', 'truncated': False,
+                          'changes': [{'path': 'fixture.php', 'index': ' ', 'worktree': 'M'}]}
+            else:
+                result = {'botId': document['botId'], 'state': 'ready', 'nextCursor': None, 'truncated': False,
+                          'commits': [{'id': 'a' * 40, 'committedAt': 1, 'author': 'owner', 'subject': 'fixture'}]}
             connection.sendall((json.dumps({'ok': True, 'data': result}) + '\n').encode())
 
 
@@ -118,8 +122,16 @@ def verify(port, process, calls, held, release):
     third_path = f'/v1/git/{THIRD}/history'
     assert request(port, third_path, grant(THIRD))[0] == 200
     assert request(port, third_path, grant(BOT))[0] == 401
+    changed = f'/v1/git/{BOT}/changes'
+    status, data = request(port, changed, grant(BOT))
+    assert status == 200 and json.loads(data)['changes'][0]['path'] == 'fixture.php'
+    assert request(port, changed, grant(PEER))[0] == 401
+    assert request(port, changed + '?unexpected=1', grant(BOT))[0] == 400
+    assert request(port, f'/v1/git/{THIRD}/changes', grant(THIRD))[0] == 200
+    assert request(port, f'/v1/git/{THIRD}/changes', grant(BOT))[0] == 401
     assert calls == [{'botId': BOT, 'cursor': None}, {'botId': BOT, 'cursor': cursor},
-                     {'botId': THIRD, 'cursor': None}]
+                     {'botId': THIRD, 'cursor': None}, {'botId': BOT, 'action': 'changes'},
+                     {'botId': THIRD, 'action': 'changes'}]
     responses = []
     def blocked_request():
         responses.append(request(port, path + '?cursor=' + 'a' * 40 + ':100', grant(BOT))[0])
