@@ -127,8 +127,10 @@ staging zone is named explicitly.
 - [x] Check disk headroom during isolated test-bot backup verification and
   serialize restores sharing a scratch directory. Focused
   [CI run 48718186509](https://github.com/mehrnet/t4panel/actions/runs/48718186509)
-  passed low-space, concurrency, extraction and interrupted-import checks for
-  `8159ed1`. The verified artifact restored the existing 72-table test-bot set
+  and [full CI run 48718186426](https://github.com/mehrnet/t4panel/actions/runs/48718186426)
+  passed for `8159ed1`. The focused run covered low-space, concurrency,
+  extraction and interrupted-import checks. The verified artifact restored the
+  existing 72-table test-bot set
   on `pizza-next` with network isolation while both bots remained running.
   Uncompressed restore size is not capped, unrelated writers are not fenced,
   and forced interruption can leave scratch files for operator cleanup.

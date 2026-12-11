@@ -106,8 +106,10 @@ can still consume the reserve between checks. A host failure or forced kill
 can leave scratch files for an operator to inspect and remove.
 
 [Focused CI run 48718186509](https://github.com/mehrnet/t4panel/actions/runs/48718186509)
-passed normal restore, concurrent and low-space rejection, extraction failure
-and an interrupted synthetic SQL import, including cleanup of both the
+and [full CI run 48718186426](https://github.com/mehrnet/t4panel/actions/runs/48718186426)
+passed for `8159ed1`. The focused run exercised normal restore, concurrent and
+low-space rejection, extraction failure and an interrupted synthetic SQL
+import, including cleanup of both the
 import process and disposable database. The exact artifact was checksum-verified
 under `/root/t4panel-artifacts/8159ed1` on `pizza-next`. A simulated low-space
 preflight failed before extraction, and the existing `8973044179` set above
