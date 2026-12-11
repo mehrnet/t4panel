@@ -282,6 +282,13 @@ authorized test bots; customer bots remain on Botsaz.
 Follow `docs/shared-scheduler-pilot.md` and do not start it alongside an active
 legacy timer for the same bot.
 
+On 2026-12-11, the active `pizza-next` agent had neither the optional access
+gate nor the epoch fence configured. Password rotation or removal prevents new
+sign-ins, but existing stateless zone sessions can refresh until the original
+eight-hour renewal deadline. Do not silently enable epoch enforcement: doing so
+invalidates existing legacy sessions. Focused CI run 48757534123 tested the
+current central/zone behavior in an isolated fixture; see `docs/browser-access.md`.
+
 The test-bot webhook observation socket is installed on the new zone. Its
 reported URL state and pending count are only a point-in-time local Bot API
 observation; they do not prove delivery, ownership, or a drained queue.

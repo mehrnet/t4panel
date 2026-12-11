@@ -23,6 +23,22 @@ password. Previously issued credentials remain usable up to their
 zone renewal limit. Removing the bot's access on the old zone is
 part of any reassignment.
 
+Password rotation or removal alone does not immediately revoke an existing
+zone session. It can continue accessing the zone and refreshing until the
+original login's eight-hour renewal deadline; a refresh does not extend that
+deadline. On 2026-12-11, the active `pizza-next` agent had neither the
+optional access gate nor the epoch fence configured. Do not describe a
+password change as an immediate session revocation on this zone.
+
+[CI run 48757534123](https://github.com/mehrnet/t4panel/actions/runs/48757534123)
+exercised the central Worker code with a SQLite-backed D1 fixture and a real
+disposable agent. It checked rotation, credential removal, retained sessions,
+the bounded refresh deadline and cross-bot denial. The fixture is not a live
+D1 or deployed-Worker test. A read-only live check confirmed that D1 assigned
+both authorized test bots to `pizza-next`; short-lived test grants accessed
+only their own files over the zone's HTTPS origin and refreshed successfully.
+It did not change passwords, revoke live sessions or exercise a fresh login.
+
 The zone proxy must expose only the routes configured for that zone and its
 installed agent. The original fixture exposed file reads, snapshot edits,
 database reads and token refresh; current source includes additional scoped

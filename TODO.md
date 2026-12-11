@@ -530,6 +530,16 @@ staging zone is named explicitly.
   test invalid credentials, token expiry and cross-account access.
 - [x] Exercise owner authorization and placement failure using synthetic
   fixtures. Preserve the no-secret audit logging checks.
+- [x] Exercise password rotation, credential removal, retained sessions,
+  refresh deadlines and cross-bot denial using the central Worker code, a
+  SQLite-backed D1 fixture and a real disposable zone agent. Focused
+  [CI run 48757534123](https://github.com/mehrnet/t4panel/actions/runs/48757534123)
+  passed for `78d1803`. Existing tokens remain usable until the original
+  eight-hour renewal deadline; password changes do not immediately revoke them.
+- [x] Check the two test bots' D1 placements and zone HTTPS access without
+  changing credentials. Both were `live` on `pizza-next`; short-lived test
+  grants accessed their own files, refreshed and were denied access to the
+  peer bot. This did not test a fresh central login or live revocation.
 - [ ] Verify current zone placement and direct HTTPS access for each approved
   test bot, including grant revocation and cross-bot denial.
 - [ ] Verify account rotation and revocation semantics end to end, including
