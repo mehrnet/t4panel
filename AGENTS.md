@@ -97,6 +97,13 @@ test-bot backups. A synthetic low-space check and a real bounded capture and
 isolated 72-table restore of `8973044179` passed on `pizza-next`; its new set
 has a checksum-verified off-zone copy. Other writers and older backup tools do
 not participate in this lock, so the disk reserve is not an absolute guarantee.
+The newer checksum-verified `8159ed1` artifact from focused CI run 48718186509
+checks restore scratch capacity and serializes cooperating restores sharing
+one scratch directory. A synthetic low-space preflight and a network-isolated
+72-table restore of the existing `8973044179` set passed on `pizza-next` with
+both bots running. The initial headroom does not cap uncompressed tree or
+database size; different directories and noncooperating writers are not
+fenced, and a forced kill may leave scratch data for operator inspection.
 
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it

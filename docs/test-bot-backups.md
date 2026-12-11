@@ -93,3 +93,25 @@ resumed the bot and restored its 72 tables, original collation and Git history
 in network-isolated scratch MariaDB. Its set is
 `8973044179-813739200d5a5cba5b52fa16bc04a3f9`; a private off-zone copy was
 checksum-verified. Both workspaces and cross-bot denial passed afterward.
+
+The `8159ed1` isolated verifier also serializes restores that share one scratch
+directory. It checks for the same initial 4 GiB plus 64 MiB free, then checks
+the 1 GiB reserve during archive staging, extraction, Git checks, database
+initialization and SQL import. A helper process is terminated if a check fails;
+the disposable database and temporary restore are cleaned up on ordinary
+failures. The archive's uncompressed working tree can exceed the initial
+headroom, and database growth is not capped. Other scratch directories, older
+helpers and unrelated filesystem writers do not take this lock; a fast writer
+can still consume the reserve between checks. A host failure or forced kill
+can leave scratch files for an operator to inspect and remove.
+
+[Focused CI run 48718186509](https://github.com/mehrnet/t4panel/actions/runs/48718186509)
+passed normal restore, concurrent and low-space rejection, extraction failure
+and an interrupted synthetic SQL import, including cleanup of both the
+import process and disposable database. The exact artifact was checksum-verified
+under `/root/t4panel-artifacts/8159ed1` on `pizza-next`. A simulated low-space
+preflight failed before extraction, and the existing `8973044179` set above
+then restored 72 tables, its database defaults and Git history under a
+network-isolated service. Both test bots remained running. The scratch directory
+contained only its protected lock afterward. This was an isolated verification,
+not an activation or a new backup.

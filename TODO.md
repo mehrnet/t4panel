@@ -118,6 +118,14 @@ staging zone is named explicitly.
   `8973044179` backup resumed and restored 72 tables in isolated MariaDB.
   Its off-zone copy matched by checksum. Other writers or older backup tools
   are not serialized, and the headroom check cannot reserve disk against them.
+- [x] Check disk headroom during isolated test-bot backup verification and
+  serialize restores sharing a scratch directory. Focused
+  [CI run 48718186509](https://github.com/mehrnet/t4panel/actions/runs/48718186509)
+  passed low-space, concurrency, extraction and interrupted-import checks for
+  `8159ed1`. The verified artifact restored the existing 72-table test-bot set
+  on `pizza-next` with network isolation while both bots remained running.
+  Uncompressed restore size is not capped, unrelated writers are not fenced,
+  and forced interruption can leave scratch files for operator cleanup.
 - [x] Verify a disposable live PHP edit through the file manager and routed FPM
   pool for both test bots. The next requests observed the edit; OPcache was
   disabled, so cache-enabled revalidation and performance remain open.
