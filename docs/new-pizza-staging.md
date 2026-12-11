@@ -304,6 +304,18 @@ The second bot's isolated Faoxima copy also uploaded a synthetic document and
 retrieved it through the local-file compatibility bridge against a fake
 Telegram service. No real Telegram recipient was contacted in that rehearsal.
 
+On 2026-12-11, both test bots' dedicated runtime identities called the
+read-only `getMe` method through `https://api.telegram.org` using their
+selected PHP CLI versions, 8.5 and 8.2 respectively. The hostname resolved
+only to loopback, the TLS connection's peer was loopback, and the local Bot
+API returned HTTP 200 and the expected bot ID for each request. No message
+was sent. A temporary private PHP probe was also executed through each bot's
+actual FastCGI pool and confirmed the expected identity and loopback peer;
+the probes were removed afterward. This verifies the CLI and FPM compatibility
+routes for that method; it does not establish a fresh external Telegram
+response, execution of the bot's own webhook code, media delivery or a
+user-visible bot reply.
+
 On 2026-12-10, disposable public files in each test worktree were reachable
 through the new zone's Caddy and Nginx route, while links into the peer tree or
 outside the worktree and the checked Git and config paths returned 403 or 404.
@@ -402,7 +414,7 @@ uncertain updates. This does not inspect content or confirm a user-visible reply
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and
 runtime supervision; verify unmodified package behavior, actual second-bot
-inbound delivery, local Telegram outgoing requests and local-file access;
+inbound delivery, broader Telegram outgoing requests and local-file access;
 complete the durable webhook and
 scheduler handoff, backups, isolated restores, write-aware rollback,
 monitoring, operator controls and representative capacity tests. Rehearse

@@ -76,6 +76,12 @@ staging zone is named explicitly.
   zone and workspace. The metric excludes inbox waiting and is ephemeral. A
   later read-only status check on 2026-12-11 observed a 562 ms successful
   update for `8863203143`; it did not inspect content or confirm a reply.
+- [x] Check the live test bots' PHP CLI and FPM compatibility paths to the
+  local Telegram API without sending messages. On 2026-12-11 each bot's
+  dedicated identity called `getMe` through HTTPS on loopback with its selected
+  PHP version; the local API returned HTTP 200 and the expected bot ID. The
+  temporary FPM probes were removed. This is not proof of bot webhook code,
+  a fresh external response or a visible reply.
 - [x] Restore both test-bot cutover snapshots into separate disposable,
   network-disabled databases on the new zone. Their 29 and 72 recorded table
   counts matched; the first snapshot also retained its Git history. These are

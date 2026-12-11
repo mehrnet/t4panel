@@ -69,6 +69,11 @@ user-visible reply. The later `c8e750e` web build passed workspace CI run
 48719164360 and is deployed as Worker version
 `1000c86d-1e16-4b5b-8945-f830d72bf026`. The old hashed assets remain available;
 the update changes owner-facing connection guidance, not the zone agent.
+On 2026-12-11, each test bot's runtime identity used its selected PHP CLI and
+FPM pool to call `getMe` through the TLS loopback Telegram compatibility route.
+The local API returned the expected bot ID for each; temporary FPM probe files
+were removed. No message was sent. The probes do not establish execution of
+the bot's own webhook code, a fresh external response or a user-visible reply.
 Historical cutover snapshots for both test bots restored in isolated scratch
 databases, but they predate live target writes and are not current rollback
 points. The two live PHP-FPM pools have OPcache disabled.
