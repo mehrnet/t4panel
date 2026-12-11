@@ -103,7 +103,7 @@ def verify_runtime_limit(module, original):
                        "subprocess.Popen(['/usr/bin/sleep','60'],start_new_session=True)\n"
                        "print('fixture Git child started',file=sys.stderr,flush=True)\ntime.sleep(60)\n")
     wrapper.chmod(0o755)
-    module.write_text(original.replace("'/usr/bin/git'", repr(str(wrapper))).replace('stderr=subprocess.DEVNULL', 'stderr=None'))
+    module.write_text(original.replace("'/usr/bin/git'", repr(str(wrapper))).replace('else subprocess.DEVNULL', 'else None'))
     unit = UNIT / 't4panel-git-history@.service'
     content = unit.read_text()
     assert 'RuntimeMaxSec=30' in content
@@ -220,7 +220,7 @@ if __name__ == '__main__':
         module = LIB / 't4panel_git_exec.py'
         original = module.read_text()
         content = original.replace("'/usr/bin/git'", repr(str(wrapper)))
-        module.write_text(content.replace('stderr=subprocess.DEVNULL', 'stderr=None'))
+        module.write_text(content.replace('else subprocess.DEVNULL', 'else None'))
         checked = json.loads(query('t4panel-agent').stdout)
         assert checked['ok'] and checked['data']['commits'][0]['subject'] == 'socket fixture'
         status = json.loads(query('t4panel-agent', changes=True).stdout)
