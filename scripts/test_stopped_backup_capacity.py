@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Exercise bounded disk usage without filling a filesystem."""
 from unittest.mock import patch
+import subprocess
+import sys
 
 import t4panel_backup_capacity as capacity
+import t4panel_backup_sql as sql
 import t4panel_stopped_backup as backup
 import test_stopped_backup_fixture as fixture
 
@@ -48,3 +51,15 @@ def exercise(manager, root, key, guard, binding):
             error = rejected(lambda: take(manager, root, key, guard, binding, operation))
         assert message in str(error), str(error)
         check_running(manager, root, operation)
+    process = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, start_new_session=True)
+    def no_space():
+        raise RuntimeError('synthetic reserve exhausted')
+    try:
+        error = rejected(lambda: sql.wait_for_dump(process, 10, no_space))
+        assert 'synthetic reserve exhausted' in str(error) and process.poll() is not None
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
