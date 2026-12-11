@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -82,15 +81,15 @@ def prepare_backup(root):
 
 
 def sandbox_probe(source, key, scratch, image, host_secret):
-    work = scratch / 'probe'
-    work.mkdir(mode=0o700)
     name, label = 't4panel-verify-' + 'b' * 32, 'b' * 32
-    args = isolated.arguments(BOT, OP, source, key, work, image, name, scratch / 'probe.cid', label)
+    args = isolated.arguments(BOT, OP, source, key, image, name, scratch / 'probe.cid', label)
     index = args.index(image)
     code = '''import os,socket,pathlib
 s=dict(x.split(":",1) for x in pathlib.Path("/proc/self/status").read_text().splitlines() if ":" in x)
 assert int(s["CapEff"].strip(),16)==0 and s["NoNewPrivs"].strip()=="1"
 assert {n for _,n in socket.if_nameindex()}=={"lo"}
+assert pathlib.Path("/sys/fs/cgroup/memory.max").read_text().strip()=="1073741824"
+assert pathlib.Path("/sys/fs/cgroup/memory.swap.max").read_text().strip()=="0"
 assert not pathlib.Path(HOST_SECRET).exists() and not pathlib.Path("/var/run/docker.sock").exists()
 for p in ("/input/key","/etc/t4panel-probe"):
  try: open(p,"ab").close(); raise AssertionError("read-only path was writable")
@@ -104,12 +103,43 @@ print("sandbox boundary passed")
     try:
         identifier = run(args).stdout.decode().strip()
         assert isolated.CONTAINER.fullmatch(identifier)
+        details = json.loads(isolated.docker(['inspect', identifier]).stdout)[0]
+        settings = details['HostConfig']
+        assert settings['Memory'] == settings['MemorySwap'] == 1024 ** 3
+        assert settings['PidsLimit'] == 128 and settings['NetworkMode'] == 'none'
+        assert {item['Destination'] for item in details['Mounts'] if item['Type'] == 'bind'} == {
+            '/input/' + BOT + '-' + OP, '/input/key'}
+        assert 'size=5g' in settings['Tmpfs']['/scratch'] and 'noexec' in settings['Tmpfs']['/scratch']
         output = isolated.docker(['start', '--attach', identifier]).stdout.decode()
         assert output.strip() == 'sandbox boundary passed'
     finally:
         isolated.terminate(name, label)
-        shutil.rmtree(work)
         (scratch / 'probe.cid').unlink(missing_ok=True)
+
+
+def tmpfs_limit_probe(source, key, scratch, image):
+    name, label = 't4panel-verify-' + 'c' * 32, 'c' * 32
+    args = isolated.arguments(BOT, OP, source, key, image, name, scratch / 'limit.cid', label)
+    option = args.index('/scratch:rw,noexec,nosuid,nodev,size=5g,mode=0700')
+    args[option] = args[option].replace('size=5g', 'size=2m')
+    index = args.index(image)
+    code = '''import errno
+try:
+ with open("/scratch/fill", "wb", buffering=0) as f:
+  for _ in range(32): f.write(b"x" * (256 * 1024))
+ raise AssertionError("tmpfs limit was not enforced")
+except OSError as error:
+ assert error.errno == errno.ENOSPC
+print("tmpfs limit passed")
+'''
+    args = args[:index] + ['--entrypoint', '/usr/local/bin/python3', image, '-c', code]
+    try:
+        identifier = run(args).stdout.decode().strip()
+        assert isolated.CONTAINER.fullmatch(identifier)
+        assert isolated.docker(['start', '--attach', identifier]).stdout.decode().strip() == 'tmpfs limit passed'
+    finally:
+        isolated.terminate(name, label)
+        (scratch / 'limit.cid').unlink(missing_ok=True)
 
 
 def exercise(root, image):
@@ -121,6 +151,7 @@ def exercise(root, image):
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     assert direct.returncode != 0 and b'use the contained verifier' in direct.stderr
     sandbox_probe(source, key, scratch, image, host_secret)
+    tmpfs_limit_probe(source, key, scratch, image)
     result = isolated.verify(BOT, OP, source, key, scratch, image)
     assert result['verified'] and result['containerIsolated'] and result['gitIntegrityVerified']
     assert result['baseTableCount'] == 1 and result['inboxQueued'] == 1

@@ -1031,6 +1031,8 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   host-root privileges and should be used only on disposable infrastructure.
   Container isolation still shares the host kernel, and scratch disk growth is
   not strictly capped. These old sets are not fresh or suitable for activation.
+  A newer candidate moves restore scratch to a container-local tmpfs charged to
+  the container's memory limit; its CI and test-zone rehearsal are pending.
   The test-bot-only stopped backup now records the database default charset,
   collation and base-table count with the authenticated worktree, SQL and
   durable inbox. Owner-facing backup and restoration, a write-aware recovery

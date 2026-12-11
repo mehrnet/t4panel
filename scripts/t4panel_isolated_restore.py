@@ -50,7 +50,7 @@ def paths(bot, operation, source, key, scratch):
     return source, key, scratch
 
 
-def arguments(bot, operation, source, key, work, image, name, cidfile, label):
+def arguments(bot, operation, source, key, image, name, cidfile, label):
     if not IMAGE.fullmatch(image):
         raise ValueError('an exact container image ID is required')
     if docker(['image', 'inspect', '--format', '{{.Id}}', image]).stdout.decode().strip() != image:
@@ -60,10 +60,11 @@ def arguments(bot, operation, source, key, work, image, name, cidfile, label):
     return DOCKER + ['create', '--rm', '--pull=never', '--name', name, '--cidfile', str(cidfile),
         '--label', 'org.t4panel.verify=' + label, '--network=none', '--read-only', '--cap-drop=ALL',
         '--security-opt=no-new-privileges', '--pids-limit=128', '--memory=1g', '--memory-swap=1g',
-        '--cpus=1', '--user=0:0', '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=64m',
+        '--cpus=1', '--user=0:0', '--cgroupns=private', '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=64m',
         '--tmpfs', '/run:rw,noexec,nosuid,nodev,size=16m', '--log-driver=none',
+        '--tmpfs', '/scratch:rw,noexec,nosuid,nodev,size=5g,mode=0700',
         '--mount', mount(source, '/input/' + bot + '-' + operation, True),
-        '--mount', mount(key, '/input/key', True), '--mount', mount(work, '/scratch'), image,
+        '--mount', mount(key, '/input/key', True), image,
         bot, operation, '--backup', '/input/' + bot + '-' + operation,
         '--key-file', '/input/key', '--scratch-root', '/scratch']
 
@@ -134,9 +135,7 @@ def verify(bot, operation, source, key, scratch, image):
         label = secrets.token_hex(16)
         name = 't4panel-verify-' + label
         try:
-            work = directory / 'work'
-            work.mkdir(mode=0o700)
-            args = arguments(bot, operation, source, key, work, image, name, directory / 'cid', label)
+            args = arguments(bot, operation, source, key, image, name, directory / 'cid', label)
             return checked_result(execute(args, directory), bot)
         finally:
             try:
