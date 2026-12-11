@@ -16,13 +16,13 @@ export function Connections(props: { botId: string }) {
       <li>
         <Icon name="files" />
         <div><h3><Link href={workspaceUrl("files", props.botId)}>File manager</Link></h3>
-          <p>Browse and edit the files available in the panel. Saves apply to the panel’s copy of your files.</p>
+          <p>Browse and edit your bot’s live files. Saved changes take effect in its working tree.</p>
         </div>
       </li>
       <li>
         <Icon name="database" />
         <div><h3><Link href={workspaceUrl("database", props.botId)}>Database manager</Link></h3>
-          <p>Browse tables and schemas. Double-click an editable cell or press Enter to change it. SQL import and export are planned.</p>
+          <p>Browse tables and schemas, run queries, and edit supported cells. <Link href={workspaceUrl("database", props.botId, { view: "recovery" })}>Import or export rows</Link> for one table at a time.</p>
         </div>
       </li>
       <li>
