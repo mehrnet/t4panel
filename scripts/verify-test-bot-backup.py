@@ -131,6 +131,19 @@ def verify(bot, operation, source, key_path, scratch_root):
             'telegramStateIncluded': False, 'safeToActivate': False}
 
 
+def container_hint():
+    """Reject ordinary host use; this is a sanity check, not sandbox attestation."""
+    try:
+        status = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+        root_mount = next(line.split() for line in Path('/proc/self/mountinfo').read_text().splitlines()
+                          if line.split()[4] == '/')
+        return (Path('/.dockerenv').exists() and int(status['CapEff'].strip(), 16) == 0
+                and status['NoNewPrivs'].strip() == '1' and 'ro' in root_mount[5].split(',')
+                and {item.name for item in Path('/sys/class/net').iterdir()} == {'lo'})
+    except (OSError, KeyError, ValueError, StopIteration):
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bot_id')
@@ -138,8 +151,12 @@ def main():
     parser.add_argument('--backup', required=True, type=Path)
     parser.add_argument('--key-file', required=True, type=Path)
     parser.add_argument('--scratch-root', required=True, type=Path)
+    parser.add_argument('--unsafe-host', action='store_true',
+                        help='allow execution outside the contained verifier on disposable infrastructure')
     args = parser.parse_args()
     try:
+        if not args.unsafe_host and not container_hint():
+            raise RuntimeError('use the contained verifier; host execution requires --unsafe-host')
         result = verify(args.bot_id, args.operation, args.backup, args.key_file, args.scratch_root)
         print(json.dumps(result, separators=(',', ':')))
         return 0

@@ -1,0 +1,45 @@
+name: Contained test-bot backup verification
+
+on:
+  push:
+    branches: [codex/isolated-workspace-preview]
+    paths:
+      - 'scripts/t4panel_*.py'
+      - 'scripts/t4panel-backup-verifier.Dockerfile'
+      - 'scripts/verify-test-bot-backup*.py'
+      - 'scripts/test-isolated-backup-verifier.py'
+      - '.github/workflows/backup-verifier-container.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build the contained verifier
+        run: |
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -f scripts/t4panel-backup-verifier.Dockerfile -t "t4panel-backup-verifier:$GITHUB_SHA" .
+          docker image inspect --format '{{.Id}}' "t4panel-backup-verifier:$GITHUB_SHA" > "$RUNNER_TEMP/image-id"
+      - name: Rehearse restore and sandbox boundaries
+        run: sudo python3 scripts/test-isolated-backup-verifier.py "$(cat "$RUNNER_TEMP/image-id")"
+      - name: Export the exact tested image
+        run: |
+          docker image save "$(cat "$RUNNER_TEMP/image-id")" | gzip -1 > "$RUNNER_TEMP/t4panel-backup-verifier-image.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-backup-verifier-image.tar.gz > t4panel-backup-verifier-image.tar.gz.sha256
+          sha256sum --check t4panel-backup-verifier-image.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-backup-verifier-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-backup-verifier-image.tar.gz
+            ${{ runner.temp }}/t4panel-backup-verifier-image.tar.gz.sha256
+            ${{ runner.temp }}/image-id
+          if-no-files-found: error

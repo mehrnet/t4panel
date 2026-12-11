@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Verify a real synthetic backup and the verifier container's boundaries."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+import t4panel_backup_auth as auth
+import t4panel_backup_build as build
+import t4panel_isolated_restore as isolated
+import t4panel_stopped_backup_set as backup_set
+import t4panel_update_snapshot as snapshot
+from t4panel_update_store import UpdateStore
+
+BOT = '8863203143'
+PEER = '8973044179'
+OP = 'a' * 32
+KEY = b'synthetic-only-backup-key-' * 2
+
+
+def run(args):
+    return subprocess.run(args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def reject(action):
+    try:
+        action()
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError):
+        return
+    raise AssertionError('unsafe verification request was accepted')
+
+
+def prepare_tree(root):
+    tree = root / 'tree'
+    tree.mkdir(mode=0o700)
+    (tree / 'config.php').write_text('synthetic private file\n')
+    run(['git', 'init', '-q', str(tree)])
+    run(['git', '-C', str(tree), 'add', 'config.php'])
+    run(['git', '-C', str(tree), '-c', 'user.name=Fixture', '-c',
+         'user.email=fixture@example.invalid', 'commit', '-qm', 'initial'])
+    sql = root / 'database.sql'
+    sql.write_text('CREATE TABLE items (id INT PRIMARY KEY, value TEXT); INSERT INTO items VALUES (1, "fixture");\n')
+    return tree, sql
+
+
+def prepare_backup(root):
+    tree, sql = prepare_tree(root)
+    key = root / 'key'
+    key.write_bytes(KEY)
+    key.chmod(0o600)
+    source = root / (BOT + '-' + OP)
+    source.mkdir(mode=0o700)
+    bundle = source / 'backup'
+    bundle.mkdir(mode=0o700)
+    archive = bundle / 'backup.tar.gz'
+    build.build(BOT, tree, sql, archive, database='fixture_test')
+    with archive.open('rb') as item:
+        tag = auth.signature(item, BOT, KEY)
+    receipt = {'schema': 1, 'botId': BOT, 'algorithm': 'hmac-sha256', 'tag': tag}
+    snapshot._write(bundle / 'receipt.json', (json.dumps(receipt, separators=(',', ':')) + '\n').encode())
+    inbox_root = root / 'inbox-source'
+    inbox_root.mkdir(mode=0o700)
+    UpdateStore.provision(BOT, inbox_root)
+    inbox = source / 'inbox'
+    inbox.mkdir(mode=0o700)
+    store = UpdateStore(BOT, inbox_root)
+    try:
+        assert store.enqueue({'update_id': 123})
+        snapshot._copy(store, inbox)
+    finally:
+        store.close()
+    receipt = backup_set.make(source, BOT, OP, KEY, 1700000000,
+        defaults={'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}, base_table_count=1)
+    snapshot._write(source / 'set.json', receipt)
+    scratch = root / 'scratch'
+    scratch.mkdir(mode=0o700)
+    return source, key, scratch
+
+
+def sandbox_probe(source, key, scratch, image, host_secret):
+    work = scratch / 'probe'
+    work.mkdir(mode=0o700)
+    name, label = 't4panel-verify-' + 'b' * 32, 'b' * 32
+    args = isolated.arguments(BOT, OP, source, key, work, image, name, scratch / 'probe.cid', label)
+    index = args.index(image)
+    code = '''import os,socket,pathlib
+s=dict(x.split(":",1) for x in pathlib.Path("/proc/self/status").read_text().splitlines() if ":" in x)
+assert int(s["CapEff"].strip(),16)==0 and s["NoNewPrivs"].strip()=="1"
+assert {n for _,n in socket.if_nameindex()}=={"lo"}
+assert not pathlib.Path(HOST_SECRET).exists() and not pathlib.Path("/var/run/docker.sock").exists()
+for p in ("/input/key","/etc/t4panel-probe"):
+ try: open(p,"ab").close(); raise AssertionError("read-only path was writable")
+ except OSError: pass
+p=pathlib.Path("/scratch/probe"); p.write_text("ok"); p.unlink()
+try: socket.create_connection(("1.1.1.1",443),timeout=2); raise AssertionError("network available")
+except OSError: pass
+print("sandbox boundary passed")
+'''.replace('HOST_SECRET', repr(str(host_secret)))
+    args = args[:index] + ['--entrypoint', '/usr/local/bin/python3', image, '-c', code]
+    try:
+        identifier = run(args).stdout.decode().strip()
+        assert isolated.CONTAINER.fullmatch(identifier)
+        output = isolated.docker(['start', '--attach', identifier]).stdout.decode()
+        assert output.strip() == 'sandbox boundary passed'
+    finally:
+        isolated.terminate(name, label)
+        shutil.rmtree(work)
+        (scratch / 'probe.cid').unlink(missing_ok=True)
+
+
+def exercise(root, image):
+    source, key, scratch = prepare_backup(root)
+    host_secret = root / 'host-secret'
+    host_secret.write_text('not mounted')
+    direct = subprocess.run([sys.executable, str(Path(__file__).with_name('verify-test-bot-backup.py')),
+        BOT, OP, '--backup', str(source), '--key-file', str(key), '--scratch-root', str(scratch)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    assert direct.returncode != 0 and b'use the contained verifier' in direct.stderr
+    sandbox_probe(source, key, scratch, image, host_secret)
+    result = isolated.verify(BOT, OP, source, key, scratch, image)
+    assert result['verified'] and result['containerIsolated'] and result['gitIntegrityVerified']
+    assert result['baseTableCount'] == 1 and result['inboxQueued'] == 1
+    assert not result['telegramStateIncluded'] and not result['safeToActivate']
+    assert host_secret.read_text() == 'not mounted'
+    assert [item.name for item in scratch.iterdir()] == ['.backup-capacity.lock']
+    reject(lambda: isolated.verify(PEER, OP, source, key, scratch, image))
+    reject(lambda: isolated.verify(BOT, OP, source, key, scratch, 'latest'))
+    archive = source / 'backup' / 'backup.tar.gz'
+    original = archive.read_bytes()
+    archive.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    try:
+        reject(lambda: isolated.verify(BOT, OP, source, key, scratch, image))
+    finally:
+        archive.write_bytes(original)
+    with patch.object(isolated, 'TIMEOUT', 0):
+        reject(lambda: isolated.verify(BOT, OP, source, key, scratch, image))
+    assert [item.name for item in scratch.iterdir()] == ['.backup-capacity.lock']
+
+
+if __name__ == '__main__':
+    if os.geteuid() != 0 or len(sys.argv) != 2 or not isolated.IMAGE.fullmatch(sys.argv[1]):
+        raise SystemExit('usage: sudo test-isolated-backup-verifier.py IMAGE_ID')
+    with tempfile.TemporaryDirectory(prefix='t4panel-container-test-') as name:
+        exercise(Path(name), sys.argv[1])
+    print('isolated backup restore, scope, tampering, timeout and container boundary passed')

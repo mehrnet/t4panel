@@ -1021,6 +1021,9 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
+  A contained test-bot verification candidate is being validated separately;
+  the older verifier executes Git and SQL with host-root privileges and should
+  be used only on disposable infrastructure, not on a live zone.
   The test-bot-only stopped backup now records the database default charset,
   collation and base-table count with the authenticated worktree, SQL and
   durable inbox. Owner-facing backup and restoration, a write-aware recovery
