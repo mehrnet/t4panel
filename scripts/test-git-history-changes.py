@@ -45,9 +45,10 @@ def exercise(root, git, fail):
     for filename in ('tracked.php', 'staged.php', 'deleted.php'):
         write(tree / filename, 'original\n')
     write(tree / '.gitignore', 'ignored.txt\n')
-    git(tree, name, 'add', '.gitignore', 'tracked.php', 'staged.php', 'deleted.php')
+    write(tree / '.gitattributes', '*.php filter=hostile\n')
+    git(tree, name, 'add', '.gitignore', '.gitattributes', 'tracked.php', 'staged.php', 'deleted.php')
     git(tree, name, 'commit', '-qm', 'tracked fixture')
-    write(tree / 'tracked.php', 'changed\n')
+    write(tree / 'tracked.php', 'modified\n')
     write(tree / 'staged.php', 'staged\n')
     git(tree, name, 'add', 'staged.php')
     (tree / 'deleted.php').unlink()
@@ -57,6 +58,8 @@ def exercise(root, git, fail):
     executable.write_text('#!/bin/sh\ntouch ' + str(marker) + '\n')
     executable.chmod(0o755)
     git(tree, name, 'config', 'core.fsmonitor', str(executable))
+    filter_marker = tree / 'unexpected-filter'
+    git(tree, name, 'config', 'filter.hostile.clean', 'touch ' + str(filter_marker) + '; cat')
     index = tree / '.git/index'
     before = (hashlib.sha256(index.read_bytes()).digest(), index.stat().st_mtime_ns)
     result = changes(BOT, config=settings)
@@ -65,7 +68,7 @@ def exercise(root, git, fail):
     actual = {item['path']: (item['index'], item['worktree']) for item in result['changes']}
     assert actual == {'tracked.php': (' ', 'M'), 'staged.php': ('M', ' '),
                       'deleted.php': (' ', 'D'), 'untracked.txt': ('?', '?')}
-    assert not marker.exists()
+    assert not marker.exists() and not filter_marker.exists()
     entries, truncated = parse(b''.join(f'?? item-{i}\0'.encode() for i in range(MAX_ENTRIES + 1)))
     assert len(entries) == MAX_ENTRIES and truncated
     fail(parse, b'?? ../outside\0')

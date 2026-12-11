@@ -126,8 +126,7 @@ fn exchange(bot: &str, cursor: Option<String>, changes: bool) -> Result<Value, S
     } else {
         json!({"botId":bot,"cursor":cursor})
     };
-    let mut request = serde_json::to_vec(&payload)
-        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let mut request = serde_json::to_vec(&payload).map_err(|_| StatusCode::BAD_REQUEST)?;
     request.push(b'\n');
     socket
         .write_all(&request)

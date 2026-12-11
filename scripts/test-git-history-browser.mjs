@@ -109,7 +109,9 @@ const setup = `
     if (url.pathname.includes('/v1/git/')) {
       const botId=url.pathname.split('/')[3], hash='a'.repeat(40);
       if (window.__mode === 'no_head') return Response.json({botId,state:'no_head',commits:[],nextCursor:null,truncated:false});
-      if (window.__mode === 'not_repository') return Response.json({botId,state:'not_repository',commits:[],nextCursor:null,truncated:false});
+      if (window.__mode === 'not_repository') return Response.json(url.pathname.endsWith('/changes')
+        ? {botId,state:'not_repository',changes:[],truncated:false}
+        : {botId,state:'not_repository',commits:[],nextCursor:null,truncated:false});
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'old-unauthorized') return new Response('{}', {status:401});
       if (url.pathname.endsWith('/changes')) return Response.json({botId,state:'ready',truncated:false,
@@ -164,6 +166,8 @@ try {
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='not_repository'");
   await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
   await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('does not have a Git repository')"), "missing repository state");
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Changes').click()");
+  await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('does not have a Git repository')"), "missing repository changes state");
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='old'");
   await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
   await until(() => client.evaluate("document.querySelector('dialog')?.textContent.includes('unavailable on this zone')"), "older agent fallback");
