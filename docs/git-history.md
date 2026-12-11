@@ -107,3 +107,15 @@ which is controlled by the tenant. Keep Git and Python updated, keep the
 systemd sandbox active, enforce the per-bot filesystem boundary and retain the
 bounded output and timeout checks. Very large, invalid or unsupported metadata
 returns an error rather than partial history.
+
+## Working-tree changes candidate
+
+The source candidate adds a bounded, owner-scoped Changes view for staged,
+unstaged, untracked and conflicted files. It does not update the Git index or
+create a commit. Untracked files ignored by Git are omitted. Git can invoke
+repository-defined filters while computing status, so the status child requires
+`libseccomp.so.2` and is restricted from spawning processes or opening sockets.
+If the sandbox is unavailable, or Git emits a warning such as a filter it
+cannot run, the operation fails closed instead of reporting a partial result.
+This candidate is not yet installed on the zone; snapshots, restore, push and
+package merges remain separate work.

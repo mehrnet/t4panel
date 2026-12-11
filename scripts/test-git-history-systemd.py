@@ -86,12 +86,13 @@ def setup():
     command('systemctl', 'start', 't4panel-git-history.socket')
 
 
-def query(user):
+def query(user, *, changes=False):
+    request = "{'botId':'8863203143','action':'changes'}" if changes else "{'botId':'8863203143','cursor':None}"
     program = """import json,socket
 s=socket.socket(socket.AF_UNIX); s.settimeout(25); s.connect('/run/t4panel-lifecycle/git-history.sock')
-s.sendall((json.dumps({'botId':'8863203143','cursor':None})+'\\n').encode()); s.shutdown(socket.SHUT_WR)
+s.sendall((json.dumps(REQUEST)+'\\n').encode()); s.shutdown(socket.SHUT_WR)
 f=s.makefile('rb'); print(f.readline().decode())
-"""
+""".replace('REQUEST', request)
     return subprocess.run(['runuser', '-u', user, '--', '/usr/bin/python3', '-c', program],
                           capture_output=True, text=True, timeout=30)
 
@@ -222,6 +223,8 @@ if __name__ == '__main__':
         module.write_text(content.replace('stderr=subprocess.DEVNULL', 'stderr=None'))
         checked = json.loads(query('t4panel-agent').stdout)
         assert checked['ok'] and checked['data']['commits'][0]['subject'] == 'socket fixture'
+        status = json.loads(query('t4panel-agent', changes=True).stdout)
+        assert status['ok'] and status['data']['changes'][0]['path'] == 'untracked.txt'
         verify_runtime_limit(module, original)
         print('systemd socket activation, agent access, peer denial and runtime identity passed')
     except Exception:

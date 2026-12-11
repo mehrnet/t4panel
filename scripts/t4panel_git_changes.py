@@ -45,7 +45,7 @@ def changes(bot, *, config=None):
         return {'botId': bot, 'state': 'not_repository', 'changes': [], 'truncated': False}
     try:
         code, content = run(git, account, ['status', '--porcelain=v1', '-z',
-                                           '--untracked-files=normal', '--no-renames'], tree=tree)
+                                           '--untracked-files=normal', '--no-renames'], tree=tree, no_children=True)
         if code != 0:
             raise ValueError('Git status is unavailable')
         entries, truncated = parse(content)
