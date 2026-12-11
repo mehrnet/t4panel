@@ -48,7 +48,7 @@ def authenticate(source, bot, key, expected):
         raise ValueError("backup authentication failed")
 
 
-def copy_authenticated(source, target, bot, key, expected):
+def copy_authenticated(source, target, bot, key, expected, check_space=None):
     """Verify the exact bytes staged for extraction, even if the source changes."""
     if (not isinstance(bot, str) or not spec.BOT.fullmatch(bot)
             or not isinstance(key, bytes) or len(key) < 32
@@ -57,6 +57,8 @@ def copy_authenticated(source, target, bot, key, expected):
     mac = hmac.new(key, DOMAIN + bot.encode("ascii") + b"\x00", hashlib.sha256)
     total = 0
     while chunk := source.read(1024 * 1024):
+        if check_space is not None:
+            check_space()
         total += len(chunk)
         if total > MAX_ARCHIVE:
             raise ValueError("backup archive exceeds size limit")

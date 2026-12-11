@@ -182,7 +182,7 @@ def isolated_restore(root, destination, key, operation):
     assert result['databaseDefaults']['collation'] == 'utf8mb4_unicode_ci'
     assert (result['inboxTotal'], result['inboxQueued'], result['inboxLeased']) == (2, 1, 1)
     assert not result['telegramStateIncluded'] and not result['safeToActivate']
-    assert not list(scratch.iterdir())
+    assert [entry.name for entry in scratch.iterdir()] == ['.backup-capacity.lock']
     rejected(lambda: cli.verify(BOT, operation, destination, key, destination))
 
 

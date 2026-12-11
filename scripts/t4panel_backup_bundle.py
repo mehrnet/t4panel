@@ -59,7 +59,7 @@ def create(bot, tree, database, credentials, key_path, destination, *, max_sql_b
             shutil.rmtree(staging, ignore_errors=True)
 
 
-def restore_bundle(bot, bundle, key_path, destination):
+def restore_bundle(bot, bundle, key_path, destination, *, check_space=None):
     bundle = Path(bundle)
     if not bundle.is_dir() or bundle.is_symlink():
         raise ValueError("backup bundle must be a real directory")
@@ -77,4 +77,5 @@ def restore_bundle(bot, bundle, key_path, destination):
             or receipt["botId"] != bot or receipt["algorithm"] != "hmac-sha256"):
         raise ValueError("invalid backup receipt")
     key = auth.read_key(key_path)
-    return restore.restore(bundle / "backup.tar.gz", destination, bot, key=key, tag=receipt["tag"])
+    return restore.restore(bundle / "backup.tar.gz", destination, bot, key=key, tag=receipt["tag"],
+                           check_space=check_space)

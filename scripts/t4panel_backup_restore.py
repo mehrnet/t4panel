@@ -38,12 +38,14 @@ def manifest_from(archive):
     return spec.validate(json.loads(source.read(spec.MAX_MANIFEST + 1)))
 
 
-def copy_checked(source, target, expected_hash, size):
+def copy_checked(source, target, expected_hash, size, check_space=None):
     hasher = hashlib.sha256()
     count = 0
     with target.open("xb") as output:
         os.fchmod(output.fileno(), 0o600)
         while chunk := source.read(1024 * 1024):
+            if check_space is not None:
+                check_space()
             count += len(chunk)
             if count > size:
                 raise ValueError("backup file exceeds declared size")
@@ -55,7 +57,7 @@ def copy_checked(source, target, expected_hash, size):
         os.fsync(output.fileno())
 
 
-def unpack_entries(archive, staging, manifest):
+def unpack_entries(archive, staging, manifest, check_space=None):
     sql = archive.next()
     if (sql is None or sql.name != "database.sql" or not sql.isfile()
             or sql.size > spec.MAX_FILE):
@@ -63,7 +65,7 @@ def unpack_entries(archive, staging, manifest):
     source = archive.extractfile(sql)
     if source is None:
         raise ValueError("cannot read SQL snapshot")
-    copy_checked(source, staging / "database.sql", manifest["sqlSha256"], sql.size)
+    copy_checked(source, staging / "database.sql", manifest["sqlSha256"], sql.size, check_space)
     tree = staging / "tree"
     tree.mkdir(mode=0o700)
     links = []
@@ -80,7 +82,7 @@ def unpack_entries(archive, staging, manifest):
             source = archive.extractfile(member)
             if source is None:
                 raise ValueError("cannot read backup file")
-            copy_checked(source, target, item["sha256"], item["size"])
+            copy_checked(source, target, item["sha256"], item["size"], check_space)
             sync_metadata(target, item)
         elif item["type"] == "link" and member.issym() and member.linkname == item["target"]:
             links.append((target, item))
@@ -141,7 +143,7 @@ def restore_time(target, item, *, follow_symlinks=True):
         os.utime(target, ns=(item["mtimeNs"], item["mtimeNs"]), follow_symlinks=follow_symlinks)
 
 
-def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
+def restore(archive_path, destination, expected_bot, *, key=None, tag=None, check_space=None):
     destination = Path(destination)
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("restore destination already exists")
@@ -154,10 +156,12 @@ def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
                 raise ValueError("backup must be a bounded regular file")
             if key is not None or tag is not None:
                 with tempfile.TemporaryFile(dir=staging) as verified:
-                    auth.copy_authenticated(source, verified, expected_bot, key, tag)
-                    manifest = unpack_verified(verified, staging, expected_bot)
+                    auth.copy_authenticated(source, verified, expected_bot, key, tag, check_space)
+                    manifest = unpack_verified(verified, staging, expected_bot, check_space)
             else:
-                manifest = unpack_verified(source, staging, expected_bot)
+                manifest = unpack_verified(source, staging, expected_bot, check_space)
+        if check_space is not None:
+            check_space()
         sync_directory(staging)
         publish_new(staging, destination)
         staging = None
@@ -171,10 +175,10 @@ def restore(archive_path, destination, expected_bot, *, key=None, tag=None):
             remove_staging(staging)
 
 
-def unpack_verified(source, staging, expected_bot):
+def unpack_verified(source, staging, expected_bot, check_space=None):
     with tarfile.open(fileobj=source, mode="r:gz") as archive:
         manifest = manifest_from(archive)
         if manifest["botId"] != expected_bot:
             raise ValueError("backup belongs to another bot")
-        unpack_entries(archive, staging, manifest)
+        unpack_entries(archive, staging, manifest, check_space)
         return manifest

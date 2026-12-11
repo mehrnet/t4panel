@@ -13,26 +13,38 @@ import time
 
 import t4panel_backup_auth as auth
 import t4panel_backup_bundle as backup
+import t4panel_backup_capacity as capacity
 import t4panel_backup_manifest as spec
+import t4panel_backup_sql as sql_helper
 import t4panel_stopped_backup_set as backup_set
 from t4panel_lifecycle import checked_bot
 from t4panel_telegram_install_paths import private_root
 from t4panel_update_restore import inspect as inspect_inbox
 
 
-def command(args, *, source=None, timeout=120):
-    result = subprocess.run(args, stdin=source or subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, timeout=timeout, check=False)
-    if result.returncode:
-        raise RuntimeError('isolated restore command failed')
-    return result.stdout
+def command(args, *, source=None, timeout=120, check_space=None, scratch=None):
+    with tempfile.TemporaryFile(dir=scratch) as output:
+        def check():
+            if check_space is not None:
+                check_space()
+            if os.fstat(output.fileno()).st_size > 1024 * 1024:
+                raise RuntimeError('isolated restore command output exceeded its limit')
+
+        process = subprocess.Popen(args, stdin=source or subprocess.DEVNULL, stdout=output,
+                                   stderr=subprocess.DEVNULL, start_new_session=True)
+        if sql_helper.wait_for_dump(process, timeout, check):
+            raise RuntimeError('isolated restore command failed')
+        check()
+        output.seek(0)
+        return output.read()
 
 
 @contextmanager
-def scratch_database(root):
+def scratch_database(root, check_space=None):
     data, socket = root / 'mysql-data', root / 'mysql.sock'
     command(['/usr/bin/mariadb-install-db', '--no-defaults', '--user=root', f'--datadir={data}',
-             '--auth-root-authentication-method=normal', '--skip-test-db'])
+             '--auth-root-authentication-method=normal', '--skip-test-db'],
+            check_space=check_space, scratch=root)
     process = subprocess.Popen(['/usr/sbin/mariadbd', '--no-defaults', '--user=root', f'--datadir={data}',
         f'--socket={socket}', f'--pid-file={root / "mysql.pid"}', f'--log-error={root / "mysql.log"}',
         '--skip-networking', '--event-scheduler=OFF', '--innodb-buffer-pool-size=32M', '--max-connections=10'],
@@ -41,6 +53,8 @@ def scratch_database(root):
               '--user=root', '--batch', '--skip-column-names']
     try:
         for _ in range(200):
+            if check_space is not None:
+                check_space()
             if process.poll() is not None:
                 raise RuntimeError('isolated database did not start')
             check = subprocess.run(client + ['-e', 'SELECT 1'], stdout=subprocess.DEVNULL,
@@ -61,27 +75,28 @@ def scratch_database(root):
                 process.wait(timeout=10)
 
 
-def restore_sql(client, database, defaults, sql, expected_count):
+def restore_sql(client, database, defaults, sql, expected_count, *, check_space=None, scratch=None):
     charset, collation = defaults['characterSet'], defaults['collation']
     if not spec.DATABASE.fullmatch(database):
         raise ValueError('invalid restored database identity')
-    command(client + ['-e', f'CREATE DATABASE `{database}` CHARACTER SET {charset} COLLATE {collation}'])
+    command(client + ['-e', f'CREATE DATABASE `{database}` CHARACTER SET {charset} COLLATE {collation}'],
+            check_space=check_space, scratch=scratch)
     with sql.open('rb') as source:
-        command(client + [database], source=source, timeout=300)
+        command(client + [database], source=source, timeout=300, check_space=check_space, scratch=scratch)
     query = ("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='" + database +
              "' AND TABLE_TYPE='BASE TABLE'; SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME "
              "FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='" + database + "'")
-    lines = command(client + ['-e', query]).decode('ascii').splitlines()
+    lines = command(client + ['-e', query], check_space=check_space, scratch=scratch).decode('ascii').splitlines()
     if lines != [str(expected_count), charset + '\t' + collation]:
         raise RuntimeError('restored database metadata does not match the backup')
 
 
-def check_git(tree):
+def check_git(tree, *, check_space=None, scratch=None):
     if not (tree / '.git').is_dir():
         return False
     git = ['/usr/bin/git', '-c', f'safe.directory={tree}', '-C', str(tree)]
-    command(git + ['rev-parse', '--verify', 'HEAD'])
-    command(git + ['fsck', '--full'], timeout=120)
+    command(git + ['rev-parse', '--verify', 'HEAD'], check_space=check_space, scratch=scratch)
+    command(git + ['fsck', '--full'], timeout=120, check_space=check_space, scratch=scratch)
     return True
 
 
@@ -98,15 +113,18 @@ def verify(bot, operation, source, key_path, scratch_root):
     if not result['databaseDefaultsCaptured']:
         raise ValueError('backup lacks authenticated database defaults')
     inbox, _token = inspect_inbox(bot, source / 'inbox')
-    with tempfile.TemporaryDirectory(prefix='t4panel-restore-', dir=parent) as name:
-        scratch = Path(name)
-        restored = scratch / 'restored'
-        manifest = backup.restore_bundle(bot, source / 'backup', key_path, restored)
-        git = check_git(restored / 'tree')
-        with scratch_database(scratch) as client:
-            restore_sql(client, manifest['database'], result['databaseDefaults'],
-                        restored / 'database.sql', result['baseTableCount'])
-        backup_set.verify(source, bot, operation, key)
+    with capacity.slot(parent) as space:
+        with tempfile.TemporaryDirectory(prefix='t4panel-restore-', dir=parent) as name:
+            scratch = Path(name)
+            restored = scratch / 'restored'
+            manifest = backup.restore_bundle(bot, source / 'backup', key_path, restored, check_space=space.verify)
+            git = check_git(restored / 'tree', check_space=space.verify, scratch=scratch)
+            with scratch_database(scratch, space.verify) as client:
+                restore_sql(client, manifest['database'], result['databaseDefaults'],
+                            restored / 'database.sql', result['baseTableCount'],
+                            check_space=space.verify, scratch=scratch)
+            backup_set.verify(source, bot, operation, key)
+            space.verify()
     return {'botId': bot, 'verified': True, 'baseTableCount': result['baseTableCount'],
             'databaseDefaults': result['databaseDefaults'], 'gitIntegrityVerified': git,
             'inboxTotal': inbox['total'], 'inboxQueued': inbox['queued'], 'inboxLeased': inbox['leased'],
