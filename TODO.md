@@ -755,6 +755,12 @@ revocation and stale placement fail safely without affecting other bots.
   identity mapping and bot-scoped owner authorization. Its synthetic
   additional-tenant, cross-bot, missing-identity and older-agent checks must
   pass in CI before any rollout; keep the live mapping limited to test bots.
+- [x] Deploy the compatible Git history workspace for any bot without signing
+  out locally valid sessions when older agents return 401. Workspace
+  [CI run 48759463380](https://github.com/mehrnet/t4panel/actions/runs/48759463380)
+  passed for `eb926b3`; Worker version
+  `af75dd89-457e-4a6b-9495-6013630c3b77` serves the verified artifact and 59
+  current and retained assets. The generalized zone agent is not yet deployed.
 - [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by
   authenticated Git Smart HTTPS. Define conflict handling, access controls and
   safe behavior for uncommitted edits before enabling pushes.

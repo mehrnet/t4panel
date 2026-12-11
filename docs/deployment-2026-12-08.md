@@ -61,3 +61,12 @@ single-table row import/export screen. The exact archive checksum was verified;
 the previous index matched the recorded deployment before the update. After
 deployment, the index, both test-bot SPA routes and all 51 current and retained
 assets matched the staged files. No API Worker or zone service changed.
+
+The `eb926b3` workspace was deployed as Worker version
+`af75dd89-457e-4a6b-9495-6013630c3b77` after
+[workspace CI run 48759463380](https://github.com/mehrnet/t4panel/actions/runs/48759463380)
+passed its checks and Chromium fixtures. Git history is visible for any bot;
+unsupported agents report it unavailable, including older agents that return
+401 for a valid non-pilot session. The index, both test-bot file-manager
+routes and all 59 current and retained assets matched the verified deployment.
+The generalized zone-agent candidate was not deployed by this web update.
