@@ -3,6 +3,12 @@
 References to Pizza in the historical observations below mean the original
 Botsaz zone, unless the new staging zone is named explicitly.
 
+The separate `pizza-next` zone now runs the shared scheduler for both
+authorized test bots. Their selected PHP 8.5 and 8.2 CLI runtimes and
+bot-scoped ownership were checked after cold migration. The original Pizza
+customer scheduler was not migrated. See [the staging record](new-pizza-staging.md)
+for the installed versions and the remaining production-readiness gaps.
+
 The agent now has a multi-tenant shared scheduler entry point (`scheduler`).
 It reads `/etc/t4panel-scheduler/bots.json`, a root-owned document with schema
 1 and a `botIds` array. The optional `revisions` map stores a random revision
@@ -54,9 +60,9 @@ the expected delegated service cgroup is unavailable, including for direct
 invocations. An explicit `T4PANEL_SCHEDULER_CGROUP=0` retains the older
 lock-only behavior for offline fixtures and must not be used in production.
 The candidate does not fence Botsaz, external processes, or a privileged actor
-moving processes between cgroups. It is installed with an empty roster on the
-[new Pizza staging zone](new-pizza-staging.md), with synthetic cron execution
-verified; it has not been activated for production bots.
+moving processes between cgroups. It was initially installed with an empty
+roster on the [new Pizza staging zone](new-pizza-staging.md); its roster now
+contains the two authorized test bots. It has not been activated for customer bots.
 
 The newer runner also checks for the known Botsaz scheduler immediately before
 preparing a production cgroup, rejecting an installed or unverifiable service
@@ -153,8 +159,8 @@ loss. Full run [46714501046](https://github.com/mehrnet/t4panel/actions/runs/467
 also rehearsed an existing journal and its preserved reservations under systemd,
 and rejected malformed or symlinked state. Neither candidate has been installed
 on the original Pizza zone. Whole-host loss, operator recovery and all handoff
-interruption boundaries still need verification; the empty staging zone has
-also been rebooted successfully.
+interruption boundaries still need verification; the staging zone also passed
+a reboot rehearsal before either test bot was migrated.
 
 The unit reports one atomic status file per bot under
 `/run/t4panel-scheduler/` every five seconds. The API accepts only a fresh

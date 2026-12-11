@@ -22,20 +22,23 @@ the returned 60-minute access token.
 | `/<botId>/filemanager` | File manager |
 | `/<botId>/database` | Database viewer |
 
-## Botsaz pilot
+## Test zone
 
-The recorded Pizza pilot includes a writable workspace and a live working tree
-for `8863203143` (@aex_test_2_bot). Runtime ownership and installed versions
-can change; verify them before operating on the bot. File and database write
-access is bot-scoped and depends on the installed agent's configuration.
-`8973044179` (@aex_test_1_bot) is the other authorized test bot.
+The two authorized test bots, `8863203143` (@aex_test_2_bot) and `8973044179`
+(@aex_test_1_bot), were cold-migrated from the original Botsaz zone to the
+separate `pizza-next` t4panel zone. Their worktrees, databases, local Telegram
+state, routes and shared scheduler now run there. Runtime ownership and
+installed versions can change; verify them before operating on either bot.
+File and database write access is bot-scoped and depends on the installed
+agent's configuration.
 
 Live development and testing are limited to these two bots. Shared-service
 changes and disruptive tests run on isolated infrastructure. The target shared
-router, FPM and scheduler are candidates, not a completed production rollout.
+router, FPM and scheduler support the test zone, not a completed production rollout.
 See [TODO.md](TODO.md) for verified features, open gaps and rollout evidence.
-The separate [new Pizza staging zone](docs/new-pizza-staging.md) has no live
-bots or production DNS and is not yet a Botsaz replacement.
+The [new Pizza staging record](docs/new-pizza-staging.md) describes the two
+test-bot migrations. Customer Botsaz placements and the original Pizza domains
+remain unchanged; the new zone is not yet a Botsaz replacement.
 
 ## Target runtime
 
@@ -54,12 +57,14 @@ A successful file-manager save replaces the file atomically and takes
 effect in the live tree immediately. The target Git workflow will provide
 history and recovery, and package updates will preview a three-way merge
 against the previous upstream commit before applying approved changes while
-the bot is paused. Recoverable snapshots, package updates and the read-only
-history candidate are not yet enabled on the live zone.
+the bot is paused. Read-only Git history is available for the test bots, and
+operator-only snapshots were restored in isolated rehearsals. Owner-facing
+full backup, restore and package updates remain open.
 
 The zone runs shared routing and scheduling services with dedicated
-bot worker identities. Cron supports PHP CLI and FastCGI. Both use the
-bot's selected PHP version, as does webhook and web execution. Profiled
+bot worker identities. The current shared scheduler runs a configured PHP CLI
+entrypoint using the bot's selected PHP version, as do webhook and web
+execution. General per-job scheduling and FastCGI jobs remain open. Profiled
 workers begin with OPcache disabled. A cache-enabled configuration must
 verify live-file revalidation before use.
 

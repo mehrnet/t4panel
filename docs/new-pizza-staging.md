@@ -393,8 +393,10 @@ the two inboxes drained, with a copy of the previous receiver retained; the
 agent, scheduler and router stayed running. Both test-bot workspaces and update
 statuses passed after restart. The tested web artifact was deployed as Worker
 version `bc70137a-1778-4f8d-9a12-f779959f70a7`; its 44 current and retained
-assets and the database SPA route matched. No real update was sent to generate
-a timing sample, so the first real measurement remains unobserved.
+assets and the database SPA route matched. No real update was sent by the
+rehearsal. A later read-only status check on 2026-12-11 observed a successful
+update for `8863203143` taking 562 ms after dispatch, with no queued or
+uncertain updates. This does not inspect content or confirm a user-visible reply.
 
 ## Remaining work before customer migration
 

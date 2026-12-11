@@ -4,7 +4,8 @@ The candidate apply service disables systemd's service start limit because a
 legitimate burst of readiness and policy changes can otherwise leave its path
 watcher failed. A short pre-apply delay bounds repeated reload work. The
 systemd rehearsal exercises more than the default start burst; this is not a
-production load test, and the candidate has not been rolled out on Pizza.
+production load test, and the candidate has not been rolled out on the original
+Pizza zone. The separate `pizza-next` zone serves the two test-bot routes.
 
 The agent stores validated blocked-path policies in
 `/var/lib/t4panel-agent/router-policies`. A systemd path unit starts the
@@ -29,14 +30,15 @@ revision matches the saved one.
 
 ## Install prerequisites
 
-The service files in `deploy/` are installed on the separate, empty
+The service files in `deploy/` are installed on the separate
 [new Pizza staging zone](new-pizza-staging.md), but not on the original Pizza
-production zone. GitHub Actions rehearses the agent, router, apply,
+production zone. The staging zone now serves both authorized test bots.
+GitHub Actions rehearses the agent, router, apply,
 path, lifecycle socket and Caddy service units on an ephemeral runner. The
 Caddy fixture retains the production sandbox, confirms the service cannot
 read the tenant worktree, and tests internal TLS plus the Caddy-to-Nginx path
-during route withdrawal and restart. A separate zone rehearsal must verify
-real DNS, public origin TLS and Cloudflare ingress before considering Pizza.
+during route withdrawal and restart. The staging record describes subsequent
+real DNS, origin TLS and Cloudflare ingress checks for the test hostnames.
 
 1. Install Nginx and Python 3. Create the `t4panel-router` user and the
    `t4panel-agent` group. Extract the matching `t4panel-router-<version>.tar.gz`
@@ -65,7 +67,7 @@ real DNS, public origin TLS and Cloudflare ingress before considering Pizza.
    require success; withdrawal removes the marker before applying the new
    router inventory. A failed apply restores the previous marker and returns
    an error. The candidate lifecycle manager calls this helper; its bridge is
-   installed on the empty staging zone. Do not stop a live runtime until its
+   installed on the test zone. Do not stop a live runtime until its
    controller has confirmed withdrawal.
 5. Configure the zone's Caddy ingress separately to proxy the intended bot
    hostnames to `127.0.0.1:18443`. Do not replace an existing public listener

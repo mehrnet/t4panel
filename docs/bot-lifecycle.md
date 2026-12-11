@@ -1,7 +1,11 @@
 # Test-bot lifecycle control
 
-The candidate lifecycle manager supports only `8863203143` and `8973044179`.
-It is not installed or activated on Pizza. `PUT /v1/php/{bot}/lifecycle` accepts
+The lifecycle manager supports only `8863203143` and `8973044179`. It is
+installed for those test bots on `pizza-next`, not on the original Pizza
+customer deployment. [The staging record](new-pizza-staging.md) describes the
+installed versions and test results. The historical candidate descriptions
+below should not be read as a current inventory of the test zone.
+`PUT /v1/php/{bot}/lifecycle` accepts
 `{"action":"stop"}` or `{"action":"start"}` from that bot's owner session.
 The agent forwards the request over a root-owned, socket-activated Unix bridge;
 the bridge verifies the peer UID and repeats the bot allowlist check.
@@ -40,11 +44,11 @@ from recent scheduler health.
 
 This controls t4panel's local PHP entry points, public route, and scheduled
 runner. It does not call Telegram `deleteWebhook` or change Telegram's registered
-webhook URL. While stopped, deliveries reaching the withdrawn route are
-rejected; Telegram's retry behavior and pending-update retention are not
-verified by this candidate. Webhook ownership remains `unknown` in health
-reports. The manager also fences managed execution rather than revoking the
-bot's SQL credentials.
+webhook URL. On `pizza-next`, the separate durable receiver can accept local
+updates while a bot is stopped; its dispatcher waits for the bot to run.
+When intake is explicitly fenced, it rejects delivery for retry. A matching
+observed webhook does not prove delivery or exclusive ownership. The manager
+fences managed execution rather than revoking the bot's SQL credentials.
 
 The source includes an isolated `t4panel_local_webhook.py` connector for the
 local Bot API. It allows numeric loopback endpoints and webhook targets only,
@@ -52,13 +56,15 @@ does not retry mutations automatically, and defaults to preserving pending
 updates. An untrustworthy response is reported as an unknown outcome. The
 connector does not make lifecycle operations change a webhook: credential
 provisioning, ownership journaling, handoff, update retention, and
-end-to-end recovery remain open. It has not been installed or used on Pizza.
+end-to-end recovery remain open. The connector has been used for the test
+zone cutovers; it has not been installed or used on original Pizza customers.
 
 The newer source candidate validates a private per-bot configuration file and
 offers a read-only observation of whether its URL matches the local Bot API,
 is absent, or points elsewhere, along with the reported pending-update count.
-It does not expose the URL or prove delivery is healthy, and is not connected
-to the owner API or lifecycle control. Treat a network failure as unknown.
+It does not expose the URL or prove delivery is healthy. An owner-scoped
+observation socket is installed for the test bots on `pizza-next`; treat a
+network failure as unknown.
 Configuration is read from `/etc/t4panel-webhooks/<botId>.json`: the directory
 must be root-owned and private, and each file must be root-owned mode `0600`
 with a single link. The JSON fields are `schema` (1), `botId`, `token`,
@@ -76,8 +82,9 @@ completion. A repeated ID with different content is rejected rather than
 silently dropped. Older receipts without a content hash are also rejected until
 they expire. Once pruned, a repeated ID can be accepted again. A crash after a
 bot performs a side effect but before acknowledgement can also repeat work, so
-the inbox does not provide exactly-once processing. It is not connected to a
-running dispatcher, outbound retry queue or live API.
+the inbox does not provide exactly-once processing. It is connected to the
+test zone's shared receiver and dispatcher; a general outbound retry queue and
+customer rollout remain open.
 Acknowledgement, rejection and renewal return the number of matching leased
 updates; a future executor must treat a smaller count as lost lease ownership.
 Executors can persist a started marker before making a request. An expired
@@ -111,10 +118,10 @@ not configured or deployed on any live zone.
 Each bot's queued payloads are capped at 100,000 updates and 1 GiB; storage
 overhead and completed receipts are additional. Rejected new updates must be
 retried by the sender.
-An isolated receiver candidate authenticates the configured per-bot secret and
+The receiver authenticates the configured per-bot secret and
 returns success only after the inbox commit. It binds to IPv4 loopback, bounds
-connection concurrency and request size, and rejects ambiguous framing. It is
-not installed or activated and does not invoke a dispatcher on its own.
+connection concurrency and request size, and rejects ambiguous framing. The
+shared test-zone runtime runs the receiver alongside its dispatcher.
 The inbox requires SQLite DELETE journaling with `synchronous=EXTRA`; SQLite
 syncs the journal directory at commit in this mode. This relies on the host's
 filesystem and storage honoring sync operations; a real power-loss recovery
@@ -126,17 +133,17 @@ operator recovery procedure and must not be silently initialized.
 Each opened inbox also holds a bot-scoped shared file lock; an exclusive holder
 can therefore detect open managed inbox handles before an offline replacement.
 Direct SQLite access by privileged processes remains outside this protocol.
-The uninstalled `provision-update-inbox.py` candidate provisions a fresh inbox
+The `provision-update-inbox.py` helper provisions a fresh inbox
 only under `/var/lib/t4panel-updates` for the two approved test bots, requires
 root, and refuses existing state. The directory must already be root-owned and
 not group- or world-writable. This is not a restore or adoption command.
-An isolated dispatch candidate takes one queued update, records its start and
+The guarded dispatcher takes one queued update, records its start and
 posts it to that bot's FastCGI socket. It serializes dispatch per bot and
 preserves uncertain outcomes rather than replaying them. A lifecycle wrapper
-serializes dispatch against start, stop and webhook transition locks; no service
-or owner API invokes this candidate. Runtime environment compatibility, full
-handoff and drain testing, retry scheduling, and the operator workflow for
-uncertain outcomes remain required before use.
+serializes dispatch against start, stop and webhook transition locks. The
+shared `pizza-next` service uses this path for the test bots; broader package
+compatibility, full handoff and drain testing, retry scheduling, and customer
+uncertain-outcome procedures remain open.
 The guarded dispatcher also waits for the bot's PHP execution lock to drain
 after a successful FastCGI response. This includes shutdown callbacks retained
 by the t4panel bootstrap; if the lock does not drain by the deadline, the update
@@ -153,16 +160,17 @@ Before a start/attach transition, the coordinator candidate checks that this
 configuration matches, the worker observation is fresh and ready, and an
 authenticated loopback health request can open the unpaused sealed inbox.
 This is a point-in-time readiness check, not a guarantee of later delivery.
-The source contains an explicit shared-runtime candidate that checks each
+The shared runtime checks each
 approved bot's configuration and sealed inbox before listening, restricts the
-receiver to that roster, and uses bounded dispatch workers. It is not installed,
-started or connected to Telegram on a live zone. Live migration still needs
-verified ownership transfer, restart and power-loss recovery, host supervision,
-observability and an owner-facing uncertain-outcome workflow.
-An uninstalled shared systemd unit and example environment are included for
-future isolated rehearsal. The environment and bot settings must be root-owned;
-the unit does not provision inboxes or register webhooks. It must not be enabled
-until those rehearsals and the migration gates have passed.
+receiver to that roster, and uses bounded dispatch workers. It is installed
+and connected to local Telegram for the two test bots on `pizza-next`.
+Customer migration still needs verified ownership transfer, restart and
+power-loss recovery, host supervision, observability and customer-scale
+uncertain-outcome procedures. The test workspace already exposes scoped
+inspection and explicit decisions for uncertain updates.
+A shared systemd unit and example environment are included. The environment
+and bot settings must be root-owned; the unit does not provision inboxes or
+register webhooks. Customer enablement requires the remaining migration gates.
 An isolated bot-scoped intake fence coordinates with in-flight inbox commits and
 returns a retryable failure while paused. The fence does not transfer updates or
 establish Telegram ownership; it must remain coupled to a verified transfer and

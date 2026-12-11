@@ -73,8 +73,9 @@ staging zone is named explicitly.
   [Full CI run 48601558335](https://github.com/mehrnet/t4panel/actions/runs/48601558335)
   and [focused run 48601558304](https://github.com/mehrnet/t4panel/actions/runs/48601558304)
   passed for `f8bf0f8`; the receiver and web artifacts are deployed on the test
-  zone and workspace. The metric excludes inbox waiting, is ephemeral and has
-  not yet been observed on an actual post-deployment update.
+  zone and workspace. The metric excludes inbox waiting and is ephemeral. A
+  later read-only status check on 2026-12-11 observed a 562 ms successful
+  update for `8863203143`; it did not inspect content or confirm a reply.
 - [x] Restore both test-bot cutover snapshots into separate disposable,
   network-disabled databases on the new zone. Their 29 and 72 recorded table
   counts matched; the first snapshot also retained its Git history. These are

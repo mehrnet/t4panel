@@ -1,5 +1,12 @@
 # Workspace operations in development
 
+On `pizza-next`, both authorized test bots use live working trees with private
+agent staging, scoped database bindings and a shared scheduler. The installed
+agent and its staging permissions were verified on the test zone; see
+[the staging record](new-pizza-staging.md). The original Pizza customer zone
+has not been migrated. The remaining descriptions include older pilot and
+uninstalled candidate observations, so check the version and zone they name.
+
 The candidate agent stages live file replacements in the agent-owned
 `.t4panel-agent-staging` directory directly beneath the worktree parent. Before
 installing it, run `scripts/provision-file-staging.sh /t4panel t4panel-agent`
@@ -9,7 +16,7 @@ The directory must remain on the same mount as the bot trees, mode 0700,
 without a default ACL, and inaccessible to tenant identities. Saves, creates,
 uploads and copies fail closed if it is absent or unsafe; reads do not depend
 on it. Provisioning it is a separate operator step, and no existing
-installation has been changed by this candidate.
+original-Pizza installation was changed by the earlier candidate rehearsal.
 The agent also rejects staging when the worktree parent is owned by an
 untrusted identity or writable by group or other users.
 An owner can still view files when staging is unavailable; the candidate
@@ -203,14 +210,17 @@ Single-file copies are limited to 10 MiB. They are staged before publication,
 do not overwrite existing paths, and the newer candidate also preserves source
 ownership, ordinary mode, POSIX access ACL and bounded `user.*` attributes.
 Symbolic links, hard links, and source changes detected during a copy are
-rejected. Ownership and other extended attributes are not preserved.
+rejected. Earlier pilot versions did not preserve ownership or extended
+attributes; verify the installed writer and its permissions before relying on
+metadata preservation.
 
-The pilot overview reports PHP socket reachability and the tail of the bot's
+The historical original-Pizza pilot overview reports PHP socket reachability and the tail of the bot's
 PHP error log where the agent has permission. A failed socket check is reported
 as unknown because it can mean a permissions failure. For the first pilot, the
 agent has explicit access to the test bot's PHP socket and its parent directory;
 the PHP unit reapplies that ACL when the socket is recreated. Webhook delivery and
 scheduler health remain unknown until the agent collects bot-level telemetry.
-The endpoint does not start, stop, or reconcile services. The pilot still uses
-per-bot systemd units until an agent-managed supervisor and scheduler have been
-implemented and tested.
+That historical endpoint did not start, stop, or reconcile services. The
+separate `pizza-next` test zone now uses shared runtime and scheduler services
+and reports bot-scoped observations; those observations are not proof of
+delivery or customer migration readiness.

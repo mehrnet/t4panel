@@ -43,7 +43,7 @@ prevents lost edits and cross-bot updates. Saved policies are reconciled by
 the root-owned router apply service when it is installed and enabled; the API
 reports `applied` only after the router confirms the matching revision. The
 service is installed on the separate [new Pizza staging zone](new-pizza-staging.md)
-with no production bot routes; it is not installed on the original Pizza.
+for the two authorized test-bot routes; it is not installed on the original Pizza.
 
 The initial inventory was copied from the Botsaz D1 zones and current bot
 deployments. Import includes zone and placement metadata, package versions,

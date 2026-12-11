@@ -62,9 +62,11 @@ and do not treat them as customer migration readiness.
 
 The `pizza-next` update receiver files now match the checksum-verified
 `f8bf0f8` artifact from CI run 48601558304. It reports an ephemeral
-per-bot last-successful update duration, without message content; no real
-post-rollout timing sample has been observed. The matching web build was
-deployed as Worker version `bc70137a-1778-4f8d-9a12-f779959f70a7`.
+per-bot last-successful update duration without message content. On
+2026-12-11, a later read-only status check
+showed a 562 ms successful update for `8863203143`; this does not establish a
+user-visible reply. The matching web build was deployed as Worker version
+`bc70137a-1778-4f8d-9a12-f779959f70a7`.
 Historical cutover snapshots for both test bots restored in isolated scratch
 databases, but they predate live target writes and are not current rollback
 points. The two live PHP-FPM pools have OPcache disabled.

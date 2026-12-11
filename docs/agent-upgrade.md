@@ -1,5 +1,13 @@
 # Agent upgrade and rollback
 
+The original-Pizza observations below are historical. The two authorized
+test bots now run on `pizza-next`; its installed agent is `8b7e32c` from
+[CI run 48577423625](https://github.com/mehrnet/t4panel/actions/runs/48577423625).
+The shared agent serves both bots, so stopping it interrupts both workspaces.
+Recheck the running binary, placement, persistent state and recovery path
+before changing it; see [the staging record](new-pizza-staging.md). Customer
+Botsaz deployments are outside the current rollout scope.
+
 Rehearse on an isolated host using a dedicated service account, loopback port, and token. Keep the token outside the release directory.
 
 The [systemd unit template](../deploy/t4panel-agent.service) uses a dedicated
@@ -61,13 +69,13 @@ database-wide table search and composite index/foreign-key metadata. The
 temporary service and database were removed afterward. This was a rehearsal
 with synthetic settings, not the live Pizza service or a browser test.
 
-The last read-only placement check put `8863203143` on Pizza; its recorded
+That older read-only placement check put `8863203143` on original Pizza; its recorded
 PHP, webhook and cron timer units and the zone agent were active. This does not
 establish their current health indefinitely. Recheck placement, effective
 agent configuration, recovery and impact before a rollout. The candidate has
 not been activated on Pizza by this rehearsal.
 
-## Exact latest CI candidate rehearsal
+## Historical exact CI candidate rehearsal
 
 The exact static candidate from [CI run 46320381814](https://github.com/mehrnet/t4panel/actions/runs/46320381814)
 for commit `d5aafc18badb8549bfd0328f9746d5b45814a0a7` was rehearsed on the
