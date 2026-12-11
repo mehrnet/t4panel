@@ -126,6 +126,11 @@ staging zone is named explicitly.
   on `pizza-next` with network isolation while both bots remained running.
   Uncompressed restore size is not capped, unrelated writers are not fenced,
   and forced interruption can leave scratch files for operator cleanup.
+- [x] Verify that the retained off-zone copy and key for `8863203143` can be
+  authenticated and restored. The `8159ed1` artifact restored its 29-table
+  snapshot and Git history to a network-isolated scratch database on
+  `pizza-next`; both bots stayed running and temporary copies were removed.
+  This is not a fresh snapshot, independent-host recovery or Telegram handoff.
 - [x] Verify a disposable live PHP edit through the file manager and routed FPM
   pool for both test bots. The next requests observed the edit; OPcache was
   disabled, so cache-enabled revalidation and performance remain open.

@@ -115,3 +115,14 @@ then restored 72 tables, its database defaults and Git history under a
 network-isolated service. Both test bots remained running. The scratch directory
 contained only its protected lock afterward. This was an isolated verification,
 not an activation or a new backup.
+
+On 2026-12-11, the separately retained off-zone copy of
+`8863203143-d3b5ef3631f6502576e879cdd193f387` and its separately stored key
+were copied into a new private rehearsal directory on `pizza-next`. The same
+verified `8159ed1` artifact authenticated and restored that copy in a
+network-isolated scratch database, with 29 base tables, the recorded database
+defaults and valid Git history. The scratch restore and temporary copies were
+removed; the original off-zone copy and key remain. Both live bots and shared
+services remained running. This demonstrates that those retained copies can be
+read, but is not an independent-host failover, a fresh snapshot, or a Telegram
+state recovery.

@@ -106,6 +106,11 @@ one scratch directory. A synthetic low-space preflight and a network-isolated
 both bots running. The initial headroom does not cap uncompressed tree or
 database size; different directories and noncooperating writers are not
 fenced, and a forced kill may leave scratch data for operator inspection.
+The off-zone `8863203143-d3b5ef3631f6502576e879cdd193f387` copy and its
+separately retained key were restored on `pizza-next` with the same artifact:
+29 tables and Git integrity passed in a network-isolated scratch database.
+The temporary copies were removed. This was not an independent-host failover,
+a fresh snapshot or a Telegram state recovery.
 
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
