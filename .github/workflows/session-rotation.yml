@@ -1,0 +1,38 @@
+name: Session rotation integration
+
+on:
+  push:
+    paths:
+      - 'api/src/browser-worker.ts'
+      - 'crates/t4panel-agent/src/browser_grant.rs'
+      - 'crates/t4panel-agent/src/access_epoch.rs'
+      - 'crates/t4panel-agent/src/access_gate.rs'
+      - 'crates/t4panel-agent/src/service.rs'
+      - 'scripts/test-session-rotation.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/session-rotation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  session-rotation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build --workspace @t4panel/contracts
+      - run: npm run build --workspace t4panel-api
+      - run: cargo build --locked -p t4panel-agent
+      - name: Exercise central credentials and real zone sessions
+        run: node scripts/test-session-rotation.mjs target/debug/t4panel-agent
