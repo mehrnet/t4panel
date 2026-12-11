@@ -6,8 +6,10 @@ on:
     paths:
       - 'scripts/t4panel_*.py'
       - 'scripts/t4panel-backup-verifier.Dockerfile'
+      - 'scripts/backup-image-identity.py'
       - 'scripts/verify-test-bot-backup*.py'
       - 'scripts/test-isolated-backup-verifier.py'
+      - 'scripts/test-backup-image-identity.py'
       - '.github/workflows/backup-verifier-container.yml'
   workflow_dispatch:
 
@@ -29,9 +31,13 @@ jobs:
           docker image inspect --format '{{.Id}}' "t4panel-backup-verifier:$GITHUB_SHA" > "$RUNNER_TEMP/image-id"
       - name: Rehearse restore and sandbox boundaries
         run: sudo python3 scripts/test-isolated-backup-verifier.py "$(cat "$RUNNER_TEMP/image-id")"
+      - name: Check image identity validation
+        run: python3 scripts/test-backup-image-identity.py
       - name: Export the exact tested image
         run: |
           docker image save "$(cat "$RUNNER_TEMP/image-id")" | gzip -1 > "$RUNNER_TEMP/t4panel-backup-verifier-image.tar.gz"
+          python3 scripts/backup-image-identity.py "$RUNNER_TEMP/t4panel-backup-verifier-image.tar.gz" \
+            --tested-image "$(cat "$RUNNER_TEMP/image-id")" --revision "$GITHUB_SHA" > "$RUNNER_TEMP/image-config-id"
           cd "$RUNNER_TEMP"
           sha256sum t4panel-backup-verifier-image.tar.gz > t4panel-backup-verifier-image.tar.gz.sha256
           sha256sum --check t4panel-backup-verifier-image.tar.gz.sha256
@@ -42,4 +48,5 @@ jobs:
             ${{ runner.temp }}/t4panel-backup-verifier-image.tar.gz
             ${{ runner.temp }}/t4panel-backup-verifier-image.tar.gz.sha256
             ${{ runner.temp }}/image-id
+            ${{ runner.temp }}/image-config-id
           if-no-files-found: error

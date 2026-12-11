@@ -1,5 +1,10 @@
 # Stopped test-bot backup operations
 
+**Verification safety:** the older direct verifier runs restored SQL and Git
+with host-root privileges. Run it only on disposable infrastructure. The
+contained verifier described below is the preferred test-zone path; it still
+shares the host kernel and is not a substitute for an independent host.
+
 The operator-only backup candidate is restricted to `8863203143` and
 `8973044179`. It stops one running bot under its lifecycle lock, captures its
 worktree, Git history, private files, SQL and durable update inbox, and resumes
@@ -128,3 +133,44 @@ removed; the original off-zone copy and key remain. Both live bots and shared
 services remained running. This demonstrates that those retained copies can be
 read, but is not an independent-host failover, a fresh snapshot, or a Telegram
 state recovery.
+
+## Contained test-bot verification
+
+The `b2e5fe3` verifier image and launcher passed a synthetic restore and
+container-boundary rehearsal in [CI run 48764942947](https://github.com/mehrnet/t4panel/actions/runs/48764942947).
+The launcher authenticates the selected stopped-bot set before starting a
+container. It mounts that set and its key read-only, provides one private
+scratch directory, and uses no container network, a read-only root filesystem,
+no Linux capabilities, no new privileges, and limits of one CPU, 1 GiB memory,
+128 processes and ten minutes. The command reports database defaults and table
+count, Git integrity and inbox counts without returning backup contents. It does
+not include local Telegram state or authorize activation.
+
+The image archive SHA-256 was
+`4f0a6930435a089a57c317dad6a412c99aa44851d497aabbf802ebbe5777f1c7`.
+CI's tested image reference was a multi-platform manifest; the zone's loaded
+platform image ID was
+`sha256:bb3d74c4ac931a363097bd4c56663e94dd4c04c0f6d32b6c9d8def6457ea63ef`.
+The archive's configuration digest and uncompressed layer identities matched
+the loaded image, and its revision label matched `b2e5fe3`. Both existing
+`8863203143` and `8973044179` sets were verified on `pizza-next` with 29 and
+72 tables and intact Git history. The scratch directory retained only its
+capacity lock, no verification container remained, and both bots and shared
+services stayed running.
+
+Use the checksum-verified operator tools under
+`/root/t4panel-artifacts/b2e5fe3/tools/scripts`, a root-owned private scratch
+root and the exact verified platform image ID when invoking
+`verify-test-bot-backup-container.py`. The image is a local CI artifact; the
+launcher refuses image tags and does not pull from a registry. The older direct
+helper now requires an explicit `--unsafe-host` outside a contained runtime;
+that check is a guard against accidental use, not proof of isolation.
+
+The container shares the host kernel and is not equivalent to a separate
+machine. The disk reserve is checked but scratch-disk growth is not strictly
+capped, and unrelated writers do not take its lock. An interrupted or
+unreachable Docker daemon may leave a private scratch directory for inspection;
+do not remove it while a verification container might still be using it. The
+backups and keys are authenticated, not encrypted. These restores use old
+point-in-time captures and do not test a live handoff, external writer drain,
+Telegram state recovery, or a customer-facing backup and restore workflow.

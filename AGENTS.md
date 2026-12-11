@@ -124,6 +124,18 @@ separately retained key were restored on `pizza-next` with the same artifact:
 The temporary copies were removed. This was not an independent-host failover,
 a fresh snapshot or a Telegram state recovery.
 
+The newer contained backup verifier from `b2e5fe3` passed synthetic sandbox
+and restore checks in GitHub Actions run 48764942947. Its verified image and
+operator tools are staged under `/root/t4panel-artifacts/b2e5fe3` on
+`pizza-next`; the loaded platform image ID is
+`sha256:bb3d74c4ac931a363097bd4c56663e94dd4c04c0f6d32b6c9d8def6457ea63ef`.
+The archive configuration and layer identities matched that image. Both test
+backups restored in separate no-network, capability-dropped containers while
+the bots remained running. The old direct verifier runs tenant-controlled Git
+and SQL as host root; do not use it on a live host. The container shares the
+host kernel and does not strictly cap scratch-disk growth. Backups remain
+authenticated but unencrypted, stale after capture, and omit Telegram state.
+
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.

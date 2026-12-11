@@ -1021,9 +1021,16 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
-  A contained test-bot verification candidate is being validated separately;
-  the older verifier executes Git and SQL with host-root privileges and should
-  be used only on disposable infrastructure, not on a live zone.
+  A contained test-bot verifier passed synthetic restore and sandbox checks in
+  [run 48764942947](https://github.com/mehrnet/t4panel/actions/runs/48764942947)
+  for `b2e5fe3`; the checksum-verified image then restored both existing test
+  backups on `pizza-next` with 29 and 72 tables and intact Git history. It
+  gives the verifier only the selected backup and key, private scratch, no
+  network or Linux capabilities, a read-only root filesystem and bounded CPU,
+  memory, process count and time. The older verifier executes Git and SQL with
+  host-root privileges and should be used only on disposable infrastructure.
+  Container isolation still shares the host kernel, and scratch disk growth is
+  not strictly capped. These old sets are not fresh or suitable for activation.
   The test-bot-only stopped backup now records the database default charset,
   collation and base-table count with the authenticated worktree, SQL and
   durable inbox. Owner-facing backup and restoration, a write-aware recovery
