@@ -90,5 +90,5 @@ function GitHistoryDialog(props: { botId: string; path: string | null; onExpired
 }
 
 export function GitHistory(props: { botId: string; path: string | null; onExpired: () => void }) {
-  return <GitHistoryDialog botId={props.botId} onExpired={props.onExpired} />;
+  return <GitHistoryDialog botId={props.botId} path={props.path} onExpired={props.onExpired} />;
 }

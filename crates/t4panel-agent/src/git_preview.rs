@@ -51,7 +51,8 @@ pub(crate) async fn preview(
         .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        let payload = json!({"botId":bot,"action":"preview","commit":selection.commit,"path":selection.path});
+        let payload =
+            json!({"botId":bot,"action":"preview","commit":selection.commit,"path":selection.path});
         git_history::exchange_payload(&bot, payload)
     })
     .await
@@ -71,15 +72,7 @@ mod tests {
         };
         let commit = "a".repeat(40);
         assert!(valid(&selection(&commit, "nested/تنظیمات.php")));
-        for path in [
-            "",
-            "/etc/passwd",
-            "../a",
-            "a/../b",
-            "a//b",
-            "a/",
-            "a\nb",
-        ] {
+        for path in ["", "/etc/passwd", "../a", "a/../b", "a//b", "a/", "a\nb"] {
             assert!(!valid(&selection(&commit, path)));
         }
         assert!(!valid(&selection(&"a".repeat(4097), "x")));
