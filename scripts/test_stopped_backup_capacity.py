@@ -12,8 +12,8 @@ BOT, PEER = fixture.BOT, fixture.PEER
 def rejected(callback):
     try:
         callback()
-    except (ValueError, RuntimeError, OSError):
-        return
+    except (ValueError, RuntimeError, OSError) as error:
+        return error
     raise AssertionError('unsafe backup capacity was accepted')
 
 
@@ -32,13 +32,19 @@ def check_running(manager, root, operation):
 def exercise(manager, root, key, guard, binding):
     operation = 'a' * 32
     with patch.object(capacity, 'RESERVE', 1 << 100):
-        rejected(lambda: take(manager, root, key, guard, binding, operation))
+        error = rejected(lambda: take(manager, root, key, guard, binding, operation))
+    assert 'insufficient free disk space' in str(error)
     check_running(manager, root, operation)
     with capacity.slot(root / 'private'):
-        rejected(lambda: take(manager, root, key, guard, binding, operation))
+        error = rejected(lambda: take(manager, root, key, guard, binding, operation))
+    assert isinstance(error, BlockingIOError)
     check_running(manager, root, operation)
-    for field, digit in (('SQL_LIMIT', 'b'), ('ARCHIVE_LIMIT', 'c'), ('INBOX_LIMIT', 'd')):
+    cases = (('SQL_LIMIT', 'b', 'database snapshot command failed'),
+             ('ARCHIVE_LIMIT', 'c', 'backup archive exceeds size limit'),
+             ('INBOX_LIMIT', 'd', 'update inbox exceeds snapshot size limit'))
+    for field, digit, message in cases:
         operation = digit * 32
         with patch.object(capacity, field, 128):
-            rejected(lambda: take(manager, root, key, guard, binding, operation))
+            error = rejected(lambda: take(manager, root, key, guard, binding, operation))
+        assert message in str(error), str(error)
         check_running(manager, root, operation)
