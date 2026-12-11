@@ -327,6 +327,11 @@ outside the worktree and the checked Git and config paths returned 403 or 404.
 All temporary fixtures were removed. This is a point-in-time check of the two
 test routes, not a general proof for every application route or PHP library.
 
+A later read-only public check on 2026-12-11 returned HTTP 200 for the first
+test bot's `/app/` and for `/api` after its HTTP 301 redirect. The `.git/config`
+path returned HTTP 404 on both test-bot domains. These checks do not establish
+authenticated API behavior or general router safety.
+
 The scheduler's PHP CLI preparation now publishes its configuration by atomic
 rename and recovers recognized leftovers from an interrupted older hard-link
 publication. [Focused CI run 48581247506](https://github.com/mehrnet/t4panel/actions/runs/48581247506)
