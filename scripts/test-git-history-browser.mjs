@@ -114,6 +114,11 @@ const setup = `
         : {botId,state:'not_repository',commits:[],nextCursor:null,truncated:false});
       if (window.__mode === 'old') return new Response('{}', {status:404});
       if (window.__mode === 'old-unauthorized') return new Response('{}', {status:401});
+      if (url.pathname.endsWith('/preview')) {
+        const selection=JSON.parse(init.body);
+        const state=window.__mode === 'preview-large' ? 'too_large' : window.__mode === 'preview-binary' ? 'binary' : 'ready';
+        return Response.json({botId,...selection,state,content:state === 'ready' ? btoa('historic <img src=x onerror=alert(1)>') : null});
+      }
       if (url.pathname.endsWith('/changes')) return Response.json({botId,state:'ready',truncated:false,
         changes:[{path:'<img src=x onerror=alert(1)>',index:' ',worktree:'M'},
                  {path:'new.txt',index:'?',worktree:'?'}]});
@@ -145,6 +150,7 @@ try {
   await until(() => client.evaluate("!!document.querySelector('[aria-label=\"Git history\"]')"), "history button");
   await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
   await until(() => client.evaluate("document.querySelector('.git-history-list strong')?.textContent"), "first commit");
+  assert.ok(await client.evaluate("document.querySelector('.git-preview-button').disabled"), "preview requires a selected file");
   assert.equal(await client.evaluate("document.querySelector('.git-history-list strong').textContent"), "<img src=x onerror=alert(1)>");
   assert.equal(await client.evaluate("document.querySelector('.git-history-list strong').children.length"), 0);
   await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Load more').click()");
@@ -218,6 +224,17 @@ try {
   assert.equal(await client.evaluate("document.body.textContent.includes('Start bot')"), false);
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
   await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]')"), "file editor");
+  await client.evaluate("window.__mode='ready'; document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("!!document.querySelector('.git-preview-button:not(:disabled)')"), "file history preview action");
+  await client.evaluate("document.querySelector('.git-preview-button').click()");
+  await until(() => client.evaluate("!!document.querySelector('.git-preview-content')"), "file history preview");
+  assert.equal(await client.evaluate("document.querySelector('.git-preview-content').textContent"), "historic <img src=x onerror=alert(1)>");
+  assert.equal(await client.evaluate("document.querySelector('.git-preview-content').children.length"), 0);
+  for (const [mode, text] of [['preview-large', '64 KiB'], ['preview-binary', 'Binary files']]) {
+    await client.evaluate(`window.__mode='${mode}'; [...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Back to history').click(); document.querySelector('.git-preview-button').click()`);
+    await until(() => client.evaluate(`document.querySelector('dialog')?.textContent.includes('${text}')`), mode);
+  }
+  await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click(); window.__mode='ready'");
   await client.evaluate("document.querySelector('.cm-content').focus()");
   await client.send("Input.insertText", { text: " changed" });
   await until(() => client.evaluate("!document.querySelector('.file-editor button[type=submit]').disabled"), "unsaved file edit");

@@ -19,6 +19,9 @@ NAMES = ('t4panel-agent', 't4b' + BOT, 't4b' + PEER, 't4b' + THIRD)
 spec = importlib.util.spec_from_file_location('git_changes_fixture', Path(__file__).with_name('test-git-history-changes.py'))
 CHANGES = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(CHANGES)
+spec = importlib.util.spec_from_file_location('git_preview_fixture', Path(__file__).with_name('test-git-history-preview.py'))
+PREVIEW = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(PREVIEW)
 
 
 def fail(function, *args):
@@ -103,6 +106,7 @@ def check_history(root):
     check_identity_guards(settings)
     check_git_directory_isolation(root, tree, peer, settings)
     CHANGES.exercise(root, git, fail)
+    PREVIEW.exercise(root, git, fail)
 
 
 def check_identity_guards(settings):

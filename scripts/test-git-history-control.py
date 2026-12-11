@@ -46,11 +46,18 @@ if __name__ == '__main__':
     control.changes = lambda bot: {'botId': bot, 'state': 'ready', 'changes': [], 'truncated': False}
     status = json.dumps({'botId': BOT, 'action': 'changes'}).encode() + b'\n'
     assert exchange(status, os.geteuid())['data']['state'] == 'ready'
+    control.preview = lambda bot, commit, path: {'botId': bot, 'commit': commit, 'path': path,
+                                                 'state': 'ready', 'content': 'YQ=='}
+    selection = {'botId': BOT, 'action': 'preview', 'commit': 'a' * 40, 'path': 'file.php'}
+    payload = json.dumps(selection).encode() + b'\n'
+    assert exchange(payload, os.geteuid())['data']['content'] == 'YQ=='
+    rejected(payload, os.geteuid() + 1)
+    rejected(json.dumps({**selection, 'extra': True}).encode() + b'\n', os.geteuid())
     rejected(valid, os.geteuid() + 1)
     rejected(b'{"botId":"1","botId":"2","cursor":null}\n', os.geteuid())
     rejected(b'{"botId":"1","cursor":null,"action":"execute"}\n', os.geteuid())
     rejected(b'{"botId":"1","cursor":null,"action":"changes"}\n', os.geteuid())
-    rejected(b'x' * 257 + b'\n', os.geteuid())
+    rejected(b'x' * 9501 + b'\n', os.geteuid())
     rejected(valid + b'x', os.geteuid())
     assert len(calls) == 1
     print('Git history Unix peer, strict request and response checks passed')

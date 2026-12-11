@@ -153,7 +153,7 @@ export function Files(props: { botId: string; path: string | null; onExpired: ()
   const fileList = () => { const result = list.result(); return result?.ok && Array.isArray(result.data.entries) ? result.data : undefined; };
   const writable = () => fileList()?.writable;
   return <Explorer title="File tree" icon="files" selection={props.path} searchLabel="Search files"
-    search={search()} onSearch={setSearch} actions={<><GitHistory botId={props.botId} onExpired={props.onExpired} /><Show when={writable()}>
+    search={search()} onSearch={setSearch} actions={<><GitHistory botId={props.botId} path={props.path} onExpired={props.onExpired} /><Show when={writable()}>
       <FileActions botId={props.botId} selected={directory() ? null : props.path} directory={directory()} openFile={props.path} busyOrDirty={busyOrDirty()}
         refresh={list.retry} onChanged={(action, path, destination) => {
           if (action === "delete_directory" && directory()?.replace(/\/$/, "") === path) setDirectory(null);

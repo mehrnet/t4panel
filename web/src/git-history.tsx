@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { currentSession } from "./api";
 import { getGitHistory, type History } from "./git-history-api";
 import { GitChangesView } from "./git-changes";
+import { GitFilePreview } from "./git-preview";
 import { Icon } from "./icon";
 
 function createHistoryState(props: { botId: string; onExpired: () => void }) {
@@ -33,7 +34,8 @@ function createHistoryState(props: { botId: string; onExpired: () => void }) {
   return { data, busy, error, reset, load };
 }
 
-function HistoryContents(props: { history: History; busy: boolean; load: (cursor: string | null) => Promise<void> }) {
+function HistoryContents(props: { history: History; busy: boolean; path: string | null;
+  load: (cursor: string | null) => Promise<void>; preview: (commit: string) => void }) {
   return <>
     <Show when={props.history.state === "not_repository"}><p>This bot does not have a Git repository.</p></Show>
     <Show when={props.history.state === "no_head"}><p>No HEAD commit is available in this repository.</p></Show>
@@ -42,6 +44,8 @@ function HistoryContents(props: { history: History; busy: boolean; load: (cursor
       <strong>{commit.subject || "(no subject)"}</strong>
       <span class="mono">{commit.id.slice(0, 12)}</span>{" · "}<span>{commit.author}</span>{" · "}
       <time dateTime={new Date(commit.committedAt * 1000).toISOString()}>{new Date(commit.committedAt * 1000).toLocaleString()}</time>
+      <button class="git-preview-button" type="button" disabled={!props.path}
+        title={props.path ? `Preview ${props.path}` : "Select a file first"} onClick={() => props.preview(commit.id)}>Preview selected file</button>
     </li>}</For></ul>
     <Show when={props.history.nextCursor}><button type="button" disabled={props.busy}
       onClick={() => void props.load(props.history.nextCursor)}>Load more</button></Show>
@@ -49,9 +53,10 @@ function HistoryContents(props: { history: History; busy: boolean; load: (cursor
   </>;
 }
 
-function GitHistoryDialog(props: { botId: string; onExpired: () => void }) {
+function GitHistoryDialog(props: { botId: string; path: string | null; onExpired: () => void }) {
   const state = createHistoryState(props);
-  const [view, setView] = createSignal<"history" | "changes">("history");
+  const [view, setView] = createSignal<"history" | "changes" | "preview">("history");
+  const [preview, setPreview] = createSignal<{ commit: string; path: string }>();
   let dialog!: HTMLDialogElement;
   let trigger!: HTMLButtonElement;
   createEffect(on(() => props.botId, () => { state.reset(); setView("history"); dialog?.close(); }, { defer: true }));
@@ -62,16 +67,21 @@ function GitHistoryDialog(props: { botId: string; onExpired: () => void }) {
     <dialog class="file-action-dialog git-history-dialog" ref={dialog} aria-labelledby="git-history-title"
       onClose={() => { if (!dialog.open) { state.reset(); setView("history"); trigger.focus(); } }}>
       <header class="file-action-heading"><div><h2 id="git-history-title">Git history</h2>
-        <p>{view() === "history" ? "Saved commits are shown here. File edits remain live without a commit." : "Review uncommitted changes."}</p></div>
+        <p>{view() === "history" ? "Saved commits are shown here. File edits remain live without a commit."
+          : view() === "changes" ? "Review uncommitted changes." : "Review a file from a saved commit."}</p></div>
         <button type="button" class="file-action-close" aria-label="Close" onClick={() => dialog.close()}>×</button></header>
       <div class="file-action-fields">
         <div class="git-modes" role="group" aria-label="Git views">
           <button type="button" aria-pressed={view() === "history"} onClick={() => setView("history")}>History</button>
           <button type="button" aria-pressed={view() === "changes"} onClick={() => setView("changes")}>Changes</button>
         </div>
-        <Show when={view() === "history"} fallback={<GitChangesView botId={props.botId} onExpired={props.onExpired} />}>
+        <Show when={view() === "changes"}><GitChangesView botId={props.botId} onExpired={props.onExpired} /></Show>
+        <Show when={view() === "preview" ? preview() : undefined}>{(selection) => <GitFilePreview botId={props.botId}
+          path={selection().path} commit={selection().commit} onExpired={props.onExpired} onBack={() => setView("history")} />}</Show>
+        <Show when={view() === "history"}>
           <Show when={state.error()}><p class="error" role="alert">{state.error()}</p></Show>
-          <Show when={state.data()}>{(history) => <HistoryContents history={history()} busy={state.busy()} load={state.load} />}</Show>
+          <Show when={state.data()}>{(history) => <HistoryContents history={history()} busy={state.busy()} path={props.path} load={state.load}
+            preview={(commit) => { if (props.path) { setPreview({ commit, path: props.path }); setView("preview"); } }} />}</Show>
           <Show when={state.busy()}><p role="status">Loading history…</p></Show>
         </Show>
       </div>
@@ -79,6 +89,6 @@ function GitHistoryDialog(props: { botId: string; onExpired: () => void }) {
   </>;
 }
 
-export function GitHistory(props: { botId: string; onExpired: () => void }) {
+export function GitHistory(props: { botId: string; path: string | null; onExpired: () => void }) {
   return <GitHistoryDialog botId={props.botId} onExpired={props.onExpired} />;
 }

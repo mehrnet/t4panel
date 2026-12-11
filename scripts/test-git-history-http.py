@@ -24,10 +24,14 @@ def grant(bot, zone='pizza'):
     return claims + '.' + hmac.new(KEY, claims.encode(), hashlib.sha256).hexdigest()
 
 
-def request(port, path, token):
+def request(port, path, token, document=None):
     connection = HTTPConnection('127.0.0.1', port, timeout=5)
     try:
-        connection.request('GET', path, headers={'Authorization': 'Bearer ' + token})
+        headers = {'Authorization': 'Bearer ' + token}
+        if document is not None:
+            headers['Content-Type'] = 'application/json'
+        connection.request('POST' if document is not None else 'GET', path,
+                           body=json.dumps(document) if document is not None else None, headers=headers)
         response = connection.getresponse()
         return response.status, response.read()
     finally:
@@ -43,12 +47,15 @@ def bridge(listener, calls, done, held, release):
             continue
         with connection:
             with connection.makefile('rb') as source:
-                document = json.loads(source.readline(257))
+                document = json.loads(source.readline(9501))
             calls.append(document)
             if document.get('cursor') == 'a' * 40 + ':100':
                 held.set()
                 release.wait(5)
-            if document.get('action') == 'changes':
+            if document.get('action') == 'preview':
+                result = {'botId': document['botId'], 'state': 'ready', 'commit': document['commit'],
+                          'path': document['path'], 'content': 'Zml4dHVyZQ=='}
+            elif document.get('action') == 'changes':
                 result = {'botId': document['botId'], 'state': 'ready', 'truncated': False,
                           'changes': [{'path': 'fixture.php', 'index': ' ', 'worktree': 'M'}]}
             else:
@@ -129,9 +136,19 @@ def verify(port, process, calls, held, release):
     assert request(port, changed + '?unexpected=1', grant(BOT))[0] == 400
     assert request(port, f'/v1/git/{THIRD}/changes', grant(THIRD))[0] == 200
     assert request(port, f'/v1/git/{THIRD}/changes', grant(BOT))[0] == 401
+    preview = f'/v1/git/{BOT}/preview'
+    selection = {'commit': 'a' * 40, 'path': 'nested/fixture.php'}
+    status, data = request(port, preview, grant(BOT), selection)
+    assert status == 200 and json.loads(data)['content'] == 'Zml4dHVyZQ=='
+    assert request(port, preview, grant(PEER), selection)[0] == 401
+    assert request(port, preview + '?unknown=1', grant(BOT), selection)[0] == 400
+    assert request(port, preview, grant(BOT), {**selection, 'path': '../secret'})[0] == 400
+    assert request(port, preview, grant(BOT), {**selection, 'commit': 'HEAD'})[0] == 400
+    assert request(port, preview, grant(BOT), {**selection, 'extra': True})[0] == 422
     assert calls == [{'botId': BOT, 'cursor': None}, {'botId': BOT, 'cursor': cursor},
                      {'botId': THIRD, 'cursor': None}, {'botId': BOT, 'action': 'changes'},
-                     {'botId': THIRD, 'action': 'changes'}]
+                     {'botId': THIRD, 'action': 'changes'},
+                     {'botId': BOT, 'action': 'preview', **selection}]
     responses = []
     def blocked_request():
         responses.append(request(port, path + '?cursor=' + 'a' * 40 + ':100', grant(BOT))[0])

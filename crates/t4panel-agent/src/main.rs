@@ -37,6 +37,7 @@ mod file_edits;
 mod file_reads;
 mod files;
 mod git_history;
+mod git_preview;
 mod lifecycle;
 mod lifecycle_state;
 mod mutation_fence;

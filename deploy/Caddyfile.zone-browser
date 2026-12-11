@@ -1,6 +1,6 @@
 # Use a dedicated HTTPS zone hostname for browser-facing t4panel endpoints.
 {$T4PANEL_ZONE_BROWSER_SITE} {
-	@allowed path /v1/files/* /v1/download/* /v1/database/* /v1/router/* /v1/php/* /v1/session/refresh
+	@allowed path /v1/files/* /v1/download/* /v1/database/* /v1/router/* /v1/php/* /v1/git/* /v1/session/refresh
 	handle @allowed {
 		header Access-Control-Allow-Origin "https://t4panel.mehrnet.com"
 		header Access-Control-Allow-Headers "Authorization, Content-Type, If-Match"

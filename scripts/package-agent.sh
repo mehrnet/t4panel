@@ -39,7 +39,7 @@ tar -czf "$output/$router_archive" \
 
 runtime_archive="t4panel-runtime-config-$version.tar.gz"
 tar -czf "$output/$runtime_archive" \
-  scripts/t4panel_git_config.py scripts/t4panel_git_exec.py scripts/t4panel_git_sandbox.py scripts/t4panel_git_history.py scripts/t4panel_git_changes.py \
+  scripts/t4panel_git_config.py scripts/t4panel_git_exec.py scripts/t4panel_git_sandbox.py scripts/t4panel_git_history.py scripts/t4panel_git_changes.py scripts/t4panel_git_preview.py \
   deploy/t4panel-git-history-control.py deploy/t4panel-git-history.socket deploy/t4panel-git-history@.service \
   scripts/t4panel_php_control.py deploy/t4panel-php-control.py deploy/t4panel-php-control.socket deploy/t4panel-php-control@.service \
   deploy/t4panel-agent-shared-php.conf.example \

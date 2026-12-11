@@ -71,7 +71,8 @@ def setup():
     env = {'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent', 'GIT_CONFIG_NOSYSTEM': '1',
            'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': 'Owner', 'GIT_AUTHOR_EMAIL': 'a@example.invalid',
            'GIT_COMMITTER_NAME': 'Owner', 'GIT_COMMITTER_EMAIL': 'a@example.invalid'}
-    for args in (('init', '-q'), ('commit', '-q', '--allow-empty', '-m', 'socket fixture')):
+    (tree / 'tracked.txt').write_text('committed fixture')
+    for args in (('init', '-q'), ('add', 'tracked.txt'), ('commit', '-q', '-m', 'socket fixture')):
         subprocess.run(['/usr/bin/git', '-C', str(tree), *args], env=env, user=user.pw_uid,
                        group=user.pw_gid, extra_groups=(), check=True, capture_output=True)
     (tree / 'untracked.txt').write_text('synthetic untracked file')
@@ -86,13 +87,14 @@ def setup():
     command('systemctl', 'start', 't4panel-git-history.socket')
 
 
-def query(user, *, changes=False):
-    request = "{'botId':'8863203143','action':'changes'}" if changes else "{'botId':'8863203143','cursor':None}"
+def query(user, *, changes=False, selection=None):
+    request = ({'botId': BOT, 'action': 'preview', **selection} if selection else
+               {'botId': BOT, 'action': 'changes'} if changes else {'botId': BOT, 'cursor': None})
     program = """import json,socket
 s=socket.socket(socket.AF_UNIX); s.settimeout(25); s.connect('/run/t4panel-lifecycle/git-history.sock')
 s.sendall((json.dumps(REQUEST)+'\\n').encode()); s.shutdown(socket.SHUT_WR)
 f=s.makefile('rb'); print(f.readline().decode())
-""".replace('REQUEST', request)
+""".replace('REQUEST', repr(request))
     return subprocess.run(['runuser', '-u', user, '--', '/usr/bin/python3', '-c', program],
                           capture_output=True, text=True, timeout=30)
 
@@ -156,6 +158,10 @@ def verify_agent(binary):
         result = json.loads(body)
         assert status == 200 and result['botId'] == BOT and result['commits'][0]['subject'] == 'socket fixture'
         assert result['truncated'] is False
+        selection = {'commit': result['commits'][0]['id'], 'path': 'tracked.txt'}
+        preview_status, preview_body = agent_request(port, BOT, key, endpoint='preview', selection=selection)
+        assert preview_status == 200 and json.loads(preview_body)['content'] == 'Y29tbWl0dGVkIGZpeHR1cmU='
+        assert agent_request(port, THIRD, key, endpoint='preview', selection=selection)[0] == 401
         assert agent_request(port, '8973044179', key)[0] == 401
         third_status, third_body = agent_request(port, THIRD, key, path_bot=THIRD)
         assert third_status == 200 and json.loads(third_body)['commits'][0]['subject'] == 'third fixture'
@@ -175,13 +181,17 @@ def verify_agent(binary):
         process.stderr.close()
 
 
-def agent_request(port, bot, key, *, path_bot=BOT, endpoint='history'):
+def agent_request(port, bot, key, *, path_bot=BOT, endpoint='history', selection=None):
     now = int(time.time())
     claims = f'zone:{bot}:pizza:{now + 1800}:{now + 3600}'
     token = claims + '.' + hmac.new(key, claims.encode(), hashlib.sha256).hexdigest()
     connection = HTTPConnection('127.0.0.1', port, timeout=25)
     try:
-        connection.request('GET', f'/v1/git/{path_bot}/{endpoint}', headers={'Authorization': 'Bearer ' + token})
+        headers = {'Authorization': 'Bearer ' + token}
+        if selection is not None:
+            headers['Content-Type'] = 'application/json'
+        connection.request('POST' if selection is not None else 'GET', f'/v1/git/{path_bot}/{endpoint}',
+                           body=json.dumps(selection) if selection is not None else None, headers=headers)
         response = connection.getresponse()
         return response.status, response.read()
     finally:
@@ -225,6 +235,9 @@ if __name__ == '__main__':
         assert checked['ok'] and checked['data']['commits'][0]['subject'] == 'socket fixture'
         status = json.loads(query('t4panel-agent', changes=True).stdout)
         assert status['ok'] and status['data']['changes'][0]['path'] == 'untracked.txt'
+        selection = {'commit': checked['data']['commits'][0]['id'], 'path': 'tracked.txt'}
+        preview_result = json.loads(query('t4panel-agent', selection=selection).stdout)
+        assert preview_result['ok'] and preview_result['data']['content'] == 'Y29tbWl0dGVkIGZpeHR1cmU='
         verify_runtime_limit(module, original)
         print('systemd socket activation, agent access, peer denial and runtime identity passed')
     except Exception:

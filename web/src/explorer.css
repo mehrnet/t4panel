@@ -162,6 +162,11 @@
 .git-changes-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .git-changes-heading p { color: var(--muted); font-size: .82rem; }
 .git-changes-list strong { font-family: var(--mono); }
+.git-preview-button { display: block; margin-top: .5rem; min-height: 2rem; font-size: .78rem; }
+.git-preview-heading { display: flex; justify-content: space-between; gap: .5rem; }
+.git-preview p { margin: .65rem 0; overflow-wrap: anywhere; }
+.git-preview-content { max-height: 50dvh; overflow: auto; padding: .8rem; border: 1px solid var(--border);
+  border-radius: .4rem; background: var(--bg); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .file-action-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.2rem; border-bottom: 1px solid var(--border); }
 .file-action-heading p { margin-top: .25rem; font-size: .8rem; }
 .file-action-close { display: grid; place-items: center; flex: none; width: 2rem; min-height: 2rem; padding: 0; font-size: 1.3rem; line-height: 1; }

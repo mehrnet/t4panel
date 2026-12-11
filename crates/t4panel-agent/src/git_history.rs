@@ -17,7 +17,7 @@ use std::{
 
 const SOCKET: &str = "/run/t4panel-lifecycle/git-history.sock";
 const MAX_RESPONSE: u64 = 131_072;
-static PERMITS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+pub(crate) static PERMITS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -33,6 +33,11 @@ pub(crate) fn routes() -> axum::Router<Arc<FileAccess>> {
     axum::Router::new()
         .route("/v1/git/{bot}/history", get(list))
         .route("/v1/git/{bot}/changes", get(changes))
+        .route(
+            "/v1/git/{bot}/preview",
+            axum::routing::post(crate::git_preview::preview)
+                .layer(axum::extract::DefaultBodyLimit::max(12 * 1024)),
+        )
 }
 
 fn authorized(token: &str, bot: &str, zone: &str, key: &[u8; 32], now: u64) -> bool {
@@ -55,7 +60,11 @@ fn valid_cursor(cursor: &str) -> bool {
         && offset.parse::<u32>().is_ok_and(|value| value <= 100_000)
 }
 
-fn authorize(state: &FileAccess, bot: &str, headers: &HeaderMap) -> Result<(), StatusCode> {
+pub(crate) fn authorize(
+    state: &FileAccess,
+    bot: &str,
+    headers: &HeaderMap,
+) -> Result<(), StatusCode> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -117,15 +126,19 @@ async fn changes(
 }
 
 fn exchange(bot: &str, cursor: Option<String>, changes: bool) -> Result<Value, StatusCode> {
-    let mut socket = UnixStream::connect(SOCKET).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    socket
-        .set_read_timeout(Some(Duration::from_secs(20)))
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let payload = if changes {
         json!({"botId":bot,"action":"changes"})
     } else {
         json!({"botId":bot,"cursor":cursor})
     };
+    exchange_payload(bot, payload)
+}
+
+pub(crate) fn exchange_payload(bot: &str, payload: Value) -> Result<Value, StatusCode> {
+    let mut socket = UnixStream::connect(SOCKET).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    socket
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let mut request = serde_json::to_vec(&payload).map_err(|_| StatusCode::BAD_REQUEST)?;
     request.push(b'\n');
     socket

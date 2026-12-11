@@ -8,6 +8,7 @@ import sys
 
 from t4panel_git_history import history
 from t4panel_git_changes import changes
+from t4panel_git_preview import preview
 from t4panel_webhook_config import unique_fields
 
 
@@ -17,8 +18,8 @@ def serve(sock):
         raise ValueError('unauthorized peer')
     sock.settimeout(10)
     with sock.makefile('rb') as stream:
-        line, trailing = stream.readline(257), stream.read(1)
-    if len(line) > 256 or not line.endswith(b'\n') or trailing:
+        line, trailing = stream.readline(9501), stream.read(1)
+    if len(line) > 9500 or not line.endswith(b'\n') or trailing:
         raise ValueError('invalid request size')
     request = json.loads(line, object_pairs_hook=unique_fields)
     if not isinstance(request, dict):
@@ -27,6 +28,8 @@ def serve(sock):
         result = history(request['botId'], request['cursor'])
     elif set(request) == {'botId', 'action'} and request['action'] == 'changes':
         result = changes(request['botId'])
+    elif set(request) == {'botId', 'action', 'commit', 'path'} and request['action'] == 'preview':
+        result = preview(request['botId'], request['commit'], request['path'])
     else:
         raise ValueError('invalid Git request')
     response = json.dumps({'ok': True, 'data': result}, ensure_ascii=False, separators=(',', ':')).encode() + b'\n'

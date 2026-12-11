@@ -28,7 +28,7 @@ def check():
         pass
     else:
         raise AssertionError('Git child can read another bot')
-    if 'status' in sys.argv:
+    if 'status' in sys.argv or 'cat-file' in sys.argv:
         try:
             child = os.fork()
         except OSError as error:
