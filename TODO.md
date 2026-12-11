@@ -1037,8 +1037,11 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   the memory and swap limits. Container isolation still shares the host kernel,
   larger backups can exceed the memory limit, and older tools do not take the
   new global lock. These old sets are not fresh or suitable for activation.
-  A newer candidate passes the authentication key through stdin instead of
-  mounting it into the container; its packaged and zone checks are pending.
+  The `4365c2b` verifier passes the authentication key through stdin instead of
+  mounting it into the container. Packaged checks passed in
+  [run 48808631634](https://github.com/mehrnet/t4panel/actions/runs/48808631634),
+  and both test sets restored again on `pizza-next`. The key remains in the
+  verifier process memory; a newer process-memory protection check is pending.
   The test-bot-only stopped backup now records the database default charset,
   collation and base-table count with the authenticated worktree, SQL and
   durable inbox. Owner-facing backup and restoration, a write-aware recovery

@@ -159,7 +159,7 @@ capacity lock, no verification container remained, and both bots and shared
 services stayed running.
 
 Use the newer checksum-verified operator tools under
-`/root/t4panel-artifacts/9872cb0/tools/scripts`, a root-owned private scratch
+`/root/t4panel-artifacts/4365c2b/tools/scripts`, a root-owned private scratch
 root and the exact verified platform image ID when invoking
 `verify-test-bot-backup-container.py`. The image is a local CI artifact; the
 launcher refuses image tags and does not pull from a registry. The older direct
@@ -196,3 +196,20 @@ own versions through a protected global lock and records each container before
 starting it. A later invocation cleans up a recorded orphan; an unrecognized
 verifier container is left for inspection. The older `b2e5fe3` launcher does
 not participate in this lock and should not be run concurrently.
+
+The `4365c2b` candidate removes the authentication-key bind mount. The
+operator launcher reads and authenticates the key on the host, then passes it
+to the verifier over stdin; it is not placed in the container arguments,
+environment, filesystem, or returned report. Its packaged synthetic checks
+passed in [run 48808631634](https://github.com/mehrnet/t4panel/actions/runs/48808631634),
+and the independent stopped-backup checks passed in
+[run 48808631370](https://github.com/mehrnet/t4panel/actions/runs/48808631370).
+The checksum-verified image and launcher under `/root/t4panel-artifacts/4365c2b`
+restored both test sets on `pizza-next` with 29 and 72 tables and intact Git
+history. Both bots and the shared services remained running; no verifier
+container or in-flight journal remained.
+
+The key is still held in the verifier process memory while SQL and Git run in
+the same container. Container isolation is not a guarantee against arbitrary
+code in that container or a shared-kernel attack. A newer process-memory
+protection candidate must pass its own tests before being relied upon.

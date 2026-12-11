@@ -2,6 +2,7 @@
 """Restore an authenticated test-bot backup into a disposable local database."""
 import argparse
 from contextlib import contextmanager
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -145,6 +146,13 @@ def container_hint():
         return False
 
 
+def protect_process():
+    """Prevent other unprivileged container processes from reading key memory."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(4, 0, 0, 0, 0) != 0 or libc.prctl(3, 0, 0, 0, 0) != 0:
+        raise RuntimeError('cannot protect verifier process memory')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bot_id')
@@ -161,6 +169,8 @@ def main():
         if not args.unsafe_host and not container_hint():
             raise RuntimeError('use the contained verifier; host execution requires --unsafe-host')
         key_bytes = auth.checked_key(sys.stdin.buffer.read(4097)) if args.key_stdin else None
+        if key_bytes is not None:
+            protect_process()
         result = verify(args.bot_id, args.operation, args.backup, args.key_file, args.scratch_root,
                         key_bytes=key_bytes)
         print(json.dumps(result, separators=(',', ':')))

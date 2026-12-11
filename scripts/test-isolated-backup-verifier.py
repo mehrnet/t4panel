@@ -88,7 +88,7 @@ def sandbox_probe(source, key, scratch, image, host_secret):
     name, label = 't4panel-verify-' + 'b' * 32, 'b' * 32
     args = isolated.arguments(BOT, OP, source, image, name, scratch / 'probe.cid', label)
     index = args.index(image)
-    code = '''import os,socket,pathlib
+    code = '''import os,socket,pathlib,subprocess,importlib.util
 s=dict(x.split(":",1) for x in pathlib.Path("/proc/self/status").read_text().splitlines() if ":" in x)
 assert int(s["CapEff"].strip(),16)==0 and s["NoNewPrivs"].strip()=="1"
 assert {n for _,n in socket.if_nameindex()}=={"lo"}
@@ -96,6 +96,10 @@ assert pathlib.Path("/sys/fs/cgroup/memory.max").read_text().strip()=="107374182
 assert pathlib.Path("/sys/fs/cgroup/memory.swap.max").read_text().strip()=="0"
 assert not pathlib.Path(HOST_SECRET).exists() and not pathlib.Path("/var/run/docker.sock").exists()
 assert not pathlib.Path("/input/key").exists()
+spec=importlib.util.spec_from_file_location("verifier", "/opt/t4panel/verify-test-bot-backup.py")
+verifier=importlib.util.module_from_spec(spec); spec.loader.exec_module(verifier); verifier.protect_process()
+child="import os; os.open('/proc/'+str(os.getppid())+'/mem', os.O_RDONLY)"
+assert subprocess.run(["/usr/local/bin/python3","-c",child],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0
 for p in ("/input/key","/etc/t4panel-probe"):
  try: open(p,"ab").close(); raise AssertionError("read-only path was writable")
  except OSError: pass

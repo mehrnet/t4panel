@@ -149,8 +149,13 @@ lock. The effective scratch capacity is less than 1 GiB because database and
 verifier memory share that limit; oversized restores fail rather than filling
 the zone disk. These captures remain stale and omit Telegram state.
 The `9872cb0` container still mounts the backup authentication key read-only;
-do not use it to inspect untrusted backups. A stdin-only key candidate is
-under development and must be tested before it replaces that verifier.
+do not use it to inspect untrusted backups. The newer `4365c2b` image and tools
+under `/root/t4panel-artifacts/4365c2b` pass the key through stdin rather than a
+mount and restored both test backups. Its platform image ID is
+`sha256:2e4c90bf330ae2c2ef100b3b4301fb802a06faa35afa9df60bc6534375939fc8`.
+The key remains in verifier process memory while SQL and Git run in the same
+container. A newer process-memory protection candidate is under test; do not
+treat the existing container as a boundary against arbitrary untrusted code.
 
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
