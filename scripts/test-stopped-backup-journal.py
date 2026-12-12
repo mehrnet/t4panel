@@ -133,6 +133,30 @@ def changed_history(manager, root, key, guard, binding):
     assert not (root / 'private' / (BOT + '-' + '2' * 32)).exists()
 
 
+def changed_agent(manager, root, key, guard, binding):
+    original = backup._copy
+    def restart(*args, **kwargs):
+        original(*args, **kwargs)
+        FIXTURE.command('restart', FIXTURE.UNIT)
+    with patch.object(backup, '_copy', side_effect=restart):
+        LIVE.denied(lambda: take(manager, root, key, guard, binding, '3' * 32))
+    assert manager.state(BOT)['state'] == 'running'
+    assert not (root / 'private' / (BOT + '-' + '3' * 32)).exists()
+
+
+def unheld_fence(root, guard):
+    directory = os.open(root / 'fences', os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    fence = os.open(root / 'fences' / (BOT + '.lock'), os.O_RDONLY | os.O_CLOEXEC)
+    try:
+        def observe():
+            with guard.observe(BOT, directory, fence):
+                pass
+        LIVE.denied(observe)
+    finally:
+        os.close(fence)
+        os.close(directory)
+
+
 def command_path(manager, root, digest, key):
     cli = fixture.load('journal_stopped_backup_cli', 'stopped-test-bot-backup.py')
     stdout, stderr = StringIO(), StringIO()
@@ -176,6 +200,8 @@ def main():
                 guard = JournalGuard(FIXTURE.UNIT, digest, root / 'journal', root / 'fences', FIXTURE.WRITES.UID,
                     bot=BOT, zone=PAIR.SOURCE, session_root=sessions, registry=registered,
                     worktrees=root / 'worktrees', socket=socket)
+                unheld_fence(root, guard)
+                LIVE.denied(lambda: guard.verify_binding({**fixture.binding(socket), 'database': 'peer_test'}))
                 manager.start(BOT, timeout=0)
                 first = TRACKED.grant(BOT)
                 code, body = TRACKED.submit(base, first, 'a' * 32, 'UPDATE items SET value=value WHERE id=1')
@@ -185,6 +211,8 @@ def main():
                 inspect_backup(root, destination)
                 encryption(root, destination, key)
                 changed_history(manager, root, key, guard, fixture.binding(socket))
+                assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
+                changed_agent(manager, root, key, guard, fixture.binding(socket))
                 command_path(manager, root, digest, key)
                 target, target_socket = fixture.DB.start_server(root, 'target')
                 try:
@@ -192,7 +220,7 @@ def main():
                 finally:
                     fixture.DB.stop_server(target)
                 assert readiness.enabled(PEER)
-                assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
+                assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) != pid
         finally:
             database.terminate()
             database.wait(timeout=15)
