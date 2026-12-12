@@ -1,0 +1,9 @@
+# Provision one cutoff and lock per enrolled bot before applying this drop-in.
+# Retain the state directory across upgrades, restores and zone transfers.
+# Create a root-owned checksum file for the exact approved agent executable.
+# Update that pin only as part of a reviewed upgrade; it blocks old agents.
+[Service]
+StateDirectory=t4panel-agent/session-revocations
+StateDirectoryMode=0700
+Environment=T4PANEL_AGENT_REVOCATION_ROOT=/var/lib/t4panel-agent/session-revocations
+ExecStartPre=/usr/bin/sha256sum --status --strict --check /etc/t4panel-agent/session-revocation-agent.sha256

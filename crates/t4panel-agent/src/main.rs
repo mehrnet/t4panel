@@ -56,6 +56,8 @@ mod scheduler_reconcile;
 mod scheduler_state;
 mod scheduler_wait;
 mod service;
+mod session_revocation;
+mod session_revocation_store;
 mod shared_php;
 mod update_control;
 mod worktree;

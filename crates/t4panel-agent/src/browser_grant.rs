@@ -62,6 +62,7 @@ fn session_details<'a>(
         && target == zone
         && crate::bot_id::valid(bot)
         && crate::access_gate::allowed(bot)
+        && crate::session_revocation::allowed(bot, deadline)
         && expiry > now
         && expiry <= now.saturating_add(limit)
         && deadline >= expiry

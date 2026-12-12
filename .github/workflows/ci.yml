@@ -293,6 +293,9 @@ jobs:
           tar -xzf ./t4panel-backup-offline-*.tar.gz -C runtime
           test -f runtime/deploy/t4panel-agent-write-journal.conf.example
           test -f runtime/deploy/t4panel-agent-database-registry.conf.example
+          test -f runtime/deploy/t4panel-agent-session-revocation.conf.example
+          test -f runtime/deploy/Caddyfile.zone-browser
+          test -f runtime/scripts/provision-session-revocation.py
           test -f runtime/docs/tracked-sql-writes.md
           test -f runtime/docs/database-grants.md
           test -f runtime/scripts/provision-test-database-account.py
@@ -316,6 +319,7 @@ jobs:
           cp scripts/test-webhook-observe-http.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/webhook_observe_test_bridge.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-scheduler-unit-profile.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-session-revocation-http.py scripts/test-session-revocation-systemd.py scripts/test-access-gate-http.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-pair-agent.py scripts/test-recovery-pair.py scripts/test-backup-mariadb.py \
              scripts/test-backup-transfer.py scripts/test-tls-fixture.py scripts/test-tracked-write-http.py \
              scripts/test-mutation-fence-http.py scripts/test-agent-worktrees.py scripts/test_worktree_owner_guard.py \
@@ -333,6 +337,8 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-adopt-mutation-fence.py"
           sudo python3 "$RUNNER_TEMP/agent/runtime/scripts/test-webhook-observe-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 "$RUNNER_TEMP/agent/runtime/scripts/test-scheduler-unit-profile.py"
+          sudo python3 "$RUNNER_TEMP/agent/runtime/scripts/test-session-revocation-http.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-session-revocation-systemd.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo python3 scripts/test-tracked-write-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 scripts/test-database-scope-http.py "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-provision-test-database-account.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
@@ -678,6 +684,9 @@ jobs:
       - name: Test password rotation and zone session deadlines
         timeout-minutes: 2
         run: node scripts/test-session-rotation.mjs target/debug/t4panel-agent
+      - name: Test explicit bot session revocation and restart
+        timeout-minutes: 2
+        run: sudo python3 scripts/test-session-revocation-http.py target/debug/t4panel-agent
       - name: Test cron and PHP version lock coordination
         run: sudo python3 scripts/test-cron-lock.py
       - name: Test shared scheduler PHP switching and rollback
@@ -931,6 +940,7 @@ jobs:
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/apply-fpm-pool.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/shared-fpm-master.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-fpm-runtime.py'
+          tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/provision-session-revocation.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/t4panel_runtime_restore.py'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'deploy/t4panel-runtime-restore.service'
           tar -tzf ./t4panel-runtime-config-*.tar.gz | grep -F 'scripts/reconcile-fpm-pool.py'

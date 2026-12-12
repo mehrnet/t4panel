@@ -5,6 +5,7 @@ import { Icon } from "./icon";
 import { attemptNavigation, hasPendingEdits, Link, navigate, routes, useLocation, views, workspaceRoute, workspaceUrl, type WorkspaceView } from "./navigation";
 import { SignIn } from "./status";
 import { ReadView } from "./workspace";
+import { createSessionRevocation } from "./session-revocation";
 import "./style.css";
 
 function WorkspaceNav(props: { botId: string; view: WorkspaceView; mobile?: boolean }) {
@@ -17,7 +18,8 @@ function WorkspaceNav(props: { botId: string; view: WorkspaceView; mobile?: bool
   </nav>;
 }
 
-type AccountActions = { switchTo: (botId: string) => void; add: () => void; signOut: () => void };
+type AccountActions = { switchTo: (botId: string) => void; add: () => void; signOut: () => void;
+  signOutAll: () => void };
 
 function Accounts(props: { actions: AccountActions }) {
   let menu!: HTMLDetailsElement;
@@ -38,6 +40,9 @@ function Accounts(props: { actions: AccountActions }) {
       }</For>
       <button type="button" onClick={() => choose(props.actions.add)}>Add account</button>
       <button type="button" onClick={() => choose(props.actions.signOut)}>Sign out of this account</button>
+      <Show when={import.meta.env.VITE_T4PANEL_PREVIEW !== "1"}>
+        <button type="button" onClick={() => choose(props.actions.signOutAll)}>Sign out all sessions</button>
+      </Show>
     </div>
   </details>;
 }
@@ -109,6 +114,7 @@ function App() {
       if (next) navigate(workspaceUrl("overview", next));
     }
   }
+  const sessionRevocation = createSessionRevocation(botId, leave);
   useExpiry(leave, expiredBot);
 
   const actions: AccountActions = {
@@ -118,8 +124,11 @@ function App() {
     },
     add: () => { attemptNavigation(() => setAdding(true)); },
     signOut() { const bot = botId(); if (bot) attemptNavigation(() => leave(bot, false)); },
+    signOutAll: sessionRevocation.signOutAll,
   };
-  return <Switch>
+  return <><Show when={sessionRevocation.notice()}><div class="session-expired-notice" role="alert">
+    {sessionRevocation.notice()} <button type="button" onClick={sessionRevocation.dismiss}>Dismiss</button>
+  </div></Show><Switch>
     <Match when={!botId() || adding()}>
       <Header />
       <SignIn expired={expired()} onCancel={botId() ? () => setAdding(false) : undefined}
@@ -132,7 +141,7 @@ function App() {
       </div></Show>
       <Workspace botId={bot} onExpired={() => leave(bot, true)} actions={actions} />
     </>}</Match>
-  </Switch>;
+  </Switch></>;
 }
 
 const root = document.getElementById("app");

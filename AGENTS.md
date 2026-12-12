@@ -366,6 +366,11 @@ sign-ins, but existing stateless zone sessions can refresh until the original
 eight-hour renewal deadline. Do not silently enable epoch enforcement: doing so
 invalidates existing legacy sessions. Focused CI run 48757534123 tested the
 current central/zone behavior in an isolated fixture; see `docs/browser-access.md`.
+The newer opt-in session cutoff in `a4f919e` passed isolated agent, systemd and
+browser checks in CI run 48942934951; it is not enabled on the test zone. Its
+root-owned enrollment seals and pinned-agent startup check must be provisioned
+before activation. The cutoff is not coordinated with central password changes
+or zone transfers; do not describe either as immediately revoking sessions.
 
 The test-bot webhook observation socket is installed on the new zone. Its
 reported URL state and pending count are only a point-in-time local Bot API

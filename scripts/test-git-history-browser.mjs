@@ -88,6 +88,11 @@ const setup = `
     if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
     window.__calls.push(url.pathname + url.search);
     if (url.pathname === '/v1/session/refresh') return new Response('{}', {status:window.__mode === 'expired' ? 401 : 503});
+    if (url.pathname === '/v1/session/revoke') {
+      if (window.__mode === 'revoke-unsupported') return new Response('{}', {status:501});
+      if (window.__mode === 'revoke-unknown') return new Response('{}', {status:503});
+      return Response.json({ok:true});
+    }
     if (url.pathname.endsWith('/runtime')) {
       if (window.__mode === 'expired') return new Response('{}', {status:401});
       if (window.__mode === 'malformed-health') return Response.json({lifecycle:null});
@@ -288,6 +293,34 @@ try {
   await client.evaluate("document.querySelector('.desktop-nav a[href$=\"/filemanager\"]').click()");
   await until(() => client.evaluate("location.pathname.endsWith('/filemanager') && !location.search"), "clean navigation");
   assert.equal(await client.evaluate("window.__confirmCalls"), 4, "clean navigation must not prompt");
+  for (const [mode, text] of [['revoke-unsupported', 'unavailable on this zone'],
+                              ['revoke-unknown', 'may have completed']]) {
+    await client.evaluate(`window.__mode='${mode}'; document.querySelector('[aria-label="Bot accounts"]').click();
+      [...document.querySelectorAll('.account-options button')].find(x => x.textContent === 'Sign out all sessions').click()`);
+    await until(() => client.evaluate(`document.body.textContent.includes('${text}')`), mode);
+    assert.ok(await client.evaluate("location.pathname.startsWith('/8863203143/')"));
+    await client.evaluate("[...document.querySelectorAll('.session-expired-notice button')].find(x => x.textContent === 'Dismiss').click()");
+  }
+  await client.evaluate(`window.__mode='ready'; document.querySelector('[aria-label="Bot accounts"]').click();
+    [...document.querySelectorAll('.account-options button')].find(x => x.textContent === 'Sign out all sessions').click()`);
+  await until(() => client.evaluate("location.pathname.split('/')[1] === '12345'"), "successful bot session revocation");
+  assert.ok(await client.evaluate("document.body.textContent.includes('All sessions were signed out')"));
+  assert.deepEqual(await client.evaluate("JSON.parse(sessionStorage.getItem('t4panel.zone-sessions')).accounts.map(x => x.botId)"), ['12345']);
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
+  await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]')"), "revocation fixture editor");
+  await client.evaluate("document.querySelector('.cm-content').focus()");
+  await client.send("Input.insertText", { text: " unsaved" });
+  await until(() => client.evaluate("!document.querySelector('.file-editor button[type=submit]').disabled"), "revocation fixture edit");
+  await client.evaluate(`window.__confirmResult=false; document.querySelector('[aria-label="Bot accounts"]').click();
+    [...document.querySelectorAll('.account-options button')].find(x => x.textContent === 'Sign out all sessions').click()`);
+  assert.equal(await client.evaluate("window.__calls.filter(x => x === '/v1/session/revoke').length"), 0);
+  await client.evaluate(`window.__confirmResult=true; document.querySelector('[aria-label="Bot accounts"]').click();
+    [...document.querySelectorAll('.account-options button')].find(x => x.textContent === 'Sign out all sessions').click()`);
+  await until(() => client.evaluate("document.body.textContent.includes('All sessions were signed out')"), "revocation with unsaved edits");
+  assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('unsaved')"));
+  assert.ok(await client.evaluate("document.body.textContent.includes('This session expired')"));
+  await client.evaluate("[...document.querySelectorAll('.session-expired-notice button')].find(x => x.textContent === 'sign in again').click()");
+  await until(() => client.evaluate("location.pathname.split('/')[1] === '12345'"), "leave revoked session after preserving edits");
   await client.evaluate("sessionStorage.setItem('t4panel-test-expiry','1')");
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
   await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]') && !!window.__refreshTick"), "expiry fixture editor");

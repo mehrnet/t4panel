@@ -36,12 +36,7 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
                 .to_str()
                 .and_then(crate::read_grant::decode_hex)
                 .ok_or("Invalid agent grant key")?;
-            app = app.merge(
-                Router::new()
-                    .route("/v1/read-access/{bot}/{view}", get(check_read))
-                    .route("/v1/session/refresh", post(crate::browser_grant::refresh))
-                    .with_state(Arc::new((zone.clone(), key))),
-            );
+            app = app.merge(session_routes(zone.clone(), key));
             let raw = std::env::var_os("T4PANEL_AGENT_DATABASES");
             let registry = std::env::var_os("T4PANEL_AGENT_DATABASE_REGISTRY");
             if raw.is_some() || registry.is_some() {
@@ -63,6 +58,18 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
     }
     listen(addr, app).map_err(Into::into)
 }
+
+fn session_routes(zone: String, key: [u8; 32]) -> Router {
+    Router::new()
+        .route("/v1/read-access/{bot}/{view}", get(check_read))
+        .route("/v1/session/refresh", post(crate::browser_grant::refresh))
+        .route(
+            "/v1/session/revoke",
+            post(crate::session_revocation::revoke),
+        )
+        .with_state(Arc::new((zone, key)))
+}
+
 fn listen(addr: SocketAddr, app: Router) -> std::io::Result<()> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
