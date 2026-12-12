@@ -51,6 +51,7 @@ def recover(driver):
     with driver.hold():
         driver.check_recovery()
         phase = driver.recovery_phase()
+        driver.prepare_recovery()
         if phase == 'verified':
             driver.confirm_candidate()
             return {'recovered': False, 'active': 'candidate'}

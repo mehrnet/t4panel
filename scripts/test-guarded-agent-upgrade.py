@@ -27,6 +27,7 @@ class Driver:
     def start_candidate(self): self.step('start-candidate')
     def check_recovery(self): self.step('check-recovery')
     def recovery_phase(self): return self.phase
+    def prepare_recovery(self): self.step('prepare-recovery')
     def confirm_baseline(self): self.step('confirm-baseline')
     def confirm_candidate(self): self.step('confirm-candidate')
 

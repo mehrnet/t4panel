@@ -12,9 +12,10 @@ PHASES = ('prepared', 'stopped', 'configured', 'verified', 'baseline_restored', 
 
 
 class Record:
-    def __init__(self, root, files):
+    def __init__(self, root, files, *, fault=lambda _stage: None):
         self.root = private_root(Path(root), 0)
         self.path = self.root / 'upgrade.json'
+        self.fault = fault
         if self.root in {path.parent for path in (files.current, files.pin, files.policy, files.dropin)}:
             raise ValueError('upgrade record must use a separate directory')
         self.identity = {'schema': 1, 'baseline': str(files.baseline), 'candidate': str(files.candidate),
@@ -43,4 +44,9 @@ class Record:
         if (phase == 'prepared') != (current is None):
             raise RuntimeError('guarded upgrade record already exists or is missing')
         clean_stage(self.path, tuple(self.encoded(item) for item in PHASES), 0o600)
-        publish(self.path, self.encoded(phase), 0o600, replace=current is not None)
+        publish(self.path, self.encoded(phase), 0o600, replace=current is not None,
+                fault=lambda boundary: self.fault(phase + ':' + boundary), label='record')
+
+    def clean_pending(self):
+        self.load()
+        clean_stage(self.path, tuple(self.encoded(item) for item in PHASES), 0o600)

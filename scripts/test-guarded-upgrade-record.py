@@ -29,7 +29,7 @@ def interrupted(ledger):
             def kill(boundary):
                 if boundary == selected:
                     os.kill(os.getpid(), signal.SIGKILL)
-            def publish(path, value, mode, *, replace):
+            def publish(path, value, mode, *, replace, **_kwargs):
                 staging.publish(path, value, mode, replace=replace, fault=kill)
             with patch.object(records, 'publish', side_effect=publish):
                 ledger.save('stopped')

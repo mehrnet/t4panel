@@ -103,5 +103,5 @@ def driver(root, base, baseline, candidate, dropin, operation, **kwargs):
     host = Host(root, base, baseline, candidate, dropin, **kwargs)
     records = root / operation
     records.mkdir(mode=0o700)
-    ledger = Record(records, host.files)
+    ledger = Record(records, host.files, fault=host.interrupt)
     return Driver(host.files, ledger, host)
