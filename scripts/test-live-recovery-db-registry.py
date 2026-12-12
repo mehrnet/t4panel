@@ -127,7 +127,7 @@ def main():
         database, socket, _client = TRACKED.fixture.start_database(root)
         try:
             paths = LIVE.inputs(root, socket)
-            account_fence = database_fixture.account_fixture(root, socket, BOT)
+            account_fence = database_fixture.account_fixture(root, socket, BOT, registered_panel=True)
             account_fence['registry'] = registry_file(root, socket, account_fence['accounts'])
             with FIXTURE.agent(root, binary, socket, access_roots=True,
                                database_registry=account_fence['registry']) as (base, pid):

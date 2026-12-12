@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 import t4panel_database_credential_sql as sql
+from t4panel_db_panel_binding import BoundPanel
 
 
 def marker(bot, operation):
@@ -44,11 +45,17 @@ def _execute(socket, statement):
         raise RuntimeError('database fence administrative command failed')
 
 
-def run(socket, bot, operation, user, action):
+def run(socket, bot, operation, user, action, *, panel=None):
     tag = marker(bot, operation)
-    if (not isinstance(user, str) or not re.fullmatch(rf't4{bot}[pr][0-9a-f]{{12}}', user)
-            or action not in ('lock', 'kill')):
+    generated = isinstance(user, str) and re.fullmatch(rf't4{bot}[pr][0-9a-f]{{12}}', user)
+    registered = (type(panel) is BoundPanel and panel.bot == bot and panel.user == user
+                  and panel.socket == str(socket) and isinstance(user, str)
+                  and re.fullmatch(r'[A-Za-z0-9_]{1,80}', user)
+                  and user.lower() not in ('root', 'mysql', 'mariadb', 'mariadb_sys', 'admin'))
+    if not (generated or registered) or action not in ('lock', 'kill'):
         raise ValueError('invalid database fence account')
+    if not generated:
+        panel.verify()
     statement = f"ALTER USER '{user}'@'localhost' ACCOUNT LOCK" if action == 'lock' else f"KILL USER '{user}'"
     _execute(socket, tag + ' ' + statement + ';')
 

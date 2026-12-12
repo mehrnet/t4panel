@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 
+import t4panel_db_account_fence as fence
 from t4panel_db_panel_binding import BoundPanel
 from db_account_fence_test_support import BOT, PEER, generated, reject
 
@@ -29,6 +30,10 @@ def main():
         write(path, value)
         guard = BoundPanel(BOT, path, first['socket'], 'bot_a', accounts)
         guard.verify()
+        alias = [{**accounts[0], 'username': 'legacy_panel_account'}, accounts[1]]
+        reject(lambda: fence.checked_accounts(BOT, alias))
+        assert fence.checked_accounts(BOT, alias, registered_panel=True) == alias
+        reject(lambda: fence.checked_accounts(BOT, [{**alias[0], 'username': 'root'}, alias[1]], registered_panel=True))
         reject(lambda: BoundPanel(PEER, path, first['socket'], 'bot_a', accounts))
         reject(lambda: BoundPanel(BOT, path, first['socket'], 'bot_b', accounts))
         other = {**peer, 'database': 'bot_c'}

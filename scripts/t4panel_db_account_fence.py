@@ -6,6 +6,7 @@ candidate. Other database users, events and privileged writers are not fenced.
 It has no live endpoint and never unlocks an account.
 """
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -15,13 +16,14 @@ import t4panel_database_credential_sql as sql
 import t4panel_db_account_fence_journal as journal
 import t4panel_db_account_fence_server as server
 import t4panel_db_account_fence_sql as mutation
+from t4panel_db_panel_binding import BoundPanel
 from t4panel_backup_manifest import DATABASE
 from t4panel_lifecycle import checked_bot
 
 OPERATION = re.compile(r'[0-9a-f]{32}\Z', re.ASCII)
 
 
-def checked_accounts(bot, accounts):
+def checked_accounts(bot, accounts, *, registered_panel=False):
     if not isinstance(accounts, list) or len(accounts) != 2:
         raise ValueError('two dedicated database accounts are required')
     result = []
@@ -30,14 +32,31 @@ def checked_accounts(bot, accounts):
             raise ValueError('invalid database account identity')
         purpose, user, password = row['purpose'], row['username'], row['password']
         suffix = {'panel': 'p', 'runtime': 'r'}.get(purpose)
-        if (not suffix or not isinstance(user, str) or not re.fullmatch(rf't4{bot}{suffix}[0-9a-f]{{12}}', user)
+        generated = bool(suffix and isinstance(user, str) and re.fullmatch(rf't4{bot}{suffix}[0-9a-f]{{12}}', user))
+        registered = bool(registered_panel and purpose == 'panel' and isinstance(user, str)
+                          and re.fullmatch(r'[A-Za-z0-9_]{1,80}', user)
+                          and user.lower() not in ('root', 'mysql', 'mariadb', 'mariadb_sys', 'admin'))
+        if (not (generated or registered)
                 or not isinstance(password, str) or not re.fullmatch(r'[0-9a-f]{64}', password)):
             raise ValueError('invalid dedicated database account')
         result.append(dict(row))
     result.sort(key=lambda row: row['purpose'])
-    if {row['purpose'] for row in result} != {'panel', 'runtime'}:
+    if ({row['purpose'] for row in result} != {'panel', 'runtime'}
+            or len({row['username'] for row in result}) != 2):
         raise ValueError('duplicate database account purpose')
     return result
+
+
+def verify_panel(bot, socket, database, accounts, panel):
+    if panel is None:
+        return
+    selected = next(row for row in accounts if row['purpose'] == 'panel')
+    if (type(panel) is not BoundPanel or panel.bot != bot or panel.socket != str(socket)
+            or panel.database != database or panel.user != selected['username']
+            or panel.users != frozenset(row['username'] for row in accounts)
+            or not hmac.compare_digest(panel.password, selected['password'])):
+        raise ValueError('registered panel identity does not match the fence')
+    panel.verify()
 
 
 def digest(lines):
@@ -94,23 +113,24 @@ def active_sessions(socket, user):
     return int(rows[0])
 
 
-def drain(socket, bot, operation, user):
+def drain(socket, bot, operation, user, panel):
     if not account_state(socket, user):
-        mutation.run(socket, bot, operation, user, 'lock')
+        mutation.run(socket, bot, operation, user, 'lock', panel=panel)
     if not account_state(socket, user):
         raise RuntimeError('database account was not locked')
-    mutation.run(socket, bot, operation, user, 'kill')
+    mutation.run(socket, bot, operation, user, 'kill', panel=panel)
     if active_sessions(socket, user) != 0 or not account_state(socket, user):
         raise RuntimeError('database account still has active sessions')
 
 
-def verify(bot, operation, socket, database, accounts, root, *, confirm):
+def verify(bot, operation, socket, database, accounts, root, *, confirm, panel=None):
     """Check a completed account fence without changing accounts or sessions."""
     checked_bot(bot)
     if (os.geteuid() != 0 or not isinstance(operation, str) or not OPERATION.fullmatch(operation)
             or not isinstance(database, str) or not DATABASE.fullmatch(database) or not callable(confirm)):
         raise ValueError('invalid database account fence request')
-    accounts, socket = checked_accounts(bot, accounts), Path(socket)
+    accounts, socket = checked_accounts(bot, accounts, registered_panel=panel is not None), Path(socket)
+    verify_panel(bot, socket, database, accounts, panel)
     identity, root_fd = server.identity(socket), journal.open_root(root)
     try:
         lock_fd = journal.lock(root_fd, bot, create=False)
@@ -129,6 +149,7 @@ def verify(bot, operation, socket, database, accounts, root, *, confirm):
                 if not account_state(socket, row['username']) or active_sessions(socket, row['username']) != 0:
                     raise RuntimeError('database account fence is no longer active')
             guard(socket, identity, root, root_fd, confirm)
+            verify_panel(bot, socket, database, accounts, panel)
             if snapshot(bot, operation, socket, identity, database, accounts) != expected:
                 raise ValueError('database account grants changed')
             return {'botId': bot, 'operation': operation, 'accountsFenced': 2,
@@ -139,14 +160,15 @@ def verify(bot, operation, socket, database, accounts, root, *, confirm):
         os.close(root_fd)
 
 
-def fence(bot, operation, socket, database, accounts, root, *, confirm):
+def fence(bot, operation, socket, database, accounts, root, *, confirm, panel=None):
     """Lock and drain exactly the supplied dedicated accounts; retain intent on failure."""
     checked_bot(bot)
     if (os.geteuid() != 0 or not isinstance(operation, str) or not OPERATION.fullmatch(operation)
             or not isinstance(database, str) or not DATABASE.fullmatch(database) or not callable(confirm)):
         raise ValueError('invalid database account fence request')
-    accounts = checked_accounts(bot, accounts)
+    accounts = checked_accounts(bot, accounts, registered_panel=panel is not None)
     socket = Path(socket)
+    verify_panel(bot, socket, database, accounts, panel)
     identity = server.identity(socket)
     root_fd = journal.open_root(root)
     try:
@@ -174,8 +196,9 @@ def fence(bot, operation, socket, database, accounts, root, *, confirm):
                 guard(socket, identity, root, root_fd, confirm)
                 if record['stage'] == 'fenced' and not account_state(socket, row['username']):
                     raise RuntimeError('completed database account fence was removed')
-                drain(socket, bot, operation, row['username'])
+                drain(socket, bot, operation, row['username'], panel)
             guard(socket, identity, root, root_fd, confirm)
+            verify_panel(bot, socket, database, accounts, panel)
             if mutation.pending(socket, bot, operation):
                 raise RuntimeError('database fence has an unfinished administrative command')
             if snapshot(bot, operation, socket, identity, database, accounts) != expected:

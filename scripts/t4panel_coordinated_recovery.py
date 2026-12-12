@@ -96,7 +96,8 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                 ({'socket', 'accounts', 'journalRoot'}, {'socket', 'accounts', 'journalRoot', 'registry'})):
             raise ValueError('invalid database account fence configuration')
         from t4panel_db_account_fence import checked_accounts
-        account_fence = {**account_fence, 'accounts': checked_accounts(bot, account_fence['accounts'])}
+        account_fence = {**account_fence, 'accounts': checked_accounts(
+            bot, account_fence['accounts'], registered_panel='registry' in account_fence)}
     roots = {'T4PANEL_AGENT_ACCESS_GATE_ROOT': gate_root, 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT': epoch_root}
     if session_root is not None:
         roots['T4PANEL_AGENT_REVOCATION_ROOT'] = session_root
@@ -128,7 +129,8 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                                 if account_fence is not None:
                                     import t4panel_db_account_fence as accounts
                                     return getattr(accounts, action)(bot, operation, account_fence['socket'], database,
-                                        account_fence['accounts'], account_fence['journalRoot'], confirm=verify_local)
+                                        account_fence['accounts'], account_fence['journalRoot'], confirm=verify_local,
+                                        panel=panel)
                             def prepare_capture():
                                 verify_local()
                                 account_check('fence')
