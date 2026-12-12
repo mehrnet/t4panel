@@ -70,3 +70,15 @@ jobs:
           done
           [[ "$task_state" = running || "$task_state" = degraded ]]
           docker exec "$task_container" python3 /src/scripts/test-journal-enable-systemd.py /agent/t4panel-agent
+      - name: Package the rehearsed rollout components
+        run: |
+          mkdir -p "$RUNNER_TEMP/journal-rollout"
+          cp scripts/t4panel_journal_rollout.py scripts/provision-write-journal.py \
+             deploy/t4panel-agent-write-journal.conf.example "$RUNNER_TEMP/journal-rollout/"
+          cd "$RUNNER_TEMP/journal-rollout"
+          sha256sum t4panel_journal_rollout.py provision-write-journal.py t4panel-agent-write-journal.conf.example > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-zone-journal-rollout-${{ github.sha }}
+          path: ${{ runner.temp }}/journal-rollout
+          if-no-files-found: error
