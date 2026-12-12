@@ -95,9 +95,9 @@ that all runtime code uses that config, that other writers are fenced, or that
 a source is safe to hand off. No live account was locked by those rehearsals.
 See `docs/database-account-fence.md`.
 
-The public workspace runs `e02cc1a`, deployed from workspace CI run
-48995240672 as Worker version `f877e9c1-4dd1-42ba-8f59-82af3cdd766c`.
-Its 144 current and retained static files and both test-bot routes matched.
+The public workspace runs `c9a71ca`, deployed from workspace CI run
+48998180150 as Worker version `1bc67118-e0fc-4af4-b2a1-c0a00e94f273`.
+Its 152 current and retained static files and both test-bot routes matched.
 It can show recent scheduler output from a compatible agent; the installed
 agent and cron runner have not yet been upgraded to provide that output.
 The browser can preserve unsaved edits and avoid replaying writes during a

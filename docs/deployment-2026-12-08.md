@@ -162,3 +162,12 @@ the new panel section is therefore not yet visible on the test zone. The
 current and retained assets from prior verified workspace archives were
 assembled without a local build; all 144 files and both test-bot file-manager
 routes matched over HTTPS. No central API Worker or customer zone was changed.
+
+The follow-up `c9a71ca` workspace was deployed as Worker version
+`1bc67118-e0fc-4af4-b2a1-c0a00e94f273` after
+[workspace CI run 48998180150](https://github.com/mehrnet/t4panel/actions/runs/48998180150).
+Its archive SHA-256 is
+`a44e4e6810d1d0407413499b65db0cefbbe80377c2ffcb3955f7670d52ba099c`.
+The scheduler output description now matches the persistent-log candidate.
+All 152 current and retained files and both test-bot routes matched over
+HTTPS; the installed agent still does not expose scheduler output.
