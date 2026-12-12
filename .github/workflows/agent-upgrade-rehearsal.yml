@@ -39,6 +39,10 @@ on:
         description: Candidate rejects incomplete write-journal imports
         type: boolean
         default: false
+      session_revocation:
+        description: Rehearse opt-in session revocation with these exact binaries
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -144,3 +148,20 @@ jobs:
           if [ ! -x /usr/bin/php ]; then sudo apt-get update -qq && sudo apt-get install -y -qq php-cli; fi
           sudo python3 scripts/test-scheduler-cgroup-runtime.py \
             "$RUNNER_TEMP/baseline-binary/t4panel-agent" "$RUNNER_TEMP/candidate-binary/t4panel-agent"
+      - name: Rehearse exact-binary session preservation and downgrade fence
+        if: ${{ inputs.session_revocation }}
+        shell: bash
+        run: |
+          task_container="$(docker run -d --privileged --cgroupns=private --network none \
+            --tmpfs /run --tmpfs /run/lock --tmpfs /tmp -e container=docker -e GITHUB_ACTIONS=true \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/baseline-binary:/baseline:ro" \
+            -v "$RUNNER_TEMP/candidate-binary:/candidate:ro" t4panel-upgrade:ci /lib/systemd/systemd)"
+          trap 'docker logs "$task_container" || true; docker rm -f "$task_container" >/dev/null' EXIT
+          for attempt in $(seq 1 45); do
+            task_state="$(docker exec "$task_container" systemctl is-system-running 2>/dev/null || true)"
+            if [ "$task_state" = running ] || [ "$task_state" = degraded ]; then break; fi
+            sleep 1
+          done
+          [[ "$task_state" = running || "$task_state" = degraded ]]
+          docker exec "$task_container" python3 /src/scripts/test-session-revocation-systemd.py \
+            /candidate/t4panel-agent /baseline/t4panel-agent

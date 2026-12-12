@@ -69,7 +69,7 @@ def session(port, bot):
     return json.loads(body)['accessToken']
 
 
-def run(binary):
+def run(binary, baseline):
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('disposable GitHub Actions runner required')
     name = 't4panel-session-fixture-' + secrets.token_hex(8)
@@ -78,6 +78,7 @@ def run(binary):
     sibling = parent / 'router-policies'
     seals = Path('/var/lib') / (name + '-seals')
     installed = Path('/usr/local/bin') / name
+    installed_baseline = Path('/usr/local/bin') / (name + '-baseline')
     current = Path('/usr/local/bin') / (name + '-current')
     pin = Path('/var/lib') / (name + '.sha256')
     account = pwd.getpwnam('nobody')
@@ -92,7 +93,10 @@ def run(binary):
         with open(binary, 'rb') as source, open(installed, 'xb') as destination:
             shutil.copyfileobj(source, destination)
         installed.chmod(0o755)
-        current.symlink_to(installed)
+        with open(baseline, 'rb') as source, open(installed_baseline, 'xb') as destination:
+            shutil.copyfileobj(source, destination)
+        installed_baseline.chmod(0o755)
+        current.symlink_to(installed_baseline)
         with installed.open('rb') as binary_file:
             digest = hashlib.file_digest(binary_file, 'sha256').hexdigest()
         with pin.open('x') as pin_file:
@@ -109,8 +113,10 @@ def run(binary):
             port = reservation.getsockname()[1]
         start(str(current), units[0], root, port, False)
         first, peer = session(port, FIRST), session(port, PEER)
-        assert FIXTURE.request(port, 'POST', '/v1/session/revoke', first)[0] == 501
+        assert FIXTURE.request(port, 'POST', '/v1/session/revoke', first)[0] in (404, 501)
         command(['systemctl', 'stop', units[0]])
+        current.unlink()
+        current.symlink_to(installed)
         start(str(current), units[1], root, port, True, pin)
         assert (parent.stat().st_uid, parent.stat().st_gid, parent.stat().st_mode & 0o777) == (0, account.pw_gid, 0o750)
         assert (sibling.stat().st_uid, sibling.stat().st_gid, sibling.stat().st_mode & 0o777) == (
@@ -121,7 +127,7 @@ def run(binary):
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
         command(['systemctl', 'stop', units[1]])
         current.unlink()
-        current.symlink_to('/usr/bin/true')
+        current.symlink_to(installed_baseline if binary != baseline else '/usr/bin/true')
         assert command(['/usr/bin/sha256sum', '--status', '--strict', '--check', str(pin)], check=False).returncode != 0
         result = command(unit_arguments(str(current), units[2], root, port, True, pin), check=False)
         if result.returncode == 0:
@@ -140,9 +146,11 @@ def run(binary):
         current.unlink(missing_ok=True)
         pin.unlink(missing_ok=True)
         installed.unlink(missing_ok=True)
+        installed_baseline.unlink(missing_ok=True)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        raise SystemExit('usage: test-session-revocation-systemd.py AGENT_BINARY')
-    run(str(Path(sys.argv[1]).resolve()))
+    if len(sys.argv) not in (2, 3):
+        raise SystemExit('usage: test-session-revocation-systemd.py AGENT_BINARY [BASELINE_BINARY]')
+    candidate = str(Path(sys.argv[1]).resolve())
+    run(candidate, str(Path(sys.argv[2]).resolve()) if len(sys.argv) == 3 else candidate)
