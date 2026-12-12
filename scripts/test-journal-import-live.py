@@ -218,10 +218,11 @@ def main():
     if len(sys.argv) not in (2, 3) or os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and agent artifact')
     old = len(sys.argv) == 3 and sys.argv[2] == '--expect-old'
-    with tempfile.TemporaryDirectory(prefix='t4-live-import-', dir='/var/lib') as name:
+    with tempfile.TemporaryDirectory(prefix='t4-live-import-', dir='/opt') as name, \
+            tempfile.TemporaryDirectory(prefix='t4-live-import-db-') as database_name:
         root = Path(name)
         binary, digest = fixture.setup(root, Path(sys.argv[1]).resolve())
-        database, socket, _client = TRACKED.fixture.start_database(root)
+        database, socket, _client = TRACKED.fixture.start_database(Path(database_name), root / 'mysql.sock')
         try:
             backup, key, items = fixture.backup(root, socket)
             if old:

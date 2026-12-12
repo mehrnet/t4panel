@@ -118,10 +118,11 @@ def main():
     if len(sys.argv) != 3 or os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and two agent artifacts')
     baseline, candidate = (Path(arg).resolve(strict=True) for arg in sys.argv[1:])
-    with tempfile.TemporaryDirectory(prefix='t4-live-import-upgrade-', dir='/var/lib') as name:
+    with tempfile.TemporaryDirectory(prefix='t4-live-import-upgrade-', dir='/opt') as name, \
+            tempfile.TemporaryDirectory(prefix='t4-live-import-upgrade-db-') as database_name:
         root = Path(name)
         root.chmod(0o755)
-        database, socket, _client = fixture.TRACKED.fixture.start_database(root)
+        database, socket, _client = fixture.TRACKED.fixture.start_database(Path(database_name), root / 'mysql.sock')
         try:
             run(root, baseline, candidate, socket)
         finally:

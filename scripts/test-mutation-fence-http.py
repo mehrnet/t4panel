@@ -27,9 +27,9 @@ LIFECYCLE_SPEC.loader.exec_module(lifecycle)
 BOTS = ("8863203143", "8973044179")
 
 
-def start_database(root):
+def start_database(root, socket_path=None):
     data = root / "mariadb"
-    sock = root / "mysql.sock"
+    sock = root / "mysql.sock" if socket_path is None else Path(socket_path)
     subprocess.run(["mariadb-install-db", "--no-defaults", "--user=root", f"--datadir={data}",
                     "--auth-root-authentication-method=normal", "--skip-test-db"],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
