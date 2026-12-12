@@ -85,6 +85,8 @@ def format_checks(raw):
 
 def boundary_checks(paths):
     root, seals, gate = paths
+    denied(lambda: transfer.export_state(root, root, gate, ACCOUNT.pw_uid, BOT, SOURCE, TARGET,
+                                         EPOCH, OPERATION, KEY))
     marker = gate / (BOT + '.denied')
     marker.unlink()
     denied(lambda: export(paths))
@@ -94,6 +96,11 @@ def boundary_checks(paths):
     with lock.open('rb') as held:
         fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
         denied(lambda: export(paths))
+    os.chown(lock, ACCOUNT.pw_uid, 0)
+    try:
+        denied(lambda: export(paths))
+    finally:
+        os.chown(lock, ACCOUNT.pw_uid, ACCOUNT.pw_gid)
     seal = seals / (BOT + '.seal')
     saved = seal.read_bytes()
     seal.write_bytes(b'wrong\n')
@@ -124,6 +131,8 @@ def merge_checks(source, target):
     info = (target_root / (BOT + '.cutoff')).stat()
     assert (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) == (ACCOUNT.pw_uid, ACCOUNT.pw_gid, 0o600)
     denied(lambda: merge(target, raw, key=b'x' * 32))
+    denied(lambda: transfer.merge_state(*target, ACCOUNT.pw_uid, ACCOUNT.pw_gid + 1, BOT,
+                                        SOURCE, TARGET, EPOCH, OPERATION, KEY, raw))
     assert (target_root / (BOT + '.cutoff')).read_text() == '800 1200\n'
     set_state(source_root, BOT, 1500, 1700)
     raw = export(source)

@@ -5,7 +5,8 @@ from pathlib import Path
 ACTIONS = ('prepare-workspace', 'verify-workspace', 'inspect-workspace', 'plan-workspace-identities',
            'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
            'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-           'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete')
+           'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete',
+           'apply-session-from-closed')
 
 
 def register(commands, common):
@@ -13,14 +14,19 @@ def register(commands, common):
         parser = commands.add_parser(action, parents=[common])
         if action not in ('verify-complete-workspace', 'inspect-complete-workspace', 'check-complete-target'):
             parser.add_argument('--capture-dir', required=True)
-        if action not in ('plan-workspace-identities', 'verify-coordinated-complete'):
+        if action not in ('plan-workspace-identities', 'verify-coordinated-complete', 'apply-session-from-closed'):
             parser.add_argument('--workspace-dir', required=True)
         if action in ('plan-workspace-identities', 'prepare-mapped-workspace', 'prepare-complete-workspace',
                       'prepare-from-closed'):
             parser.add_argument('--mapping-file', required=True)
         if action in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-                      'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete'):
+                        'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete',
+                        'apply-session-from-closed'):
             parser.add_argument('--webhook-config-dir', required=True)
+        if action == 'apply-session-from-closed':
+            for name in ('session-root', 'session-seals', 'gate-root', 'agent-sha256', 'agent-user', 'agent-group'):
+                parser.add_argument('--' + name, required=True)
+            parser.add_argument('--agent-unit', choices=('t4panel-agent.service', 't8panel-agent.service'), required=True)
         if action == 'prepare-complete-workspace':
             parser.add_argument('--telegram-archive', required=True)
             parser.add_argument('--telegram-tag', required=True)
@@ -28,6 +34,9 @@ def register(commands, common):
 
 def run(args, key):
     common = (args.bot_id, args.source, args.target, args.epoch, args.operation, key)
+    if args.command == 'apply-session-from-closed':
+        from t4panel_session_transfer_command import apply_closed
+        return apply_closed(args, key)
     if args.command == 'verify-coordinated-complete':
         from t4panel_recovery_closed_verify import verify as verify_closed
         from t4panel_webhook_config import load

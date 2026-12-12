@@ -19,9 +19,10 @@ from t4panel_tls_transport import deadline, peer, receive, receive_file, send, s
 from t4panel_update_snapshot import _sync, _write
 
 
-def paths(bot, operation):
-    return [('source/set.json', 4096)] + [('source/' + name, limit) for name, limit in components(bot)] + [
+def paths(bot, operation, *, sessions=False):
+    result = [('source/set.json', 4096)] + [('source/' + name, limit) for name, limit in components(bot)] + [
         (f'telegram/telegram-state-{bot}-{operation}.tar.gz', MAX_ARCHIVE)]
+    return result + [('session.json', 4096)] if sessions else result
 
 
 def send_closed(sock, path, bot, source, target, epoch, operation, key, token, peer_pin, *, timeout=300):
@@ -32,13 +33,14 @@ def send_closed(sock, path, bot, source, target, epoch, operation, key, token, p
     until = deadline(timeout)
     verify(root, bot, source, target, epoch, operation, key, token)
     saved = read_private(root, 'closed.json', 4096)
+    header = validate(saved, bot, source, target, epoch, operation, key)
     send(sock, struct.pack('!I', len(saved)) + saved, until)
     reply = receive(sock, 1, until)
     if reply == b'\x02':
         return {'botId': bot, 'operationId': operation, 'stored': True, 'reused': True, 'safeToActivate': False}
     if reply != b'\x01':
         raise RuntimeError('closed recovery receiver is not ready')
-    for name, limit in paths(bot, operation):
+    for name, limit in paths(bot, operation, sessions=header['schema'] == 2):
         send_file(sock, root / name, 0, limit, until)
     if receive(sock, 1, until) != b'\x03':
         raise RuntimeError('closed recovery storage was not confirmed')
@@ -62,7 +64,7 @@ def receive_closed(sock, destination, bot, source, target, epoch, operation, key
     peer(sock, peer_pin)
     until = deadline(timeout)
     saved = read_frame(sock, 4096, until)
-    validate(saved, bot, source, target, epoch, operation, key)
+    header = validate(saved, bot, source, target, epoch, operation, key)
     root = private_root(Path(destination), 0)
     _root(root, token, 0)
     final = root / f'closed-recovery-{bot}-{operation}'
@@ -79,7 +81,7 @@ def receive_closed(sock, destination, bot, source, target, epoch, operation, key
         stage, tree = make_stage(root, bot, operation, saved)
         fault('stage_prepared')
         send(sock, b'\x01', until)
-        for index, (name, limit) in enumerate(paths(bot, operation)):
+        for index, (name, limit) in enumerate(paths(bot, operation, sessions=header['schema'] == 2)):
             receive_file(sock, tree / name, limit, until)
             if index == 0:
                 fault('first_component')

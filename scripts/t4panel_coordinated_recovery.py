@@ -82,7 +82,8 @@ def check_locks(manager, bot, state_fd, runtime_locks, intake_fd, dispatch_fd, i
 
 def capture_stopped(manager, bot, source, target, epoch, operation, key_path, journal, owner,
                     worktree, database, credentials, destination, *, unit, expected_agent,
-                    fences, gate_root, inbox_root, epoch_root, after_capture=lambda _result: None):
+                    fences, gate_root, inbox_root, epoch_root, after_capture=lambda _result: None,
+                    session_root=None):
     """Retain local locks; external writers and Telegram remain unverified."""
     checked_bot(bot)
     key = read_key(key_path)
@@ -90,6 +91,8 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
     if os.geteuid() != 0 or manager.root_uid != 0 or epoch < 2:
         raise ValueError('coordinated capture requires a root-owned prepared source')
     roots = {'T4PANEL_AGENT_ACCESS_GATE_ROOT': gate_root, 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT': epoch_root}
+    if session_root is not None:
+        roots['T4PANEL_AGENT_REVOCATION_ROOT'] = session_root
     inbox_root = inbox_directory(inbox_root, manager.root_uid)
     state_fd = os.open(manager.state_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
@@ -111,6 +114,7 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                             result = capture_live(bot, source, target, epoch, operation, key_path, journal, owner,
                                                   worktree, database, credentials, destination, unit=unit,
                                                   expected_agent=expected_agent, fences=fences, required_roots=roots,
+                                                  required_zone=source if session_root is not None else None,
                                                   before_publish=verify, after_capture=after_capture)
                             result['localFencesHeldDuringCapture'] = True
                             return result

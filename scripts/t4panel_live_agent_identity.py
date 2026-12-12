@@ -43,7 +43,7 @@ def process_start(pid):
     return int(tail[1].split()[19])
 
 
-def process_environment(pid, journal, fences, required_roots=None):
+def process_environment(pid, journal, fences, required_roots=None, required_zone=None):
     with open(f'/proc/{pid}/environ', 'rb') as source:
         raw = source.read(256 * 1024 + 1)
     if len(raw) > 256 * 1024:
@@ -61,6 +61,10 @@ def process_environment(pid, journal, fences, required_roots=None):
         if not path.is_absolute() or os.path.realpath(path) != str(path):
             raise ValueError('unsafe required agent root')
         needed[key.encode('ascii')] = os.fsencode(path)
+    if 'T4PANEL_AGENT_REVOCATION_ROOT' in roots:
+        if not isinstance(required_zone, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}', required_zone):
+            raise ValueError('session transfer requires a source zone identity')
+        needed[b'T4PANEL_AGENT_ZONE'] = required_zone.encode('ascii')
     found = {}
     for item in raw.split(b'\x00'):
         if b'=' not in item:
@@ -130,11 +134,12 @@ def lock_holder(pid, lock):
 
 
 class AgentIdentity:
-    def __init__(self, unit, expected, journal, fences, owner, required_roots=None):
+    def __init__(self, unit, expected, journal, fences, owner, required_roots=None, required_zone=None):
         if os.geteuid() != 0 or type(owner) is not int or owner <= 0:
             raise PermissionError('agent observation requires root and an unprivileged agent')
         self.unit, self.journal, self.fences, self.owner = unit, Path(journal), Path(fences), owner
         self.required_roots = dict(required_roots or {})
+        self.required_zone = required_zone
         self.pid, self.invocation = unit_state(unit)
         self.started = process_start(self.pid)
         self.executable = executable(self.pid, expected)
@@ -148,7 +153,7 @@ class AgentIdentity:
         stamp = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
         if stamp != self.executable:
             raise RuntimeError('running agent executable changed')
-        process_environment(self.pid, self.journal, self.fences, self.required_roots)
+        process_environment(self.pid, self.journal, self.fences, self.required_roots, self.required_zone)
         lock_holder(self.pid, lock)
         if unit_state(self.unit) != (self.pid, self.invocation) or process_start(self.pid) != self.started:
             raise RuntimeError('running agent changed')

@@ -128,7 +128,8 @@ def capture_coordinated(args):
         from t4panel_recovery_closed_capture import capture as capture_complete
         operation = capture_complete
         extra = {'telegram_source': args.telegram_source, 'service_uid': pwd.getpwnam(args.telegram_user).pw_uid,
-                 'service_gid': grp.getgrnam(args.telegram_group).gr_gid, 'config_root': args.webhook_config_dir}
+                 'service_gid': grp.getgrnam(args.telegram_group).gr_gid, 'config_root': args.webhook_config_dir,
+                 'session_root': args.session_root, 'session_seals': args.session_seals}
     return operation(manager, args.bot_id, args.source, args.target, args.epoch, args.operation,
                      args.key_file, args.journal, user.pw_uid, args.worktree, args.database,
                      args.database_credentials, args.destination, unit=args.agent_unit,
@@ -177,6 +178,8 @@ def argument_parser():
         if action == 'capture-coordinated-complete':
             for name in ('telegram-source', 'telegram-user', 'telegram-group', 'webhook-config-dir'):
                 source.add_argument('--' + name, required=True)
+            source.add_argument('--session-root')
+            source.add_argument('--session-seals')
     verify_source = commands.add_parser('verify-capture', parents=[common])
     verify_source.add_argument('--capture-dir', required=True)
     verify_inbox = commands.add_parser('verify-with-inbox', parents=[common])
@@ -226,7 +229,8 @@ def main(argv=None):
                               'plan-workspace-identities', 'prepare-mapped-workspace',
                               'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
                               'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
-                              'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete'):
+                              'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete',
+                              'apply-session-from-closed'):
             from t4panel_recovery_workspace_command import run
             result = run(args, key)
         elif args.command == 'verify-capture':

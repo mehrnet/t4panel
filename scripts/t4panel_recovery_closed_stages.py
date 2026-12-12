@@ -12,7 +12,7 @@ TOKEN = re.compile(r'[0-9a-f]{32}\Z', re.ASCII)
 
 
 def layout(bot, operation):
-    return {'closed.json': 4096, 'source': inbox_files(bot),
+    return {'closed.json': 4096, 'session.json': 4096, 'source': inbox_files(bot),
             'telegram': {f'telegram-state-{bot}-{operation}.tar.gz': MAX_ARCHIVE}}
 
 

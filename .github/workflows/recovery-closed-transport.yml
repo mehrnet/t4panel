@@ -2,7 +2,13 @@ name: Closed recovery transport
 
 on:
   push:
-    branches: [codex/t4panel-closed-recovery-transport]
+    branches: [codex/t4panel-closed-recovery-transport, codex/isolated-workspace-preview]
+    paths:
+      - 'scripts/t4panel_recovery_closed_*.py'
+      - 'scripts/t4panel_session_transfer_*.py'
+      - 'scripts/test-recovery-closed-*.py'
+      - 'scripts/transfer-recovery-pair.py'
+      - '.github/workflows/recovery-closed-transport.yml'
   workflow_dispatch:
 
 permissions:

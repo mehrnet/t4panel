@@ -30,6 +30,8 @@ def load(name, filename):
 
 
 INBOX = load('closed_inbox_fixture', 'test-live-recovery-inbox.py')
+SESSION_PROVISION = load('closed_session_provision', 'provision-session-revocation.py')
+SESSION_APPLY = load('closed_session_apply', 'test_recovery_session_apply.py')
 COORD, LIVE, FIXTURE, TRACKED, PAIR = INBOX.COORD, INBOX.LIVE, INBOX.FIXTURE, INBOX.TRACKED, INBOX.PAIR
 BOT, PEER = INBOX.BOT, INBOX.PEER
 TOKEN = BOT + ':' + 'A' * 24
@@ -80,7 +82,8 @@ def take(manager, root, digest, paths, telegram, name):
         key, root / 'journal', FIXTURE.WRITES.UID, tree, 'fence_test', credentials, private / name,
         unit=FIXTURE.UNIT, expected_agent=digest, fences=root / 'fences', gate_root=root / 'gate',
         inbox_root=root / 'inbox', epoch_root=root / 'epochs', telegram_source=source,
-        service_uid=service.pw_uid, service_gid=service.pw_gid, config_root=settings)
+        service_uid=service.pw_uid, service_gid=service.pw_gid, config_root=settings,
+        session_root=root / 'sessions', session_seals=root / 'session-seals')
 
 
 def held_capture(manager, root, base, digest, paths, telegram):
@@ -154,7 +157,17 @@ def exercise(manager, root, base, digest, paths):
     closure = set_closure(manager, telegram[3])
     held_capture(manager, root, base, digest, paths, telegram)
     captured = paths[3] / 'closed-set'
-    assert verify(captured, *COMMON, TOKEN)['verified']
+    report = verify(captured, *COMMON, TOKEN)
+    assert report['verified'] and report['sessionStateIncluded']
+    session = json.loads((captured / 'session.json').read_text())
+    assert (session['cutoff'], session['latestIssued']) == (123, 456)
+    session_file = captured / 'session.json'
+    original_session = session_file.read_bytes()
+    session_file.write_bytes(original_session + b' ')
+    try:
+        LIVE.denied(lambda: verify(captured, *COMMON, TOKEN))
+    finally:
+        session_file.write_bytes(original_session)
     LIVE.denied(lambda: verify(captured, *COMMON[:-1], b'x' * 32, TOKEN))
     saved = closure.read_bytes()
     changed = dict(telegram[3], epoch=PAIR.EPOCH + 1)
@@ -176,11 +189,13 @@ def exercise(manager, root, base, digest, paths):
     finally:
         closure.write_bytes(saved)
     commands(paths, telegram, root)
+    return telegram
 
 
 def main():
     if len(sys.argv) != 2 or os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and agent artifact')
+    TRACKED.ZONE = PAIR.SOURCE
     with tempfile.TemporaryDirectory(prefix='t4-closed-recovery-') as name:
         root = Path(name)
         root.chmod(0o755)
@@ -192,6 +207,14 @@ def main():
         FIXTURE.fences(root / 'fences')
         for directory in ('gate', 'epochs', 'inbox', 'life'):
             (root / directory).mkdir(mode=0o755)
+        sessions, seals = root / 'sessions', root / 'session-seals'
+        sessions.mkdir(mode=0o700)
+        seals.mkdir(mode=0o700)
+        account = pwd.getpwnam('nobody')
+        os.chown(sessions, account.pw_uid, account.pw_gid)
+        for bot in (BOT, PEER):
+            SESSION_PROVISION.provision(sessions, bot, account.pw_uid, account.pw_gid, seals=seals)
+        (sessions / (BOT + '.cutoff')).write_text('123 456\n')
         for bot in (BOT, PEER):
             set_epoch(bot, root / 'epochs', None, 1)
         INBOX.setup_inbox(root)
@@ -199,12 +222,13 @@ def main():
         database, socket, _client = TRACKED.fixture.start_database(root)
         try:
             paths = LIVE.inputs(root, socket)
-            with FIXTURE.agent(root, binary, socket, access_roots=True) as (base, pid):
+            with FIXTURE.agent(root, binary, socket, access_roots=True, session_root=sessions) as (base, pid):
                 manager.stop(BOT, timeout=0)
                 prepare(manager, BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY,
                         root / 'gate', root / 'fences', root / 'inbox', root / 'epochs', 1)
-                exercise(manager, root, base, digest, paths)
+                telegram = exercise(manager, root, base, digest, paths)
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
+                SESSION_APPLY.exercise(root, base, digest, paths, telegram, sys.modules[__name__])
         finally:
             database.terminate()
             database.wait(timeout=15)

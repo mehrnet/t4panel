@@ -36,11 +36,12 @@ def directory(path, owner, mode):
     return fd
 
 
-def open_file(parent, name, owner, mode, limit, flags=FILE):
+def open_file(parent, name, owner, mode, limit, flags=FILE, group=None):
     fd = os.open(name, flags, dir_fd=parent)
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1
+                or (group is not None and info.st_gid != group)
                 or stat.S_IMODE(info.st_mode) != mode or info.st_size > limit
                 or mount_id(fd) != mount_id(parent)):
             raise ValueError('unsafe session transfer file')
@@ -73,7 +74,7 @@ def verify_seal(path, bot):
 
 
 def state(parent, bot, owner):
-    fd = open_file(parent, bot + '.cutoff', owner, 0o600, 42)
+    fd = open_file(parent, bot + '.cutoff', owner, 0o600, 42, group=os.fstat(parent).st_gid)
     try:
         before = os.fstat(fd)
         raw = os.read(fd, 43)
@@ -99,13 +100,17 @@ def locked(root, seals, gate, bot, owner):
     checked_bot(bot)
     if os.geteuid() != 0 or type(owner) is not int or owner <= 0:
         raise ValueError('session transfer requires root and an unprivileged agent')
+    paths = [Path(root), Path(seals), Path(gate)]
+    if any(first == second or first in second.parents or second in first.parents
+           for index, first in enumerate(paths) for second in paths[index + 1:]):
+        raise ValueError('session state, seals and access gate must be separate')
     verify_gate(gate, bot)
     verify_seal(seals, bot)
     parent = directory(root, owner, 0o700)
     lock = None
     try:
         lock = open_file(parent, bot + '.lock', owner, 0o600, 0,
-                         os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+                         os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, os.fstat(parent).st_gid)
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         verify_gate(gate, bot)
         verify_seal(seals, bot)
@@ -147,7 +152,7 @@ def publish(parent, bot, owner, group, cutoff, latest):
 
 
 def sync_state(parent, bot, owner):
-    fd = open_file(parent, bot + '.cutoff', owner, 0o600, 42)
+    fd = open_file(parent, bot + '.cutoff', owner, 0o600, 42, group=os.fstat(parent).st_gid)
     try:
         os.fsync(fd)
     finally:
@@ -169,6 +174,8 @@ def merge_state(root, seals, gate, owner, group, bot, source, target, epoch, ope
     if type(group) is not int or group <= 0:
         raise ValueError('invalid session transfer group')
     with locked(root, seals, gate, bot, owner) as parent:
+        if os.fstat(parent).st_gid != group:
+            raise ValueError('session state group does not match the agent')
         before = state(parent, bot, owner)
         after = (max(before[0], value['cutoff']), max(before[1], value['latestIssued']))
         if after != before:

@@ -15,6 +15,7 @@ import t4panel_recovery_closed_tls as transport
 from t4panel_recovery_closed_verify import receipt, verify
 from t4panel_telegram_state_snapshot import capture
 from t4panel_update_snapshot import _write
+import t4panel_session_transfer_format as sessions
 
 
 def load(name, filename):
@@ -30,7 +31,7 @@ SOURCE, TARGET, EPOCH, OPERATION, KEY = INBOX.SOURCE, INBOX.TARGET, INBOX.EPOCH,
 TOKEN = BOT + ':' + 'A' * 24
 
 
-def fixture(root, suffix='one'):
+def fixture(root, suffix='one', *, session=False):
     root.mkdir(mode=0o700)
     source = INBOX.fixture(root / 'bot-data', suffix)
     closed = root / 'closed'
@@ -45,6 +46,9 @@ def fixture(root, suffix='one'):
     (tree / 'td.binlog').chmod(0o600)
     result = capture(BOT, TOKEN, OPERATION, KEY, state, telegram,
                      service_uid=os.geteuid(), service_gid=os.getegid())
+    if session:
+        _write(closed / 'session.json', sessions.encoded(
+            sessions.build(BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, 800, 1000)))
     _write(closed / 'closed.json', receipt(closed, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, result['tag']))
     assert verify(closed, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, TOKEN)['verified']
     return closed
@@ -126,6 +130,7 @@ def crash_at(server, client, pins, root, source_set, boundary):
 
 def exercise(root):
     source, other = fixture(root / 'first'), fixture(root / 'other', 'two')
+    session_source = fixture(root / 'with-session', session=True)
     certs, destination, rejected = (root / part for part in ('certs', 'destination', 'rejected'))
     for path in (certs, destination, rejected):
         path.mkdir(mode=0o700)
@@ -133,7 +138,22 @@ def exercise(root):
     for path in certs.iterdir():
         path.chmod(0o600)
     final = stored(exchange(server, client, pins, destination, source))
-    assert verify(final, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, TOKEN)['verified']
+    legacy = verify(final, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, TOKEN)
+    assert legacy['verified'] and not legacy['sessionStateIncluded']
+    session_destination = root / 'session-destination'
+    session_destination.mkdir(mode=0o700)
+    session_final = stored(exchange(server, client, pins, session_destination, session_source))
+    session_report = verify(session_final, BOT, SOURCE, TARGET, EPOCH, OPERATION, KEY, TOKEN)
+    assert session_report['verified'] and session_report['sessionStateIncluded']
+    session_file = session_final / 'session.json'
+    snapshot = session_file.read_bytes()
+    session_file.write_bytes(snapshot + b' ')
+    try:
+        sent, received = exchange(server, client, pins, session_destination, session_source)
+        assert isinstance(sent, Exception) and isinstance(received, ValueError)
+    finally:
+        session_file.write_bytes(snapshot)
+    stored(exchange(server, client, pins, session_destination, session_source), reused=True)
     stored(exchange(server, client, pins, destination, source), reused=True)
     archive = final / 'telegram' / f'telegram-state-{BOT}-{OPERATION}.tar.gz'
     original = archive.read_bytes()
