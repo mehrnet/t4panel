@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'scripts/t4panel_live_*.py'
+      - 'scripts/live-write-journal.py'
       - 'scripts/test-live-recovery-*.py'
       - 'scripts/test-live-journal-snapshot.py'
       - 'scripts/test_recovery_account_fence_support.py'
@@ -23,6 +24,7 @@ on:
   pull_request:
     paths:
       - 'scripts/t4panel_live_*.py'
+      - 'scripts/live-write-journal.py'
       - 'scripts/test-live-recovery-*.py'
       - 'scripts/test-live-journal-snapshot.py'
       - 'scripts/test_recovery_account_fence_support.py'

@@ -165,7 +165,7 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_transfer.py scripts/t4panel_backup_transfer_auth.py scripts/t4panel_backup_transfer_command.py \
   scripts/t4panel_recovery_pair.py scripts/t4panel_recovery_pair_tls.py scripts/t4panel_recovery_pair_stages.py \
   scripts/t4panel_recovery_capture.py \
-  scripts/t4panel_live_recovery.py scripts/t4panel_live_agent_identity.py scripts/t4panel_live_journal_format.py scripts/t4panel_live_journal_snapshot.py scripts/t4panel_session_transfer_capability.py scripts/t4panel_coordinated_recovery.py scripts/t4panel_recovery_inbox.py scripts/t4panel_mutation_fence_seal.py \
+  scripts/t4panel_live_recovery.py scripts/t4panel_live_agent_identity.py scripts/live-write-journal.py scripts/t4panel_live_journal_format.py scripts/t4panel_live_journal_snapshot.py scripts/t4panel_session_transfer_capability.py scripts/t4panel_coordinated_recovery.py scripts/t4panel_recovery_inbox.py scripts/t4panel_mutation_fence_seal.py \
   scripts/t4panel_session_transfer_format.py scripts/t4panel_session_transfer_state.py \
   scripts/t4panel_session_transfer_agent.py scripts/t4panel_session_transfer_command.py scripts/provision-epoch-transition.py \
   scripts/t4panel_recovery_inbox_tls.py scripts/t4panel_recovery_inbox_command.py scripts/t4panel_recovery_inbox_stages.py \

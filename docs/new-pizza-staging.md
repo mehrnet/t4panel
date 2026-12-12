@@ -490,6 +490,57 @@ missing cutoff state. Cutoff transfer between zones and coordinated credential
 rotation remain unfinished; the switch itself is not crash-journaled. See
 [session revocation](session-revocation.md) before any recovery or migration.
 
+Later on 2026-12-12, the checksum-verified `428c1e4` agent replaced `198c126`
+after [full CI](https://github.com/mehrnet/t4panel/actions/runs/48954952667)
+and [exact-artifact upgrade, rollback and session rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48961431145).
+The archive SHA-256 was
+`7741dbefd4eb0aa9e04baec7cc5484b076a501c173652959e5d1070b8f82cbf0`;
+the installed executable SHA-256 is
+`4c9e7a9c3f277eb20162d1130c7d507e751661f28e4bfcbecf58eca38d8184ea`.
+The private operator helper held both bots' cooperating control, lifecycle and
+agent mutation locks, retained their revocation state and checked preexisting
+sessions. Only the agent and dependent control sockets were restarted; the
+scheduler, update receiver and router PIDs remained unchanged. Both bots were
+running, their PHP sockets were reachable, both local webhooks matched with
+zero pending updates, and owner Git operations, peer denial and unauthenticated
+denial passed over public HTTPS. The helper's root-owned journal is
+`/root/t4panel-artifacts/session-relocation-428c1e4/agent-upgrade.json`.
+It records stages and supports ordinary failure rollback to `198c126`, but
+does not automatically resume a crash-interrupted switch. Reconcile the pin,
+current link, journal and running process before manual recovery; never reset
+the cutoff state. No Telegram message was sent. The access gate, epoch fence
+and cross-zone session exchange remain disabled, and these checks do not prove
+a user-visible reply or a complete migration protocol.
+
+A later read-only check on 2026-12-12 found both approved bot placements `live`
+on `pizza-next` in the primary D1 database. Each registered panel database
+account authenticated and had exactly the expected database-scoped grants at
+that instant, without an active role or additional grants. Neither account's
+name matches the generated-account format; the newer uninstalled candidate
+can accept existing names only with a verified agent registry and database
+socket. That first check did not inspect bot data, verify runtime credentials,
+enumerate all other writers or change any account. A later read-only check
+using the checksum-verified `e4e007e` offline artifact confirmed the first
+test bot's literal runtime config and scoped grants, as well as the running
+agent's journal, registry, worktree and database-socket views. It did not
+prove that PHP-FPM or every runtime path uses that config. Do not apply the
+account-fence candidate to these live bots based on these observations.
+
+Later on 2026-12-12, the existing `428c1e4` agent was restarted with its
+tracked SQL write journal enabled for both test bots, after
+[isolated rehearsal 48970452160](https://github.com/mehrnet/t4panel/actions/runs/48970452160).
+The operator held both bots' cooperating control, lifecycle and mutation
+locks; the scheduler, update receiver and router kept their PIDs. Existing
+sessions, public Git access, cross-bot denial, reachable PHP and matching
+webhooks passed after the switch, with zero pending updates reported. Each bot
+completed a zero-row tracked database update and the same operation ID returned
+the saved result on retry. The private rollout record and probe operation IDs
+are under `/root/t4panel-artifacts/journal-enable-428c1e4`; the active journal
+and drop-in must be preserved. The 512-operation per-bot quota, live journal
+backup and cross-zone transfer remain open. No customer deployment or old
+Pizza domain was changed; no Telegram message was sent. See
+[tracked writes](tracked-sql-writes.md).
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

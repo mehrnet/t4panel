@@ -1,4 +1,37 @@
-# Tracked SQL query writes — candidate
+# Tracked SQL writes
+
+## Two-bot test zone
+
+The journal is active on `pizza-next` for the two authorized test bots as of
+2026-12-12. [Isolated rehearsal 48970452160](https://github.com/mehrnet/t4panel/actions/runs/48970452160)
+used the exact installed `428c1e4` agent with disposable MariaDB: a timed-out
+write retained its mutation fence until completion, the switch rolled back
+before exposing tracked writes, and completed results survived a restart.
+The test-zone rollout held both bots' cooperating mutation and lifecycle locks,
+kept the scheduler, webhook receiver and router running, and preserved existing
+sessions. Public owner access and cross-bot denial passed afterwards; both bots
+reported reachable PHP, active schedules, matching webhooks and zero pending
+updates. Each bot completed one tracked zero-row update; submitting its same
+operation ID again returned the saved result.
+
+The live journal is `/var/lib/t4panel-agent/write-journal`; its drop-in is
+`/etc/systemd/system/t4panel-agent.service.d/write-journal.conf`. The private
+rollout record and the test operation IDs are under
+`/root/t4panel-artifacts/journal-enable-428c1e4`. Preserve these files, the
+session-revocation state and a compatible configured agent during any restart,
+upgrade or recovery. Never disable the journal, reset its marker or discard
+records to create capacity. Previous test-bot backups predate this state.
+The 512-operation per-bot limit remains in force without automatic retention;
+when reached, new tracked writes are rejected. Live journal backup and
+cross-zone transfer are still open. No customer zone was changed.
+
+The deployed database workspace shows the number of retained operations and
+the limit last reported by the selected bot's zone. It refreshes after a
+tracked-write attempt, when the window regains focus and once a minute while
+visible; an owner can also click it to refresh. Near the limit it warns that
+new tracked writes will stop at capacity. The history endpoint is an
+observation of filenames and can race other writes, so this is not an atomic
+reservation or a guarantee of available space. The agent remains authoritative.
 
 The opt-in agent candidate accepts confirmed `INSERT`, `UPDATE` and `DELETE`
 queries at `POST /v1/database/{botId}/writes`, optimistic inline cell edits
@@ -100,8 +133,8 @@ It is a first-install operation, not a recovery command. Never recreate the
 marker over a lost or restored journal: recover the
 original journal and investigate possible writes first. This marker cannot
 detect every partial loss of journal files. A complete provisioning and
-cross-zone recovery protocol remains necessary. Do not install it on a live
-zone until the exact artifact and rollback are rehearsed on isolated
+cross-zone recovery protocol remains necessary. Before installing it on any
+additional zone, rehearse the exact artifact and rollback on isolated
 infrastructure. One agent process holds an exclusive journal lock. Each
 bot has a hard limit of 512 retained operations; reaching it rejects new tracked
 writes instead of deleting evidence and making an old ID executable again.
@@ -127,6 +160,28 @@ endpoints do not gain tracked outcomes from it. Existing database permissions, b
 optional mutation fence still apply. The fence is held through execution when
 configured. Full bot-wide write fencing, durable operations for the other
 endpoints, data recovery and the consumer migration remain separate work.
+
+## Live observation candidate
+
+An uninstalled, root-only test-bot candidate can authenticate a point-in-time
+snapshot of one bot's retained records while the shared agent remains running.
+It pins the agent executable and journal lock, holds the selected bot's sealed
+mutation lock, and checks the journal again before and after publication. Its
+HMAC binds the bot, zone, snapshot ID and records; it does not encrypt them.
+The [isolated real-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48974094466)
+tested peer writes, unconfirmed outcomes, tampering, agent restart and a
+failure after linking the file. The command and extracted package still need
+their own checks before use on a zone.
+
+A snapshot is evidence of the journal at that instant only. It does not
+include the working tree, database, Telegram state or session state; it does
+not fence PHP, cron, direct database writers or future mutations. Never restore
+it over a newer journal or infer that a missing operation did not execute. A
+failed or interrupted capture can leave a linked snapshot or temporary file;
+quarantine it for operator inspection even if its HMAC verifies. A successful
+authentication alone does not prove that capture returned successfully or that
+the source was complete. This candidate does not provide retention or authorize
+a migration.
 
 ## Offline transfer candidate
 

@@ -52,8 +52,9 @@ enrollment seal remains. Cross-zone moves must transfer and fence the cutoff
 together with ownership before this feature can be considered safe for
 migration. An isolated session-aware recovery candidate preserves it through
 capture, transfer, target preparation and a fenced monotonic merge. The live
-agent lacks the required access-fence recheck, and this candidate is not an
-end-to-end ownership or session migration protocol. See
+test-zone agent contains the access-fence recheck, but its access gate and the
+session-aware transfer are not active; this candidate is not an end-to-end
+ownership or session migration protocol. See
 [recovery sets](recovery-set.md). A rollback to an agent that does not enforce
 this store can also revive revoked
 tokens. The optional service drop-in pins the approved executable with a
@@ -91,3 +92,13 @@ was revoked during rollout. Caddy's previous configuration is retained at
 `/root/t4panel-artifacts/session-revocation-198c126/Caddyfile.before`.
 Older agents cannot enforce the store and must not be used as automatic
 rollback targets. The one-off switch is not crash-journaled.
+
+Later the test zone switched to `428c1e4`, SHA-256
+`4c9e7a9c3f277eb20162d1130c7d507e751661f28e4bfcbecf58eca38d8184ea`,
+after [full CI](https://github.com/mehrnet/t4panel/actions/runs/48954952667)
+and the [exact upgrade and rollback rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48961431145).
+The switch retained both existing cutoff states, confirmed preexisting test
+sessions and peer denial, and left the scheduler, update receiver and router
+processes running. Its root-owned operation journal records switch stages;
+it is not an automatic interruption recovery service. The `198c126` baseline
+also enforces this state; earlier agents must not be used as rollbacks.

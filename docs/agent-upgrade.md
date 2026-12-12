@@ -1,10 +1,15 @@
 # Agent upgrade and rollback
 
 The original-Pizza observations below are historical. The two authorized
-test bots now run on `pizza-next`; its installed agent is `198c126` from
-[CI run 48945013131](https://github.com/mehrnet/t4panel/actions/runs/48945013131).
+test bots now run on `pizza-next`; its installed agent is `428c1e4` from
+[CI run 48954952667](https://github.com/mehrnet/t4panel/actions/runs/48954952667).
+The exact `198c126` to `428c1e4` artifacts passed an isolated
+[upgrade, rollback and session rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48961431145).
 Its session cutoff store and executable checksum pin must remain enforced;
 rolling back to an agent that ignores the store can revive revoked sessions.
+The test-zone write journal is now active too. Preserve its directory and
+configuration, and roll back only to a compatible agent that can read the
+same journal; an agent started without it can lose operation deduplication.
 The shared agent serves both bots, so stopping it interrupts both workspaces.
 Recheck the running binary, placement, persistent state and recovery path
 before changing it; see [the staging record](new-pizza-staging.md). Customer
@@ -24,7 +29,9 @@ check the running process via `systemctl show -p MainPID --value t4panel-agent`.
 2. Extract into a new release directory. Check `t4panel-agent --version` and record the old release path.
 3. Stop the agent, atomically replace the `current` symlink with a link to the candidate, and restart `current/t4panel-agent serve` with the same configuration.
 4. Verify the version and call `GET /v1/capabilities`. Expect HTTP 200 and contract version 1 with a valid token and HTTP 401 without it.
-5. If verification fails, stop the candidate, point `current` back to the previous release, restart, and repeat the checks.
+5. If verification fails, stop the candidate and restore the previous release
+   only after confirming it supports every active persistent-state format and
+   configuration. Restart it with the same state and repeat the checks.
 
 The agent now persists bot-scoped route policies in the systemd
 `/var/lib/t4panel-agent/router-policies` state directory. Preserve that

@@ -106,3 +106,47 @@ It exposes an owner action to sign out all sessions on zones that support it;
 older zones report the action unavailable. All 86 current and retained
 files and both test-bot workspace routes matched over HTTPS. No live session
 was revoked, and no central API Worker or customer zone was changed.
+
+Later the `6785f13` workspace was deployed as Worker version
+`6beabe0e-128f-41b0-b843-5106538dd49b` after
+[workspace CI](https://github.com/mehrnet/t4panel/actions/runs/48962438212)
+passed its checks and Chromium fixtures. The web archive SHA-256 was
+`e40e47ca49e51727eafa21b9fc17998d3a4c29092a8fc8a7ee5204b0e9b6e108`.
+It can recover a future epoch-bound session after a verified zone move,
+preserves unsaved edits, and does not automatically replay mutations. The
+central relocation endpoint remains disabled and has not been deployed as part
+of this web update. In-flight reads and writes also handle a concurrent refresh
+or move without accepting a later, unrelated sign-in. All 94 current and
+retained files and both test-bot workspace routes matched over HTTPS. No
+central API Worker or customer zone was changed.
+
+The follow-up `ab3e8e2` workspace was deployed as Worker version
+`e759b1d2-6236-4ab7-b38d-4123fb3d84e9` after
+[workspace CI](https://github.com/mehrnet/t4panel/actions/runs/48963191591)
+passed unit and Chromium checks, including a refresh racing a successful
+bot-wide sign-out. Its archive SHA-256 was
+`c24216b255d96cb50c6f35f03d793536050bc73fd9163fa1efc4a4a371e68ced`.
+It signs out a refreshed descendant of the revoked session without removing
+an unrelated new sign-in. All 102 current and retained files and both test-bot
+routes matched over HTTPS. The central Worker and customer zones were unchanged.
+
+The `a784516` workspace was deployed as Worker version
+`6ee54b45-3ea1-40cd-b10c-c14ad5b78150` after
+[workspace CI](https://github.com/mehrnet/t4panel/actions/runs/48972818727)
+passed unit and Chromium checks, including a full history, mobile header and
+account-switch race. The web archive SHA-256 was
+`1e01cf1c7530143b22bb2753b7f882f5a85b74536c1effcac8e330c810ce6cc7`.
+It shows each bot's last observed tracked-write history use in the database
+and recovery views. All 111 current and retained files and both test-bot
+routes matched over HTTPS after propagation. The central API Worker, zone
+agent and customer zones were not changed by this static deployment.
+
+The follow-up `a63689e` workspace was deployed as Worker version
+`7c355db5-fad1-40b4-ad92-cb18f2cbf9d9` after
+[workspace CI](https://github.com/mehrnet/t4panel/actions/runs/48973208453)
+passed the same browser checks and the repository's source-size check passed.
+Its archive SHA-256 was
+`57021ee5de5c5908262af44f5504d62b13683b902237cb0571a44b41a50f4b82`.
+The history-capacity state was separated from its presentation without changing
+the behavior. All 119 current and retained files and both test-bot routes
+matched over HTTPS. No central API Worker or zone service was changed.

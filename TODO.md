@@ -559,8 +559,16 @@ staging zone is named explicitly.
   uninstalled session-aware capture, transfer, prepared package and fenced
   target merge passed isolated [capture and restore](https://github.com/mehrnet/t4panel/actions/runs/48951416672)
   and [two-agent session checks](https://github.com/mehrnet/t4panel/actions/runs/48951416096).
-  The deployed agent lacks the required fence recheck; ownership and existing
-  browser-session migration remain unimplemented.
+  The deployed `428c1e4` agent contains the required fence recheck after
+  [exact-binary upgrade and rollback](https://github.com/mehrnet/t4panel/actions/runs/48961431145),
+  but the gate and session-aware transfer remain inactive. A disabled-by-default
+  central exchange and browser recovery candidate passed isolated agent,
+  worker and browser tests; trusted ownership and a complete browser-session
+  migration are not yet established.
+  The `ab3e8e2` workspace was deployed after [workspace CI](https://github.com/mehrnet/t4panel/actions/runs/48963191591)
+  tested Chromium, concurrent refreshes and moves, a revocation/refresh race,
+  unsaved edits and no write replay. The relocation route is disabled and the
+  central Worker was not changed by this deployment.
   See [session revocation](docs/session-revocation.md).
 - [ ] Remove pilot-specific allowlists and hard-coded paths only after a
   bot-scoped registry and isolation have been implemented and tested. Do not
@@ -895,6 +903,37 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed. Its retry verified the existing private snapshot for `8863203143` on
   Pizza without changing the snapshot, live config, staged credentials or
   observed service identities. It did not activate or switch credentials.
+- [ ] Integrate the dedicated account and table-read fences with verified
+  runtime credential attachment and a complete source ownership handoff.
+  The offline candidate locks and drains bot-specific panel/runtime accounts,
+  journals interruptions, pins the MariaDB process and holds the current
+  tables under a read lock during coordinated capture. It also checks for
+  unfinished tagged administrative commands after coordinator death. In
+  isolated [account tests](https://github.com/mehrnet/t4panel/actions/runs/48965527073)
+  and a [real-agent recovery rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48965527095),
+  peer access continued, a direct writer waited, and a lost read lock aborted
+  capture. It is not installed or exposed as a live command, and cannot
+  establish that all database accounts, privileged writers, DDL, files or
+  Telegram are fenced. A read-only check found each test bot's current panel
+  account scoped to its database; a registry-bound candidate can accommodate
+  their existing names after verifying the running agent and socket. A
+  read-only inspection of `8863203143` found a distinct, scoped runtime
+  account in its literal PHP config, and the installed agent reported the
+  expected dynamic worktree configuration. The runtime binding candidate
+  passed an [isolated agent/MariaDB rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48967798979),
+  including config replacement and peer access; it does not prove that PHP-FPM
+  or all code uses that config. The second bot's package uses environment
+  lookups; its configured runtime account authenticated with exactly scoped
+  grants in a separate read-only inspection. The guarded binding does not yet
+  support that environment setup or prove what its PHP and CLI processes use.
+  A separate [closed-recovery rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48968359814)
+  captured the database, inbox, session and synthetic closed Telegram state
+  together and prepared an isolated target while a peer remained available.
+  The exact `e4e007e` offline artifact from [full CI](https://github.com/mehrnet/t4panel/actions/runs/48968608992)
+  confirmed the first test bot's runtime config, panel registry, scoped grants,
+  and the agent's worktree, journal and database socket on `pizza-next`.
+  No credentials were changed or locked on the live zone.
+  See [database account fences](docs/database-account-fence.md).
 - [x] Prepare distinct test-bot panel and runtime credentials from a protected
   registry without attaching them or changing old accounts. Focused
   [run 48059806955](https://github.com/mehrnet/t4panel/actions/runs/48059806955)
@@ -985,16 +1024,41 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   persist and expose its eventual outcome before offering automatic retries.
   An opt-in tracked SQL query, inline-cell and batch-delete candidate reserves
   an operation ID and records conservative outcomes; see
-  [tracked writes](docs/tracked-sql-writes.md). Other mutation endpoints,
-  journal migration, retention and live activation remain open.
+  [tracked writes](docs/tracked-sql-writes.md). The journal is now active on
+  the two-test-bot zone; other mutation endpoints, journal migration, retention
+  and customer-zone activation remain open.
+- [x] Enable the verified write journal for the two test bots on `pizza-next`.
+  [Rehearsal 48970452160](https://github.com/mehrnet/t4panel/actions/runs/48970452160)
+  used the installed agent and disposable MariaDB to test a timed-out write's
+  drain, a pre-exposure rollback, saved operation results and an unaffected
+  peer. The live switch retained the running scheduler, receiver and router;
+  owner sessions and cross-bot denial passed. Each bot completed a zero-row
+  tracked write and a duplicate returned the recorded result. The 512-record
+  per-bot quota and live transfer/backup remain unresolved.
+- [x] Show the last observed tracked-write history count in the database and
+  recovery views, with a near-limit warning and refresh after write attempts.
+  [Workspace CI 48973208453](https://github.com/mehrnet/t4panel/actions/runs/48973208453)
+  exercised full capacity, a mobile header and account-switch races for
+  `a63689e`; the verified static Worker is deployed. The history endpoint is
+  an observation rather than an atomic quota reservation, and archival and
+  retention still need a separate design.
+- [ ] Integrate fresh live write-journal evidence with a complete bot backup
+  and safe restore protocol. A test-bot-only, point-in-time snapshot candidate
+  holds that bot's sealed agent mutation lock while the shared agent runs.
+  The isolated [real-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48974094466)
+  tested peer writes, unconfirmed outcomes, tampering, an agent restart and
+  an ambiguous failure after publication. The command and packaged artifact
+  still require verification. This observation does not fence PHP, cron or
+  direct database writers, prove freshness after release, or authorize a
+  restore or zone handoff; journal retention and cross-zone transfer remain open.
 - [x] Add an opt-in tracked single-row insert/delete candidate for API
   consumers, with explicit confirmation, bot-scoped operation IDs and an
   InnoDB metadata lock. Focused
   [run 48094055733](https://github.com/mehrnet/t4panel/actions/runs/48094055733)
   exercised duplicate requests, stale rows, nontransactional tables,
   interrupted agents, read-only and peer denial, and a concurrent engine
-  change against disposable MariaDB for `4c754c1`. The journal is not
-  installed; legacy row endpoints remain untracked and trigger side effects
+  change against disposable MariaDB for `4c754c1`. The journal was not
+  installed at that time; legacy row endpoints remain untracked and trigger side effects
   can extend outside an InnoDB transaction.
 - [x] Verify the opt-in tracked query-write candidate against disposable MariaDB,
   a real browser, Debian 12/systemd and the extracted CI package. Full
@@ -1002,7 +1066,8 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   passed for `05c0c2f`; all six downloaded artifacts passed SHA-256 checks.
   The agent archive SHA-256 is
   `915313a807f9ba91377f9d50d4914d05c8287fce9fdd013baafd0d6db90cb95d`.
-  This does not activate the feature or complete database-wide outcome tracking.
+  This historical run did not activate the feature or complete database-wide
+  outcome tracking.
 - [x] Extend tracked outcomes to inline cell edits and selected-row batch
   deletes, and retain selected rows when changing table pages. Full
   [CI run 48002209853](https://github.com/mehrnet/t4panel/actions/runs/48002209853)
@@ -1010,13 +1075,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   MariaDB, interrupted agents, browser recovery and the packaged agent. All
   six artifact checksums verified; the agent archive SHA-256 is
   `9e53a82881452ea27b15b8b987b4ad757913f2db0d217451b6e5af1c08edf147`.
-  This is source integration only; the journal remains opt-in and uninstalled.
+  This was source integration only; the journal was not installed at that time.
 - [x] Extend the opt-in write journal to single-table imports and recover
   lost responses in the browser. The focused multi-bot database and Chromium
   jobs in [CI run 48016778468](https://github.com/mehrnet/t4panel/actions/runs/48016778468)
   passed for `a2ddbea`, including duplicate requests, interrupted agents,
   owner isolation, unavailable capability checks and bounded uploads. The
-  journal remains uninstalled. Full [CI run 48017185227](https://github.com/mehrnet/t4panel/actions/runs/48017185227)
+  journal was uninstalled at that time. Full [CI run 48017185227](https://github.com/mehrnet/t4panel/actions/runs/48017185227)
   passed for `fcc35dc` and all six artifact checksums verified.
 - [x] Limit simultaneous import uploads per bot as well as across the zone.
   Full [CI run 48024537359](https://github.com/mehrnet/t4panel/actions/runs/48024537359)

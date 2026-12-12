@@ -52,11 +52,19 @@ a fresh drained reverse capture and a new Telegram ownership handoff. The
 source and target capture directories contain private data; see
 `docs/new-pizza-staging.md`. No customer bot or old Pizza domain was moved.
 
-The `pizza-next` panel agent now runs the exact `198c126` executable, SHA-256
-`dc323f2c113f22a7cfdd39e7f2ed9b1d5030d14102527e56321187df8bac3326`.
-Full CI run 48945013131, isolated exact-binary upgrade and session-fence
-rehearsal 48947104788, and synthetic HTTPS ingress run 48947105065 passed.
-The test-zone rollout enrolled both bots with zero revocation cutoffs while
+The `pizza-next` panel agent now runs the exact `428c1e4` executable, SHA-256
+`4c9e7a9c3f277eb20162d1130c7d507e751661f28e4bfcbecf58eca38d8184ea`.
+Full CI run 48954952667 and the exact `198c126` to `428c1e4` upgrade,
+rollback and session-fence rehearsal 48961431145 passed. The one-off rollout
+held both bots' cooperating control, lifecycle and agent mutation locks; the
+scheduler, update receiver and router kept their PIDs. Existing sessions,
+peer denial, both matching local webhooks and zero pending Telegram updates
+were observed afterwards. Its private journal is at
+`/root/t4panel-artifacts/session-relocation-428c1e4/agent-upgrade.json`;
+it records stages but does not automatically recover an interrupted switch.
+The immediately preceding `198c126` release supports the same session state;
+older agents must not bypass it. The original revocation rollout enrolled
+both bots with zero revocation cutoffs while
 the old agent was stopped, preserved their existing sessions, and restarted
 only the agent and its dependent control sockets. The scheduler, update
 receiver and router stayed running. Owner access, peer denial, both matching
@@ -67,9 +75,48 @@ The live migration protocol does not yet transfer cutoffs, and password
 rotation is not coordinated with them. An uninstalled candidate carries
 cutoffs in authenticated recovery sets and prepared target workspaces; isolated
 capture/restore run 48951416672 and two-agent run 48951416096 passed. The
-installed agent lacks the required session access-fence recheck. Do not treat
-the candidate as an activation or ownership handoff. See
+installed agent contains the session access-fence recheck, but the access gate,
+epoch fencing, session-aware transfer and cross-zone exchange are not active
+on this zone. Do not treat the candidate as an activation or ownership handoff. See
 `docs/session-revocation.md` and `docs/recovery-set.md`.
+
+A read-only test-zone inspection found both panel database accounts scoped to
+their respective databases, and a distinct scoped account in the first test
+bot's literal PHP config. The running agent reports dynamic `/t4panel`
+worktrees. The checksum-verified `e4e007e` offline tools also confirmed the
+first bot's literal runtime config, panel registry, scoped grants, and the
+agent's journal, worktree and database-socket views without changing them.
+The account and table-read fence with optional protected panel and
+literal runtime bindings is an offline candidate, not an installed service.
+Isolated run 48967798979 tested its runtime guard with a real agent and
+disposable MariaDB; run 48968359814 combined that fence with synthetic closed
+Telegram and session state and prepared an isolated target. It does not prove
+that all runtime code uses that config, that other writers are fenced, or that
+a source is safe to hand off. No live account was locked by those rehearsals.
+See `docs/database-account-fence.md`.
+
+The public workspace runs `a63689e`, deployed from workspace CI run
+48973208453 as Worker version `7c355db5-fad1-40b4-ad92-cb18f2cbf9d9`.
+Its 119 current and retained static files and both test-bot routes matched.
+The browser can preserve unsaved edits and avoid replaying writes during a
+future session relocation, but the central exchange is disabled and was not
+deployed with this static update. The database workspace shows the last
+observed tracked-write history count and warns near the limit; the history
+listing is not an atomic quota check. See `docs/deployment-2026-12-08.md`.
+
+On 2026-12-12 the exact installed agent was restarted with the durable SQL
+write journal enabled for both test bots, after isolated first-enable and
+rollback rehearsal 48970452160. Its state is
+`/var/lib/t4panel-agent/write-journal` and the coordinating rollout record is
+`/root/t4panel-artifacts/journal-enable-428c1e4/rollout.json`. Both bots'
+owner sessions, public cross-bot denial, webhooks, PHP and scheduler passed
+afterwards. Each completed one zero-row tracked database write; replaying its
+operation ID returned the saved result. Do not remove the journal drop-in,
+reinitialize or discard the journal, or start an agent that cannot read it.
+Existing stopped-bot backups predate this state. The journal retains at most
+512 operations per bot and has no automatic retention or live transfer yet;
+this test-zone activation is not a production migration solution. See
+`docs/tracked-sql-writes.md`.
 
 The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.
@@ -287,14 +334,17 @@ Consult `TODO.md`, `docs/shared-scheduler-pilot.md`, and
 table export as a complete database or bot backup.
 
 The opt-in tracked SQL write journal covers query writes, inline-cell edits,
-selected-row batch deletes and single-table imports in the candidate; other
-mutations remain untracked.
-It is a CI candidate, not an installed production service. Its operation
-records are outside the bot worktree. Never
+single-row changes, selected-row batch deletes and single-table imports;
+other mutations remain untracked. It is active on the two-test-bot zone as
+recorded above, and is not installed on a customer zone. Its operation records
+are outside the bot worktree. Never
 reinitialize missing or restored journal state as a fresh journal, discard
 records to make room, or assume an indeterminate write rolled back. Preserve
 the journal during recovery and zone transfer. Other database mutation endpoints
 still have untracked outcomes. See `docs/tracked-sql-writes.md`.
+The older `t4panel_backup_agent_guard.AgentGuard` intentionally rejects an
+agent with this journal configured. Use the compatible journal-aware identity
+checks; do not remove the journal merely to make an older rollout helper pass.
 The offline journal transfer helper is an uninstalled test-bot candidate. It
 requires the agent to be stopped and leaves an incomplete-import marker that
 blocks startup only when a compatible agent opens that journal. Older binaries
@@ -384,11 +434,10 @@ sign-ins, but existing stateless zone sessions can refresh until the original
 eight-hour renewal deadline. Do not silently enable epoch enforcement: doing so
 invalidates existing legacy sessions. Focused CI run 48757534123 tested the
 current central/zone behavior in an isolated fixture; see `docs/browser-access.md`.
-The newer opt-in session cutoff in `a4f919e` passed isolated agent, systemd and
-browser checks in CI run 48942934951; it is not enabled on the test zone. Its
-root-owned enrollment seals and pinned-agent startup check must be provisioned
-before activation. The cutoff is not coordinated with central password changes
-or zone transfers; do not describe either as immediately revoking sessions.
+The later opt-in session cutoff is now enabled for both test bots, with
+root-owned enrollment seals and a pinned-agent startup check as recorded
+above. It is not coordinated with central password changes or live zone
+transfers; do not describe either as immediately revoking sessions.
 
 The test-bot webhook observation socket is installed on the new zone. Its
 reported URL state and pending count are only a point-in-time local Bot API

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import pwd
 import shutil
+import subprocess
 import sys
 import tempfile
 from threading import Event, Thread
@@ -152,6 +153,22 @@ def interrupted_publication(root, digest, key):
     assert not list((root / 'snapshots').glob('.journal-snapshot-*'))
 
 
+def command_capture(root, digest, key):
+    identifier = '6' * 32
+    base = [sys.executable, str(Path(__file__).with_name('live-write-journal.py'))]
+    shared = ['--bot-id', BOT, '--zone', PAIR.SOURCE, '--snapshot-id', identifier, '--key-file', str(key)]
+    take_args = ['--journal', str(root / 'journal'), '--agent-user', 'nobody', '--agent-unit', FIXTURE.UNIT,
+                 '--agent-sha256', digest, '--fences', str(root / 'fences'), '--session-root', str(root / 'sessions'),
+                 '--destination', str(root / 'snapshots')]
+    output = subprocess.run(base + ['capture'] + shared + take_args, capture_output=True, check=True, timeout=30)
+    assert json.loads(output.stdout)['captured']
+    path = root / 'snapshots' / f'journal-{BOT}-{identifier}.json'
+    output = subprocess.run(base + ['verify'] + shared + ['--snapshot-file', str(path)],
+                            capture_output=True, check=True, timeout=10)
+    value = json.loads(output.stdout)
+    assert value['authenticated'] and value['records'] == 2 and not value['safeToActivate']
+
+
 def changed_agent(root, digest, key):
     def restart():
         FIXTURE.command('restart', FIXTURE.UNIT)
@@ -195,6 +212,7 @@ def main():
                 changed_record(root, digest, key)
                 changed_import(root, digest, key)
                 interrupted_publication(root, digest, key)
+                command_capture(root, digest, key)
                 changed_agent(root, digest, key)
         finally:
             database.terminate()
