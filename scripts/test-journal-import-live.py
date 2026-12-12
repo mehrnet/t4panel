@@ -167,7 +167,14 @@ def main():
                 fixture.reset(root, items)
                 if old:
                     LIVE.denied(lambda: invoke(root, digest, backup, 'a' * 32))
-                    assert not (root / 'journal' / ('.import-pending-' + BOT)).exists()
+                    marker = root / 'journal' / ('.import-pending-' + BOT)
+                    assert not marker.exists()
+                    marker.write_bytes(b'synthetic pending marker'); marker.chmod(0o600)
+                    try:
+                        # The old agent ignores this marker; it must never be used as a fallback.
+                        gate_check(root, base, 'a' * 32, False)
+                    finally:
+                        marker.unlink()
                     LIVE.peer_write(base)
                 else:
                     invalid_inputs(root, digest, backup, items)
