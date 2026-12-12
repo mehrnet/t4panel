@@ -38,12 +38,14 @@ jobs:
           git diff --binary > "$RUNNER_TEMP/rustfmt.patch"
       - name: Build and test the agent
         run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo build --locked -p t4panel-agent
           cargo test --locked -p t4panel-agent
       - name: Exercise real agent session revocation
         run: sudo python3 scripts/test-session-revocation-http.py target/debug/t4panel-agent
       - run: npm ci
       - run: npm run check --workspace t4panel-web
+      - run: node scripts/check-source.mjs
       - name: Exercise workspace behavior in Chromium
         run: CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)" node scripts/test-git-history-browser.mjs
       - uses: actions/upload-artifact@v4
