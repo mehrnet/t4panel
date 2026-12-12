@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Exercise dedicated account fencing with disposable MariaDB on GitHub Actions."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import selectors
+import subprocess
+import tempfile
+from unittest.mock import patch
+
+import t4panel_database_credential_sql as sql
+import t4panel_db_account_fence as fence
+import t4panel_db_account_fence_journal as journal
+
+spec = importlib.util.spec_from_file_location('backup_fixture', Path(__file__).with_name('test-backup-mariadb.py'))
+fixture = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fixture)
+BOT, PEER = '8863203143', '8973044179'
+OPERATION = 'a' * 32
+
+
+def reject(action, expected=(ValueError, RuntimeError, OSError)):
+    try:
+        action()
+    except expected:
+        return
+    raise AssertionError('unsafe database account fence was accepted')
+
+
+def generated(bot):
+    return [{'purpose': purpose, 'username': 't4' + bot + suffix + 'a' * 12, 'password': password * 64}
+            for purpose, suffix, password in (('panel', 'p', 'a'), ('runtime', 'r', 'b'))]
+
+
+def spawn(root, socket, account, statements):
+    config = root / ('client-' + account['username'] + '.cnf')
+    config.write_text('[client]\nuser=' + account['username'] + '\npassword=' + account['password'] + '\n')
+    config.chmod(0o600)
+    process = subprocess.Popen(['/usr/bin/mariadb', '--defaults-file=' + str(config), '--protocol=socket',
+        '--socket=' + str(socket), '--batch', '--skip-column-names', '--unbuffered'],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    process.stdin.write(statements.encode()); process.stdin.flush()
+    with selectors.DefaultSelector() as selector:
+        selector.register(process.stdout, selectors.EVENT_READ)
+        if not selector.select(10) or process.stdout.readline() != b'ready\n':
+            process.kill(); process.wait(timeout=10)
+            raise RuntimeError('fixture database connection did not start')
+    return process, config
+
+
+def connect(config, socket):
+    return subprocess.run(['/usr/bin/mariadb', '--defaults-file=' + str(config), '--protocol=socket',
+        '--socket=' + str(socket), '-e', 'SELECT 1'], stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, timeout=10, check=False).returncode
+
+
+def close(process):
+    if process.poll() is None:
+        process.kill()
+        process.wait(timeout=10)
+    for pipe in (process.stdin, process.stdout):
+        if pipe:
+            pipe.close()
+
+
+def confirm():
+    return None
+
+
+def exercise(root, socket):
+    accounts, peer = generated(BOT), generated(PEER)
+    sql.command(socket, 'CREATE DATABASE bot_a; CREATE DATABASE bot_b; '
+                'CREATE TABLE bot_a.items (id INT PRIMARY KEY); CREATE TABLE bot_b.items (id INT PRIMARY KEY)')
+    for entry in accounts:
+        sql.create(socket, 'bot_a', entry['username'], entry['password'])
+    for entry in peer:
+        sql.create(socket, 'bot_b', entry['username'], entry['password'])
+    state = root / 'journal'; state.mkdir(mode=0o700)
+    action = lambda op=OPERATION: fence.fence(BOT, op, socket, 'bot_a', accounts, state, confirm=confirm)
+    reject(lambda: action('invalid'))
+    reject(lambda: fence.fence(PEER, OPERATION, socket, 'bot_a', accounts, state, confirm=confirm))
+    reject(lambda: fence.fence(BOT, OPERATION, socket, 'bot_a', accounts, state, confirm=lambda: 1 / 0), (ZeroDivisionError,))
+    assert not (state / (BOT + '.json')).exists()
+    sql.command(socket, f"CREATE USER '{accounts[0]['username']}'@'%' IDENTIFIED BY 'x'")
+    reject(action)
+    sql.command(socket, f"DROP USER '{accounts[0]['username']}'@'%'")
+    assert not (state / (BOT + '.json')).exists()
+    sql.command(socket, 'GRANT SELECT ON `bot\\_a`.* TO PUBLIC')
+    reject(action)
+    sql.command(socket, 'REVOKE SELECT ON `bot\\_a`.* FROM PUBLIC')
+    selected, selected_cfg = spawn(root, socket, accounts[0],
+        "START TRANSACTION; INSERT INTO bot_a.items VALUES (7); SELECT 'ready'; SELECT SLEEP(60);\n")
+    other, other_cfg = spawn(root, socket, peer[0], "SELECT 'ready'; SELECT SLEEP(60);\n")
+    try:
+        result = action()
+        assert result == {'botId': BOT, 'operation': OPERATION, 'accountsFenced': 2,
+                          'schemaFenced': False, 'safeToActivate': False}
+        assert selected.wait(timeout=10) != 0
+        assert other.poll() is None and connect(other_cfg, socket) == 0
+        assert connect(selected_cfg, socket) != 0
+        assert sql.command(socket, 'SELECT COUNT(*) FROM bot_a.items') == ['0']
+        assert action() == result
+        reject(lambda: action('b' * 32))
+        sql.command(socket, f"ALTER USER '{accounts[0]['username']}'@'localhost' ACCOUNT UNLOCK")
+        reject(action, (RuntimeError,))
+        assert other.poll() is None and connect(other_cfg, socket) == 0
+    finally:
+        close(selected); close(other)
+
+
+def interruption(root, socket):
+    accounts = generated(PEER)
+    state = root / 'interrupted'; state.mkdir(mode=0o700)
+    original = sql.command
+    hit = []
+    def interrupt(target, query, **kwargs):
+        if query.startswith('KILL USER') and accounts[1]['username'] in query and not hit:
+            hit.append(True)
+            raise RuntimeError('injected lost response')
+        return original(target, query, **kwargs)
+    action = lambda: fence.fence(PEER, 'c' * 32, socket, 'bot_b', accounts, state, confirm=confirm)
+    with patch.object(sql, 'command', side_effect=interrupt):
+        reject(action, (RuntimeError,))
+    record = json.loads((state / (PEER + '.json')).read_text())
+    assert record['stage'] == 'prepared' and all(fence.account_state(socket, item['username']) for item in accounts)
+    assert action()['accountsFenced'] == 2
+    assert json.loads((state / (PEER + '.json')).read_text())['stage'] == 'fenced'
+    descriptor = journal.open_root(state)
+    try:
+        locked = journal.lock(descriptor, PEER)
+        try:
+            reject(action, (BlockingIOError,))
+        finally:
+            os.close(locked)
+    finally:
+        os.close(descriptor)
+
+
+def main():
+    if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
+        raise RuntimeError('this fixture requires an isolated root CI runner')
+    with tempfile.TemporaryDirectory(prefix='t4panel-account-fence-') as name:
+        root = Path(name)
+        server, socket = fixture.start_server(root, 'source')
+        try:
+            exercise(root, socket)
+            interruption(root, socket)
+        finally:
+            fixture.stop_server(server)
+    print('dedicated account locks, session drain, peer isolation and interrupted retry passed')
+
+
+if __name__ == '__main__':
+    main()
