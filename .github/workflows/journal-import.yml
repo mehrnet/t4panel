@@ -16,6 +16,9 @@ on:
       - 'scripts/t4panel_guarded_agent_upgrade.py'
       - 'scripts/t4panel_guarded_upgrade_driver.py'
       - 'scripts/t4panel_guarded_upgrade_record.py'
+      - 'scripts/t4panel_test_guard_upgrade_host.py'
+      - 'scripts/t4panel-test-zone-guard-upgrade.py'
+      - 'scripts/test-test-zone-guard-host.py'
       - 'scripts/t4panel_guarded_upgrade_files.py'
       - 'scripts/t4panel_guarded_upgrade_stage.py'
       - 'scripts/test-guarded-upgrade-files.py'
@@ -42,6 +45,9 @@ on:
       - 'scripts/t4panel_guarded_agent_upgrade.py'
       - 'scripts/t4panel_guarded_upgrade_driver.py'
       - 'scripts/t4panel_guarded_upgrade_record.py'
+      - 'scripts/t4panel_test_guard_upgrade_host.py'
+      - 'scripts/t4panel-test-zone-guard-upgrade.py'
+      - 'scripts/test-test-zone-guard-host.py'
       - 'scripts/t4panel_guarded_upgrade_files.py'
       - 'scripts/t4panel_guarded_upgrade_stage.py'
       - 'scripts/test-guarded-upgrade-files.py'
@@ -75,6 +81,8 @@ jobs:
           cargo build --locked -p t4panel-agent
       - name: Test bot-specific barriers and peer access
         run: |
+          python3 -m py_compile scripts/t4panel_test_guard_upgrade_host.py scripts/t4panel-test-zone-guard-upgrade.py
+          python3 scripts/test-test-zone-guard-host.py
           python3 scripts/test-guarded-agent-upgrade.py
           sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-files.py
           sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-record.py
