@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from t4panel_scheduler_control import control_lock
+from t4panel_journal_rollback_safety import offline_scope
 import test_live_journal_import_fixture as fixture
 
 
@@ -50,8 +51,23 @@ def assert_clean(journal):
         assert not list(journal.glob(pattern)), f'unresolved journal stage: {pattern}'
 
 
+def rollback_scope(root):
+    return offline_scope(root / 'journal', FIXTURE.WRITES.UID, root / 'fences', root / 'control')
+
+
+def inspect_offline(root):
+    with rollback_scope(root) as counts:
+        assert counts[BOT] == 3 and counts[PEER] >= 3
+
+
+def reject_offline(root):
+    with rollback_scope(root):
+        raise AssertionError('unsafe rollback scope unexpectedly opened')
+
+
 def reject_pending_downgrade(root, binary, baseline, candidate, base, expected_marker):
     FIXTURE.command('stop', FIXTURE.UNIT)
+    LIVE.denied(lambda: reject_offline(root))
     replace(binary, baseline)
     try:
         assert FIXTURE.command('start', FIXTURE.UNIT, check=False).returncode != 0
@@ -98,6 +114,15 @@ def run(root, baseline, candidate, socket):
         assert TEST.invoke(root, candidate_digest, backup, 'b' * 32)['records'] == len(items)
         TEST.expected_records(root, items)
         TEST.gate_check(root, base, 'b' * 32, False)
+        LIVE.denied(lambda: reject_offline(root))
+        FIXTURE.command('stop', FIXTURE.UNIT)
+        stage = root / 'journal' / ('.bot-import-' + BOT + '-unknown.tmp')
+        stage.touch(mode=0o600)
+        try:
+            LIVE.denied(lambda: reject_offline(root))
+        finally:
+            stage.unlink()
+        inspect_offline(root)
     # Keep both cooperating control locks held across the clean rollback.
     with ExitStack() as locks:
         for bot in sorted((BOT, PEER)):
