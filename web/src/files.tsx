@@ -1,10 +1,10 @@
-import { createEffect, createMemo, createSignal, For, lazy, on, Show, Suspense } from "solid-js";
+import { createEffect, createMemo, createSignal, For, lazy, on, onCleanup, Show, Suspense } from "solid-js";
 import { createRead, Explorer, ExplorerEmpty, ReadResult } from "./explorer";
 import { FileEditor } from "./file-editor";
 import { FileActions } from "./file-actions";
 import { GitHistory } from "./git-history";
 import { Icon } from "./icon";
-import { Link, navigate, workspaceUrl } from "./navigation";
+import { guardPendingEdits, Link, navigate, workspaceUrl } from "./navigation";
 
 const CodeEditor = lazy(() => import("./code-editor"));
 
@@ -169,6 +169,7 @@ export function Files(props: { botId: string; path: string | null; onExpired: ()
   const [search, setSearch] = createSignal("");
   const [directory, setDirectory] = createSignal<string | null>(null);
   const [busyOrDirty, setBusyOrDirty] = createSignal(false);
+  onCleanup(guardPendingEdits(busyOrDirty));
   createEffect(on(() => [props.botId, props.path], () => setDirectory(null), { defer: true }));
   const list = createRead<FileList>("files", () => "", props.onExpired);
   const preview = createRead<Preview>("files", () => props.path ?? false, props.onExpired);

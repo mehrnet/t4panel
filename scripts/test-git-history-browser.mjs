@@ -77,12 +77,15 @@ const setup = `
   sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
     accounts:[fixtureSession('8863203143'), fixtureSession('12345')], activeBot:'8863203143'}));
   window.__mode='ready'; window.__calls=[]; window.__fileWrites=0;
+  window.__confirmResult=false; window.__confirmCalls=0;
+  window.confirm=()=>{ window.__confirmCalls++; return window.__confirmResult; };
   const normalFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
     if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
     window.__calls.push(url.pathname + url.search);
     if (url.pathname.endsWith('/runtime')) {
+      if (window.__mode === 'expired') return new Response('{}', {status:401});
       if (window.__mode === 'malformed-health') return Response.json({lifecycle:null});
       const webhook=window.__mode === 'webhook-new'
         ? {health:'unknown',urlState:'matching',pendingUpdates:3,observedAt:100} : {health:'unknown'};
@@ -259,12 +262,28 @@ try {
   assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('changed')"));
   assert.equal(await client.evaluate("window.__fileWrites"), 0);
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click()");
+  await client.evaluate("history.pushState(null,'',location.pathname+location.search); history.back()");
+  await until(() => client.evaluate("window.__confirmCalls === 1"), "blocked browser back");
+  assert.ok(await client.evaluate("location.search.includes('path=config.php') && document.querySelector('.cm-content').textContent.includes('changed')"));
+  assert.ok(await client.evaluate("!window.dispatchEvent(new Event('beforeunload', {cancelable:true}))"), "dirty editor must guard reload");
+  await client.evaluate("document.querySelector('.desktop-nav a[href$=\"/database\"]').click()");
+  assert.equal(await client.evaluate("window.__confirmCalls"), 2);
+  assert.ok(await client.evaluate("location.search.includes('path=config.php')"));
+  await client.evaluate("document.querySelector('[aria-label=\"Bot accounts\"]').click(); [...document.querySelectorAll('.account-options button')].find(x => x.textContent.includes('12345')).click()");
+  assert.equal(await client.evaluate("window.__confirmCalls"), 3);
+  assert.ok(await client.evaluate("location.pathname.startsWith('/8863203143/')"));
   await client.evaluate("document.querySelector('.file-editor button[type=submit]').click()");
   await until(() => client.evaluate("document.querySelector('.file-editor [role=alert]')?.textContent.includes('Another file operation')"), "busy save message");
   assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('changed')"));
   await client.evaluate("document.querySelector('[aria-label=\"File actions\"]').click()");
   await client.evaluate("const input=document.querySelector('.file-action-form input[required]'); input.value='new.txt'; input.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('.file-action-form').requestSubmit()");
   await until(() => client.evaluate("document.querySelector('.file-action-message')?.textContent.includes('Another file operation')"), "busy file action message");
+  await client.evaluate("document.querySelector('.file-action-dialog[open] [aria-label=\"Close file actions\"]').click(); window.__confirmResult=true; document.querySelector('.desktop-nav a[href$=\"/database\"]').click()");
+  await until(() => client.evaluate("location.pathname.endsWith('/database')"), "confirmed navigation");
+  assert.equal(await client.evaluate("window.__confirmCalls"), 4, "approved navigation should prompt once");
+  await client.evaluate("document.querySelector('.desktop-nav a[href$=\"/filemanager\"]').click()");
+  await until(() => client.evaluate("location.pathname.endsWith('/filemanager') && !location.search"), "clean navigation");
+  assert.equal(await client.evaluate("window.__confirmCalls"), 4, "clean navigation must not prompt");
   console.log("browser history dialog, pagination, escaping, pilot scope and mobile scrolling passed");
 } finally {
   client?.socket.close();

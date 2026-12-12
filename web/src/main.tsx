@@ -2,7 +2,7 @@ import { createEffect, createSignal, For, Match, onCleanup, Show, Switch } from 
 import { render } from "solid-js/web";
 import { accounts, currentSession, refreshSession, removeAccount, selectAccount } from "./api";
 import { Icon } from "./icon";
-import { Link, navigate, routes, useLocation, views, workspaceRoute, workspaceUrl, type WorkspaceView } from "./navigation";
+import { attemptNavigation, hasPendingEdits, Link, navigate, routes, useLocation, views, workspaceRoute, workspaceUrl, type WorkspaceView } from "./navigation";
 import { SignIn } from "./status";
 import { ReadView } from "./workspace";
 import "./style.css";
@@ -81,12 +81,27 @@ function Workspace(props: { botId: string; onExpired: () => void; actions: Accou
   </>;
 }
 
+function useExpiry(leave: (bot: string, timedOut: boolean) => void, expiredBot: () => string | undefined) {
+  const timer = window.setInterval(() => {
+    for (const entry of accounts()) {
+      if (expiredBot() === entry.botId || entry.expiresAt - Date.now() > 5 * 60_000) continue;
+      void refreshSession(entry).then((result) => {
+        if (!result.ok && result.status === 401 && accounts().includes(entry)) leave(entry.botId, true);
+      });
+    }
+  }, 30_000);
+  onCleanup(() => window.clearInterval(timer));
+}
+
 function App() {
   const [expired, setExpired] = createSignal(false);
   const [adding, setAdding] = createSignal(false);
+  const [expiredBot, setExpiredBot] = createSignal<string>();
   const botId = () => currentSession()?.botId;
   function leave(bot: string, timedOut: boolean) {
     const active = botId() === bot;
+    if (active && timedOut && hasPendingEdits()) { setExpiredBot(bot); return; }
+    if (expiredBot() === bot) setExpiredBot(undefined);
     removeAccount(bot);
     if (active) {
       setExpired(timedOut);
@@ -94,23 +109,15 @@ function App() {
       if (next) navigate(workspaceUrl("overview", next));
     }
   }
-  const timer = window.setInterval(() => {
-    for (const entry of accounts()) {
-      if (entry.expiresAt - Date.now() > 5 * 60_000) continue;
-      void refreshSession(entry).then((result) => {
-        if (!result.ok && result.status === 401 && accounts().includes(entry)) leave(entry.botId, true);
-      });
-    }
-  }, 30_000);
-  onCleanup(() => window.clearInterval(timer));
+  useExpiry(leave, expiredBot);
 
   const actions: AccountActions = {
     switchTo(bot) {
-      selectAccount(bot);
-      navigate(workspaceUrl("overview", bot));
+      if (bot === botId()) return;
+      attemptNavigation(() => { selectAccount(bot); navigate(workspaceUrl("overview", bot)); });
     },
-    add: () => setAdding(true),
-    signOut() { const bot = botId(); if (bot) leave(bot, false); },
+    add: () => { attemptNavigation(() => setAdding(true)); },
+    signOut() { const bot = botId(); if (bot) attemptNavigation(() => leave(bot, false)); },
   };
   return <Switch>
     <Match when={!botId() || adding()}>
@@ -118,9 +125,13 @@ function App() {
       <SignIn expired={expired()} onCancel={botId() ? () => setAdding(false) : undefined}
         onSignedIn={() => { setExpired(false); setAdding(false); }} />
     </Match>
-    <Match when={botId()} keyed>{(bot) =>
+    <Match when={botId()} keyed>{(bot) => <>
+      <Show when={expiredBot() === bot}><div class="session-expired-notice" role="alert">
+        This session expired. Copy your unsaved edits, then <button type="button"
+          onClick={() => attemptNavigation(() => leave(bot, false))}>sign in again</button>.
+      </div></Show>
       <Workspace botId={bot} onExpired={() => leave(bot, true)} actions={actions} />
-    }</Match>
+    </>}</Match>
   </Switch>;
 }
 
