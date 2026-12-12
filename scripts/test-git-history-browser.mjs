@@ -262,7 +262,7 @@ try {
   assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('changed')"));
   assert.equal(await client.evaluate("window.__fileWrites"), 0);
   await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click()");
-  await client.evaluate("history.pushState(null,'',location.pathname+location.search); history.back()");
+  await client.evaluate("history.replaceState(null,'',location.pathname); history.pushState(null,'',location.pathname+'?path=config.php'); history.back()");
   await until(() => client.evaluate("window.__confirmCalls === 1"), "blocked browser back");
   assert.ok(await client.evaluate("location.search.includes('path=config.php') && document.querySelector('.cm-content').textContent.includes('changed')"));
   assert.ok(await client.evaluate("!window.dispatchEvent(new Event('beforeunload', {cancelable:true}))"), "dirty editor must guard reload");
