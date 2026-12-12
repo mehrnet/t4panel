@@ -141,6 +141,22 @@ and directories were removed. The captured cutoff may already be stale; do
 not overwrite newer session state or treat these sets as an ownership or
 Telegram handoff. The original source sets remain plaintext on the test zone.
 
+Later on 2026-12-12, the checksum-verified `572a3e3` backup tools captured
+both test bots one at a time and authenticated database object inventories and
+exact per-table row counts alongside their journal and session observations.
+The original sets and their encrypted, reopened copies were restored using the
+matching contained verifier: `8863203143` had 29 tables and 4,842 rows;
+`8973044179` had 72 tables and 1,460 rows. Encrypted copies matched off-zone;
+temporary zone copies of the keys and reopened plaintext were removed. Both
+bots resumed with reachable PHP, active schedules, matching webhooks and zero
+pending updates. The verified tools and reports are under
+`/root/t4panel-artifacts/backup-inventory-572a3e3-fWXQ5LGj`; see
+`docs/test-bot-backups.md` for set paths and limitations. These snapshots are
+already potentially stale and do not authorize restoration or migration.
+Do not use the new stopped-backup path for databases with sequences or
+unsupported table types: a sequence advanced during a disposable read-lock
+test. The counts do not verify row values or SQL object definitions.
+
 The uninstalled `20d882f` candidate can merge an authenticated session
 observation from a schema-4 backup monotonically while a compatible target
 agent's access gate and the selected session lock remain held. Exact-agent

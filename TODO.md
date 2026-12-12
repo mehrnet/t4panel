@@ -1190,6 +1190,18 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   The web artifact was deployed as Worker version
   `d5971ded-d49f-4a08-9c4e-a3053f9d42d6`; its index, test-bot database route
   and referenced assets matched the artifact.
+- [x] Authenticate a database object inventory and exact per-table row counts
+  in test-bot backup sets, and compare them during contained restore. The
+  packaged backup and verifier from `572a3e3` passed the exact installed-agent
+  [backup rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48992211374)
+  and [contained-verifier rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48992211397).
+  Both test bots were captured separately on `pizza-next`, resumed, and their
+  original and encrypted reopened sets passed isolated restores. Off-zone
+  ciphertext copies matched by checksum. The [database-lock test](https://github.com/mehrnet/t4panel/actions/runs/48992367671)
+  also checked changes, unsupported table types and lost rows. A sequence
+  advanced despite a read lock in [a separate diagnostic](https://github.com/mehrnet/t4panel/actions/runs/48991581974),
+  so the candidate rejects sequences. Counts and names do not prove row
+  contents or object definitions, and the snapshots remain point-in-time.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.

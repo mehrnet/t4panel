@@ -17,6 +17,24 @@ outcomes while its agent mutation fence is held, and can include enrolled
 session-revocation state under the bot's session lock. Older sets do not
 include those records.
 
+New receipt schemas 5–7 also authenticate a bounded inventory of table, view,
+trigger, procedure, function, event and sequence names and exact per-table
+row counts. Only counts and digests, not object names, appear in the receipt.
+The contained verifier re-inventories the isolated restore and rejects missing
+or unexpected objects and changed per-table row counts. Older sets remain
+readable but cannot be checked against information they never captured. These
+checks do not compare row values, object definitions, or prove that external
+writers were fenced. Row counting adds database work while the bot is stopped
+and has a bounded timeout.
+
+The stopped-backup read fence currently rejects databases containing sequences
+or unrecognized table types, including system-versioned tables. A disposable
+test showed that a sequence can advance while its table has a read lock.
+System-versioned history also needs explicit dump and restore support; see
+[MariaDB's versioned-table documentation](https://mariadb.com/docs/server/reference/sql-structure/temporal-tables/system-versioned-tables).
+Do not bypass these rejections or interpret an older set as evidence of a safe
+backup for these types.
+
 The candidate does not include local Telegram server state, does not fence
 privileged external writers, and cannot detect a schema change that is made
 and reverted between checks. It is not a migration or rollback authorization.
@@ -321,3 +339,33 @@ webhooks and zero pending updates at the subsequent check. Public owner Git
 access and cross-bot and anonymous denial passed. These sets still omit
 Telegram-local state, do not fence all external writers, and are not live
 restore or migration authorization.
+
+## Inventory- and row-aware test-bot sets
+
+On 2026-12-12, the exact `572a3e3` backup tools passed
+[installed-agent CI](https://github.com/mehrnet/t4panel/actions/runs/48992211374)
+and the matching [contained verifier](https://github.com/mehrnet/t4panel/actions/runs/48992211397).
+The backup tools archive SHA-256 is
+`c46ffa39e1351bcd05fb978699535f81377a219fc95cf876298131a672fd8efa`; the
+verifier image archive SHA-256 is
+`6ead8126bb825252b76a81c4296a31c07c23d7c05d9186510dca1e9cc23c6889`.
+They are staged under `/root/t4panel-artifacts/backup-inventory-572a3e3-fWXQ5LGj`;
+the loaded verifier image is
+`sha256:137db3355c6e6951d2c6ceadcc88c8d1deadd36d29be8cf0f36e8a0f03dbe90c`.
+
+Each bot was cold-captured and resumed separately. Its original set and its
+encrypted, reopened copy passed the contained restore, including Git, inbox,
+journal and session observations, object inventory and per-table row counts:
+
+- `8863203143-a8ef646e5f94395337f94c66bf7d650a`: 29 tables, 4,842 rows.
+- `8973044179-859f0be4f7e82d36f0728d19eebf9440`: 72 tables, 1,460 rows.
+
+Both captured inboxes were empty. Originals remain plaintext under
+`/var/lib/t4panel-test-backups/inventory-572a3e3`; encrypted copies are under
+`/var/lib/t4panel-test-backups/inventory-572a3e3-encrypted` and the operator's
+private local recovery directory. The off-zone ciphertexts matched by checksum;
+temporary zone key copies and reopened plaintext were removed. The two keys and
+off-zone copies still share one workstation, so this is not independent key
+custody or a fresh-host recovery. The sets exclude Telegram-local state and
+become stale as soon as the bots resume. Owner-facing backup and restoration,
+an external-writer fence and a live migration protocol remain open.

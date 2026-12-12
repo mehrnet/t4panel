@@ -108,3 +108,11 @@ the original plaintext source sets remain on the zone. The keys and off-zone
 copies remain on one workstation, so they do not establish independent-host
 recovery or redundant key custody. The sets are point-in-time, omit
 Telegram-local state and do not authorize a live restore.
+
+The later `572a3e3` sets include authenticated database object and per-table
+row-count inventories. Their original and encrypted, reopened copies passed
+the matching contained verifier; ciphertext copies were checksum-matched
+off-zone. The original plaintext sets remain on `pizza-next`. Temporary zone
+copies of the keys and reopened plaintext were removed. These checks do not
+compare row values or object definitions, include Telegram-local state, or
+establish independent key custody; see [test-bot backups](test-bot-backups.md).
