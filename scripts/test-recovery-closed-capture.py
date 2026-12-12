@@ -17,6 +17,7 @@ from unittest.mock import patch
 import t4panel_recovery_closed_capture as closed
 from t4panel_recovery_closed_verify import verify
 from t4panel_access_epoch import set_epoch
+from t4panel_access_gate import change as change_gate
 from t4panel_source_fence import prepare
 from t4panel_update_intake import set_paused
 import t4panel_webhook_config as config
@@ -111,6 +112,7 @@ def held_capture(manager, root, base, digest, paths, telegram):
                 raise AssertionError('closed capture did not start')
             LIVE.denied(lambda: manager.start(BOT, timeout=0))
             LIVE.denied(lambda: set_paused(BOT, root / 'inbox', False))
+            LIVE.denied(lambda: change_gate(BOT, root / 'gate', False, control_root=manager.state_root))
             COORD.reject_shared_lock(root / 'inbox' / f'dispatch-{BOT}.lock')
             COORD.peer_write(base)
         finally:

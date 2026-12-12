@@ -121,6 +121,10 @@ target package include the bot-scoped cutoff and issued-time watermark.
 while its access is denied and the pinned target agent enforces the same
 fence. The merge retains the stricter value and can be retried. Legacy sets
 report `sessionStateIncluded: false`; they do not supply this protection.
+The supported gate command and session import serialize with the bot's
+lifecycle control lock; the gate command also refuses to reopen a source with
+a migration intent or fence. A privileged process that directly edits the
+gate or bypasses the cooperating controls is outside this guarantee.
 The focused [capture and restore rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48951416672)
 used synthetic data and a disposable agent, including tampering, retry and
 interrupted preparation. It does not activate either zone or migrate sessions.
