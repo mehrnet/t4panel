@@ -17,6 +17,33 @@ def ready(base):
     assert (host.st_dev, host.st_ino) != (process.st_dev, process.st_ino), 'service does not use a private /tmp'
 
 
+def guard_command(root, agent):
+    source = Path(__file__).resolve().parent
+    scripts = root / 'guard' / 'scripts'
+    scripts.mkdir(mode=0o755, parents=True)
+    for path in source.glob('*.py'):
+        target = scripts / path.name
+        shutil.copyfile(path, target)
+        target.chmod(0o644)
+    template = source.parent / 'deploy' / 't4panel-agent-journal-import-guard.conf.example'
+    lines = [line.removeprefix('ExecStartPre=+') for line in template.read_text().splitlines()
+             if line.startswith('ExecStartPre=+')]
+    assert len(lines) == 1
+    command = lines[0]
+    replacements = {
+        '/opt/t4panel-agent/journal-import-guard/scripts': str(scripts),
+        '/opt/t4panel-agent/current/t4panel-agent': str(agent),
+        '--agent-user t4panel-agent': '--agent-user nobody',
+        '/etc/t4panel-agent/journal-import/compatible.json': str(root / 'policy' / 'compatible.json'),
+        '/var/lib/t4panel-agent/write-journal': str(root / 'journal'),
+        '/run/t4panel-agent-journal-guard': str(root / 'attestation'),
+    }
+    for old, new in replacements.items():
+        assert command.count(old) == 1
+        command = command.replace(old, new)
+    return command
+
+
 def run(binary):
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and agent artifact')
@@ -24,7 +51,9 @@ def run(binary):
         root = Path(name)
         agent, _digest = fixture.setup(root, binary)
         attestation = root / 'attestation'
-        with fixture.agent(root, agent, root / 'absent.sock', hardened=True, private_tmp=True) as (base, _pid):
+        prestart = guard_command(root, agent)
+        with fixture.agent(root, agent, root / 'absent.sock', hardened=True, private_tmp=True,
+                           prestart_override=prestart) as (base, _pid):
             ready(base)
             fixture.FIXTURE.command('stop', fixture.FIXTURE.UNIT)
             shutil.rmtree(attestation)

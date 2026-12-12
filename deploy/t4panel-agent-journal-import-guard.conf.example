@@ -4,4 +4,4 @@
 # Keep this guard loaded during imports, restarts and upgrades; do not roll back
 # to an incompatible agent while any bot import marker is present.
 [Service]
-ExecStartPre=+/usr/bin/python3 /usr/local/libexec/t4panel/journal-import-start-guard.py --agent /opt/t4panel-agent/current/t4panel-agent --agent-user t4panel-agent --policy /etc/t4panel-agent/journal-import/compatible.json --journal-root /var/lib/t4panel-agent/write-journal --attestation-root /run/t4panel-agent-journal-guard
+ExecStartPre=+/usr/bin/python3 /opt/t4panel-agent/journal-import-guard/scripts/journal-import-start-guard.py --agent /opt/t4panel-agent/current/t4panel-agent --agent-user t4panel-agent --policy /etc/t4panel-agent/journal-import/compatible.json --journal-root /var/lib/t4panel-agent/write-journal --attestation-root /run/t4panel-agent-journal-guard

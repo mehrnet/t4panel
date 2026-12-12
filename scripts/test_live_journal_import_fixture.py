@@ -78,7 +78,7 @@ def setup(root, binary):
 
 
 @contextmanager
-def agent(root, binary, socket, *, guarded=True, hardened=False, private_tmp=False):
+def agent(root, binary, socket, *, guarded=True, hardened=False, private_tmp=False, prestart_override=None):
     TRACKED.ZONE = PAIR.TARGET
     original = FIXTURE.configure
     def configure(*args, **kwargs):
@@ -90,6 +90,10 @@ def agent(root, binary, socket, *, guarded=True, hardened=False, private_tmp=Fal
     prestart = (f'/usr/bin/python3 {script} --agent {binary} --agent-user nobody '
                 f'--policy {root / "policy" / "compatible.json"} --journal-root {root / "journal"} '
                 f'--attestation-root {root / "attestation"}') if guarded else None
+    if prestart_override is not None:
+        if not guarded:
+            raise ValueError('unguarded fixture cannot override its guard')
+        prestart = prestart_override
     extra = (f'ProtectSystem=strict\nProtectHome=yes\nNoNewPrivileges=yes\n'
              f'PrivateTmp={"yes" if private_tmp else "no"}\n'
              f'ReadWritePaths={root / "journal"} {root / "sessions"}\n') if hardened else ''

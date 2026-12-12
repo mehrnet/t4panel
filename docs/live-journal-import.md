@@ -39,8 +39,11 @@ the list must be sorted, unique and contain at most 32 hashes. The policy
 directory must already be root-owned mode 0700, and the policy must be
 root-owned mode 0600. The guard creates the root-owned mode-0700 attestation
 directory after a reboot and rejects an existing unsafe directory or symlink.
-The sample service drop-in and operator
-command are candidates, not an installed production service. An interrupted
+The sample service drop-in uses a separate root-controlled guard tools tree
+under `/opt/t4panel-agent/journal-import-guard`, so installing it does not
+replace Python modules used by other services. Provision that tree from a
+checksum-verified artifact and retain it across restarts. The drop-in and
+operator command are candidates, not an installed production service. An interrupted
 startup can leave a root-owned `.startup-*` temporary file for inspection.
 
 The command authenticates the journal receipt and its binding to the backup
