@@ -1770,6 +1770,10 @@ package upgrade plus recovery from a failed schema change.
 **Exit gate:** a test bot starts, stops and drains without duplicate or lost
 cron/webhook work, using its selected PHP version and one runtime owner.
 
+Both test bots also completed a cold backup using the repaired public-route
+helper under umask 0077. The public app pages returned HTTP 200 after each
+resume and each database restored in isolation. See [the capture record](docs/test-bot-backups.md#resume-with-working-public-routes).
+
 ## 5. Telegram delivery and zone change
 
 - [x] Add an isolated loopback-only local Bot API webhook connector with

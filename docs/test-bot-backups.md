@@ -369,3 +369,27 @@ off-zone copies still share one workstation, so this is not independent key
 custody or a fresh-host recovery. The sets exclude Telegram-local state and
 become stale as soon as the bots resume. Owner-facing backup and restoration,
 an external-writer fence and a live migration protocol remain open.
+
+## Resume with working public routes
+
+The 2026-12-12 capture used the backup package from
+[run 49033298694](https://github.com/mehrnet/t4panel/actions/runs/49033298694)
+with the active `4347ba6` agent. The archive SHA-256 was
+`cb893841da35f76898d1807b266b78d68f927cfce7c82fe95a72ec29dbc67ca4`.
+This package carries the corrected router readiness helper. Use this version
+or a tested successor when resuming either bot. An older archive can recreate
+unreadable markers independently of the installed lifecycle service.
+
+Both test bots were captured separately under umask 0077. Before and after
+each capture both public app pages returned HTTP 200. Each resumed marker had
+mode 0644. The contained verifier restored Git and SQL and checked journal,
+session state, database inventory and row counts. The first bot had 29 tables
+and 4,842 rows, the second 72 tables and 1,463 rows. Both later reported
+reachable PHP, active schedules and matching webhooks with zero pending updates.
+
+The private records and tested tools are in
+`/root/t4panel-artifacts/backup-0d72392-7LLLqYxn`. The plaintext and sealed
+sets are in `route-resume-0d72392` and `sealed-resume-0d72392` under the zone
+backup root. Each ciphertext matched its separately downloaded workstation
+copy under `encrypted-resume-0d72392`. The restore used the plaintext sets.
+These captures exclude Telegram-local state and external writer fencing.
