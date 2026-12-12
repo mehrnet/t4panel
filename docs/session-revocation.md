@@ -16,8 +16,12 @@ returns unavailable. Before enabling it, provision protected `<bot>.cutoff`
 and `<bot>.lock` files for **every** bot served by the agent. A zero cutoff
 preserves existing sessions. When configured, missing, malformed, unsafe or
 unreadable state fails closed for the affected bot. The test-bot-only helper
-`provision-session-revocation.py` creates a new zero state once; it refuses to
-reset or repair a partial state. It is not a general tenant provisioner.
+`provision-session-revocation.py` creates a new zero state once after recording
+a durable, separate root-owned enrollment seal. It refuses to recreate any
+missing state while that seal exists, or adopt unsealed existing state. An
+interrupted first enrollment requires operator inspection. The seal directory
+must be retained separately and is not writable by the agent. This helper is
+not a general tenant provisioner.
 
 The directory and files are owned by the trusted agent identity and must not be
 writable by bot identities. Each update uses a bot-specific lock, rechecks the
@@ -27,7 +31,8 @@ owner should sign in again and check before assuming any session remains valid.
 Other in-flight requests may finish after a revoke.
 
 Persist this state across agent upgrades and restores. Replacing it with an
-older state can make previously revoked tokens valid again. Cross-zone moves
+older state can make previously revoked tokens valid again, even if an
+enrollment seal remains. Cross-zone moves
 must transfer and fence the cutoff together with ownership before this feature
 can be considered safe for migration; that protocol is not implemented. A
 rollback to an agent that does not enforce this store can also revive revoked

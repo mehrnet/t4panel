@@ -95,7 +95,7 @@ def exercise(binary, root):
     return first, peer
 
 
-def restart_check(binary, root, first, peer):
+def restart_check(binary, root, seals, first, peer):
     process, port = start(binary, root)
     try:
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
@@ -104,21 +104,31 @@ def restart_check(binary, root, first, peer):
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
         try:
-            PROVISION.provision(root, FIRST, os.geteuid(), os.getegid())
+            PROVISION.provision(root, FIRST, os.geteuid(), os.getegid(), seals=seals)
         except RuntimeError:
             pass
         else:
             raise AssertionError('missing revoked cutoff was reset')
+        (root / (FIRST + '.lock')).unlink()
+        try:
+            PROVISION.provision(root, FIRST, os.geteuid(), os.getegid(), seals=seals)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError('missing revoked state was reset')
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
     finally:
         stop(process)
 
 
 def epoch_check(binary, parent):
     root, epochs = parent / 'epoch-revocations', parent / 'epochs'
+    seals = parent / 'epoch-seals'
     root.mkdir(mode=0o700)
     epochs.mkdir(mode=0o755)
+    seals.mkdir(mode=0o700)
     for bot in (FIRST, PEER):
-        PROVISION.provision(root, bot, os.geteuid(), os.getegid())
+        PROVISION.provision(root, bot, os.geteuid(), os.getegid(), seals=seals)
         (epochs / (bot + '.epoch')).write_text('1\n')
         (epochs / (bot + '.epoch')).chmod(0o644)
     process, port = start(binary, root, epochs)
@@ -138,13 +148,27 @@ def epoch_check(binary, parent):
 def run(binary):
     with tempfile.TemporaryDirectory(prefix='t4panel-session-revoke-') as name:
         root = Path(name) / 'revocations'
+        seals = Path(name) / 'seals'
         root.mkdir(mode=0o700)
+        seals.mkdir(mode=0o700)
         for bot in (FIRST, PEER):
-            assert PROVISION.provision(root, bot, os.geteuid(), os.getegid())['cutoff'] == 0
-            assert PROVISION.provision(root, bot, os.geteuid(), os.getegid())['cutoff'] == 0
+            assert PROVISION.provision(root, bot, os.geteuid(), os.getegid(), seals=seals)['cutoff'] == 0
+            assert PROVISION.provision(root, bot, os.geteuid(), os.getegid(), seals=seals)['cutoff'] == 0
         first, peer = exercise(binary, root)
-        assert PROVISION.provision(root, FIRST, os.geteuid(), os.getegid())['cutoff'] > 0
-        restart_check(binary, root, first, peer)
+        assert PROVISION.provision(root, FIRST, os.geteuid(), os.getegid(), seals=seals)['cutoff'] > 0
+        seal = seals / (PEER + '.seal')
+        original = seal.read_bytes()
+        seal.write_bytes(b'bad\n')
+        try:
+            try:
+                PROVISION.provision(root, PEER, os.geteuid(), os.getegid(), seals=seals)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('malformed enrollment seal was accepted')
+        finally:
+            seal.write_bytes(original)
+        restart_check(binary, root, seals, first, peer)
         epoch_check(binary, Path(name))
         process, port = start(binary, None)
         try:

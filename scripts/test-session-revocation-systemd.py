@@ -68,9 +68,11 @@ def run(binary):
         raise RuntimeError('disposable GitHub Actions runner required')
     name = 't4panel-session-fixture-' + secrets.token_hex(8)
     root = Path('/var/lib') / name
+    seals = Path('/var/lib') / (name + '-seals')
     installed = Path('/usr/local/bin') / name
     account = pwd.getpwnam('nobody')
     root.mkdir(mode=0o700)
+    seals.mkdir(mode=0o700)
     units = [name + '-legacy', name + '-active', name + '-restart']
     try:
         with open(binary, 'rb') as source, open(installed, 'xb') as destination:
@@ -78,7 +80,10 @@ def run(binary):
         installed.chmod(0o755)
         os.chown(root, account.pw_uid, account.pw_gid)
         for bot in (FIRST, PEER):
-            PROVISION.provision(root, bot, account.pw_uid, account.pw_gid)
+            PROVISION.provision(root, bot, account.pw_uid, account.pw_gid, seals=seals)
+        denied = command(['/usr/sbin/runuser', '-u', 'nobody', '--', '/usr/bin/test', '-r',
+                          str(seals / (FIRST + '.seal'))], check=False)
+        assert denied.returncode != 0, 'agent identity can read root-owned enrollment seal'
         with socket.socket() as reservation:
             reservation.bind(('127.0.0.1', 0))
             port = reservation.getsockname()[1]
@@ -100,6 +105,7 @@ def run(binary):
         for unit in units:
             command(['systemctl', 'stop', unit], check=False)
         shutil.rmtree(root)
+        shutil.rmtree(seals)
         installed.unlink(missing_ok=True)
 
 
