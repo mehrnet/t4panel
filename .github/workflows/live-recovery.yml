@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/t4panel_live_*.py'
       - 'scripts/test-live-recovery-*.py'
+      - 'scripts/test_recovery_account_fence_support.py'
       - 'scripts/t4panel_recovery_capture.py'
       - 'scripts/t4panel_coordinated_recovery.py'
       - 'scripts/t4panel_recovery_inbox.py'
@@ -18,6 +19,7 @@ on:
     paths:
       - 'scripts/t4panel_live_*.py'
       - 'scripts/test-live-recovery-*.py'
+      - 'scripts/test_recovery_account_fence_support.py'
       - 'scripts/t4panel_recovery_capture.py'
       - 'scripts/t4panel_coordinated_recovery.py'
       - 'scripts/t4panel_recovery_inbox.py'

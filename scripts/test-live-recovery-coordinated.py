@@ -7,10 +7,8 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
-from contextlib import contextmanager
 from threading import Event, Thread
 import time
 from unittest.mock import patch
@@ -19,6 +17,7 @@ import t4panel_coordinated_recovery as coordinated
 import t4panel_database_credential_sql as dbsql
 import t4panel_db_account_fence as dbfence
 import t4panel_backup_read_lock as dbread
+import test_recovery_account_fence_support as database_fixture
 from t4panel_access_epoch import set_epoch
 from t4panel_access_gate import set_denied
 from t4panel_recovery_capture import verify_capture
@@ -141,13 +140,9 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, 
             result.append(take(manager, root, binary_hash, paths, name, account_fence=account_fence))
         except Exception as error:
             result.append(error)
-    @contextmanager
-    def observe_lock(*args, **kwargs):
-        with original_lock(*args, **kwargs) as value:
-            observed.append(value)
-            yield value
     with patch.object(LIVE.live.capture.backup, 'create', side_effect=held), \
-            patch.object(dbread, 'read_lock', side_effect=observe_lock):
+            patch.object(dbread, 'read_lock', side_effect=lambda *a, **k:
+                         database_fixture.observe_lock(original_lock, observed, *a, **k)):
         thread = Thread(target=task, daemon=True)
         thread.start()
         try:
@@ -178,11 +173,7 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, 
                 if account_fence is not None:
                     assert all(dbfence.account_state(account_fence['socket'], row['username'])
                                for row in account_fence['accounts'])
-                    writer = subprocess.Popen(dbread.client(account_fence['socket']) +
-                        ['-e', "UPDATE fence_test.items SET value='after-capture' WHERE id=1"],
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    time.sleep(.3)
-                    assert writer.poll() is None, 'external database writer escaped the table read lock'
+                    writer = database_fixture.start_writer(account_fence)
         finally:
             release.set()
             thread.join(timeout=30)
@@ -205,16 +196,6 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, 
     if account_fence is not None and not changed:
         assert result[0]['dedicatedAccountsFenced']
         assert result[0]['databaseTablesReadLocked']
-
-
-def account_fixture(root, socket):
-    state = root / 'database-account-fence'
-    state.mkdir(mode=0o700)
-    accounts = [{'purpose': purpose, 'username': 't4' + BOT + suffix + 'a' * 12, 'password': password * 64}
-                for purpose, suffix, password in (('panel', 'p', 'a'), ('runtime', 'r', 'b'))]
-    for row in accounts:
-        dbsql.create(socket, 'fence_test', row['username'], row['password'])
-    return {'socket': socket, 'accounts': accounts, 'journalRoot': state}
 
 
 def main():
@@ -250,7 +231,7 @@ def main():
                 run_capture(manager, root, base, digest, paths, 'good')
                 run_capture(manager, root, base, digest, paths, 'changed-gate', changed='gate')
                 run_capture(manager, root, base, digest, paths, 'changed-scheduler', changed='scheduler')
-                account_fence = account_fixture(root, socket)
+                account_fence = database_fixture.account_fixture(root, socket, BOT)
                 run_capture(manager, root, base, digest, paths, 'database-accounts', account_fence=account_fence)
                 run_capture(manager, root, base, digest, paths, 'account-unlocked', changed='db-account',
                             account_fence=account_fence)

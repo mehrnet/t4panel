@@ -7,6 +7,8 @@ on:
       - scripts/t4panel_db_account_fence*.py
       - scripts/t4panel_database_credential_sql.py
       - scripts/test-db-account-fence.py
+      - scripts/test_db_account_fence_*.py
+      - scripts/db_account_fence_test_support.py
       - .github/workflows/db-account-fence.yml
   workflow_dispatch:
 
