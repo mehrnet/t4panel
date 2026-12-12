@@ -63,6 +63,12 @@ def check_browser(base, key, tree):
     code, _, raw = request(base, 'POST', '/v1/session/refresh', token=session)
     require(code == 200, 'direct session refresh')
     session = json.loads(raw)['accessToken']
+    code, headers, _ = request(base, 'OPTIONS', '/v1/session/revoke',
+                               headers={'Access-Control-Request-Method': 'POST',
+                                        'Access-Control-Request-Headers': 'authorization'})
+    require(code == 204 and headers.get('Access-Control-Allow-Origin') == ORIGIN, 'revocation preflight')
+    code, _, _ = request(base, 'POST', '/v1/session/revoke', token=session)
+    require(code == 501, 'unconfigured revocation must be unavailable')
     code, _, raw = request(base, 'GET', path, token=session)
     require(code == 200 and json.loads(raw)['text'] == 'original', 'authenticated file read')
     require(request(base, 'GET', path)[0] == 401, 'anonymous access')

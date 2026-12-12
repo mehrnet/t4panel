@@ -39,7 +39,11 @@ pub(crate) async fn revoke(
     let root =
         std::env::var_os("T4PANEL_AGENT_REVOCATION_ROOT").ok_or(StatusCode::NOT_IMPLEMENTED)?;
     let result = tokio::task::spawn_blocking(move || {
-        crate::session_revocation_store::revoke(Path::new(&root), &bot, now, deadline)
+        let current = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(std::io::Error::other)?
+            .as_secs();
+        crate::session_revocation_store::revoke(Path::new(&root), &bot, current, deadline)
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
