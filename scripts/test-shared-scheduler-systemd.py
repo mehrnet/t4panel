@@ -25,7 +25,7 @@ UNIT = "t4panel-scheduler.service"
 ROOTS = tuple(Path(path) for path in (
     "/etc/t4panel-scheduler", "/etc/t4panel/php-fpm",
     "/var/lib/t4panel-lifecycle", "/var/lib/t4panel-scheduler",
-    "/run/t4panel-runtime", "/run/t4panel-scheduler", "/t4panel",
+    "/run/t4panel-runtime", "/run/t4panel-scheduler", "/var/log/t4panel-scheduler-output", "/t4panel",
     "/opt/t4panel-agent", "/opt/t4panel/runtime/php", "/opt/t4panel/php",
     "/usr/local/libexec/t4panel"))
 UNIT_PATH = Path("/etc/systemd/system") / UNIT
@@ -219,7 +219,7 @@ def verify_unit():
         state = json.loads((Path("/var/lib/t4panel-scheduler") / f"{bot}.json").read_text())
         if state["succeeded"] < 1 or state["exit_code"] != 0:
             raise RuntimeError(f"scheduler did not record successful tenant {bot}: {state!r}")
-        output = Path("/run/t4panel-scheduler") / f"{bot}.cron.log"
+        output = Path("/var/log/t4panel-scheduler-output") / f"{bot}.cron.log"
         data = output.read_text()
         if (f"stdout-{bot}" not in data or f"stderr-{bot}" not in data
                 or any(f"stdout-{peer}" in data for peer, _ in BOTS if peer != bot)

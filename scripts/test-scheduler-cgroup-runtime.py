@@ -100,7 +100,7 @@ def exercise(baseline, candidate=None):
                       ". ' >' . escapeshellarg($out) . ' 2>&1 &';\nexec($cmd);\nusleep(300000);\n")
     fixture.command(["systemctl", "start", fixture.UNIT])
     wait_for(lambda: starts.is_file() and cgroup.active(BOT), 80, "detached cron did not start")
-    output = Path('/run/t4panel-scheduler') / f'{BOT}.cron.log'
+    output = Path('/var/log/t4panel-scheduler-output') / f'{BOT}.cron.log'
     wait_for(output.is_file, 10, 'cron output collector did not start')
     output_fd = os.open(output, os.O_RDONLY | os.O_CLOEXEC)
     start_minute = int(time.time()) // 60
@@ -121,6 +121,8 @@ def exercise(baseline, candidate=None):
         if not cgroup.active(BOT):
             raise AssertionError("rollback lost the detached child")
     restarted_at = int(time.time())
+    if not output.is_file() or output.stat().st_ino != os.fstat(output_fd).st_ino:
+        raise AssertionError('scheduler restart replaced the persistent cron log')
     wait_for(lambda: running_report(restarted_at), 15, "restart lost the orphaned job")
     peer = Path("/t4panel") / PEER / "cronbot/observed"
     peer_count = len(peer.read_text().splitlines()) if peer.exists() else 0

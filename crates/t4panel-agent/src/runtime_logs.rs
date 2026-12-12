@@ -14,7 +14,7 @@ pub(crate) fn tail(bot: &str) -> Option<String> {
 }
 
 pub(crate) fn cron_tail(bot: &str) -> Option<String> {
-    cron_tail_from(Path::new("/run/t4panel-scheduler"), bot, 0)
+    cron_tail_from(Path::new("/var/log/t4panel-scheduler-output"), bot, 0)
 }
 
 fn protected_root(root: &Path, owner: u32) -> Option<File> {

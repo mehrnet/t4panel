@@ -6,6 +6,7 @@ on:
     branches: [codex/isolated-workspace-preview]
     paths:
       - 'deploy/shared-scheduler/run-cron.py'
+      - 'deploy/shared-scheduler/t4panel-scheduler.service'
       - 'scripts/t4panel_scheduler_output.py'
       - 'scripts/test-scheduler-output.py'
       - 'scripts/test-shared-scheduler-systemd.py'

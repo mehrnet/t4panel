@@ -74,7 +74,7 @@ export function RuntimeStatusView(props: {
       <Show when={props.report.logs.cronTail} fallback={<p>No scheduled output available for this runtime.</p>}>
         {(log) => <pre style={{ "white-space": "pre-wrap", "max-height": "14rem", overflow: "auto" }}>{log()}</pre>}
       </Show>
-      <p>Output is retained until the scheduler restarts.</p>
+      <p>Showing up to 16 KiB of recent output.</p>
     </Show>
     <Show when={props.report.lifecycle.canChange}>
       <RuntimeControls botId={props.botId} state={props.report.lifecycle.state} refresh={props.refresh} />

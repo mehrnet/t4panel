@@ -11,7 +11,7 @@ import stat
 import time
 
 
-ROOT = Path("/run/t4panel-scheduler")
+ROOT = Path("/var/log/t4panel-scheduler-output")
 BOT = re.compile(r"[1-9][0-9]{0,19}\Z", re.ASCII)
 LIMIT = 16 * 1024
 FLAGS = os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
