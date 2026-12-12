@@ -1,0 +1,39 @@
+name: Bot-scoped session transfer
+
+on:
+  push:
+    paths:
+      - 'scripts/t4panel_session_transfer_*.py'
+      - 'scripts/test-session-transfer*.py'
+      - 'scripts/provision-session-revocation.py'
+      - 'crates/t4panel-agent/src/session_revocation*.rs'
+      - 'crates/t4panel-agent/src/browser_grant.rs'
+      - '.github/workflows/session-transfer.yml'
+  pull_request:
+    paths:
+      - 'scripts/t4panel_session_transfer_*.py'
+      - 'scripts/test-session-transfer*.py'
+      - 'scripts/provision-session-revocation.py'
+      - 'crates/t4panel-agent/src/session_revocation*.rs'
+      - 'crates/t4panel-agent/src/browser_grant.rs'
+      - '.github/workflows/session-transfer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  session-transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the isolated agent
+        run: cargo build --locked -p t4panel-agent
+      - name: Test authenticated and fenced transfer boundaries
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-session-transfer.py
+      - name: Test revoked and peer sessions across two isolated agents
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-session-transfer-agents.py target/debug/t4panel-agent
