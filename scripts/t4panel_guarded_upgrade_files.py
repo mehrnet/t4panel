@@ -59,7 +59,21 @@ class UpgradeFiles:
         finally:
             os.close(parent)
 
+    def check_stage_names(self):
+        allowed = {}
+        for path in (self.current, self.pin, self.policy, self.dropin):
+            allowed.setdefault(path.parent, set()).add(stage(path).name)
+        for path, names in allowed.items():
+            parent = directory(path, 0)
+            try:
+                with os.scandir(parent) as entries:
+                    if any(item.name.startswith('.guard-upgrade-') and item.name not in names for item in entries):
+                        raise RuntimeError('unrecognized guarded upgrade stage')
+            finally:
+                os.close(parent)
+
     def clean_stages(self):
+        self.check_stage_names()
         for path, values, mode in ((self.policy, (self.policy_data,), 0o600),
                                    (self.dropin, (self.guard,), 0o644),
                                    (self.pin, (self.old_pin, self.new_pin), 0o644)):
@@ -92,6 +106,7 @@ class UpgradeFiles:
     def install(self, fault=lambda _stage: None):
         if self.inspect() != (str(self.baseline), self.old_pin, None, None):
             raise RuntimeError('guarded upgrade did not start from its baseline')
+        self.check_stage_names()
         for path in (self.current, self.pin, self.policy, self.dropin):
             if os.path.lexists(stage(path)):
                 raise RuntimeError('an earlier guarded upgrade stage is present')

@@ -71,6 +71,11 @@ def conflicts(files):
     denied(files.restore)
     assert pending.read_bytes() == b'foreign'
     pending.unlink()
+    foreign = files.pin.parent / '.guard-upgrade-unrecognized.stage'
+    foreign.write_bytes(b'foreign'); foreign.chmod(0o600)
+    denied(files.restore)
+    assert foreign.read_bytes() == b'foreign'
+    foreign.unlink()
     files.policy.symlink_to(files.pin)
     denied(files.restore)
     assert files.policy.is_symlink()
