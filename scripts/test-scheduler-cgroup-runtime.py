@@ -94,12 +94,14 @@ def switch_agent(source):
 def exercise(baseline, candidate=None):
     script = Path("/t4panel") / BOT / "cron/cron.php"
     starts = script.parent / "detached-starts"
+    child_ready = script.parent / "detached-ready"
     script.write_text("<?php\nfile_put_contents(__DIR__ . '/detached-starts', \"start\\n\", FILE_APPEND | LOCK_EX);\n"
-                      "$out = '/proc/' . getmypid() . '/fd/1';\n"
-                      "$cmd = '/bin/sh -c ' . escapeshellarg('sleep 90; printf surviving-child-output') "
-                      ". ' >' . escapeshellarg($out) . ' 2>&1 &';\nexec($cmd);\nusleep(300000);\n")
+                      "$child = pcntl_fork();\nif ($child < 0) exit(98);\n"
+                      "if ($child === 0) { file_put_contents(__DIR__ . '/detached-ready', 'ready'); "
+                      "sleep(90); fwrite(STDOUT, 'surviving-child-output'); exit(0); }\n")
     fixture.command(["systemctl", "start", fixture.UNIT])
-    wait_for(lambda: starts.is_file() and cgroup.active(BOT), 80, "detached cron did not start")
+    wait_for(lambda: starts.is_file() and child_ready.is_file() and cgroup.active(BOT),
+             80, "detached cron did not start")
     output = Path('/var/log/t4panel-scheduler-output') / f'{BOT}.cron.log'
     wait_for(output.is_file, 10, 'cron output collector did not start')
     output_fd = os.open(output, os.O_RDONLY | os.O_CLOEXEC)
