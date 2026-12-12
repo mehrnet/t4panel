@@ -42,28 +42,22 @@ def block_one_bot(root, socket, client):
     credentials.write_text('[client]\nuser=root\nprotocol=socket\nsocket=' + str(socket) + '\n')
     credentials.chmod(0o600)
     snapshot = root / 'snapshot.sql'
-    writer = sequence_writer = None
+    writer = None
     try:
         with locks.read_lock('backup_a', socket) as fence:
             assert set(fence.tables) == {'items', 'odd`name'}
             assert fence.defaults == {'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}
             expected = fence.objects
             assert expected['counts'] == {'baseTables': 2, 'views': 1, 'triggers': 1,
-                                          'procedures': 1, 'functions': 1, 'events': 1, 'sequences': 1}
+                                          'procedures': 1, 'functions': 1, 'events': 1, 'sequences': 0}
             writer = subprocess.Popen(client + ['-e', 'INSERT INTO backup_a.items VALUES (2)'],
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            sequence_writer = subprocess.Popen(client + ['-e', 'SELECT NEXT VALUE FOR backup_a.fixture_sequence'],
-                                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             time.sleep(.3)
             assert writer.poll() is None, 'selected bot write was not blocked'
-            if sequence_writer.poll() is not None:
-                stdout, stderr = sequence_writer.communicate()
-                raise AssertionError(f'sequence lock probe exited {sequence_writer.returncode}: {stdout!r} {stderr!r}')
             command(client, 'INSERT INTO backup_b.items VALUES (2)')
             backup_sql.dump('backup_a', credentials, snapshot)
             fence.verify()
         assert writer.wait(timeout=10) == 0
-        assert sequence_writer.wait(timeout=10) == 0
         assert command(client, 'SELECT COUNT(*) FROM backup_a.items; SELECT COUNT(*) FROM backup_b.items') == ['2', '2']
         restored, restored_socket = FIXTURE.start_server(root, 'restored')
         try:
@@ -83,9 +77,6 @@ def block_one_bot(root, socket, client):
         if writer is not None and writer.poll() is None:
             writer.terminate()
             writer.wait(timeout=10)
-        if sequence_writer is not None and sequence_writer.poll() is None:
-            sequence_writer.terminate()
-            sequence_writer.wait(timeout=10)
 
 
 def lock_loss(socket):
@@ -116,6 +107,11 @@ def changed_objects(socket, client):
 
 def versioned_table(socket):
     with locks.read_lock('versioned_db', socket):
+        pass
+
+
+def sequence_table(socket):
+    with locks.read_lock('sequence_db', socket):
         pass
 
 
@@ -160,7 +156,6 @@ def run():
                     'CREATE DATABASE backup_b; CREATE DATABASE empty_db; '
                     'CREATE TABLE backup_a.items (id INT PRIMARY KEY); '
                     'CREATE TABLE backup_a.`odd``name` (id INT); CREATE TABLE backup_b.items (id INT); '
-                    'CREATE SEQUENCE backup_a.fixture_sequence START WITH 10 NOCACHE; '
                     'INSERT INTO backup_a.items VALUES (1); INSERT INTO backup_b.items VALUES (1); '
                     'CREATE VIEW backup_a.fixture_view AS SELECT id FROM backup_a.items; '
                     'CREATE TRIGGER backup_a.fixture_trigger AFTER INSERT ON backup_a.items FOR EACH ROW SET @fixture=1; '
@@ -176,6 +171,8 @@ def run():
             reject(lambda: locks.defaults(injection, socket))
             command(client, 'CREATE DATABASE versioned_db; CREATE TABLE versioned_db.history (id INT) WITH SYSTEM VERSIONING')
             reject(lambda: versioned_table(socket))
+            command(client, 'CREATE DATABASE sequence_db; CREATE SEQUENCE sequence_db.fixture_sequence NOCACHE')
+            reject(lambda: sequence_table(socket))
             assert command(client, 'SELECT COUNT(*) FROM backup_b.items') == ['2']
             reject(lambda: locks.socket_identity(root / 'missing.sock'))
             symlink = root / 'socket-link'
