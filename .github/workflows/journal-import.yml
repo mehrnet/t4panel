@@ -14,6 +14,9 @@ on:
       - 'scripts/t4panel_journal_start_guard.py'
       - 'scripts/t4panel_journal_rollback_safety.py'
       - 'scripts/t4panel_guarded_agent_upgrade.py'
+      - 'scripts/t4panel_guarded_upgrade_files.py'
+      - 'scripts/t4panel_guarded_upgrade_stage.py'
+      - 'scripts/test-guarded-upgrade-files.py'
       - 'scripts/test-guarded-agent-upgrade.py'
       - 'scripts/test-guarded-upgrade-systemd.py'
       - 'scripts/test_guarded_upgrade_fixture.py'
@@ -33,6 +36,9 @@ on:
       - 'scripts/t4panel_journal_start_guard.py'
       - 'scripts/t4panel_journal_rollback_safety.py'
       - 'scripts/t4panel_guarded_agent_upgrade.py'
+      - 'scripts/t4panel_guarded_upgrade_files.py'
+      - 'scripts/t4panel_guarded_upgrade_stage.py'
+      - 'scripts/test-guarded-upgrade-files.py'
       - 'scripts/test-guarded-agent-upgrade.py'
       - 'scripts/test-guarded-upgrade-systemd.py'
       - 'scripts/test_guarded_upgrade_fixture.py'
@@ -62,6 +68,7 @@ jobs:
       - name: Test bot-specific barriers and peer access
         run: |
           python3 scripts/test-guarded-agent-upgrade.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-files.py
           sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-fence-http.py target/debug/t4panel-agent
       - name: Rehearse resumable live imports and interruptions
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-live.py target/debug/t4panel-agent
