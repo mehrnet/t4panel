@@ -51,6 +51,21 @@ jobs:
       - run: node scripts/check-source.mjs
       - name: Exercise workspace behavior in Chromium
         run: CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)" node scripts/test-git-history-browser.mjs
+      - name: Package the tested session enrollment tools
+        run: |
+          tar -czf "$RUNNER_TEMP/t4panel-session-revocation-tools.tar.gz" \
+            scripts/provision-session-revocation.py deploy/t4panel-agent-session-revocation.conf.example \
+            deploy/Caddyfile.zone-browser docs/session-revocation.md
+          cd "$RUNNER_TEMP"
+          sha256sum t4panel-session-revocation-tools.tar.gz > t4panel-session-revocation-tools.tar.gz.sha256
+          sha256sum --check t4panel-session-revocation-tools.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-session-revocation-tools-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/t4panel-session-revocation-tools.tar.gz
+            ${{ runner.temp }}/t4panel-session-revocation-tools.tar.gz.sha256
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
