@@ -73,11 +73,17 @@ async function connect() {
 
 const setup = `
   const expiryFixture = sessionStorage.getItem('t4panel-test-expiry') === '1';
+  const relocationFixture = sessionStorage.getItem('t4panel-test-relocation');
+  const relocationNow = Math.floor(Date.now()/1000), relocationDeadline = relocationNow + 28800;
+  const relocationToken = (zone, epoch) => 'zone2:8863203143:' + zone + ':' + epoch + ':' +
+    (relocationNow + 1800) + ':' + relocationDeadline + '.' + 'a'.repeat(64);
   const fixtureSession = (botId) => ({botId, zoneId:'pizza', zoneEndpoint:'https://zone.invalid',
-    accessToken:'fixture', expiresAt:Date.now()+(expiryFixture ? 60000 : 3600000)});
+    accessToken:relocationFixture && botId==='8863203143' ? relocationToken('pizza',5) : 'fixture',
+    expiresAt:relocationFixture ? (relocationNow+1800)*1000 : Date.now()+(expiryFixture ? 60000 : 3600000)});
   sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
     accounts:expiryFixture?[fixtureSession('8863203143')]:[fixtureSession('8863203143'), fixtureSession('12345')], activeBot:'8863203143'}));
-  window.__mode='ready'; window.__calls=[]; window.__fileWrites=0;
+  window.__mode=relocationFixture === 'read' ? 'moved-read' : 'ready'; window.__calls=[]; window.__fileWrites=0;
+  window.__sourceWrites=0; window.__targetWrites=0; window.__relocationCalls=0;
   window.__confirmResult=false; window.__confirmCalls=0;
   window.confirm=()=>{ window.__confirmCalls++; return window.__confirmResult; };
   const realInterval=window.setInterval.bind(window);
@@ -85,8 +91,19 @@ const setup = `
   const normalFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
-    if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
+    if (relocationFixture && url.hostname === 't4panel-api.mehrnet.com' && url.pathname === '/v1/session/relocate') {
+      window.__relocationCalls++;
+      await new Promise(resolve => setTimeout(resolve,20));
+      return Response.json({botId:'8863203143',zoneId:'pasta',zoneEndpoint:'https://zone-next.invalid',
+        accessToken:relocationToken('pasta',7),expiresAt:(relocationNow+1800)*1000});
+    }
+    if (!['zone.invalid','zone-next.invalid'].includes(url.hostname)) return normalFetch(input, init);
     window.__calls.push(url.pathname + url.search);
+    if (relocationFixture && url.hostname === 'zone.invalid' && window.__mode === 'moved-read') return new Response('{}', {status:401});
+    if (relocationFixture && init?.method === 'PUT' && url.pathname.includes('/v1/files/')) {
+      if (url.hostname === 'zone.invalid') { window.__sourceWrites++; return new Response('{}', {status:401}); }
+      window.__targetWrites++; return Response.json({ok:true});
+    }
     if (url.pathname === '/v1/session/refresh') return new Response('{}', {status:window.__mode === 'expired' ? 401 : 503});
     if (url.pathname === '/v1/session/revoke') {
       if (window.__mode === 'revoke-unsupported') return new Response('{}', {status:501});
@@ -334,6 +351,25 @@ try {
   assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('unsaved')"), "cancelled sign-in preserves edits");
   await client.evaluate("window.__confirmResult=true; document.querySelector('.session-expired-notice button').click()");
   await until(() => client.evaluate("document.querySelector('h1')?.textContent === 'Sign in'"), "sign in after expiry");
+  await client.evaluate("sessionStorage.removeItem('t4panel-test-expiry'); sessionStorage.setItem('t4panel-test-relocation','read')");
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
+  await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]')"), "relocated file read");
+  assert.equal(await client.evaluate("JSON.parse(sessionStorage.getItem('t4panel.zone-sessions')).accounts.find(x => x.botId === '8863203143').zoneId"), 'pasta');
+  assert.ok(await client.evaluate("window.__relocationCalls >= 1"));
+  await client.evaluate("sessionStorage.setItem('t4panel-test-relocation','write')");
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
+  await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]')"), "relocation edit fixture");
+  await client.evaluate("document.querySelector('.cm-content').focus()");
+  await client.send("Input.insertText", { text: " user edit" });
+  await until(() => client.evaluate("!document.querySelector('.file-editor button[type=submit]').disabled"), "relocation unsaved edit");
+  await client.evaluate("document.querySelector('.file-editor button[type=submit]').click()");
+  await until(() => client.evaluate("document.querySelector('.file-editor')?.textContent.includes('Your bot moved to another zone')"), "relocated save notice");
+  assert.equal(await client.evaluate("window.__sourceWrites"), 1);
+  assert.equal(await client.evaluate("window.__targetWrites"), 0);
+  assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('user edit')"));
+  await client.evaluate("document.querySelector('.file-editor button[type=submit]').click()");
+  await until(() => client.evaluate("window.__targetWrites === 1 && document.querySelector('.file-editor button[type=submit]').disabled"), "explicit save on target");
+  assert.equal(await client.evaluate("window.__sourceWrites"), 1);
   console.log("browser history dialog, pagination, escaping, pilot scope and mobile scrolling passed");
 } finally {
   client?.socket.close();
