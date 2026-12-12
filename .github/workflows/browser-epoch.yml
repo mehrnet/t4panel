@@ -1,0 +1,34 @@
+name: Bot-scoped browser epoch rollout
+
+on:
+  push:
+    branches: [codex/isolated-workspace-preview]
+    paths:
+      - 'api/src/browser-*.ts'
+      - 'api/src/runtime-ownership-*.ts'
+      - 'api/test/browser-*.test.mjs'
+      - 'api/test/runtime-ownership-*.test.mjs'
+      - 'api/migrations/*.sql'
+      - '.github/workflows/browser-epoch.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-epoch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @t4panel/contracts
+      - run: npm run build --workspace t4panel-api
+      - name: Test selective and existing ownership sessions
+        run: node --test api/test/browser-epoch-selective.test.mjs api/test/browser-worker.test.mjs api/test/runtime-ownership-activation.test.mjs

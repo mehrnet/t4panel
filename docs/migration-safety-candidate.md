@@ -56,6 +56,17 @@ enabling this configuration. Removing the agent's epoch configuration can make
 old, unexpired tokens usable again. The local epoch file is not a distributed
 lease, and it does not stop PHP, cron, direct database clients or in-flight work.
 
+The uninstalled central candidate also accepts `ENFORCE_ACCESS_EPOCH=selective`
+with a JSON array of bot IDs in `ACCESS_EPOCH_BOTS`. Only listed bots receive
+epoch-bound exchanges; they fail closed if the ownership row is missing,
+fenced, inactive or disagrees with placement. Other bots keep legacy issuance.
+Malformed, duplicate, empty and oversized rosters fail closed for all logins.
+The roster is configuration, not a durable enrollment seal: removing an ID or
+disabling enforcement can re-enable legacy issuance. Do not enable this until
+the corresponding agents, central ownership records and a safe continuity path
+for existing sessions are ready. The current agent epoch configuration applies
+to every bot it serves, so all bots on a participating zone must be prepared.
+
 ## Fencing and inboxes
 
 The offline source coordinator records an operation-bound intent, denies owner

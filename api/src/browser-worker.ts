@@ -1,3 +1,5 @@
+import { useAccessEpoch } from "./browser-epoch.js";
+
 interface Env {
   ACCESS: {
     prepare(sql: string): {
@@ -7,6 +9,7 @@ interface Env {
   ZONE_ROUTES?: string;
   EXTRA_ZONE_ROUTES?: string;
   ENFORCE_ACCESS_EPOCH?: string;
+  ACCESS_EPOCH_BOTS?: string;
 }
 
 const origin = "https://t4panel.mehrnet.com";
@@ -91,10 +94,7 @@ export default {
     const [, botId, password] = decoded.match(/^([1-9][0-9]{0,19}):([a-f0-9]{64})$/) ?? [];
     if (!botId || !password) return error(401, "invalid_credentials");
     try {
-      if (env.ENFORCE_ACCESS_EPOCH !== undefined && !["0", "1"].includes(env.ENFORCE_ACCESS_EPOCH)) {
-        return error(503, "session_unavailable");
-      }
-      const useEpoch = env.ENFORCE_ACCESS_EPOCH === "1";
+      const useEpoch = useAccessEpoch(env.ENFORCE_ACCESS_EPOCH, env.ACCESS_EPOCH_BOTS, botId);
       const digest = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(password)));
       const account = await env.ACCESS.prepare(
         useEpoch ? `SELECT p.zone, p.username, p.status AS placement_status, o.epoch, o.phase AS ownership_phase, o.owner_zone FROM bot_credentials c
