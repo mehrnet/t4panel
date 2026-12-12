@@ -19,6 +19,7 @@ from t4panel_recovery_inbox import receipt as inbox_receipt
 from t4panel_telegram_state_snapshot import capture as capture_telegram
 from t4panel_update_snapshot import _copy, _write
 from t4panel_update_store import UpdateStore
+import t4panel_session_transfer_format as sessions
 
 
 def module(name, filename):
@@ -77,8 +78,9 @@ def assemble(root, pair):
     (tree / 'td.binlog').chmod(0o600)
     snapshot = capture_telegram(PAIR.BOT, TOKEN, PAIR.OPERATION, PAIR.KEY, state, telegram,
                                 service_uid=os.geteuid(), service_gid=os.getegid())
+    _write(closed / 'session.json', sessions.encoded(sessions.build(*COMMON, 123, 456)))
     _write(closed / 'closed.json', closed_receipt(closed, *COMMON, snapshot['tag']))
-    assert verify(closed, *COMMON, TOKEN)['verified']
+    assert verify(closed, *COMMON, TOKEN)['sessionStateIncluded']
     return closed
 
 

@@ -113,6 +113,17 @@ intake and dispatcher locks remain held. It checks the matching recorded
 webhook withdrawal and Bot API closure before and after the archive capture,
 and publishes one authenticated private set. `verify-coordinated-complete`
 checks that set; `prepare-from-closed` produces a mapped private target package.
+When the source agent uses session revocation, the caller must provide the
+session state and seal roots. The agent must advertise the access-fence
+recheck; a legacy capture then fails closed. The authenticated set and prepared
+target package include the bot-scoped cutoff and issued-time watermark.
+`apply-session-from-complete` merges that state into an enrolled target only
+while its access is denied and the pinned target agent enforces the same
+fence. The merge retains the stricter value and can be retried. Legacy sets
+report `sessionStateIncluded: false`; they do not supply this protection.
+The focused [capture and restore rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48951416672)
+used synthetic data and a disposable agent, including tampering, retry and
+interrupted preparation. It does not activate either zone or migrate sessions.
 The capture does not contact Telegram, prove the historical closure journal is
 correct, exclude other local API callers or direct writers, or authorize a
 target to start. It is limited to the approved test bots and remains uninstalled.

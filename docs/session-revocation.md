@@ -48,10 +48,14 @@ Other in-flight requests may finish after a revoke.
 
 Persist this state across agent upgrades and restores. Replacing it with an
 older state can make previously revoked tokens valid again, even if an
-enrollment seal remains. Cross-zone moves
-must transfer and fence the cutoff together with ownership before this feature
-can be considered safe for migration; that protocol is not implemented. A
-rollback to an agent that does not enforce this store can also revive revoked
+enrollment seal remains. Cross-zone moves must transfer and fence the cutoff
+together with ownership before this feature can be considered safe for
+migration. An isolated session-aware recovery candidate preserves it through
+capture, transfer, target preparation and a fenced monotonic merge. The live
+agent lacks the required access-fence recheck, and this candidate is not an
+end-to-end ownership or session migration protocol. See
+[recovery sets](recovery-set.md). A rollback to an agent that does not enforce
+this store can also revive revoked
 tokens. The optional service drop-in pins the approved executable with a
 root-owned `sha256sum --check` file, so an accidental restart with an older
 binary fails closed. Keep that pin root-owned and unwritable by the agent;

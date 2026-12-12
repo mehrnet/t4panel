@@ -63,8 +63,13 @@ receiver and router stayed running. Owner access, peer denial, both matching
 local webhooks and zero pending Telegram updates were observed afterwards.
 The zone now uses protected session cutoffs and a root-owned executable pin;
 do not start an older agent that ignores those cutoffs or reset their state.
-The cutoffs are not yet transferred by the migration protocol, and password
-rotation is not coordinated with them. See `docs/session-revocation.md`.
+The live migration protocol does not yet transfer cutoffs, and password
+rotation is not coordinated with them. An uninstalled candidate carries
+cutoffs in authenticated recovery sets and prepared target workspaces; isolated
+capture/restore run 48951416672 and two-agent run 48951416096 passed. The
+installed agent lacks the required session access-fence recheck. Do not treat
+the candidate as an activation or ownership handoff. See
+`docs/session-revocation.md` and `docs/recovery-set.md`.
 
 The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.

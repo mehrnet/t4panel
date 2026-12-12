@@ -45,7 +45,7 @@ def run():
             logs = BASE.docker('logs', target)
             if status != '0' or 'T4_CLOSED_TARGET_VERIFIED' not in logs.stdout:
                 raise RuntimeError('closed target recovery failed: ' + logs.stdout + logs.stderr)
-            print('two isolated zones restored Git, MariaDB, retained writes, inbox and synthetic Telegram state')
+            print('two isolated zones restored Git, MariaDB, retained writes, inbox, session and synthetic Telegram state')
         finally:
             BASE.docker('rm', '-f', source, check=False)
             BASE.docker('rm', '-f', target, check=False)

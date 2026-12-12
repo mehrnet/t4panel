@@ -1,8 +1,10 @@
 # Agent upgrade and rollback
 
 The original-Pizza observations below are historical. The two authorized
-test bots now run on `pizza-next`; its installed agent is `8270d6f` from
-[CI run 48758921807](https://github.com/mehrnet/t4panel/actions/runs/48758921807).
+test bots now run on `pizza-next`; its installed agent is `198c126` from
+[CI run 48945013131](https://github.com/mehrnet/t4panel/actions/runs/48945013131).
+Its session cutoff store and executable checksum pin must remain enforced;
+rolling back to an agent that ignores the store can revive revoked sessions.
 The shared agent serves both bots, so stopping it interrupts both workspaces.
 Recheck the running binary, placement, persistent state and recovery path
 before changing it; see [the staging record](new-pizza-staging.md). Customer

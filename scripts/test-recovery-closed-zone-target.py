@@ -71,16 +71,20 @@ def prepare(root, captured, config):
               '--webhook-config-dir', str(config), '--workspace-dir', str(workspace)]
     arguments = ['prepare-from-closed'] + common + ['--capture-dir', str(captured), '--mapping-file', str(mapping)]
     parser = module('recovery_command', 'transfer-recovery-pair.py').argument_parser()
-    assert workspace_command.run(parser.parse_args(arguments), PAIR.KEY)['telegramStateIncluded']
+    observed = workspace_command.run(parser.parse_args(arguments), PAIR.KEY)
+    assert observed['telegramStateIncluded'] and observed['sessionStateIncluded']
     result = DB.command(base + arguments)
     package = Path(json.loads(result.stdout)['path'])
     observation = json.loads(DB.command(base + ['check-complete-target'] + common).stdout)
     assert observation['tenantIdentityObserved'] and observation['telegramStateIncluded']
+    assert observation['sessionStateIncluded']
     assert not observation['serviceStateVerified'] and not observation['safeToActivate']
     return package
 
 
 def restore(root, package, socket_path):
+    session = json.loads((package / 'session.json').read_bytes())
+    assert (session['cutoff'], session['latestIssued']) == (123, 456)
     mapped = package / 'workspace' / f'mapped-recovery-{PAIR.BOT}-{PAIR.OPERATION}'
     tree = mapped / 'tree'
     git = ['git', '-c', f'safe.directory={tree}', '-C', str(tree)]

@@ -555,7 +555,12 @@ staging zone is named explicitly.
   durable issued-time watermark, is protected by separate enrollment seals,
   and the service pins the executable. Password changes remain uncoordinated,
   previously unseen exchanges across clock rollback need a stronger fence,
-  and cutoff state is not yet included in zone transfers.
+  and the live transfer protocol does not yet carry cutoff state. The
+  uninstalled session-aware capture, transfer, prepared package and fenced
+  target merge passed isolated [capture and restore](https://github.com/mehrnet/t4panel/actions/runs/48951416672)
+  and [two-agent session checks](https://github.com/mehrnet/t4panel/actions/runs/48951416096).
+  The deployed agent lacks the required fence recheck; ownership and existing
+  browser-session migration remain unimplemented.
   See [session revocation](docs/session-revocation.md).
 - [ ] Remove pilot-specific allowlists and hard-coded paths only after a
   bot-scoped registry and isolation have been implemented and tested. Do not
