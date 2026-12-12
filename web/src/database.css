@@ -81,6 +81,10 @@
   .database-capacity-long { display: none; }
   .database-capacity-short:not(:empty) { display: inline; }
   .database-write-capacity { gap: .2rem; padding-inline: .3rem; }
+  .database-explorer .explorer-main .panel-head { flex-wrap: wrap; padding-block: .35rem; }
+  .database-explorer .explorer-main .panel-head h2 { flex-basis: 5rem; }
+  .database-explorer .explorer-main .database-refresh { order: 1; }
+  .database-explorer .explorer-main .database-write-capacity { order: 2; margin-inline-start: auto; }
 }
 
 .database-explorer .explorer-main .table-scroll { border-radius: 0; }
