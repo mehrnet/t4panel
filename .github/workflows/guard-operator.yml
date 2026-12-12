@@ -71,6 +71,7 @@ jobs:
           cp scripts/t4panel_guarded_agent_upgrade.py scripts/t4panel_guarded_upgrade_driver.py \
             scripts/t4panel_guarded_upgrade_record.py scripts/t4panel_guarded_upgrade_files.py \
             scripts/t4panel_guarded_upgrade_stage.py scripts/t4panel_journal_rollback_safety.py \
+            scripts/t4panel_backup_inventory.py scripts/t4panel_backup_rows.py scripts/t4panel_stopped_backup_set.py \
             scripts/t4panel_test_guard_upgrade_host.py scripts/t4panel-test-zone-guard-upgrade.py \
             scripts/t4panel-test-zone-agent-upgrade.py \
             "$RUNNER_TEMP/operator/scripts/"
