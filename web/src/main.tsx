@@ -5,7 +5,7 @@ import { Icon } from "./icon";
 import { attemptNavigation, hasPendingEdits, Link, navigate, routes, useLocation, views, workspaceRoute, workspaceUrl, type WorkspaceView } from "./navigation";
 import { SignIn } from "./status";
 import { ReadView } from "./workspace";
-import { revokeSessions } from "./session-revocation";
+import { createSessionRevocation } from "./session-revocation";
 import "./style.css";
 
 function WorkspaceNav(props: { botId: string; view: WorkspaceView; mobile?: boolean }) {
@@ -102,8 +102,6 @@ function App() {
   const [expired, setExpired] = createSignal(false);
   const [adding, setAdding] = createSignal(false);
   const [expiredBot, setExpiredBot] = createSignal<string>();
-  const [sessionNotice, setSessionNotice] = createSignal("");
-  const [revoking, setRevoking] = createSignal(false);
   const botId = () => currentSession()?.botId;
   function leave(bot: string, timedOut: boolean) {
     const active = botId() === bot;
@@ -116,6 +114,7 @@ function App() {
       if (next) navigate(workspaceUrl("overview", next));
     }
   }
+  const sessionRevocation = createSessionRevocation(botId, leave);
   useExpiry(leave, expiredBot);
 
   const actions: AccountActions = {
@@ -125,27 +124,10 @@ function App() {
     },
     add: () => { attemptNavigation(() => setAdding(true)); },
     signOut() { const bot = botId(); if (bot) attemptNavigation(() => leave(bot, false)); },
-    signOutAll() {
-      const bot = botId();
-      if (!bot || revoking()) return;
-      attemptNavigation(() => {
-        if (!window.confirm("Sign out all sessions for this bot, including this one?")) return;
-        setRevoking(true); setSessionNotice("");
-        void revokeSessions(bot).then(({ result, session }) => {
-          if (result.ok) {
-            setSessionNotice("All sessions were signed out. Wait a second before signing in again.");
-            if (session && accounts().find((entry) => entry.botId === bot) === session) leave(bot, true);
-          } else if (result.status === 404 || result.status === 405 || result.status === 501) {
-            setSessionNotice("Signing out all sessions is unavailable on this zone.");
-          } else {
-            setSessionNotice("The sign-out could not be confirmed and may have completed. Sign in again if needed.");
-          }
-        }).finally(() => setRevoking(false));
-      });
-    },
+    signOutAll: sessionRevocation.signOutAll,
   };
-  return <><Show when={sessionNotice()}><div class="session-expired-notice" role="alert">
-    {sessionNotice()} <button type="button" onClick={() => setSessionNotice("")}>Dismiss</button>
+  return <><Show when={sessionRevocation.notice()}><div class="session-expired-notice" role="alert">
+    {sessionRevocation.notice()} <button type="button" onClick={sessionRevocation.dismiss}>Dismiss</button>
   </div></Show><Switch>
     <Match when={!botId() || adding()}>
       <Header />
