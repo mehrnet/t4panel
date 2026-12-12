@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import sys
 
+from t4panel_database_registry_writer import directory
 from t4panel_guarded_agent_upgrade import recover, switch
 from t4panel_guarded_upgrade_driver import Driver
 from t4panel_guarded_upgrade_files import UpgradeFiles
@@ -37,7 +38,8 @@ def previous():
 
 
 def record_directory(digest):
-    private_root(RECORD_ROOT.parent, 0)
+    parent = directory(RECORD_ROOT.parent, 0)
+    os.close(parent)
     for path in (RECORD_ROOT, RECORD_ROOT / digest):
         try:
             path.mkdir(mode=0o700)

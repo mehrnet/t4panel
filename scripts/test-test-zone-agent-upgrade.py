@@ -3,6 +3,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -43,6 +44,14 @@ def main():
     assert driver.files.baseline == operator.RELEASE / '819fc2e'
     assert driver.ledger == 'ledger' and driver.host == 'host'
     assert host.call_args.kwargs['existing_guard'] is True
+    with tempfile.TemporaryDirectory(prefix='t4-agent-record-') as name:
+        parent = Path(name)
+        parent.chmod(0o755)
+        with patch.object(operator, 'RECORD_ROOT', parent / 'guarded-upgrades'):
+            record = operator.record_directory(digest)
+            assert record.stat().st_mode & 0o777 == 0o700
+            assert record.parent.stat().st_mode & 0o777 == 0o700
+            assert operator.record_directory(digest) == record
     print('existing-guard test-zone operator bound the exact baseline, candidate and retained guard')
 
 
