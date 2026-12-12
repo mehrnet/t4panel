@@ -13,6 +13,8 @@ on:
       - 'scripts/journal-import-start-guard.py'
       - 'scripts/t4panel_journal_start_guard.py'
       - 'scripts/t4panel_journal_rollback_safety.py'
+      - 'scripts/t4panel_guarded_agent_upgrade.py'
+      - 'scripts/test-guarded-agent-upgrade.py'
       - 'scripts/test-live-recovery-fixture.py'
       - 'deploy/t4panel-agent-journal-import-guard.conf.example'
       - '.github/workflows/journal-import.yml'
@@ -28,6 +30,8 @@ on:
       - 'scripts/journal-import-start-guard.py'
       - 'scripts/t4panel_journal_start_guard.py'
       - 'scripts/t4panel_journal_rollback_safety.py'
+      - 'scripts/t4panel_guarded_agent_upgrade.py'
+      - 'scripts/test-guarded-agent-upgrade.py'
       - 'scripts/test-live-recovery-fixture.py'
       - 'deploy/t4panel-agent-journal-import-guard.conf.example'
       - '.github/workflows/journal-import.yml'
@@ -52,7 +56,9 @@ jobs:
           cargo fmt --all -- --check
           cargo build --locked -p t4panel-agent
       - name: Test bot-specific barriers and peer access
-        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-fence-http.py target/debug/t4panel-agent
+        run: |
+          python3 scripts/test-guarded-agent-upgrade.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-fence-http.py target/debug/t4panel-agent
       - name: Rehearse resumable live imports and interruptions
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-live.py target/debug/t4panel-agent
       - name: Recreate volatile guard state under the hardened service
