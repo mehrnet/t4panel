@@ -133,6 +133,8 @@ def verify(bot, operation, source, key_path, scratch_root, *, key_bytes=None):
             'telegramStateIncluded': False, 'safeToActivate': False}
     if result.get('writeJournalIncluded') is True:
         report['writeJournalIncluded'] = True
+    if result.get('sessionStateIncluded') is True:
+        report['sessionStateIncluded'] = True
     return report
 
 

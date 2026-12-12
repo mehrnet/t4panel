@@ -141,8 +141,10 @@ def execute(args, directory, secret):
 def checked_result(result, bot):
     fields = {'botId', 'verified', 'baseTableCount', 'databaseDefaults', 'gitIntegrityVerified',
               'inboxTotal', 'inboxQueued', 'inboxLeased', 'telegramStateIncluded', 'safeToActivate'}
-    if (not isinstance(result, dict) or set(result) not in (fields, fields | {'writeJournalIncluded'})
-            or ('writeJournalIncluded' in result and result['writeJournalIncluded'] is not True) or result['botId'] != bot
+    optional = (set(), {'writeJournalIncluded'}, {'writeJournalIncluded', 'sessionStateIncluded'})
+    if (not isinstance(result, dict) or not any(set(result) == fields | extra for extra in optional)
+            or any(result.get(key) is not True for key in ('writeJournalIncluded', 'sessionStateIncluded') if key in result)
+            or result['botId'] != bot
             or result['verified'] is not True or result['safeToActivate'] is not False
             or result['telegramStateIncluded'] is not False or type(result['gitIntegrityVerified']) is not bool):
         raise RuntimeError('isolated verification returned an invalid result')
@@ -173,7 +175,8 @@ def verify(bot, operation, source, key, scratch, image):
 
 def verify_locked(bot, operation, source, key, scratch, image):
     source, secret, scratch = paths(bot, operation, source, key, scratch)
-    expected = backup_set.verify(source, bot, operation, secret).get('writeJournalIncluded', False)
+    expected = backup_set.verify(source, bot, operation, secret)
+    state = lambda value: (value.get('writeJournalIncluded', False), value.get('sessionStateIncluded', False))
     with capacity.slot(scratch):
         directory = Path(tempfile.mkdtemp(prefix='t4panel-container-', dir=scratch))
         clean = False
@@ -185,9 +188,9 @@ def verify_locked(bot, operation, source, key, scratch, image):
             journal.create(GLOBAL_ROOT, label)
             marked = True
             result = checked_result(execute(args, directory, secret), bot)
-            if (result.get('writeJournalIncluded', False) != expected
-                    or backup_set.verify(source, bot, operation, secret).get('writeJournalIncluded', False) != expected):
-                raise RuntimeError('backup journal observation changed during verification')
+            if (state(result) != state(expected)
+                    or state(backup_set.verify(source, bot, operation, secret)) != state(expected)):
+                raise RuntimeError('backup state observations changed during verification')
             return result
         finally:
             try:

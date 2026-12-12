@@ -14,11 +14,13 @@ from t4panel_telegram_install_paths import DIR, private_root
 from t4panel_update_snapshot_auth import signature as inbox_signature
 from t4panel_webhook_config import unique_fields
 import t4panel_live_journal_format as journal_format
+import t4panel_session_backup_format as session_format
 
 OPERATION = re.compile(r'[0-9a-f]{32}\Z', re.ASCII)
 TAG = re.compile(r'[0-9a-f]{64}\Z', re.ASCII)
 DOMAIN = b't4panel-stopped-backup-v1\0'
 JOURNAL_DOMAIN = b't4panel-stopped-backup-journal-key-v1\0'
+SESSION_DOMAIN = b't4panel-stopped-backup-session-key-v1\0'
 FIELDS = {'schema', 'botId', 'operationId', 'createdAt', 'backupTag', 'inboxTag', 'tag'}
 SQL_NAME = re.compile(r'[A-Za-z0-9_]{1,64}\Z', re.ASCII)
 
@@ -31,6 +33,10 @@ def journal_key(key):
     return hmac.new(key, JOURNAL_DOMAIN, hashlib.sha256).digest()
 
 
+def session_key(key):
+    return hmac.new(key, SESSION_DOMAIN, hashlib.sha256).digest()
+
+
 def journal_digest(root, bot, operation, key, zone):
     directory = os.open(root, DIR)
     try:
@@ -41,7 +47,18 @@ def journal_digest(root, bot, operation, key, zone):
     return hashlib.sha256(data).hexdigest()
 
 
-def make(root, bot, operation, key, created_at, *, defaults=None, base_table_count=None, journal_zone=None):
+def session_digest(root, bot, operation, key, zone):
+    directory = os.open(root, DIR)
+    try:
+        data = read_input(directory, 'session.json', session_format.MAX_BYTES)
+    finally:
+        os.close(directory)
+    session_format.verify(data, bot, zone, operation, session_key(key))
+    return hashlib.sha256(data).hexdigest()
+
+
+def make(root, bot, operation, key, created_at, *, defaults=None, base_table_count=None, journal_zone=None,
+         session_included=False):
     checked_bot(bot)
     if (not isinstance(operation, str) or not OPERATION.fullmatch(operation)
             or not isinstance(key, bytes) or not 32 <= len(key) <= 4096
@@ -65,6 +82,12 @@ def make(root, bot, operation, key, created_at, *, defaults=None, base_table_cou
             raise ValueError('journal backup requires database metadata')
         digest = journal_digest(root, bot, operation, key, journal_zone)
         body.update(schema=3, journalZone=journal_zone, journalSha256=digest)
+    if type(session_included) is not bool:
+        raise ValueError('invalid session backup option')
+    if session_included:
+        if body['schema'] != 3:
+            raise ValueError('session backup requires a journal observation')
+        body.update(schema=4, sessionSha256=session_digest(root, bot, operation, key, journal_zone))
     body['tag'] = hmac.new(key, DOMAIN + encoded(body), hashlib.sha256).hexdigest()
     return encoded(body)
 
@@ -80,29 +103,39 @@ def verify(root, bot, operation, key):
         os.close(directory)
     value = json.loads(content, object_pairs_hook=unique_fields)
     schema = value.get('schema') if isinstance(value, dict) else None
-    fields = FIELDS | {'databaseDefaults', 'baseTableCount'} if schema in (2, 3) else FIELDS
-    if schema == 3:
+    fields = FIELDS | {'databaseDefaults', 'baseTableCount'} if schema in (2, 3, 4) else FIELDS
+    if schema in (3, 4):
         fields |= {'journalZone', 'journalSha256'}
-    expected_names = ['backup', 'inbox', 'journal.json', 'set.json'] if schema == 3 else ['backup', 'inbox', 'set.json']
+    if schema == 4:
+        fields |= {'sessionSha256'}
+    expected_names = ['backup', 'inbox', 'set.json']
+    if schema in (3, 4):
+        expected_names.insert(2, 'journal.json')
+    if schema == 4:
+        expected_names.insert(3, 'session.json')
     if (not isinstance(value, dict) or set(value) != fields or type(schema) is not int
-            or schema not in (1, 2, 3) or names != expected_names or value['botId'] != bot or value['operationId'] != operation
+            or schema not in (1, 2, 3, 4) or names != expected_names or value['botId'] != bot or value['operationId'] != operation
             or type(value['createdAt']) is not int or not 0 <= value['createdAt'] <= 8_640_000_000
             or any(not isinstance(value[field], str) or not TAG.fullmatch(value[field])
                    for field in ('backupTag', 'inboxTag', 'tag'))
             or encoded(value) != content):
         raise ValueError('invalid stopped backup receipt')
     metadata = ({'defaults': value['databaseDefaults'], 'base_table_count': value['baseTableCount']}
-                if schema in (2, 3) else {})
-    if schema == 3:
+                if schema in (2, 3, 4) else {})
+    if schema in (3, 4):
         metadata['journal_zone'] = value['journalZone']
+    if schema == 4:
+        metadata['session_included'] = True
     expected = make(root, bot, operation, key, value['createdAt'], **metadata)
     if not hmac.compare_digest(content, expected):
         raise ValueError('stopped backup authentication failed')
     result = {'botId': bot, 'operationId': operation, 'verified': True,
-              'databaseDefaultsCaptured': schema in (2, 3), 'telegramStateIncluded': False,
+              'databaseDefaultsCaptured': schema in (2, 3, 4), 'telegramStateIncluded': False,
               'externalWritersFenced': False, 'safeToActivate': False}
-    if schema in (2, 3):
+    if schema in (2, 3, 4):
         result.update(databaseDefaults=value['databaseDefaults'], baseTableCount=value['baseTableCount'])
-    if schema == 3:
+    if schema in (3, 4):
         result['writeJournalIncluded'] = True
+    if schema == 4:
+        result['sessionStateIncluded'] = True
     return result

@@ -121,9 +121,12 @@ def capture_journal_locked(manager, bot, tree, binding, read_binding, key_path, 
         verify()
         if observation is not None:
             _write(snapshot / 'journal.json', observation.snapshot(operation, key))
+            if observation.session is not None:
+                _write(snapshot / 'session.json', observation.session_snapshot(operation, key))
         _write(snapshot / 'set.json', backup_set.make(snapshot, bot, operation, key, int(time.time()),
             defaults=db.defaults, base_table_count=len(db.tables),
-            journal_zone=observation.zone if observation is not None else None))
+            journal_zone=observation.zone if observation is not None else None,
+            session_included=observation is not None and observation.session is not None))
         backup_set.verify(snapshot, bot, operation, key)
         _sync(snapshot)
         cnf.unlink()

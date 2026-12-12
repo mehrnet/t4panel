@@ -7,6 +7,8 @@ on:
       - 'scripts/t4panel_backup_*.py'
       - 'scripts/t4panel_stopped_backup*.py'
       - 'scripts/t4panel_live_*.py'
+      - 'scripts/t4panel_session_backup*.py'
+      - 'scripts/t4panel_held_flock.py'
       - 'scripts/t4panel_sealed_backup*.py'
       - 'scripts/stopped-test-bot-backup.py'
       - 'scripts/test-stopped-backup*.py'

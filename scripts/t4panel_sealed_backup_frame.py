@@ -8,28 +8,35 @@ from t4panel_backup_capacity import ARCHIVE_LIMIT, INBOX_LIMIT
 from t4panel_backup_transfer_auth import _file, _signature
 from t4panel_lifecycle import checked_bot
 from t4panel_live_journal_format import MAX_BYTES as JOURNAL_LIMIT
+from t4panel_session_backup_format import MAX_BYTES as SESSION_LIMIT
 from t4panel_telegram_install_paths import DIR, private_root
 
 MAGIC = b't4panel-sealed-backup-v1\n'
 MAGIC_JOURNAL = b't4panel-sealed-backup-v2\n'
-MAX_FRAME = ARCHIVE_LIMIT + INBOX_LIMIT + JOURNAL_LIMIT + 32 * 1024
+MAGIC_SESSION = b't4panel-sealed-backup-v3\n'
+MAX_FRAME = ARCHIVE_LIMIT + INBOX_LIMIT + JOURNAL_LIMIT + SESSION_LIMIT + 32 * 1024
 CHUNK = 1024 * 1024
 
 
-def entries(bot, journal=False):
+def entries(bot, journal=False, session=False):
     checked_bot(bot)
+    if session and not journal:
+        raise ValueError('session frame requires a journal')
     result = (('set.json', 4096), ('backup/receipt.json', 4096),
             ('backup/backup.tar.gz', ARCHIVE_LIMIT), ('inbox/manifest.json', 4096),
             (f'inbox/updates-{bot}.seal', 65), (f'inbox/updates-{bot}.sqlite3', INBOX_LIMIT))
-    return result + (('journal.json', JOURNAL_LIMIT),) if journal else result
+    result += (('journal.json', JOURNAL_LIMIT),) if journal else ()
+    return result + (('session.json', SESSION_LIMIT),) if session else result
 
 
-def has_journal(root):
+def features(root):
     names = sorted(os.listdir(root))
     if names == ['backup', 'inbox', 'set.json']:
-        return False
+        return False, False
     if names == ['backup', 'inbox', 'journal.json', 'set.json']:
-        return True
+        return True, False
+    if names == ['backup', 'inbox', 'journal.json', 'session.json', 'set.json']:
+        return True, True
     raise ValueError('backup set has unexpected entries')
 
 
@@ -50,14 +57,14 @@ def copy_exact(source, output, size, check_space):
 
 def pack(root, bot, output, check_space=lambda: None):
     root = private_root(Path(root), 0)
-    journal = has_journal(root)
+    journal, session = features(root)
     if sorted(os.listdir(directory(root, 'backup'))) != ['backup.tar.gz', 'receipt.json']:
         raise ValueError('backup bundle has unexpected entries')
     if sorted(os.listdir(directory(root, 'inbox'))) != sorted(
             ['manifest.json', f'updates-{bot}.seal', f'updates-{bot}.sqlite3']):
         raise ValueError('backup inbox has unexpected entries')
-    output.write(MAGIC_JOURNAL if journal else MAGIC)
-    for path, limit in entries(bot, journal):
+    output.write(MAGIC_SESSION if session else MAGIC_JOURNAL if journal else MAGIC)
+    for path, limit in entries(bot, journal, session):
         subdir, name = os.path.split(path)
         fd = os.open(directory(root, subdir), DIR)
         try:
@@ -78,11 +85,11 @@ def pack(root, bot, output, check_space=lambda: None):
 def unpack(source, root, bot, check_space=lambda: None):
     root = private_root(Path(root), 0)
     magic = source.read(len(MAGIC))
-    if os.listdir(root) or magic not in (MAGIC, MAGIC_JOURNAL):
+    if os.listdir(root) or magic not in (MAGIC, MAGIC_JOURNAL, MAGIC_SESSION):
         raise ValueError('invalid backup frame')
     for subdir in ('backup', 'inbox'):
         (root / subdir).mkdir(mode=0o700)
-    for path, limit in entries(bot, magic == MAGIC_JOURNAL):
+    for path, limit in entries(bot, magic != MAGIC, magic == MAGIC_SESSION):
         length = source.read(8)
         if len(length) != 8:
             raise ValueError('incomplete backup frame')

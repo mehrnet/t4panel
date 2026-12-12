@@ -19,6 +19,7 @@ import t4panel_sealed_backup as sealed
 import t4panel_stopped_backup as backup
 import t4panel_stopped_backup_set as backup_set
 import test_stopped_backup_fixture as fixture
+import test_stopped_backup_sessions as session_checks
 
 LIVE, FIXTURE, TRACKED = fixture.LIVE, fixture.FIXTURE, fixture.TRACKED
 BOT, PEER, KEY = fixture.BOT, fixture.PEER, fixture.KEY
@@ -71,6 +72,7 @@ def capture_with_peer(manager, root, key, guard, binding, base):
             code, body = TRACKED.submit(base, TRACKED.grant(BOT), 'd' * 32,
                                         "UPDATE items SET value='blocked' WHERE id=1")
             TRACKED.worktrees.expect(code, 503, body)
+            session_checks.blocked(base, BOT, TRACKED)
             LIVE.peer_write(base)
         finally:
             release.set()
@@ -91,6 +93,7 @@ def inspect_backup(root, destination):
     observed = wire.verify(data, BOT, PAIR.SOURCE, operation, backup_set.journal_key(KEY))
     assert [(row['operationId'], row['status']) for row in observed['records']] == [
         ('a' * 32, 'completed'), ('b' * 32, 'unconfirmed')]
+    session_checks.verify(destination, BOT, operation, KEY, PAIR.SOURCE, LIVE.denied)
     assert PEER.encode() not in data and b'UPDATE ' not in data
     LIVE.denied(lambda: backup_set.verify(destination, BOT, operation, b'x' * 32))
     path = destination / 'journal.json'
@@ -112,7 +115,8 @@ def encryption(root, destination, key):
     restored = recovered_dir / (BOT + '-' + operation)
     assert sealed.seal(destination, archive, BOT, operation, key, recipient)['verified']
     assert sealed.unseal(archive, restored, BOT, operation, key, identity)['verified']
-    assert backup_set.verify(restored, BOT, operation, KEY)['writeJournalIncluded']
+    report = backup_set.verify(restored, BOT, operation, KEY)
+    assert report['writeJournalIncluded'] and report['sessionStateIncluded']
     assert (restored / 'journal.json').read_bytes() == (destination / 'journal.json').read_bytes()
 
 
@@ -163,7 +167,7 @@ def command_path(manager, root, digest, key):
     args = ['stopped-test-bot-backup', BOT, '--agent-sha256', digest, '--key-file', str(key),
             '--destination-root', str(root / 'private'), '--recovery-root', str(root / 'backup-journal'),
             '--drain-timeout', '1', '--journal', str(root / 'journal'), '--zone', PAIR.SOURCE,
-            '--session-root', str(root / 'sessions')]
+            '--session-root', str(root / 'sessions'), '--session-seals', str(root / 'seals')]
     with patch.object(cli, 'FENCES', root / 'fences'), patch.object(cli, 'INBOX', root / 'inbox'), \
             patch.object(cli, 'WORKTREES', root / 'worktrees'), patch.object(cli, 'AGENT_USER', 'nobody'), \
             patch.object(cli, 'REGISTRY', root / 'registry' / 'databases.json'), \
@@ -171,7 +175,8 @@ def command_path(manager, root, digest, key):
             redirect_stdout(stdout), redirect_stderr(stderr):
         assert cli.main() == 0, stderr.getvalue()
     result = json.loads(stdout.getvalue())
-    assert result['writeJournalIncluded'] and manager.state(BOT)['state'] == 'running'
+    assert result['writeJournalIncluded'] and result['sessionStateIncluded']
+    assert manager.state(BOT)['state'] == 'running'
 
 
 def main():
@@ -199,8 +204,9 @@ def main():
                 LIVE.denied(lambda: AgentGuard(FIXTURE.UNIT, digest, root / 'fences', FIXTURE.WRITES.UID))
                 guard = JournalGuard(FIXTURE.UNIT, digest, root / 'journal', root / 'fences', FIXTURE.WRITES.UID,
                     bot=BOT, zone=PAIR.SOURCE, session_root=sessions, registry=registered,
-                    worktrees=root / 'worktrees', socket=socket)
+                    worktrees=root / 'worktrees', socket=socket, session_seals=seals)
                 unheld_fence(root, guard)
+                session_checks.missing_seal(root, BOT, guard, LIVE.denied)
                 LIVE.denied(lambda: guard.verify_binding({**fixture.binding(socket), 'database': 'peer_test'}))
                 manager.start(BOT, timeout=0)
                 first = TRACKED.grant(BOT)
@@ -211,6 +217,8 @@ def main():
                 inspect_backup(root, destination)
                 encryption(root, destination, key)
                 changed_history(manager, root, key, guard, fixture.binding(socket))
+                session_checks.changed(manager, root, key, guard, fixture.binding(socket), BOT, take, LIVE.denied)
+                session_checks.replaced_lock(manager, root, key, guard, fixture.binding(socket), BOT, take, LIVE.denied)
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
                 changed_agent(manager, root, key, guard, fixture.binding(socket))
                 command_path(manager, root, digest, key)

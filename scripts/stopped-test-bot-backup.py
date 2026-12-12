@@ -53,6 +53,7 @@ def main():
     parser.add_argument('--journal', type=Path)
     parser.add_argument('--zone')
     parser.add_argument('--session-root', type=Path)
+    parser.add_argument('--session-seals', type=Path)
     args = parser.parse_args()
     try:
         checked_bot(args.bot_id)
@@ -62,6 +63,8 @@ def main():
         options = (args.journal, args.zone, args.session_root)
         if any(value is not None for value in options) and not all(value is not None for value in options):
             raise ValueError('journal, zone and session root must be provided together')
+        if args.session_seals is not None and args.journal is None:
+            raise ValueError('session seals require journal-aware backup')
         owner = pwd.getpwnam(AGENT_USER).pw_uid
         if args.journal is None:
             agent = AgentGuard('t4panel-agent.service', args.agent_sha256, FENCES, owner,
@@ -69,7 +72,7 @@ def main():
         else:
             agent = JournalGuard('t4panel-agent.service', args.agent_sha256, args.journal, FENCES, owner,
                 bot=args.bot_id, zone=args.zone, session_root=args.session_root, registry=REGISTRY,
-                worktrees=WORKTREES, socket=binding(args.bot_id)['socket'])
+                worktrees=WORKTREES, socket=binding(args.bot_id)['socket'], session_seals=args.session_seals)
         result = capture_running(manager(), args.bot_id, WORKTREES, lambda: binding(args.bot_id),
                                  args.key_file, args.destination_root / (args.bot_id + '-' + operation),
                                  operation, guard=agent, fences=FENCES, inbox_root=INBOX,
