@@ -6,8 +6,8 @@ import json
 import os
 from pathlib import Path
 import signal
-import shutil
 
+from t4panel_guarded_upgrade_files import UpgradeFiles
 from t4panel_journal_rollback_safety import inspect
 from t4panel_live_recovery import open_fence
 from t4panel_scheduler_control import control_lock
@@ -22,11 +22,17 @@ def digest(path):
 
 
 class Driver:
-    def __init__(self, root, base, baseline, candidate, *, fail_install=False, kill_at=None):
-        self.root, self.base, self.baseline, self.candidate = root, base, baseline, candidate
-        self.binary, self.unit = root / 'agent', fixture.FIXTURE.UNIT_PATH
-        self.baseline_unit = self.unit.read_text()
+    def __init__(self, root, base, baseline, candidate, dropin, *, fail_install=False, kill_at=None):
+        self.root, self.base = root, base
+        self.baseline, self.candidate = baseline / 't4panel-agent', candidate / 't4panel-agent'
+        self.binary = root / 'current' / 't4panel-agent'
         self.fail_install, self.kill_at, self.events = fail_install, kill_at, []
+        script = Path(fixture.__file__).with_name('journal-import-start-guard.py').resolve()
+        guard = (f'[Service]\nExecStartPre=+/usr/bin/python3 {script} --agent {self.binary} --agent-user nobody '
+                 f'--policy {root / "policy" / "compatible.json"} --journal-root {root / "journal"} '
+                 f'--attestation-root {root / "attestation"}\n').encode()
+        self.files = UpgradeFiles(root / 'current', root / 'pin', root / 'policy' / 'compatible.json', dropin,
+                                  baseline, candidate, digest(self.baseline), digest(self.candidate), guard)
 
     def interrupt(self, stage):
         if self.kill_at == stage:
@@ -104,25 +110,12 @@ class Driver:
             yield
             assert inspect(journal) == before
 
-    def put_binary(self, source):
-        temporary = self.root / 'next-agent'
-        shutil.copyfile(source, temporary)
-        temporary.chmod(0o755)
-        os.replace(temporary, self.binary)
-
     def install(self):
-        self.put_binary(self.candidate)
-        script = Path(fixture.__file__).with_name('journal-import-start-guard.py').resolve()
-        guard = (f'ExecStartPre=+/usr/bin/python3 {script} --agent {self.binary} --agent-user nobody '
-                 f'--policy {self.root / "policy" / "compatible.json"} --journal-root {self.root / "journal"} '
-                 f'--attestation-root {self.root / "attestation"}\n')
-        assert self.baseline_unit.count('ExecStart=') == 1
-        self.unit.write_text(self.baseline_unit.replace('ExecStart=', guard + 'ExecStart='))
+        self.files.install(self.interrupt)
         self.interrupt('install')
         if self.fail_install:
             self.fail_install = False
             raise RuntimeError('injected install failure')
 
     def restore(self):
-        self.put_binary(self.baseline)
-        self.unit.write_text(self.baseline_unit)
+        self.files.restore()

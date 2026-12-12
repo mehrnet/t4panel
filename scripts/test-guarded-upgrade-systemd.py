@@ -12,12 +12,12 @@ import test_guarded_upgrade_fixture as rollout
 import test_live_journal_import_fixture as fixture
 
 
-def crash_recovery(root, base, old, new):
+def crash_recovery(root, base, old, new, dropin):
     stages = ('record:prepared', 'record:stopped', 'install', 'record:configured',
               'reload', 'start-candidate', 'record:verified')
     phases = ('prepared', 'stopped', 'stopped', 'configured', 'configured', 'configured', 'verified')
     for index, (stage, phase) in enumerate(zip(stages, phases)):
-        interrupted = rollout.Driver(root, base, old, new, kill_at=stage)
+        interrupted = rollout.Driver(root, base, old, new, dropin, kill_at=stage)
         before = interrupted.observe()
         child = os.fork()
         if child == 0:
@@ -50,29 +50,49 @@ def run(baseline, candidate):
         root = Path(name)
         binary, _digest = fixture.setup(root, candidate)
         old, new = root / 'baseline', root / 'candidate'
-        for source, target in ((baseline, old), (candidate, new), (baseline, binary)):
-            shutil.copyfile(source, target)
-            target.chmod(0o755)
-        database, socket, _client = fixture.TRACKED.fixture.start_database(root)
+        old.mkdir(mode=0o755); new.mkdir(mode=0o755)
+        old.chmod(0o755); new.chmod(0o755)
+        for source, target in ((baseline, old / 't4panel-agent'), (candidate, new / 't4panel-agent')):
+            shutil.copyfile(source, target); target.chmod(0o755)
+        if rollout.digest(old / 't4panel-agent') == rollout.digest(new / 't4panel-agent'):
+            with (old / 't4panel-agent').open('ab') as output:
+                output.write(b'\0')
+        binary.unlink()
+        (root / 'policy' / 'compatible.json').unlink()
+        current = root / 'current'; current.symlink_to(old, target_is_directory=True)
+        pin = root / 'pin'
+        pin.write_text(f'{rollout.digest(old / "t4panel-agent")}  {current}/t4panel-agent\n'); pin.chmod(0o644)
+        dropin_dir = Path('/etc/systemd/system/t4panel-agent.service.d')
+        if os.path.lexists(dropin_dir):
+            raise RuntimeError('refusing to replace existing agent drop-ins')
+        dropin_dir.mkdir(mode=0o755)
+        dropin = dropin_dir / 'journal-guard-fixture.conf'
         try:
-            with fixture.agent(root, binary, socket, guarded=False, hardened=True) as (base, _pid):
-                fixture.LIVE.peer_write(base, 'a' * 32)
-                driver = rollout.Driver(root, base, old, new, fail_install=True)
-                try:
-                    switch(driver)
-                except RuntimeError as error:
-                    assert str(error) == 'injected install failure'
-                else:
-                    raise AssertionError('failed install was accepted')
-                assert driver.events[-1] == 'baseline_restored'
-                fixture.LIVE.peer_write(base, 'b' * 32)
-                crash_recovery(root, base, old, new)
-                assert switch(driver) == {'checked': True, 'activated': True}
-                assert driver.events[-1] == 'verified'
-                fixture.LIVE.peer_write(base, 'c' * 32)
+            database, socket, _client = fixture.TRACKED.fixture.start_database(root)
+            try:
+                pin_check = f'ExecStartPre=/usr/bin/sha256sum --status --strict --check {pin}\n'
+                with fixture.agent(root, current / 't4panel-agent', socket, guarded=False, hardened=True,
+                                   extra_service=pin_check) as (base, _pid):
+                    fixture.LIVE.peer_write(base, 'a' * 32)
+                    driver = rollout.Driver(root, base, old, new, dropin, fail_install=True)
+                    try:
+                        switch(driver)
+                    except RuntimeError as error:
+                        assert str(error) == 'injected install failure'
+                    else:
+                        raise AssertionError('failed install was accepted')
+                    assert driver.events[-1] == 'baseline_restored'
+                    fixture.LIVE.peer_write(base, 'b' * 32)
+                    crash_recovery(root, base, old, new, dropin)
+                    assert switch(driver) == {'checked': True, 'activated': True}
+                    assert driver.events[-1] == 'verified'
+                    fixture.LIVE.peer_write(base, 'c' * 32)
+            finally:
+                database.terminate()
+                database.wait(timeout=15)
         finally:
-            database.terminate()
-            database.wait(timeout=15)
+            shutil.rmtree(dropin_dir)
+            fixture.FIXTURE.command('daemon-reload', check=False)
     print('systemd upgrade restored a failed install and activated the guarded candidate')
 
 
