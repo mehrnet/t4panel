@@ -6,6 +6,9 @@ on:
     paths:
       - scripts/test-journal-enable-systemd.py
       - scripts/test_journal_enable_database.py
+      - scripts/test_journal_enable_driver.py
+      - scripts/t4panel_journal_rollout.py
+      - scripts/test-journal-rollout.py
       - scripts/test-agent-upgrade-systemd.py
       - scripts/test_agent_upgrade_files.py
       - scripts/provision-write-journal.py
@@ -26,6 +29,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Check switch and interruption ordering
+        run: python3 scripts/test-journal-rollout.py
       - name: Confirm installed-agent artifact provenance
         env:
           GH_TOKEN: ${{ github.token }}

@@ -54,7 +54,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_scheduler_owner.py \
   scripts/t4panel_scheduler_handoff.py scripts/t4panel_scheduler_handoff_journal.py scripts/t4panel_scheduler_unit_profile.py \
   scripts/provision-mutation-fence.py scripts/adopt-mutation-fence.py scripts/t4panel_mutation_fence_seal.py scripts/provision-scheduler-state.py \
-  scripts/provision-write-journal.py \
+  scripts/provision-write-journal.py scripts/t4panel_journal_rollout.py \
   scripts/write-journal-transfer.py scripts/t4panel_write_transfer.py scripts/t4panel_write_transfer_io.py \
   scripts/t4panel_write_transfer_format.py scripts/t4panel_write_transfer_services.py scripts/t4panel_backup_transfer_auth.py \
   scripts/t4panel_scheduler_roster.py scripts/t4panel_scheduler_control.py scripts/t4panel_scheduler_external.py \
