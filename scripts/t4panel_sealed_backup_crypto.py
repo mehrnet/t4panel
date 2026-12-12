@@ -77,7 +77,9 @@ def run(source, target, *, recipient=None, identity_fd=None):
         args = [binary, '-d', '-i', f'/proc/self/fd/{identity_fd}']
         inherited, limit = (identity_fd,), MAX_FRAME
     source_fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
-    with os.fdopen(source_fd, 'rb') as incoming:
+    # The descriptor is passed directly to age; buffered reads could leave its
+    # kernel offset past the header even after a buffer-local seek.
+    with os.fdopen(source_fd, 'rb', buffering=0) as incoming:
         before = os.fstat(source_fd)
         source_limit = MAX_FRAME if recipient is not None else MAX_CIPHER
         if (not stat.S_ISREG(before.st_mode) or before.st_uid != 0 or before.st_nlink != 1
