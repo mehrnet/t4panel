@@ -13,9 +13,11 @@ import test_live_journal_import_fixture as fixture
 
 
 def crash_recovery(root, base, old, new, dropin):
-    stages = ('record:prepared', 'record:stopped', 'install', 'record:configured',
-              'reload', 'start-candidate', 'record:verified')
-    phases = ('prepared', 'stopped', 'stopped', 'configured', 'configured', 'configured', 'verified')
+    stages = ('record:prepared', 'record:stopped', 'policy:opened', 'dropin:published',
+              'pin:staged', 'link:staged', 'install', 'record:configured', 'reload',
+              'start-candidate', 'record:verified')
+    phases = ('prepared', 'stopped', 'stopped', 'stopped', 'stopped', 'stopped', 'stopped',
+              'configured', 'configured', 'configured', 'verified')
     for index, (stage, phase) in enumerate(zip(stages, phases)):
         interrupted = rollout.Driver(root, base, old, new, dropin, kill_at=stage)
         before = interrupted.observe()
