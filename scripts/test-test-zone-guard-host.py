@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Check test-zone upgrade scope and retained-state comparisons."""
+import hashlib
+import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -12,15 +15,26 @@ import t4panel_test_guard_upgrade_host as pilot
 def denied(callback):
     try:
         callback()
-    except RuntimeError:
+    except (RuntimeError, ValueError, OSError):
         return
     raise AssertionError('unsafe test-zone upgrade was accepted')
 
 
 def main():
+    if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
+        raise RuntimeError('requires an isolated root CI runner')
     bots = ('8863203143', '8973044179')
     with tempfile.TemporaryDirectory(prefix='t4-guard-host-') as name:
         root = Path(name)
+        spec = importlib.util.spec_from_file_location('test_zone_guard_cli', Path(__file__).with_name('t4panel-test-zone-guard-upgrade.py'))
+        cli = importlib.util.module_from_spec(spec); spec.loader.exec_module(cli)
+        tool = root / 'tool.py'; tool.write_bytes(b'fixture'); tool.chmod(0o644)
+        expected = hashlib.sha256(b'fixture').hexdigest()
+        assert cli.verified(tool, expected) == b'fixture'
+        tool.chmod(0o666); denied(lambda: cli.verified(tool, expected)); tool.chmod(0o644)
+        saved = root / 'saved.py'; tool.rename(saved); tool.symlink_to(saved)
+        denied(lambda: cli.verified(tool, expected)); tool.unlink(); saved.rename(tool)
+        denied(lambda: cli.verified(tool, 'f' * 64))
         trees = root / 'trees'; trees.mkdir()
         for bot in bots:
             (trees / bot).mkdir()

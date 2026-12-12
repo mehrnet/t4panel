@@ -8,6 +8,7 @@ from pathlib import Path
 import stat
 import sys
 
+from t4panel_database_registry_writer import directory
 from t4panel_guarded_agent_upgrade import recover, switch
 from t4panel_guarded_upgrade_driver import Driver
 from t4panel_guarded_upgrade_files import UpgradeFiles
@@ -37,14 +38,27 @@ RECORDS = Path('/root/t4panel-artifacts/guarded-upgrade-819fc2e')
 
 
 def verified(path, expected):
-    info = path.lstat()
-    if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
-            or info.st_mode & 0o022 or not 0 < info.st_size <= 1024 * 1024):
-        raise ValueError('unsafe guarded upgrade tool')
-    data = path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != expected:
-        raise ValueError('guarded upgrade tool checksum differs')
-    return data
+    parent = directory(path.parent, 0)
+    try:
+        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=parent)
+        try:
+            before = os.fstat(fd)
+            if (not stat.S_ISREG(before.st_mode) or before.st_uid != 0 or before.st_nlink != 1
+                    or before.st_mode & 0o022 or not 0 < before.st_size <= 1024 * 1024):
+                raise ValueError('unsafe guarded upgrade tool')
+            with os.fdopen(fd, 'rb', closefd=False) as source:
+                data = source.read(1024 * 1024 + 1)
+            after = os.fstat(fd)
+            named = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+            stamp = lambda item: (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+            if (len(data) != before.st_size or stamp(before) != stamp(after) or stamp(before) != stamp(named)
+                    or hashlib.sha256(data).hexdigest() != expected):
+                raise ValueError('guarded upgrade tool changed or its checksum differs')
+            return data
+        finally:
+            os.close(fd)
+    finally:
+        os.close(parent)
 
 
 def prior_module():

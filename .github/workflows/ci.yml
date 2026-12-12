@@ -260,7 +260,7 @@ jobs:
         timeout-minutes: 5
         run: |
           python3 scripts/test-guarded-agent-upgrade.py
-          python3 scripts/test-test-zone-guard-host.py
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-test-zone-guard-host.py
           sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-files.py
           sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-record.py
           sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-driver.py
@@ -403,7 +403,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-journal-import-live.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-journal-guard-boot.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           python3 "$RUNNER_TEMP/agent/runtime/scripts/test-guarded-agent-upgrade.py"
-          python3 "$RUNNER_TEMP/agent/runtime/scripts/test-test-zone-guard-host.py"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-test-zone-guard-host.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-guarded-upgrade-files.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-guarded-upgrade-record.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-guarded-upgrade-driver.py"
