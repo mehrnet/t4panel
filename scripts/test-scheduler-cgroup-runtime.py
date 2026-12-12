@@ -38,7 +38,9 @@ def runner_pid():
     for path in Path("/proc").glob("[0-9]*/cmdline"):
         try:
             args = path.read_bytes().rstrip(b"\0").split(b"\0")
-            if len(args) == 3 and args[0].endswith(b"python3") and args[1:] == expected:
+            uid = next(line for line in path.with_name('status').read_text().splitlines() if line.startswith('Uid:'))
+            if (len(args) == 3 and args[0].endswith(b"python3") and args[1:] == expected
+                    and uid.split()[1:3] == ['0', '0']):
                 matches.append(int(path.parent.name))
         except (FileNotFoundError, ProcessLookupError, PermissionError):
             continue
