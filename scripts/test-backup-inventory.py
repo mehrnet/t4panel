@@ -16,10 +16,10 @@ def reject(action):
 
 
 def main():
-    rows = (b'views\t6974656D735F76696577\nbaseTables\t6974656D73\n'
-            b'functions\tD8B3D984D8A7D985\n')
-    summary = inventory.summarize(rows)
-    assert inventory.summarize(b'\n'.join(reversed(rows.splitlines())) + b'\n') == summary
+    samples = (b'views\t6974656D735F76696577\nbaseTables\t6974656D73\n'
+               b'functions\tD8B3D984D8A7D985\n')
+    summary = inventory.summarize(samples)
+    assert inventory.summarize(b'\n'.join(reversed(samples.splitlines())) + b'\n') == summary
     assert summary['counts']['baseTables'] == 1 and summary['counts']['views'] == 1
     assert summary['counts']['functions'] == 1 and 'items' not in repr(summary)
     assert inventory.validate(summary, 1) == summary
