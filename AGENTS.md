@@ -65,6 +65,13 @@ preparation helper is the separately tested `3f906ae` version from focused CI
 run 48581247506. See `docs/new-pizza-staging.md` for the scoped observations
 and do not treat them as customer migration readiness.
 
+A read-only check on 2026-12-12 found the still-running shared scheduler's
+executable is the older `02816b3e34075485f876b3dda151ee52caba0750`, SHA-256
+`eca8a5700db7e9095e1a2a5ee82d58d012bfc634c141cb25975cf44e0cafd168`.
+It was not restarted during the agent upgrade; future scheduler changes must
+compare against that running binary and separately rehearse its restart and
+rollback, including surviving cron children and peer isolation.
+
 The `pizza-next` update receiver files now match the checksum-verified
 `f8bf0f8` artifact from CI run 48601558304. It reports an ephemeral
 per-bot last-successful update duration without message content. On
