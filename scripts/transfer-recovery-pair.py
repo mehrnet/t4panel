@@ -230,7 +230,7 @@ def main(argv=None):
                               'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
                               'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
                               'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete',
-                              'apply-session-from-closed'):
+                              'apply-session-from-closed', 'apply-session-from-complete'):
             from t4panel_recovery_workspace_command import run
             result = run(args, key)
         elif args.command == 'verify-capture':

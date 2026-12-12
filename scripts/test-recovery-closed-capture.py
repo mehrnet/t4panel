@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from threading import Event, Thread
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import t4panel_recovery_closed_capture as closed
@@ -32,6 +33,7 @@ def load(name, filename):
 INBOX = load('closed_inbox_fixture', 'test-live-recovery-inbox.py')
 SESSION_PROVISION = load('closed_session_provision', 'provision-session-revocation.py')
 SESSION_APPLY = load('closed_session_apply', 'test_recovery_session_apply.py')
+SESSION_PACKAGE = load('closed_session_package', 'test_recovery_session_package.py')
 COORD, LIVE, FIXTURE, TRACKED, PAIR = INBOX.COORD, INBOX.LIVE, INBOX.FIXTURE, INBOX.TRACKED, INBOX.PAIR
 BOT, PEER = INBOX.BOT, INBOX.PEER
 TOKEN = BOT + ':' + 'A' * 24
@@ -142,11 +144,14 @@ def commands(paths, telegram, root, *, captured=None):
     parser = load('recovery_command', 'transfer-recovery-pair.py').argument_parser()
     parsed = parser.parse_args(['prepare-from-closed'] + common +
         ['--mapping-file', str(mapping), '--workspace-dir', str(workspace)])
-    assert workspace_command.run(parsed, PAIR.KEY)['telegramStateIncluded']
+    report = workspace_command.run(parsed, PAIR.KEY)
+    assert report['telegramStateIncluded'] and report['sessionStateIncluded']
     result = subprocess.run(base + ['prepare-from-closed'] + common +
         ['--mapping-file', str(mapping), '--workspace-dir', str(workspace)], check=True, capture_output=True)
     value = json.loads(result.stdout)
-    assert value['telegramStateIncluded']
+    assert value['telegramStateIncluded'] and value['sessionStateIncluded']
+    fixture = SimpleNamespace(BOT=BOT, PAIR=PAIR, COMMON=COMMON, TOKEN=TOKEN, LIVE=LIVE)
+    SESSION_PACKAGE.exercise(captured, workspace, mapping, key, fixture)
     return Path(value['path'])
 
 

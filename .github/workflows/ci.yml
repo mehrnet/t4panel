@@ -320,7 +320,7 @@ jobs:
           cp scripts/webhook_observe_test_bridge.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-scheduler-unit-profile.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-session-revocation-http.py scripts/test-session-revocation-systemd.py scripts/test-access-gate-http.py "$RUNNER_TEMP/agent/runtime/scripts/"
-          cp scripts/test-session-transfer.py scripts/test-session-transfer-agents.py scripts/test_recovery_session_apply.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-session-transfer.py scripts/test-session-transfer-agents.py scripts/test_recovery_session_apply.py scripts/test_recovery_session_package.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-pair-agent.py scripts/test-recovery-pair.py scripts/test-backup-mariadb.py \
              scripts/test-backup-transfer.py scripts/test-tls-fixture.py scripts/test-tracked-write-http.py \
              scripts/test-mutation-fence-http.py scripts/test-agent-worktrees.py scripts/test_worktree_owner_guard.py \

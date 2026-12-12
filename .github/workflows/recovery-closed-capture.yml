@@ -5,12 +5,15 @@ on:
     branches: [codex/t4panel-coordinated-complete-capture, codex/t4panel-closed-recovery-transport, codex/isolated-workspace-preview]
     paths:
       - 'scripts/t4panel_recovery_closed_*.py'
+      - 'scripts/t4panel_recovery_complete*.py'
+      - 'scripts/t4panel_recovery_session.py'
       - 'scripts/t4panel_session_transfer_*.py'
       - 'scripts/t4panel_live_*.py'
       - 'scripts/t4panel_coordinated_recovery.py'
       - 'scripts/test-recovery-closed-capture.py'
       - 'scripts/test-recovery-full-restore.py'
       - 'scripts/test_recovery_session_apply.py'
+      - 'scripts/test_recovery_session_package.py'
       - 'scripts/test-live-recovery-fixture.py'
       - 'scripts/transfer-recovery-pair.py'
       - 'crates/t4panel-agent/src/session_revocation*.rs'

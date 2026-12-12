@@ -6,13 +6,14 @@ ACTIONS = ('prepare-workspace', 'verify-workspace', 'inspect-workspace', 'plan-w
            'prepare-mapped-workspace', 'verify-mapped-workspace', 'inspect-mapped-workspace', 'check-mapped-target',
            'prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
            'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete',
-           'apply-session-from-closed')
+           'apply-session-from-closed', 'apply-session-from-complete')
 
 
 def register(commands, common):
     for action in ACTIONS:
         parser = commands.add_parser(action, parents=[common])
-        if action not in ('verify-complete-workspace', 'inspect-complete-workspace', 'check-complete-target'):
+        if action not in ('verify-complete-workspace', 'inspect-complete-workspace', 'check-complete-target',
+                          'apply-session-from-complete'):
             parser.add_argument('--capture-dir', required=True)
         if action not in ('plan-workspace-identities', 'verify-coordinated-complete', 'apply-session-from-closed'):
             parser.add_argument('--workspace-dir', required=True)
@@ -21,9 +22,9 @@ def register(commands, common):
             parser.add_argument('--mapping-file', required=True)
         if action in ('prepare-complete-workspace', 'verify-complete-workspace', 'inspect-complete-workspace',
                         'check-complete-target', 'prepare-from-closed', 'verify-coordinated-complete',
-                        'apply-session-from-closed'):
+                        'apply-session-from-closed', 'apply-session-from-complete'):
             parser.add_argument('--webhook-config-dir', required=True)
-        if action == 'apply-session-from-closed':
+        if action in ('apply-session-from-closed', 'apply-session-from-complete'):
             for name in ('session-root', 'session-seals', 'gate-root', 'agent-sha256', 'agent-user', 'agent-group'):
                 parser.add_argument('--' + name, required=True)
             parser.add_argument('--agent-unit', choices=('t4panel-agent.service', 't8panel-agent.service'), required=True)
@@ -34,9 +35,9 @@ def register(commands, common):
 
 def run(args, key):
     common = (args.bot_id, args.source, args.target, args.epoch, args.operation, key)
-    if args.command == 'apply-session-from-closed':
-        from t4panel_session_transfer_command import apply_closed
-        return apply_closed(args, key)
+    if args.command in ('apply-session-from-closed', 'apply-session-from-complete'):
+        from t4panel_session_transfer_command import apply
+        return apply(args, key)
     if args.command == 'verify-coordinated-complete':
         from t4panel_recovery_closed_verify import verify as verify_closed
         from t4panel_webhook_config import load
@@ -50,15 +51,15 @@ def run(args, key):
         client, _target, _secret, _updates = load(args.bot_id, root=args.webhook_config_dir)
         if args.command == 'prepare-from-closed':
             import json
-            from t4panel_recovery_closed_verify import verify as verify_closed
+            from t4panel_recovery_session import from_closed
             from t4panel_recovery_workspace_verify import read_private
             from t4panel_webhook_config import unique_fields
             root = Path(args.capture_dir)
-            verify_closed(root, *common, client._token)
+            session = from_closed(root, common, client._token)
             tag = json.loads(read_private(root, 'closed.json', 4096), object_pairs_hook=unique_fields)['telegramTag']
             archive = root / 'telegram' / f'telegram-state-{args.bot_id}-{args.operation}.tar.gz'
             return prepare_complete(root / 'source', args.workspace_dir, *common, args.key_file,
-                                    args.mapping_file, archive, tag, client._token)
+                                    args.mapping_file, archive, tag, client._token, session=session)
         if args.command == 'prepare-complete-workspace':
             return prepare_complete(args.capture_dir, args.workspace_dir, *common, args.key_file, args.mapping_file,
                                     args.telegram_archive, args.telegram_tag, client._token)
