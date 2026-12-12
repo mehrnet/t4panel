@@ -7,13 +7,15 @@ import t4panel_database_credential_sql as dbsql
 import t4panel_backup_read_lock as dbread
 
 
-def account_fixture(root, socket, bot, *, registered_panel=False):
+def account_fixture(root, socket, bot, *, registered_panel=False, registered_runtime=False):
     state = root / 'database-account-fence'
     state.mkdir(mode=0o700)
     accounts = [{'purpose': purpose, 'username': 't4' + bot + suffix + 'a' * 12, 'password': password * 64}
                 for purpose, suffix, password in (('panel', 'p', 'a'), ('runtime', 'r', 'b'))]
     if registered_panel:
         accounts[0]['username'] = 'legacy_panel_account'
+    if registered_runtime:
+        accounts[1]['username'] = 'legacy_runtime_account'
     for row in accounts:
         dbsql.create(socket, 'fence_test', row['username'], row['password'])
     return {'socket': socket, 'accounts': accounts, 'journalRoot': state}

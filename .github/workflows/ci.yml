@@ -259,6 +259,9 @@ jobs:
       - name: Capture against the running agent's dynamic database registry
         timeout-minutes: 3
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-db-registry.py target/debug/t4panel-agent
+      - name: Bind existing runtime credentials without executing tenant PHP
+        timeout-minutes: 4
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-runtime-binding.py target/debug/t4panel-agent
       - name: Capture recovery data and queued updates together
         timeout-minutes: 3
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-inbox.py target/debug/t4panel-agent
@@ -337,7 +340,7 @@ jobs:
              scripts/test-backup-transfer.py scripts/test-tls-fixture.py scripts/test-tracked-write-http.py \
              scripts/test-mutation-fence-http.py scripts/test-agent-worktrees.py scripts/test_worktree_owner_guard.py \
              scripts/test-router-policy-api.py scripts/test-t4panel-lifecycle.py "$RUNNER_TEMP/agent/runtime/scripts/"
-          cp scripts/test-live-recovery-systemd.py scripts/test-live-recovery-fixture.py scripts/test-live-recovery-boundaries.py scripts/test-live-recovery-coordinated.py scripts/test-live-recovery-db-registry.py scripts/test-live-recovery-cli.py scripts/test-live-recovery-inbox.py scripts/test_recovery_account_fence_support.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-live-recovery-systemd.py scripts/test-live-recovery-fixture.py scripts/test-live-recovery-boundaries.py scripts/test-live-recovery-coordinated.py scripts/test-live-recovery-db-registry.py scripts/test-live-recovery-runtime-binding.py scripts/test-live-recovery-cli.py scripts/test-live-recovery-inbox.py scripts/test_recovery_account_fence_support.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-inbox-tls.py scripts/test-recovery-inbox-command.py scripts/test-recovery-inbox-crash.py scripts/test-recovery-closed-capture.py scripts/test-recovery-closed-tls.py scripts/test-recovery-closed-command.py scripts/test-recovery-closed-crash.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-full-restore.py scripts/test_recovery_workspace_fixture.py scripts/test_recovery_mapped_fixture.py scripts/test_recovery_complete_fixture.py scripts/test-recovery-identity-map.py scripts/test-recovery-target-identity.py scripts/test-recovery-target-command.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-provision-test-database-account.py scripts/test-dynamic-database-registry-http.py \
@@ -374,6 +377,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-systemd.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-coordinated.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-db-registry.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-runtime-binding.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-inbox.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-recovery-closed-capture.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-recovery-full-restore.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"

@@ -36,7 +36,7 @@ def fences(root):
         PROVISION.provision(bot, root=root, group=group, sealed=True)
 
 
-def configure(root, socket_path, access_roots=False, session_root=None, database_registry=None):
+def configure(root, socket_path, access_roots=False, session_root=None, database_registry=None, worktrees=None):
     with socket.socket() as reservation:
         reservation.bind(('127.0.0.1', 0))
         port = reservation.getsockname()[1]
@@ -56,6 +56,9 @@ def configure(root, socket_path, access_roots=False, session_root=None, database
                     'T4PANEL_AGENT_ACCESS_EPOCH_ROOT': str(root / 'epochs')})
     if session_root is not None:
         env['T4PANEL_AGENT_REVOCATION_ROOT'] = str(session_root)
+    if worktrees is not None:
+        env.update({'T4PANEL_AGENT_FILE_ROOT': str(worktrees), 'T4PANEL_AGENT_WORKTREE_PARENT': str(worktrees),
+                    'T4PANEL_AGENT_DYNAMIC_WORKTREES': '1'})
     path = root / 'agent.env'
     path.write_text(''.join(f"{key}='{value}'\n" for key, value in env.items()))
     path.chmod(0o600)
@@ -76,11 +79,11 @@ def wait_ready(port):
 
 
 @contextmanager
-def agent(root, binary, socket_path, access_roots=False, session_root=None, database_registry=None):
+def agent(root, binary, socket_path, access_roots=False, session_root=None, database_registry=None, worktrees=None):
     existing = command('show', UNIT, '--property=LoadState', '--value', check=False)
     if os.path.lexists(UNIT_PATH) or (existing.returncode == 0 and existing.stdout.strip() != 'not-found'):
         raise RuntimeError('refusing to replace an existing agent service')
-    port, env = configure(root, socket_path, access_roots, session_root, database_registry)
+    port, env = configure(root, socket_path, access_roots, session_root, database_registry, worktrees)
     UNIT_PATH.write_text(f'[Unit]\nDescription=Disposable test agent\n[Service]\nUser=nobody\n'
                          f'EnvironmentFile={env}\nExecStart={binary} serve\n')
     UNIT_PATH.chmod(0o644)

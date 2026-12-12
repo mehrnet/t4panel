@@ -44,7 +44,7 @@ def process_start(pid):
 
 
 def process_environment(pid, journal, fences, required_roots=None, required_zone=None, required_registry=None,
-                        required_socket=None):
+                        required_socket=None, required_worktree=None):
     with open(f'/proc/{pid}/environ', 'rb') as source:
         raw = source.read(256 * 1024 + 1)
     if len(raw) > 256 * 1024:
@@ -74,7 +74,18 @@ def process_environment(pid, journal, fences, required_roots=None, required_zone
     if required_socket is not None and (required_registry is None or not Path(required_socket).is_absolute()
             or os.path.realpath(required_socket) != str(required_socket)):
         raise ValueError('unsafe required database socket')
+    worktree_paths = ()
+    if required_worktree is not None:
+        parent, bot = required_worktree
+        parent = Path(parent)
+        if (not parent.is_absolute() or os.path.realpath(parent) != str(parent)
+                or not isinstance(bot, str) or not re.fullmatch(r'[1-9][0-9]{0,19}', bot)):
+            raise ValueError('unsafe required worktree')
+        needed[b'T4PANEL_AGENT_WORKTREE_PARENT'] = os.fsencode(parent)
+        needed[b'T4PANEL_AGENT_DYNAMIC_WORKTREES'] = b'1'
+        worktree_paths = (parent, parent / bot)
     found = {}
+    has_file_root = False
     for item in raw.split(b'\x00'):
         if b'=' not in item:
             continue
@@ -84,18 +95,26 @@ def process_environment(pid, journal, fences, required_roots=None, required_zone
         if required_registry is not None and key in (b'T4PANEL_AGENT_DATABASES', b'T4PANEL_AGENT_DATABASE_EDIT_BOT',
                                                      b'T4PANEL_AGENT_DATABASE_EDIT_BOTS'):
             raise RuntimeError('agent has an ambiguous database configuration')
+        if required_worktree is not None and key in (b'T4PANEL_AGENT_WORKTREES', b'T4PANEL_AGENT_PILOT_WORKTREE'):
+            raise RuntimeError('agent has an ambiguous worktree configuration')
+        if required_worktree is not None and key == b'T4PANEL_AGENT_FILE_ROOT':
+            if has_file_root or not value:
+                raise RuntimeError('invalid agent file root')
+            has_file_root = True
         if key in needed:
             if key in found:
                 raise RuntimeError('duplicate agent configuration')
             found[key] = value
     if found != needed:
         raise RuntimeError('agent is not configured for sealed journal capture')
+    if required_worktree is not None and not has_file_root:
+        raise RuntimeError('agent has no file workspace configured')
     command = Path(f'/proc/{pid}/cmdline').read_bytes().rstrip(b'\x00').split(b'\x00')
     if len(command) != 2 or command[1] != b'serve':
         raise RuntimeError('agent is not running its server')
     registry_parent = () if required_registry is None else (Path(required_registry).parent,)
     database_socket = () if required_socket is None else (Path(required_socket),)
-    for path in (journal, fences, *roots.values(), *registry_parent, *database_socket):
+    for path in (journal, fences, *roots.values(), *registry_parent, *database_socket, *worktree_paths):
         host, process = os.stat(path), os.stat(f'/proc/{pid}/root' + os.fspath(path))
         if (host.st_dev, host.st_ino) != (process.st_dev, process.st_ino):
             raise RuntimeError('agent directory differs from the host')
@@ -149,7 +168,7 @@ def lock_holder(pid, lock):
 
 class AgentIdentity:
     def __init__(self, unit, expected, journal, fences, owner, required_roots=None, required_zone=None,
-                 required_registry=None, required_socket=None):
+                 required_registry=None, required_socket=None, required_worktree=None):
         if os.geteuid() != 0 or type(owner) is not int or owner <= 0:
             raise PermissionError('agent observation requires root and an unprivileged agent')
         self.unit, self.journal, self.fences, self.owner = unit, Path(journal), Path(fences), owner
@@ -157,6 +176,7 @@ class AgentIdentity:
         self.required_zone = required_zone
         self.required_registry = required_registry
         self.required_socket = required_socket
+        self.required_worktree = required_worktree
         self.pid, self.invocation = unit_state(unit)
         self.started = process_start(self.pid)
         self.executable = executable(self.pid, expected)
@@ -171,7 +191,7 @@ class AgentIdentity:
         if stamp != self.executable:
             raise RuntimeError('running agent executable changed')
         process_environment(self.pid, self.journal, self.fences, self.required_roots, self.required_zone,
-                            self.required_registry, self.required_socket)
+                            self.required_registry, self.required_socket, self.required_worktree)
         lock_holder(self.pid, lock)
         if unit_state(self.unit) != (self.pid, self.invocation) or process_start(self.pid) != self.started:
             raise RuntimeError('running agent changed')

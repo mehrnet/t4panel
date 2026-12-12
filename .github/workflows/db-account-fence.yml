@@ -6,6 +6,7 @@ on:
     paths:
       - scripts/t4panel_db_account_fence*.py
       - scripts/t4panel_db_panel_binding.py
+      - scripts/t4panel_db_runtime_binding.py
       - scripts/t4panel_database_credential_sql.py
       - scripts/test-db-account-fence.py
       - scripts/test_db_account_fence_*.py
