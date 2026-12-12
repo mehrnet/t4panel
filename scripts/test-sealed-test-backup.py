@@ -12,6 +12,7 @@ import tempfile
 from unittest.mock import patch
 
 import t4panel_backup_bundle as bundle
+import t4panel_backup_inventory as objects
 import t4panel_sealed_backup as sealed
 import t4panel_sealed_backup_crypto as crypto
 import t4panel_sealed_backup_frame as frame
@@ -75,9 +76,12 @@ def fixture(root, socket, key):
         _copy(store, inbox)
     finally:
         store.close()
+    inventory = objects.read(client + ['--batch', '--skip-column-names'], 'source_db')
+    assert inventory['counts'] == {'baseTables': 4, 'views': 1, 'triggers': 1,
+                                    'procedures': 1, 'functions': 1, 'events': 1}
     _write(target / 'set.json', stopped.make(target, BOT, OPERATION, KEY, 123456,
                                             defaults={'characterSet': 'utf8mb4', 'collation': 'utf8mb4_general_ci'},
-                                            base_table_count=4))
+                                            base_table_count=4, object_inventory=inventory))
     return target, head
 
 
@@ -98,7 +102,8 @@ def fingerprint(root):
 
 
 def restore_check(root, recovered, key, target_socket, head):
-    assert stopped.verify(recovered, BOT, OPERATION, KEY)['verified']
+    receipt = stopped.verify(recovered, BOT, OPERATION, KEY)
+    assert receipt['verified'] and receipt['databaseObjects']['counts']['views'] == 1
     restored = root / 'restored'
     manifest = bundle.restore_bundle(BOT, recovered / 'backup', key, restored)
     assert manifest['database'] == 'source_db'
@@ -110,6 +115,7 @@ def restore_check(root, recovered, key, target_socket, head):
     client = ['mariadb', '--no-defaults', f'--socket={target_socket}', '-uroot']
     command(client + ['-e', 'CREATE DATABASE source_db CHARACTER SET utf8mb4'])
     command(client + ['source_db'], input=(restored / 'database.sql').read_bytes())
+    assert objects.read(client + ['--batch', '--skip-column-names'], 'source_db') == receipt['databaseObjects']
     result = command(client + ['--batch', '--skip-column-names', 'source_db', '-e',
                               'SELECT COUNT(*) FROM items; SELECT COUNT(*) FROM item_view']).stdout
     assert result.splitlines() == [b'2', b'2']

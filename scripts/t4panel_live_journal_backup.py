@@ -19,9 +19,9 @@ def snapshot(parent, root, bot, source, operation, key):
         raise ValueError('backup directory changed')
     header = auth.header(root, bot, operation, key)
     expected = ['backup', 'inbox', 'journal.json', 'set.json']
-    if header['schema'] == 4:
+    if header['schema'] in stopped.SESSION_SCHEMAS:
         expected.insert(3, 'session.json')
-    if (header['schema'] not in (3, 4) or header['journalZone'] != source
+    if (header['schema'] not in stopped.JOURNAL_SCHEMAS or header['journalZone'] != source
             or sorted(os.listdir(parent)) != expected):
         raise ValueError('journal backup identity does not match')
     raw = read_input(parent, 'journal.json', wire.MAX_BYTES)

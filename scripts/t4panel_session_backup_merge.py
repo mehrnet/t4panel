@@ -26,7 +26,7 @@ def snapshot(parent, root, bot, source, operation, key):
     if sorted(os.listdir(parent)) != ['backup', 'inbox', 'journal.json', 'session.json', 'set.json']:
         raise ValueError('session backup is incomplete')
     header = auth.header(root, bot, operation, key)
-    if header['schema'] != 4 or header['journalZone'] != source:
+    if header['schema'] not in stopped.SESSION_SCHEMAS or header['journalZone'] != source:
         raise ValueError('session backup identity does not match')
     raw = read_input(parent, 'session.json', wire.MAX_BYTES)
     digest = header['sessionSha256']

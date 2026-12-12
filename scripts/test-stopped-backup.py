@@ -121,6 +121,7 @@ def hold_and_capture(manager, root, key, guard, binding, base, client, operation
     assert result[0]['verified'] and not result[0]['safeToActivate']
     assert not result[0]['externalWritersFenced'] and not result[0]['telegramStateIncluded']
     assert result[0]['databaseDefaultsCaptured'] and result[0]['baseTableCount'] == 1
+    assert result[0]['databaseObjects']['counts']['baseTables'] == 1
     assert result[0]['databaseDefaults'] == {'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}
     return destination
 
@@ -179,6 +180,7 @@ def isolated_restore(root, destination, key, operation):
     cli = fixture.load('verify_stopped_backup_cli', 'verify-test-bot-backup.py')
     result = cli.verify(BOT, operation, destination, key, scratch)
     assert result['verified'] and result['gitIntegrityVerified'] and result['baseTableCount'] == 1
+    assert result['databaseObjectsVerified']
     assert result['databaseDefaults']['collation'] == 'utf8mb4_unicode_ci'
     assert (result['inboxTotal'], result['inboxQueued'], result['inboxLeased']) == (2, 1, 1)
     assert not result['telegramStateIncluded'] and not result['safeToActivate']

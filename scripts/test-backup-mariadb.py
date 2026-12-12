@@ -37,6 +37,7 @@ INSERT INTO source_db.children VALUES (10, 1);
 INSERT INTO source_db.binary_data VALUES (1, X'00FF7F');
 CREATE VIEW source_db.item_view AS SELECT id, label FROM source_db.items;
 CREATE PROCEDURE source_db.item_count(OUT n INT) SELECT COUNT(*) INTO n FROM source_db.items;
+CREATE FUNCTION source_db.fixture_function() RETURNS INT DETERMINISTIC RETURN 7;
 CREATE EVENT source_db.fixture_event ON SCHEDULE EVERY 1 DAY STARTS CURRENT_TIMESTAMP + INTERVAL 1 DAY
   DO INSERT INTO source_db.audit VALUES (-1);
 """

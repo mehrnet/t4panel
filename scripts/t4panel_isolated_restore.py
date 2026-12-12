@@ -141,9 +141,10 @@ def execute(args, directory, secret):
 def checked_result(result, bot):
     fields = {'botId', 'verified', 'baseTableCount', 'databaseDefaults', 'gitIntegrityVerified',
               'inboxTotal', 'inboxQueued', 'inboxLeased', 'telegramStateIncluded', 'safeToActivate'}
-    optional = (set(), {'writeJournalIncluded'}, {'writeJournalIncluded', 'sessionStateIncluded'})
-    if (not isinstance(result, dict) or not any(set(result) == fields | extra for extra in optional)
-            or any(result.get(key) is not True for key in ('writeJournalIncluded', 'sessionStateIncluded') if key in result)
+    optional = {'writeJournalIncluded', 'sessionStateIncluded', 'databaseObjectsVerified'}
+    if (not isinstance(result, dict) or not fields <= set(result) or set(result) - fields - optional
+            or ('sessionStateIncluded' in result and 'writeJournalIncluded' not in result)
+            or any(result.get(key) is not True for key in optional if key in result)
             or result['botId'] != bot
             or result['verified'] is not True or result['safeToActivate'] is not False
             or result['telegramStateIncluded'] is not False or type(result['gitIntegrityVerified']) is not bool):
@@ -188,8 +189,11 @@ def verify_locked(bot, operation, source, key, scratch, image):
             journal.create(GLOBAL_ROOT, label)
             marked = True
             result = checked_result(execute(args, directory, secret), bot)
+            observed = backup_set.verify(source, bot, operation, secret)
             if (state(result) != state(expected)
-                    or state(backup_set.verify(source, bot, operation, secret)) != state(expected)):
+                    or result.get('databaseObjectsVerified', False) != ('databaseObjects' in expected)
+                    or state(observed) != state(expected)
+                    or observed.get('databaseObjects') != expected.get('databaseObjects')):
                 raise RuntimeError('backup state observations changed during verification')
             return result
         finally:

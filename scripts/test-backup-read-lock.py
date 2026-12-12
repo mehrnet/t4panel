@@ -11,10 +11,14 @@ import time
 
 import t4panel_backup_read_lock as locks
 import t4panel_backup_sql as backup_sql
+import t4panel_backup_inventory as objects
 
 SPEC = importlib.util.spec_from_file_location('backup_fixture', Path(__file__).with_name('test-backup-mariadb.py'))
 FIXTURE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FIXTURE)
+VERIFY_SPEC = importlib.util.spec_from_file_location('backup_verifier', Path(__file__).with_name('verify-test-bot-backup.py'))
+VERIFY = importlib.util.module_from_spec(VERIFY_SPEC)
+VERIFY_SPEC.loader.exec_module(VERIFY)
 
 
 def command(client, sql, timeout=10):
@@ -43,6 +47,9 @@ def block_one_bot(root, socket, client):
         with locks.read_lock('backup_a', socket) as fence:
             assert set(fence.tables) == {'items', 'odd`name'}
             assert fence.defaults == {'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}
+            expected = fence.objects
+            assert expected['counts'] == {'baseTables': 2, 'views': 1, 'triggers': 1,
+                                          'procedures': 1, 'functions': 1, 'events': 1}
             writer = subprocess.Popen(client + ['-e', 'INSERT INTO backup_a.items VALUES (2)'],
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(.3)
@@ -55,12 +62,15 @@ def block_one_bot(root, socket, client):
         restored, restored_socket = FIXTURE.start_server(root, 'restored')
         try:
             target = locks.client(restored_socket)
-            command(target, 'CREATE DATABASE backup_a')
-            with snapshot.open('rb') as source:
-                result = subprocess.run(target + ['backup_a'], stdin=source, stdout=subprocess.DEVNULL,
-                                        stderr=subprocess.DEVNULL, timeout=30, check=False)
-            assert result.returncode == 0
+            VERIFY.restore_sql(target, 'backup_a', fence.defaults, snapshot, 2, object_inventory=expected)
             assert command(target, 'SELECT COUNT(*) FROM backup_a.items') == ['1']
+            assert objects.read(target, 'backup_a') == expected
+            command(target, 'DROP EVENT backup_a.fixture_event')
+            assert objects.read(target, 'backup_a') != expected
+            command(target, 'DROP DATABASE backup_a')
+            wrong = {**expected, 'sha256': '0' * 64}
+            reject(lambda: VERIFY.restore_sql(target, 'backup_a', fence.defaults, snapshot, 2,
+                                              object_inventory=wrong))
         finally:
             FIXTURE.stop_server(restored)
     finally:
@@ -84,6 +94,15 @@ def changed_defaults(socket, client):
             reject(fence.verify)
         finally:
             command(client, 'ALTER DATABASE backup_a COLLATE utf8mb4_unicode_ci')
+
+
+def changed_objects(socket, client):
+    with locks.read_lock('backup_a', socket) as fence:
+        command(client, 'CREATE EVENT backup_a.extra_event ON SCHEDULE EVERY 1 DAY DO SET @fixture=1')
+        try:
+            reject(fence.verify)
+        finally:
+            command(client, 'DROP EVENT backup_a.extra_event')
 
 
 def killed_parent(socket, client):
@@ -127,7 +146,12 @@ def run():
                     'CREATE DATABASE backup_b; CREATE DATABASE empty_db; '
                     'CREATE TABLE backup_a.items (id INT PRIMARY KEY); '
                     'CREATE TABLE backup_a.`odd``name` (id INT); CREATE TABLE backup_b.items (id INT); '
-                    'INSERT INTO backup_a.items VALUES (1); INSERT INTO backup_b.items VALUES (1)')
+                    'INSERT INTO backup_a.items VALUES (1); INSERT INTO backup_b.items VALUES (1); '
+                    'CREATE VIEW backup_a.fixture_view AS SELECT id FROM backup_a.items; '
+                    'CREATE TRIGGER backup_a.fixture_trigger AFTER INSERT ON backup_a.items FOR EACH ROW SET @fixture=1; '
+                    'CREATE PROCEDURE backup_a.fixture_proc() SELECT 1; '
+                    'CREATE FUNCTION backup_a.fixture_func() RETURNS INT DETERMINISTIC RETURN 1; '
+                    'CREATE EVENT backup_a.fixture_event ON SCHEDULE EVERY 1 DAY DO SET @fixture=1')
             block_one_bot(root, socket, client)
             with locks.read_lock('empty_db', socket) as fence:
                 assert not fence.tables
@@ -142,6 +166,7 @@ def run():
             reject(lambda: locks.socket_identity(symlink))
             lock_loss(socket)
             changed_defaults(socket, client)
+            changed_objects(socket, client)
             killed_parent(socket, client)
         finally:
             FIXTURE.stop_server(server)

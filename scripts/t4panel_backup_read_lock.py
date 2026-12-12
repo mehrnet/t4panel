@@ -13,6 +13,7 @@ import stat
 import subprocess
 
 from t4panel_backup_manifest import DATABASE
+import t4panel_backup_inventory as objects
 
 MAX_TABLES = 5000
 MAX_METADATA = 3 * 1024 * 1024
@@ -106,10 +107,11 @@ def stop(process):
 
 
 class ReadFence:
-    def __init__(self, database, socket, identity, tables, schema_defaults, process, timeout):
+    def __init__(self, database, socket, identity, tables, schema_defaults, inventory, process, timeout):
         self.database, self.socket, self.identity = database, socket, identity
         self.tables, self.process, self.timeout = tuple(tables), process, timeout
         self.defaults = schema_defaults
+        self.objects = inventory
 
     def verify(self):
         if socket_identity(self.socket) != self.identity:
@@ -127,6 +129,8 @@ class ReadFence:
             raise RuntimeError('database inventory changed during backup')
         if defaults(self.database, self.socket) != self.defaults:
             raise RuntimeError('database defaults changed during backup')
+        if objects.read(client(self.socket), self.database) != self.objects:
+            raise RuntimeError('database object inventory changed during backup')
 
 
 @contextmanager
@@ -138,6 +142,7 @@ def read_lock(database, socket, *, timeout=30):
     identity = socket_identity(socket)
     tables = inventory(database, socket)
     schema_defaults = defaults(database, socket)
+    object_summary = objects.validate(objects.read(client(socket), database), len(tables))
     process = None
     try:
         if tables:
@@ -147,7 +152,7 @@ def read_lock(database, socket, *, timeout=30):
             process.stdin.write(('LOCK TABLES ' + locks + "; SELECT 't4panel-read-lock-ready';\n").encode())
             process.stdin.flush()
             wait_ready(process, timeout)
-        fence = ReadFence(database, socket, identity, tables, schema_defaults, process, timeout)
+        fence = ReadFence(database, socket, identity, tables, schema_defaults, object_summary, process, timeout)
         fence.verify()
         yield fence
         fence.verify()

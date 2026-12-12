@@ -16,6 +16,7 @@ import t4panel_backup_auth as auth
 import t4panel_backup_bundle as backup
 import t4panel_backup_capacity as capacity
 import t4panel_backup_manifest as spec
+import t4panel_backup_inventory as objects
 import t4panel_backup_sql as sql_helper
 import t4panel_stopped_backup_set as backup_set
 from t4panel_lifecycle import checked_bot
@@ -76,7 +77,8 @@ def scratch_database(root, check_space=None):
                 process.wait(timeout=10)
 
 
-def restore_sql(client, database, defaults, sql, expected_count, *, check_space=None, scratch=None):
+def restore_sql(client, database, defaults, sql, expected_count, *, object_inventory=None,
+                check_space=None, scratch=None):
     charset, collation = defaults['characterSet'], defaults['collation']
     if not spec.DATABASE.fullmatch(database):
         raise ValueError('invalid restored database identity')
@@ -90,6 +92,10 @@ def restore_sql(client, database, defaults, sql, expected_count, *, check_space=
     lines = command(client + ['-e', query], check_space=check_space, scratch=scratch).decode('ascii').splitlines()
     if lines != [str(expected_count), charset + '\t' + collation]:
         raise RuntimeError('restored database metadata does not match the backup')
+    if object_inventory is not None:
+        objects.validate(object_inventory, expected_count)
+        if objects.read(client, database) != object_inventory:
+            raise RuntimeError('restored database object inventory does not match the backup')
 
 
 def check_git(tree, *, check_space=None, scratch=None):
@@ -124,6 +130,7 @@ def verify(bot, operation, source, key_path, scratch_root, *, key_bytes=None):
             with scratch_database(scratch, space.verify) as client:
                 restore_sql(client, manifest['database'], result['databaseDefaults'],
                             restored / 'database.sql', result['baseTableCount'],
+                            object_inventory=result.get('databaseObjects'),
                             check_space=space.verify, scratch=scratch)
             backup_set.verify(source, bot, operation, key)
             space.verify()
@@ -135,6 +142,8 @@ def verify(bot, operation, source, key_path, scratch_root, *, key_bytes=None):
         report['writeJournalIncluded'] = True
     if result.get('sessionStateIncluded') is True:
         report['sessionStateIncluded'] = True
+    if 'databaseObjects' in result:
+        report['databaseObjectsVerified'] = True
     return report
 
 

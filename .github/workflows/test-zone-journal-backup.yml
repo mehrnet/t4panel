@@ -35,23 +35,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48954952667" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
-          expected="$(printf 'CI\tcompleted\tsuccess\t428c1e4d7f8fd53afd2440fe57087f5f1d7a0f9c')"
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48980806992" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+          expected="$(printf 'CI\tcompleted\tsuccess\t819fc2e88a290ed24994f450ec8d8b61b2b9d9b1')"
           [[ "$actual" = "$expected" ]]
       - uses: actions/download-artifact@v4
         with:
-          name: t4panel-agent-428c1e4d7f8fd53afd2440fe57087f5f1d7a0f9c
+          name: t4panel-agent-819fc2e88a290ed24994f450ec8d8b61b2b9d9b1
           path: ${{ runner.temp }}/agent-artifact
-          run-id: 48954952667
+          run-id: 48980806992
           github-token: ${{ github.token }}
       - name: Verify the exact installed agent
         run: |
           archive="$(find "$RUNNER_TEMP/agent-artifact" -name 't4panel-agent-[0-9]*-x86_64-unknown-linux-musl.tar.gz' -print)"
           [[ -f "$archive" ]]
-          printf '%s  %s\n' 7741dbefd4eb0aa9e04baec7cc5484b076a501c173652959e5d1070b8f82cbf0 "$archive" | sha256sum --check
+          printf '%s  %s\n' 15d0ce7b4906e53a05f89c91f352a8962c2ae0a006a6d493fde6aad85e5033f5 "$archive" | sha256sum --check
           mkdir "$RUNNER_TEMP/agent-binary"
           tar -xzf "$archive" -C "$RUNNER_TEMP/agent-binary"
-          printf '%s  %s\n' 4c9e7a9c3f277eb20162d1130c7d507e751661f28e4bfcbecf58eca38d8184ea "$RUNNER_TEMP/agent-binary/t4panel-agent" | sha256sum --check
+          printf '%s  %s\n' bc940020155a9d271dc4483021087cf29696b9bf591d285d64357cf6d63a6075 "$RUNNER_TEMP/agent-binary/t4panel-agent" | sha256sum --check
       - name: Install disposable MariaDB and encryption tool
         run: sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get -o Acquire::Retries=3 install -y -qq mariadb-server mariadb-client age
       - name: Package exact backup tools

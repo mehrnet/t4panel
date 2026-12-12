@@ -29,12 +29,14 @@ def header(root, bot, operation, key):
     content = load_file(root, 'set.json', 4096)
     value = json.loads(content, object_pairs_hook=unique_fields)
     schema = value.get('schema') if isinstance(value, dict) else None
-    fields = stopped.FIELDS | {'databaseDefaults', 'baseTableCount'} if schema in (2, 3, 4) else stopped.FIELDS
-    if schema in (3, 4):
+    fields = stopped.FIELDS | {'databaseDefaults', 'baseTableCount'} if schema in stopped.DATABASE_SCHEMAS else stopped.FIELDS
+    if schema in stopped.JOURNAL_SCHEMAS:
         fields |= {'journalZone', 'journalSha256'}
-    if schema == 4:
+    if schema in stopped.SESSION_SCHEMAS:
         fields |= {'sessionSha256'}
-    if (not isinstance(value, dict) or type(schema) is not int or schema not in (1, 2, 3, 4)
+    if schema in stopped.OBJECT_SCHEMAS:
+        fields |= {'databaseObjects'}
+    if (not isinstance(value, dict) or type(schema) is not int or schema not in stopped.SCHEMAS
             or set(value) != fields or value['botId'] != bot or value['operationId'] != operation
             or any(not isinstance(value[k], str) or not stopped.TAG.fullmatch(value[k])
                    for k in ('backupTag', 'inboxTag', 'tag'))
@@ -87,9 +89,9 @@ def verify(root, bot, operation, key):
     root = private_root(Path(root), 0)
     receipt = header(root, bot, operation, key)
     names = ['backup', 'inbox', 'set.json']
-    if receipt['schema'] in (3, 4):
+    if receipt['schema'] in stopped.JOURNAL_SCHEMAS:
         names.insert(2, 'journal.json')
-    if receipt['schema'] == 4:
+    if receipt['schema'] in stopped.SESSION_SCHEMAS:
         names.insert(3, 'session.json')
     if sorted(os.listdir(root)) != names:
         raise ValueError('invalid backup entries')

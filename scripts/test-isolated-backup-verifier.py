@@ -77,8 +77,11 @@ def prepare_backup(root):
         snapshot._copy(store, inbox)
     finally:
         store.close()
+    from t4panel_backup_inventory import summarize
+    inventory = summarize(b'baseTables\t6974656D73\n')
     receipt = backup_set.make(source, BOT, OP, KEY, 1700000000,
-        defaults={'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}, base_table_count=1)
+        defaults={'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}, base_table_count=1,
+        object_inventory=inventory)
     snapshot._write(source / 'set.json', receipt)
     scratch = root / 'scratch'
     scratch.mkdir(mode=0o700)
@@ -213,11 +216,25 @@ def exercise(root, image):
     killed_launcher_probe(source, key, scratch, image)
     result = isolated.verify(BOT, OP, source, key, scratch, image)
     assert result['verified'] and result['containerIsolated'] and result['gitIntegrityVerified']
-    assert result['baseTableCount'] == 1 and result['inboxQueued'] == 1
+    assert result['baseTableCount'] == 1 and result['inboxQueued'] == 1 and result['databaseObjectsVerified']
     assert not result['telegramStateIncluded'] and not result['safeToActivate']
     assert KEY.decode() not in json.dumps(result)
     assert host_secret.read_text() == 'not mounted'
     assert [item.name for item in scratch.iterdir()] == ['.backup-capacity.lock']
+    receipt = source / 'set.json'
+    original_receipt = receipt.read_bytes()
+    from t4panel_backup_inventory import summarize
+    objects = summarize(b'baseTables\t6974656D73\n')
+    wrong = {**objects, 'sha256': '0' * 64}
+    options = {'defaults': {'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'},
+               'base_table_count': 1}
+    try:
+        receipt.write_bytes(backup_set.make(source, BOT, OP, KEY, 1700000000, **options, object_inventory=wrong))
+        reject(lambda: isolated.verify(BOT, OP, source, key, scratch, image))
+        receipt.write_bytes(backup_set.make(source, BOT, OP, KEY, 1700000000, **options))
+        assert 'databaseObjectsVerified' not in isolated.verify(BOT, OP, source, key, scratch, image)
+    finally:
+        receipt.write_bytes(original_receipt)
     journal_checks.exercise(source, key, scratch, image, BOT, OP, KEY, isolated)
     reject(lambda: isolated.verify(PEER, OP, source, key, scratch, image))
     reject(lambda: isolated.verify(BOT, OP, source, key, scratch, 'latest'))
