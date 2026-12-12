@@ -6,6 +6,8 @@ import shutil
 import signal
 import sys
 import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from t4panel_guarded_agent_upgrade import recover, switch
 from t4panel_guarded_upgrade_driver import Driver
@@ -27,7 +29,8 @@ class InterruptHost(pilot.Host):
 
 
 def operation(root, base, old, new, dropin, module, mapping, name, kill_at=None):
-    host = InterruptHost(module, start_guard, capability, root / 'policy' / 'compatible.json', mapping=mapping)
+    with patch.object(pilot.pwd, 'getpwnam', return_value=SimpleNamespace(pw_uid=fixture.FIXTURE.WRITES.UID)):
+        host = InterruptHost(module, start_guard, capability, root / 'policy' / 'compatible.json', mapping=mapping)
     host.kill_at = kill_at
     files = rollout.Host(root, base, old, new, dropin).files
     records = root / name; records.mkdir(mode=0o700)
