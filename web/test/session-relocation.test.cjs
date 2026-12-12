@@ -71,6 +71,88 @@ test('a moved mutation is never repeated and lost responses remain unknown', asy
   }
 });
 
+test('a late read follows a completed relocation, including an old successful response', async () => {
+  for (const status of [200, 401]) {
+    const { context, old, next } = state(), calls = [];
+    let release;
+    global.fetch = async (url) => {
+      calls.push(String(url));
+      if (String(url).startsWith('https://pizza.example')) {
+        await new Promise(resolve => { release = resolve; });
+        return Response.json({ zone: 'old' }, { status });
+      }
+      if (String(url).startsWith('https://central.example')) return Response.json(next);
+      assert.ok(String(url).startsWith('https://pasta.example'));
+      return Response.json({ zone: 'new' });
+    };
+    const pending = transport.zoneRequest(context, old, 'https://pizza.example/v1/files/8863203143', {
+      headers: { Authorization: 'Bearer ' + old.accessToken },
+    });
+    for (let i = 0; !release && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 1));
+    assert.ok(release);
+    assert.ok((await transport.relocateSession(context, old)).ok);
+    release();
+    assert.deepEqual(await pending, { ok: true, data: { zone: 'new' } });
+    assert.equal(calls.filter(url => url.startsWith('https://central.example')).length, 1);
+    assert.equal(calls.filter(url => url.startsWith('https://pasta.example')).length, 1);
+  }
+});
+
+test('a late write is never replayed after relocation, even when its outcome is uncertain', async () => {
+  for (const status of [200, 401, 0]) {
+    const { context, old, next } = state(), calls = [];
+    let release;
+    global.fetch = async (url, init) => {
+      calls.push({ url: String(url), method: init.method ?? 'GET' });
+      if (String(url).startsWith('https://central.example')) return Response.json(next);
+      await new Promise(resolve => { release = resolve; });
+      if (status === 0) throw new Error('lost response');
+      return Response.json({ ok: true }, { status });
+    };
+    const pending = transport.zoneRequest(context, old, 'https://pizza.example/v1/files/8863203143', {
+      method: 'PUT', headers: { Authorization: 'Bearer ' + old.accessToken }, body: 'edit',
+    });
+    for (let i = 0; !release && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 1));
+    assert.ok(release);
+    assert.ok((await transport.relocateSession(context, old)).ok);
+    release();
+    const expected = status === 200 ? { ok: true, data: { ok: true } }
+      : status === 401 ? { ok: false, status: 409, error: 'session_moved_retry' }
+        : { ok: false, status: 0, error: 'outcome_unknown_after_move' };
+    assert.deepEqual(await pending, expected);
+    assert.equal(calls.filter(call => call.method === 'PUT').length, 1);
+  }
+});
+
+test('an in-flight read can use its refreshed successor without accepting a new sign-in', async () => {
+  for (const replace of [false, true]) {
+    const { context, old } = state(), calls = [];
+    let release;
+    global.fetch = async (url, init) => {
+      const authorization = new Headers(init.headers).get('Authorization');
+      calls.push({ url: String(url), authorization });
+      if (String(url).endsWith('/v1/session/refresh')) {
+        return Response.json({ accessToken: old.accessToken + '-refreshed', expiresAt: old.expiresAt + 1000 });
+      }
+      if (authorization === 'Bearer ' + old.accessToken) {
+        await new Promise(resolve => { release = resolve; });
+        return new Response('{}', { status: 401 });
+      }
+      return Response.json({ ok: true });
+    };
+    const pending = transport.zoneRequest(context, old, 'https://pizza.example/v1/files/8863203143', {
+      headers: { Authorization: 'Bearer ' + old.accessToken },
+    });
+    for (let i = 0; !release && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 1));
+    assert.ok(release);
+    assert.ok((await transport.refreshSession(context, old)).ok);
+    if (replace) context.save({ ...context.current(), accessToken: 'new-sign-in' });
+    release();
+    assert.deepEqual(await pending, replace ? { ok: false, status: 0 } : { ok: true, data: { ok: true } });
+    assert.equal(calls.length, replace ? 2 : 3);
+  }
+});
+
 test('unavailable, disabled or malformed relocation does not replace the session', async () => {
   for (const failure of [503, 404, 502]) {
     const { context, old, next } = state();

@@ -10,6 +10,15 @@ export type SessionContext = {
 };
 const refreshing = new WeakMap<ZoneSession, Promise<Result<ZoneSession>>>();
 const relocating = new WeakMap<ZoneSession, Promise<Result<ZoneSession>>>();
+const successors = new WeakMap<ZoneSession, ZoneSession>();
+
+function followed(previous: ZoneSession, current: ZoneSession | null): current is ZoneSession {
+  for (let item: ZoneSession | undefined = previous, count = 0; item && count < 128; count++) {
+    if (item === current) return true;
+    item = successors.get(item);
+  }
+  return false;
+}
 
 function deadline(previous: ZoneSession): number | null {
   const match = /^zone2:([1-9][0-9]{0,19}):([a-z0-9][a-z0-9-]{0,62}):[1-9][0-9]{0,15}:[1-9][0-9]{0,15}:([1-9][0-9]{0,15})\.[0-9a-f]{64}$/.exec(previous.accessToken);
@@ -41,6 +50,7 @@ export function relocateSession(context: SessionContext, previous: ZoneSession):
     if (context.find(previous.botId) !== previous) return { ok: false, status: 0 };
     if (!acceptMove(context, previous, result.data, limit)) return { ok: false, status: 502 };
     context.save(result.data);
+    successors.set(previous, result.data);
     return result;
   }).finally(() => { relocating.delete(previous); });
   relocating.set(previous, task);
@@ -70,6 +80,7 @@ export function refreshSession(context: SessionContext, previous: ZoneSession | 
     const next = { ...previous, accessToken: result.data.accessToken, expiresAt: result.data.expiresAt };
     if (!context.valid(next)) return { ok: false, status: 502 };
     context.save(next);
+    successors.set(previous, next);
     return { ok: true, data: next };
   })().finally(() => { refreshing.delete(previous); });
   refreshing.set(previous, task);
@@ -88,15 +99,36 @@ export async function freshSession(context: SessionContext, botId: string): Prom
   return { ok: true, data: grant };
 }
 
+async function retryOnSuccessor<T>(context: SessionContext, previous: ZoneSession, next: ZoneSession,
+  old: URL, init: RequestInit, result: Result<T>, send: (url: string, init: RequestInit) => Promise<Result<T>>): Promise<Result<T>> {
+  const moved = next.zoneId !== previous.zoneId || next.zoneEndpoint !== previous.zoneEndpoint;
+  if ((init.method ?? "GET").toUpperCase() !== "GET") {
+    if (result.ok) return result;
+    return moved && result.status === 401 ? { ok: false, status: 409, error: "session_moved_retry" }
+      : { ok: false, status: 0, error: "outcome_unknown_after_move" };
+  }
+  if (result.ok && !moved) return result;
+  const target = new URL(next.zoneEndpoint);
+  target.pathname = old.pathname; target.search = old.search;
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", "Bearer " + next.accessToken);
+  const retried = await send(target.href, { ...init, headers });
+  return init.signal?.aborted || context.current() !== next ? { ok: false, status: 0 } : retried;
+}
+
 async function withRelocation<T>(context: SessionContext, previous: ZoneSession, url: string,
   init: RequestInit, send: (url: string, init: RequestInit) => Promise<Result<T>>): Promise<Result<T>> {
   const result = await send(url, init);
-  if (context.current() !== previous || init.signal?.aborted) return { ok: false, status: 0 };
-  if (result.ok || (result.status !== 401 && result.status !== 0) || init.signal?.aborted) return result;
+  if (init.signal?.aborted) return { ok: false, status: 0 };
+  const active = context.current();
+  if (!followed(previous, active)) return { ok: false, status: 0 };
+  if (active === previous && (result.ok || (result.status !== 401 && result.status !== 0))) return result;
+  if (active !== previous && !result.ok && result.status !== 401 && result.status !== 0) return result;
   const headers = new Headers(init.headers);
   let old: URL;
   try { old = new URL(url); } catch { return result; }
   if (headers.get("Authorization") !== "Bearer " + previous.accessToken || old.origin !== previous.zoneEndpoint) return result;
+  if (active !== previous) return retryOnSuccessor(context, previous, active, old, init, result, send);
   if (context.find(previous.botId) !== previous) return { ok: false, status: 0 };
   const moved = await relocateSession(context, previous);
   if (init.signal?.aborted || (moved.ok ? context.current() !== moved.data : context.current() !== previous)) {
@@ -107,15 +139,7 @@ async function withRelocation<T>(context: SessionContext, previous: ZoneSession,
     if (result.status === 401 && moved.status !== 401 && moved.status !== 404) return moved;
     return result;
   }
-  if ((init.method ?? "GET").toUpperCase() !== "GET") {
-    return result.status === 0 ? { ok: false, status: 0, error: "outcome_unknown_after_move" }
-      : { ok: false, status: 409, error: "session_moved_retry" };
-  }
-  const target = new URL(moved.data.zoneEndpoint);
-  target.pathname = old.pathname; target.search = old.search;
-  headers.set("Authorization", "Bearer " + moved.data.accessToken);
-  const retried = await send(target.href, { ...init, headers });
-  return init.signal?.aborted || context.current() !== moved.data ? { ok: false, status: 0 } : retried;
+  return retryOnSuccessor(context, previous, moved.data, old, init, result, send);
 }
 
 export function zoneRequest<T>(context: SessionContext, previous: ZoneSession, url: string,
