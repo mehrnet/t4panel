@@ -2,7 +2,11 @@ name: Isolated scheduler capacity
 
 on:
   push:
-    branches: [codex/scheduler-capacity]
+    branches: [codex/scheduler-capacity, codex/isolated-workspace-preview]
+    paths:
+      - .github/workflows/scheduler-capacity.yml
+      - scripts/test-scheduler-capacity*
+      - scripts/t4panel-scheduler*-test.Dockerfile
   workflow_dispatch:
     inputs:
       workload:
@@ -13,25 +17,25 @@ on:
       candidate_run:
         description: Successful full CI run containing the exact agent artifact
         required: true
-        default: '48324413864'
+        default: '48935557523'
       candidate_revision:
         description: Full commit for the candidate agent
         required: true
-        default: '02816b3e34075485f876b3dda151ee52caba0750'
+        default: '824b603e66cbea12a8e009304413565e3337223d'
       candidate_sha256:
         description: SHA-256 of the candidate agent archive
         required: true
-        default: '2ad8109218ef6613e9ef1f1ae3e3f35283f9f9c27e7921d5e8920b0d9e79605a'
+        default: 'ec3ddc1ab55043f1b968d70c3a6990260b6437134e526851cdac18bcdbdcfe93'
 
 permissions:
   actions: read
   contents: read
 
 env:
-  WORKLOAD: ${{ inputs.workload || 'sleep' }}
-  CANDIDATE_RUN: ${{ inputs.candidate_run || '48324413864' }}
-  CANDIDATE_REVISION: ${{ inputs.candidate_revision || '02816b3e34075485f876b3dda151ee52caba0750' }}
-  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || '2ad8109218ef6613e9ef1f1ae3e3f35283f9f9c27e7921d5e8920b0d9e79605a' }}
+  WORKLOAD: ${{ inputs.workload || 'php-mariadb' }}
+  CANDIDATE_RUN: ${{ inputs.candidate_run || '48935557523' }}
+  CANDIDATE_REVISION: ${{ inputs.candidate_revision || '824b603e66cbea12a8e009304413565e3337223d' }}
+  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || 'ec3ddc1ab55043f1b968d70c3a6990260b6437134e526851cdac18bcdbdcfe93' }}
 
 jobs:
   capacity:
