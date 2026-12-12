@@ -80,13 +80,34 @@ fn revocation_keeps_its_cutoff_after_the_clock_moves_backwards() {
     let older = 100 + LIFETIME;
     let newer = 200 + LIFETIME;
     assert!(observe(&path, FIRST, older).unwrap());
-    assert!(!observe_with_clock(&path, FIRST, newer, || Ok(150)).unwrap());
+    assert!(!observe_with_clock(&path, FIRST, newer, || Ok(150), || true).unwrap());
     assert!(observe(&path, FIRST, newer).unwrap());
     assert!(revoke(&path, FIRST, 150, older).unwrap());
     assert!(!allowed(&path, FIRST, newer).unwrap());
     assert!(!observe(&path, FIRST, newer).unwrap());
     assert!(allowed(&path, FIRST, 201 + LIFETIME).unwrap());
     assert!(allowed(&path, PEER, older).unwrap());
+    fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
+fn access_fence_prevents_late_session_state_changes() {
+    let path = fixture();
+    let old = 100 + LIFETIME;
+    let pending = 200 + LIFETIME;
+    assert!(observe(&path, FIRST, old).unwrap());
+    let checks = std::cell::Cell::new(0);
+    let gate = || {
+        checks.set(checks.get() + 1);
+        checks.get() == 1
+    };
+    assert!(!observe_with_clock(&path, FIRST, pending, || Ok(200), gate).unwrap());
+    assert_eq!(checks.get(), 2);
+    assert!(!revoke_with_gate(&path, FIRST, 200, old, || false).unwrap());
+    assert!(allowed(&path, FIRST, old).unwrap());
+    let state = read(&root(&path).unwrap(), FIRST).unwrap();
+    assert_eq!((state.cutoff, state.latest_issued), (0, 100));
+    assert!(allowed(&path, PEER, old).unwrap());
     fs::remove_dir_all(path).unwrap();
 }
 

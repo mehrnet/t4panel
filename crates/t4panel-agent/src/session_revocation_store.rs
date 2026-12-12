@@ -136,12 +136,18 @@ fn publish(directory: &File, bot: &str, state: State) -> io::Result<()> {
 }
 
 pub(crate) fn observe(path: &Path, bot: &str, deadline: u64) -> io::Result<bool> {
-    observe_with_clock(path, bot, deadline, || {
-        Ok(SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(io::Error::other)?
-            .as_secs())
-    })
+    observe_with_clock(
+        path,
+        bot,
+        deadline,
+        || {
+            Ok(SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(io::Error::other)?
+                .as_secs())
+        },
+        || crate::access_gate::allowed(bot),
+    )
 }
 
 fn observe_with_clock(
@@ -149,6 +155,7 @@ fn observe_with_clock(
     bot: &str,
     deadline: u64,
     clock: impl FnOnce() -> io::Result<u64>,
+    gate: impl Fn() -> bool,
 ) -> io::Result<bool> {
     if !crate::bot_id::valid(bot) {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -163,7 +170,7 @@ fn observe_with_clock(
         OFlags::RDWR | OFlags::NONBLOCK,
     )?;
     let existing = read(&directory, bot)?;
-    if !permits(existing.cutoff, deadline) {
+    if !gate() || !permits(existing.cutoff, deadline) {
         return Ok(false);
     }
     if issued <= existing.latest_issued {
@@ -171,7 +178,7 @@ fn observe_with_clock(
     }
     flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
     let mut state = read(&directory, bot)?;
-    if !permits(state.cutoff, deadline) {
+    if !gate() || !permits(state.cutoff, deadline) {
         return Ok(false);
     }
     if issued > state.latest_issued {
@@ -186,6 +193,16 @@ fn observe_with_clock(
 }
 
 pub(crate) fn revoke(path: &Path, bot: &str, now: u64, deadline: u64) -> io::Result<bool> {
+    revoke_with_gate(path, bot, now, deadline, || crate::access_gate::allowed(bot))
+}
+
+fn revoke_with_gate(
+    path: &Path,
+    bot: &str,
+    now: u64,
+    deadline: u64,
+    gate: impl FnOnce() -> bool,
+) -> io::Result<bool> {
     if !crate::bot_id::valid(bot) || now == 0 || now > u64::MAX - LIFETIME {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -197,7 +214,7 @@ pub(crate) fn revoke(path: &Path, bot: &str, now: u64, deadline: u64) -> io::Res
     )?;
     flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
     let mut state = read(&directory, bot)?;
-    if !permits(state.cutoff, deadline) {
+    if !gate() || !permits(state.cutoff, deadline) {
         return Ok(false);
     }
     state.cutoff = state.cutoff.max(now).max(state.latest_issued);
