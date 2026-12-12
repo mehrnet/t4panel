@@ -23,17 +23,7 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
     if token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err("T4PANEL_AGENT_TOKEN must be 64 hex characters".into());
     }
-    let mut app = Router::new()
-        .route("/v1/capabilities", get(get_capabilities))
-        .route(
-            "/v1/capabilities/session-transfer-fence",
-            get(crate::service_fence_capabilities::session),
-        )
-        .route(
-            "/v1/capabilities/journal-import-fence",
-            get(crate::service_fence_capabilities::journal_import),
-        )
-        .with_state(Arc::<str>::from(token));
+    let mut app = crate::service_fence_capabilities::routes(token);
     match (
         std::env::var_os("T4PANEL_AGENT_ZONE"),
         std::env::var_os("T4PANEL_AGENT_GRANT_KEY"),

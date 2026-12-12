@@ -1,11 +1,20 @@
 //! Authenticated capability checks for gated recovery operations.
 use axum::{
-    Json,
+    Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode},
+    routing::get,
 };
 use serde_json::Value;
 use std::sync::Arc;
+
+pub(crate) fn routes(token: String) -> Router {
+    Router::new()
+        .route("/v1/capabilities", get(crate::service::get_capabilities))
+        .route("/v1/capabilities/session-transfer-fence", get(session))
+        .route("/v1/capabilities/journal-import-fence", get(journal_import))
+        .with_state(Arc::<str>::from(token))
+}
 
 pub(crate) async fn session(
     state: State<Arc<str>>,
