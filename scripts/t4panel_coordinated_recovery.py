@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import stat
 from types import SimpleNamespace
+from contextlib import contextmanager
 
 import t4panel_scheduler_cgroup as cgroup
 from t4panel_access_epoch import _directory as epoch_directory, _read as read_epoch
@@ -121,19 +122,35 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                             def prepare_capture():
                                 verify_local()
                                 account_check('fence')
+                            held_database = {}
+                            @contextmanager
+                            def capture_scope():
+                                if account_fence is None:
+                                    yield
+                                    return
+                                from t4panel_backup_read_lock import read_lock
+                                with read_lock(database, account_fence['socket']) as database_lock:
+                                    held_database['lock'] = database_lock
+                                    try:
+                                        yield
+                                    finally:
+                                        held_database.clear()
                             def verify():
                                 verify_local()
                                 account_check('verify')
+                                if account_fence is not None:
+                                    held_database['lock'].verify()
                             verify_local()
                             result = capture_live(bot, source, target, epoch, operation, key_path, journal, owner,
                                                   worktree, database, credentials, destination, unit=unit,
                                                   expected_agent=expected_agent, fences=fences, required_roots=roots,
                                                   required_zone=source if session_root is not None else None,
                                                   before_publish=verify, after_capture=after_capture,
-                                                  before_capture=prepare_capture)
+                                                  before_capture=prepare_capture, capture_scope=capture_scope)
                             result['localFencesHeldDuringCapture'] = True
                             if account_fence is not None:
                                 result['dedicatedAccountsFenced'] = True
+                                result['databaseTablesReadLocked'] = True
                             return result
                     finally:
                         os.close(dispatch)

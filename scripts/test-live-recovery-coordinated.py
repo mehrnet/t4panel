@@ -7,8 +7,10 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from threading import Event, Thread
 import time
 from unittest.mock import patch
@@ -16,6 +18,7 @@ from unittest.mock import patch
 import t4panel_coordinated_recovery as coordinated
 import t4panel_database_credential_sql as dbsql
 import t4panel_db_account_fence as dbfence
+import t4panel_backup_read_lock as dbread
 from t4panel_access_epoch import set_epoch
 from t4panel_access_gate import set_denied
 from t4panel_recovery_capture import verify_capture
@@ -107,6 +110,8 @@ def check_capture_result(result, paths, name, changed):
             assert isinstance(result[0], FileNotFoundError)
         elif changed == 'db-account':
             assert isinstance(result[0], RuntimeError) and 'database account fence' in str(result[0])
+        elif changed == 'db-lock':
+            assert isinstance(result[0], RuntimeError) and 'database read lock' in str(result[0])
         else:
             assert isinstance(result[0], ValueError) and str(result[0]) == 'held source lock was replaced'
         assert not (paths[3] / name).exists()
@@ -123,6 +128,7 @@ def check_capture_result(result, paths, name, changed):
 def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, account_fence=None):
     started, release, result = Event(), Event(), []
     original = LIVE.live.capture.backup.create
+    original_lock, observed, writer = dbread.read_lock, [], None
     scheduler = manager.scheduler_lock_root / f't4panel-{BOT}-php.lock'
     previous = scheduler.with_suffix('.previous')
     def held(*args, **kwargs):
@@ -135,7 +141,13 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, 
             result.append(take(manager, root, binary_hash, paths, name, account_fence=account_fence))
         except Exception as error:
             result.append(error)
-    with patch.object(LIVE.live.capture.backup, 'create', side_effect=held):
+    @contextmanager
+    def observe_lock(*args, **kwargs):
+        with original_lock(*args, **kwargs) as value:
+            observed.append(value)
+            yield value
+    with patch.object(LIVE.live.capture.backup, 'create', side_effect=held), \
+            patch.object(dbread, 'read_lock', side_effect=observe_lock):
         thread = Thread(target=task, daemon=True)
         thread.start()
         try:
@@ -157,11 +169,20 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, 
             elif changed == 'db-account':
                 user = account_fence['accounts'][0]['username']
                 dbsql.command(account_fence['socket'], f"ALTER USER '{user}'@'localhost' ACCOUNT UNLOCK")
+            elif changed == 'db-lock':
+                assert observed and observed[0].process is not None
+                observed[0].process.terminate()
+                observed[0].process.wait(timeout=10)
             else:
                 peer_write(base)
                 if account_fence is not None:
                     assert all(dbfence.account_state(account_fence['socket'], row['username'])
                                for row in account_fence['accounts'])
+                    writer = subprocess.Popen(dbread.client(account_fence['socket']) +
+                        ['-e', "UPDATE fence_test.items SET value='after-capture' WHERE id=1"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    time.sleep(.3)
+                    assert writer.poll() is None, 'external database writer escaped the table read lock'
         finally:
             release.set()
             thread.join(timeout=30)
@@ -173,10 +194,17 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, 
             elif changed == 'db-account':
                 user = account_fence['accounts'][0]['username']
                 dbsql.command(account_fence['socket'], f"ALTER USER '{user}'@'localhost' ACCOUNT LOCK")
+            if writer is not None:
+                try:
+                    assert writer.wait(timeout=10) == 0
+                finally:
+                    if writer.poll() is None:
+                        writer.kill(); writer.wait(timeout=10)
     assert not thread.is_alive()
     check_capture_result(result, paths, name, changed)
     if account_fence is not None and not changed:
         assert result[0]['dedicatedAccountsFenced']
+        assert result[0]['databaseTablesReadLocked']
 
 
 def account_fixture(root, socket):
@@ -225,6 +253,8 @@ def main():
                 account_fence = account_fixture(root, socket)
                 run_capture(manager, root, base, digest, paths, 'database-accounts', account_fence=account_fence)
                 run_capture(manager, root, base, digest, paths, 'account-unlocked', changed='db-account',
+                            account_fence=account_fence)
+                run_capture(manager, root, base, digest, paths, 'database-lock-lost', changed='db-lock',
                             account_fence=account_fence)
                 run_capture(manager, root, base, digest, paths, 'database-accounts-retry', account_fence=account_fence)
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid

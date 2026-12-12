@@ -15,15 +15,25 @@ def open_root(root):
     if not root.is_absolute() or os.path.realpath(root) != str(root):
         raise ValueError('unsafe database fence journal path')
     fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-    info = os.fstat(fd)
-    if info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o700:
+    try:
+        verify_root(root, fd)
+    except BaseException:
         os.close(fd)
-        raise ValueError('database fence journal must be root-only')
+        raise
     return fd
 
 
 def verify_root(root, fd):
-    opened, current = os.fstat(fd), Path(root).lstat()
+    root = Path(root)
+    if not root.is_absolute() or os.path.realpath(root) != str(root):
+        raise ValueError('unsafe database fence journal path')
+    for path in (root, *root.parents):
+        info = path.lstat()
+        sticky = info.st_uid == 0 and bool(info.st_mode & stat.S_ISVTX)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+                or (info.st_mode & 0o022 and (path == root or not sticky))):
+            raise ValueError('unsafe database fence journal ancestor')
+    opened, current = os.fstat(fd), root.lstat()
     if (not stat.S_ISDIR(current.st_mode) or current.st_uid != 0 or stat.S_IMODE(current.st_mode) != 0o700
             or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)):
         raise ValueError('database fence journal directory changed')

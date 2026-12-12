@@ -4,6 +4,7 @@ import fcntl
 import os
 from pathlib import Path
 import stat
+from contextlib import nullcontext
 
 import t4panel_recovery_capture as capture
 from t4panel_live_agent_identity import AgentIdentity
@@ -68,7 +69,7 @@ class AgentJournal(Journal):
 def capture_live(bot, source, target, epoch, operation, key_path, journal_path, owner,
                  worktree, database, credentials, destination, *, unit, expected_agent, fences,
                  required_roots=None, required_zone=None, before_publish=lambda: None, after_capture=lambda _result: None,
-                 before_capture=lambda: None):
+                 before_capture=lambda: None, capture_scope=nullcontext):
     """The caller must fence PHP, cron, external writers and Telegram separately."""
     if bot not in APPROVED:
         raise ValueError('unsupported test bot')
@@ -93,7 +94,8 @@ def capture_live(bot, source, target, epoch, operation, key_path, journal_path, 
             before_capture()
         return capture.capture(bot, source, target, epoch, operation, key_path, journal_path, owner,
                                worktree, database, credentials, destination, open_journal=open_journal,
-                               before_publish=verify, after_capture=after_capture, before_capture=prepare)
+                               before_publish=verify, after_capture=after_capture, before_capture=prepare,
+                               capture_scope=capture_scope)
     finally:
         os.close(fence)
         os.close(directory_fd)

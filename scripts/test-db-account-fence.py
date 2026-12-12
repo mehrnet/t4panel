@@ -187,6 +187,16 @@ def reject_fake_server(root):
     path.unlink()
 
 
+def reject_unsafe_journals(root, socket):
+    parent = root / 'writable-parent'; parent.mkdir(mode=0o777); parent.chmod(0o777)
+    state = parent / 'journal'; state.mkdir(mode=0o700)
+    reject(lambda: fence.fence(BOT, OPERATION, socket, 'bot_a', generated(BOT), state, confirm=confirm))
+    assert not list(state.iterdir())
+    parent.chmod(0o700)
+    link = root / 'journal-link'; link.symlink_to(state, target_is_directory=True)
+    reject(lambda: fence.fence(BOT, OPERATION, socket, 'bot_a', generated(BOT), link, confirm=confirm))
+
+
 def main():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('this fixture requires an isolated root CI runner')
@@ -196,6 +206,7 @@ def main():
         try:
             reject_fake_server(root)
             exercise(root, socket)
+            reject_unsafe_journals(root, socket)
             interruption(root, socket)
             killed_owner(root, socket)
         finally:
