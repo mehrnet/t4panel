@@ -126,3 +126,15 @@ jobs:
             /baseline/t4panel-agent /candidate/t4panel-agent "$BASELINE_REVISION" "$CANDIDATE_REVISION" "$BASELINE_IMPORT" "$CANDIDATE_IMPORT"
           docker exec "$task_container" python3 /src/scripts/test-write-journal-transfer-compat.py \
             /baseline/t4panel-agent /candidate/t4panel-agent "$BASELINE_GUARD" "$CANDIDATE_GUARD"
+      - name: Build isolated scheduler upgrade fixture
+        run: docker build -f scripts/t4panel-scheduler-test.Dockerfile -t t4panel-scheduler-upgrade:ci scripts
+      - name: Rehearse scheduler upgrade and rollback with surviving cron children
+        shell: bash
+        run: |
+          timeout 300 docker run --rm --network none --cpus=2 --memory=1g --memory-swap=1g \
+            --pids-limit=512 --cgroupns=private \
+            -v "$RUNNER_TEMP/baseline-binary:/fixture/baseline:ro" \
+            -v "$RUNNER_TEMP/candidate-binary:/fixture/candidate:ro" \
+            -v "$GITHUB_WORKSPACE/scripts:/fixture/scripts:ro" \
+            -v "$GITHUB_WORKSPACE/deploy/shared-scheduler:/fixture/deploy:ro" \
+            t4panel-scheduler-upgrade:ci /bin/sh /fixture/scripts/test-scheduler-upgrade.sh
