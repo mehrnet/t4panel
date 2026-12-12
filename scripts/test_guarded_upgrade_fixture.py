@@ -22,11 +22,15 @@ def digest(path):
 
 
 class Driver:
-    def __init__(self, root, base, baseline, candidate, *, fail_install=False, kill_install=False):
+    def __init__(self, root, base, baseline, candidate, *, fail_install=False, kill_at=None):
         self.root, self.base, self.baseline, self.candidate = root, base, baseline, candidate
         self.binary, self.unit = root / 'agent', fixture.FIXTURE.UNIT_PATH
         self.baseline_unit = self.unit.read_text()
-        self.fail_install, self.kill_install, self.events = fail_install, kill_install, []
+        self.fail_install, self.kill_at, self.events = fail_install, kill_at, []
+
+    def interrupt(self, stage):
+        if self.kill_at == stage:
+            os.kill(os.getpid(), signal.SIGKILL)
 
     def check(self):
         assert digest(self.binary) == digest(self.baseline)
@@ -72,6 +76,7 @@ class Driver:
             os.fsync(directory)
         finally:
             os.close(directory)
+        self.interrupt('record:' + phase)
 
     def check_recovery(self):
         assert self.recovery_phase() in ('prepared', 'stopped', 'configured', 'manual_recovery_required',
@@ -81,9 +86,15 @@ class Driver:
     def confirm_baseline(self): self.verify_common(self.observe(), self.baseline)
     def confirm_candidate(self): self.verify_common(self.observe(), self.candidate)
     def stop(self): fixture.FIXTURE.command('stop', fixture.FIXTURE.UNIT)
-    def reload(self): fixture.FIXTURE.command('daemon-reload')
+    def reload(self):
+        fixture.FIXTURE.command('daemon-reload')
+        self.interrupt('reload')
+
     def start_baseline(self): fixture.FIXTURE.command('start', fixture.FIXTURE.UNIT)
-    def start_candidate(self): fixture.FIXTURE.command('start', fixture.FIXTURE.UNIT)
+
+    def start_candidate(self):
+        fixture.FIXTURE.command('start', fixture.FIXTURE.UNIT)
+        self.interrupt('start-candidate')
 
     @contextmanager
     def offline(self):
@@ -107,8 +118,7 @@ class Driver:
                  f'--attestation-root {self.root / "attestation"}\n')
         assert self.baseline_unit.count('ExecStart=') == 1
         self.unit.write_text(self.baseline_unit.replace('ExecStart=', guard + 'ExecStart='))
-        if self.kill_install:
-            os.kill(os.getpid(), signal.SIGKILL)
+        self.interrupt('install')
         if self.fail_install:
             self.fail_install = False
             raise RuntimeError('injected install failure')
