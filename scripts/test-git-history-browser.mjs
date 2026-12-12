@@ -123,7 +123,8 @@ const setup = `
       return Response.json({...(window.__mode === 'wrong-health-bot' ? {botId:'12345'} : {}),
         ...(window.__mode === 'legacy-no-lifecycle' ? {} : {lifecycle:{state:'unknown',canChange:false}}),
         php:{health:'unknown'},
-        webhook,scheduler:{health:'unknown'},logs:{phpErrorTail:null}});
+        webhook,scheduler:{health:'unknown'},logs:{phpErrorTail:null,
+          ...(window.__mode === 'webhook-new' ? {cronTail:'scheduled <img src=x onerror=alert(1)>'} : {})}});
     }
     if (url.pathname.endsWith('/updates/status')) {
       const botId=url.pathname.split('/')[3];
@@ -240,10 +241,13 @@ try {
   await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143` });
   await until(() => client.evaluate("document.body.textContent.includes('Webhook delivery')"), "old webhook status");
   assert.equal(await client.evaluate("document.body.textContent.includes('Local webhook URL')"), false);
+  assert.equal(await client.evaluate("document.body.textContent.includes('Recent scheduled output')"), false);
   assert.ok(await client.evaluate("document.body.textContent.includes('Last update processingNot observed')"));
   await client.evaluate("window.__mode='webhook-new'; [...document.querySelectorAll('button')].find(x => x.textContent === 'Refresh').click()");
   await until(() => client.evaluate("document.body.textContent.includes('Local pending updates')"), "webhook observation");
   await until(() => client.evaluate("document.body.textContent.includes('Last update processing37 ms')"), "update timing");
+  await until(() => client.evaluate("document.body.textContent.includes('scheduled <img src=x onerror=alert(1)>')"), "scheduled output");
+  assert.equal(await client.evaluate("[...document.querySelectorAll('pre')].find(x => x.textContent.includes('scheduled <img'))?.children.length"), 0);
   const observation = await client.evaluate("[...document.querySelectorAll('dl.placement div')].map(x => x.textContent)");
   assert.ok(observation.includes('Webhook deliveryunknown'));
   assert.ok(observation.includes('Local webhook URLmatching'));
