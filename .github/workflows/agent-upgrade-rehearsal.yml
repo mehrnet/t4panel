@@ -138,3 +138,9 @@ jobs:
             -v "$GITHUB_WORKSPACE/scripts:/fixture/scripts:ro" \
             -v "$GITHUB_WORKSPACE/deploy/shared-scheduler:/fixture/deploy:ro" \
             t4panel-scheduler-upgrade:ci /bin/sh /fixture/scripts/test-scheduler-upgrade.sh
+      - name: Rehearse a delegated cron descendant across both binary switches
+        shell: bash
+        run: |
+          if [ ! -x /usr/bin/php ]; then sudo apt-get update -qq && sudo apt-get install -y -qq php-cli; fi
+          sudo python3 scripts/test-scheduler-cgroup-runtime.py \
+            "$RUNNER_TEMP/baseline-binary/t4panel-agent" "$RUNNER_TEMP/candidate-binary/t4panel-agent"

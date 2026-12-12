@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Rehearse an orphaned detached cron under the real shared scheduler unit."""
 import fcntl
+import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
 import signal
+import shutil
 import sys
 import time
 
@@ -65,7 +67,20 @@ def running_report(after):
         return False
 
 
-def exercise():
+def switch_agent(source):
+    target = Path('/opt/t4panel-agent/current/t4panel-agent')
+    candidate = target.with_name('.t4panel-agent-next')
+    shutil.copyfile(source, candidate)
+    candidate.chmod(0o755)
+    os.replace(candidate, target)
+    fixture.command(['systemctl', 'restart', fixture.UNIT])
+    pid = int(fixture.command(['systemctl', 'show', '-p', 'MainPID', '--value', fixture.UNIT]).stdout)
+    with open(f'/proc/{pid}/exe', 'rb') as running, open(source, 'rb') as expected:
+        if hashlib.file_digest(running, 'sha256').digest() != hashlib.file_digest(expected, 'sha256').digest():
+            raise RuntimeError('scheduler did not start the expected binary')
+
+
+def exercise(baseline, candidate=None):
     script = Path("/t4panel") / BOT / "cron/cron.php"
     starts = script.parent / "detached-starts"
     script.write_text("<?php\nfile_put_contents(__DIR__ . '/detached-starts', \"start\\n\", FILE_APPEND | LOCK_EX);\n"
@@ -80,7 +95,15 @@ def exercise():
         raise AssertionError("surviving descendant was treated as drained")
     killed_at = int(time.time())
     wait_for(lambda: running_report(killed_at), 15, "scheduler did not reserve the orphaned job")
-    fixture.command(["systemctl", "restart", fixture.UNIT])
+    if candidate is None:
+        fixture.command(["systemctl", "restart", fixture.UNIT])
+    else:
+        switch_agent(candidate)
+        if not cgroup.active(BOT):
+            raise AssertionError("candidate lost the detached child")
+        switch_agent(baseline)
+        if not cgroup.active(BOT):
+            raise AssertionError("rollback lost the detached child")
     restarted_at = int(time.time())
     wait_for(lambda: running_report(restarted_at), 15, "restart lost the orphaned job")
     peer = Path("/t4panel") / PEER / "cronbot/observed"
@@ -97,13 +120,16 @@ def exercise():
 
 
 def main():
-    if len(sys.argv) != 2:
-        raise RuntimeError("pass the CI-built agent binary")
+    if len(sys.argv) not in (2, 3):
+        raise RuntimeError("pass the baseline and optional candidate agent binaries")
     agent = Path(sys.argv[1]).resolve()
+    candidate = Path(sys.argv[2]).resolve() if len(sys.argv) == 3 else None
+    if candidate is not None and (not candidate.is_file() or not os.access(candidate, os.X_OK)):
+        raise RuntimeError("CI-built candidate agent binary is missing or not executable")
     fixture.preflight(agent)
     try:
         fixture.install_fixture(agent)
-        exercise()
+        exercise(agent, candidate)
     except Exception:
         fixture.diagnostics()
         raise
