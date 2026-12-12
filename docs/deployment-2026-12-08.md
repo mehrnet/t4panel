@@ -170,4 +170,6 @@ Its archive SHA-256 is
 `a44e4e6810d1d0407413499b65db0cefbbe80377c2ffcb3955f7670d52ba099c`.
 The scheduler output description now matches the persistent-log candidate.
 All 152 current and retained files and both test-bot routes matched over
-HTTPS; the installed agent still does not expose scheduler output.
+HTTPS. The subsequent `4347ba6` agent rollout exposed both owner-scoped
+logs on the test zone. Chromium covered escaped output and the older-agent
+fallback in [workspace CI](https://github.com/mehrnet/t4panel/actions/runs/49000587444).

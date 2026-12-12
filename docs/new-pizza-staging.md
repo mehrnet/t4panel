@@ -592,8 +592,19 @@ one-off operator and verified rollout record remain under
 `/root/t4panel-artifacts/scheduler-output-c9-wBcokkAb`. The exact scheduler,
 pin, isolated PHP output and a surviving child across a restart passed
 [GitHub Actions run 48999677803](https://github.com/mehrnet/t4panel/actions/runs/48999677803).
-The live agent still does not expose the new output; its separate upgrade is
-pending. No customer deployment or old Pizza domain was changed.
+The zone agent subsequently switched from `819fc2e` to `4347ba6`. Full
+[agent CI](https://github.com/mehrnet/t4panel/actions/runs/48998775878)
+and the [exact-binary systemd rehearsal](https://github.com/mehrnet/t4panel/actions/runs/49031874650)
+passed. The rehearsed and installed executable SHA-256 was
+`a3b0a9c5d996eaa94a16464138638dbde6ec17dffa11c2f54244fea707001090`.
+The operator recorded `verified` in the matching digest directory under
+`/root/t4panel-artifacts/guarded-upgrades`. Its recovery command confirmed
+the active candidate. The existing guard protected the journal throughout.
+Both owner reports matched the corresponding private log. Both rejected
+the peer's session and returned reachable PHP, active scheduling, matching
+webhooks and zero pending updates. Two simultaneous reads per bot succeeded.
+The operator also verified that shared processes kept their PIDs.
+The user confirmed that both bots replied to a real Telegram message.
 
 ## Remaining work before customer migration
 

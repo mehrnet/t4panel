@@ -1729,8 +1729,12 @@ package upgrade plus recovery from a failed schema change.
   scheduler, hash-pin rejection, PHP output isolation and a surviving PHP child
   across supervisor failure and scheduler restart passed isolated
   [run 48999677803](https://github.com/mehrnet/t4panel/actions/runs/48999677803).
-  The deployed workspace supports the output field; the live agent remains
-  `819fc2e` and does not yet expose it. The one-off rollout record is under
+  The deployed workspace and `4347ba6` agent now support the field. Each
+  test bot's runtime response matched its own log, denied its peer's session
+  and reported a matching webhook on simultaneous reads. The exact-binary
+  [rollback rehearsal](https://github.com/mehrnet/t4panel/actions/runs/49031874650)
+  and [browser checks](https://github.com/mehrnet/t4panel/actions/runs/49000587444)
+  passed. The one-off rollout record is under
   `/root/t4panel-artifacts/scheduler-output-c9-wBcokkAb`; it is not a general
   production installer or proof of customer migration readiness.
 - [x] Measure 10, 25 and 50 one-second synthetic cron jobs with the exact

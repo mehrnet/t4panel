@@ -175,7 +175,7 @@ was enabled. It does not authenticate the entire backup, establish freshness
 or source ownership, or authorize opening the gate. See
 `docs/session-revocation.md`.
 
-The `pizza-next` agent now runs the exact `819fc2e` executable, SHA-256
+The previous `pizza-next` agent ran the exact `819fc2e` executable, SHA-256
 `bc940020155a9d271dc4483021087cf29696b9bf591d285d64357cf6d63a6075`, with the
 `12d8d2d` journal-import startup guard and a root-owned policy permitting that
 binary. Full agent CI 48980806992 and the checksum-verified operator package
@@ -213,7 +213,11 @@ content was read. The switch's root-only operator and `rollout.json` are in
 `/root/t4panel-artifacts/scheduler-output-c9-wBcokkAb`. The exact installed
 scheduler, persistent logging, pinned startup, real PHP and surviving children
 passed isolated [run 48999677803](https://github.com/mehrnet/t4panel/actions/runs/48999677803).
-The agent still runs `819fc2e` and does not expose these new logs to owners.
+The agent now runs `4347ba6` with SHA-256
+`a3b0a9c5d996eaa94a16464138638dbde6ec17dffa11c2f54244fea707001090`.
+It serves each owner's scheduler log through the runtime report. The existing
+startup guard and executable pin cover the new release. Consult the staging
+record for the guarded switch and recovery evidence.
 Full CI run 48935557523 and isolated upgrade/rollback runs 48937873610 and
 48937876722 passed before the switch. On 2026-12-12, a test-zone-only rollout
 held both bots' cooperating lifecycle, scheduler, agent-write and PHP locks;
