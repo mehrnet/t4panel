@@ -545,13 +545,17 @@ staging zone is named explicitly.
 - [ ] Verify account rotation and revocation semantics end to end, including
   existing zone tokens and refresh deadlines; document any bounded revocation
   window.
-  An opt-in explicit bot-wide session revocation candidate passed isolated
-  [agent, systemd and browser checks](https://github.com/mehrnet/t4panel/actions/runs/48942934951)
-  for `a4f919e`. It preserves existing sessions until invoked, retains the
-  cutoff across restart, rejects missing state, and uses a separate root-owned
-  enrollment seal and an executable pin to prevent accidental reset or
-  downgrade. It is not yet enabled on a live zone, does not coordinate central
-  password changes, and its cutoff is not yet included in zone transfers.
+  The opt-in explicit bot-wide session revocation feature is enabled only on
+  `pizza-next` for the two test bots. The `198c126` agent passed
+  [full CI](https://github.com/mehrnet/t4panel/actions/runs/48945013131),
+  [exact-binary upgrade, session and downgrade checks](https://github.com/mehrnet/t4panel/actions/runs/48947104788),
+  and [synthetic HTTPS ingress](https://github.com/mehrnet/t4panel/actions/runs/48947105065).
+  Existing sessions, both test bots, peer denial and zero initial cutoffs were
+  verified after the switch; no real session was revoked. State records a
+  durable issued-time watermark, is protected by separate enrollment seals,
+  and the service pins the executable. Password changes remain uncoordinated,
+  previously unseen exchanges across clock rollback need a stronger fence,
+  and cutoff state is not yet included in zone transfers.
   See [session revocation](docs/session-revocation.md).
 - [ ] Remove pilot-specific allowlists and hard-coded paths only after a
   bot-scoped registry and isolation have been implemented and tested. Do not

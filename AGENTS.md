@@ -52,16 +52,29 @@ a fresh drained reverse capture and a new Telegram ownership handoff. The
 source and target capture directories contain private data; see
 `docs/new-pizza-staging.md`. No customer bot or old Pizza domain was moved.
 
-The `pizza-next` agent and shared scheduler now run the exact `824b603`
-executable, SHA-256
+The `pizza-next` panel agent now runs the exact `198c126` executable, SHA-256
+`dc323f2c113f22a7cfdd39e7f2ed9b1d5030d14102527e56321187df8bac3326`.
+Full CI run 48945013131, isolated exact-binary upgrade and session-fence
+rehearsal 48947104788, and synthetic HTTPS ingress run 48947105065 passed.
+The test-zone rollout enrolled both bots with zero revocation cutoffs while
+the old agent was stopped, preserved their existing sessions, and restarted
+only the agent and its dependent control sockets. The scheduler, update
+receiver and router stayed running. Owner access, peer denial, both matching
+local webhooks and zero pending Telegram updates were observed afterwards.
+The zone now uses protected session cutoffs and a root-owned executable pin;
+do not start an older agent that ignores those cutoffs or reset their state.
+The cutoffs are not yet transferred by the migration protocol, and password
+rotation is not coordinated with them. See `docs/session-revocation.md`.
+
+The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.
 Full CI run 48935557523 and isolated upgrade/rollback runs 48937873610 and
 48937876722 passed before the switch. On 2026-12-12, a test-zone-only rollout
 held both bots' cooperating lifecycle, scheduler, agent-write and PHP locks;
 the update receiver and router were not restarted. Both bot states, empty
 queued/leased/uncertain inbox counts, owner Git access and peer denial passed
-afterwards. The prior scheduler `02816b3` and agent `f88f945` releases remain
-available for a scoped rollback; the one-off switch is not crash-journaled.
+afterwards. Older releases remain stored, but are not safe agent rollbacks
+while the session cutoff feature is active; the one-off switch is not crash-journaled.
 See `docs/new-pizza-staging.md` and `docs/scheduler-capacity.md` for limits.
 
 Previously, the `pizza-next` agent was `f88f9456dbc187e123af15eace1cf4b61202ac44`,
@@ -72,7 +85,7 @@ Both test bots' Git history, working-tree changes and historical-file preview
 passed through the local agent and public zone HTTPS route, with peer and
 unauthenticated requests denied. The shared scheduler, update receiver and
 router were not restarted. The previous `8270d6f` release and previous Git
-bridge remain available for rollback. Its scheduler CLI
+bridge remain stored; an old agent must not bypass active revocations. Its scheduler CLI
 preparation helper is the separately tested `3f906ae` version from focused CI
 run 48581247506. See `docs/new-pizza-staging.md` for the scoped observations
 and do not treat them as customer migration readiness.
@@ -89,9 +102,9 @@ The `pizza-next` update receiver files now match the checksum-verified
 per-bot last-successful update duration without message content. On
 2026-12-11, a later read-only status check
 showed a 562 ms successful update for `8863203143`; this does not establish a
-user-visible reply. The `4f911aa` web build passed workspace CI run
-48934225815 and is deployed as Worker version
-`97f978f9-d5b7-42d2-8bf4-fcbcf745875e`. The old hashed assets remain available.
+user-visible reply. The `198c126` web build passed workspace CI run
+48945048747 and is deployed as Worker version
+`10a0c530-b902-402a-9865-e9166eacbe8b`. The old hashed assets remain available.
 It shows Git history, changes and a selected file's historical text; an owner
 can load that text into a clean editor and explicitly save it. Navigation and
 session-expiry guards protect unsaved edits, but are not durable drafts. Older

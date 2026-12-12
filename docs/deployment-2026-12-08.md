@@ -94,3 +94,15 @@ keeps them visible on session expiry. The previous assets were retained; 78
 current and retained files and both test-bot file-manager routes matched the
 staged files over HTTPS. This did not exercise a live authenticated browser
 session or change the API Worker or zone services.
+
+The `198c126` workspace was deployed as Worker version
+`10a0c530-b902-402a-9865-e9166eacbe8b` after
+[workspace CI](https://github.com/mehrnet/t4panel/actions/runs/48945048747),
+[agent CI](https://github.com/mehrnet/t4panel/actions/runs/48945013131), and
+the isolated [browser ingress rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48947105065)
+passed. The web archive SHA-256 was
+`74e7fea0371610058b1091a02fd2b5b0c2d03c90d7c566b476d2175fb2576ffd`.
+It exposes an owner action to sign out all sessions on zones that support it;
+older zones report the action unavailable. All 86 current and retained
+files and both test-bot workspace routes matched over HTTPS. No live session
+was revoked, and no central API Worker or customer zone was changed.

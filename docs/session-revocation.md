@@ -34,6 +34,10 @@ sessions. Enrollment initializes the watermark to the current zone time;
 earlier clock rollback cannot be reconstructed from existing opaque tokens.
 The files used by earlier experimental candidates had a different format and
 cannot be substituted for this state.
+The watermark records exchanges and refreshes that reached the agent. A
+previously unseen signed exchange delayed across a clock rollback is not
+represented; a production guarantee needs a coordinated clock and issuance
+fence. In-flight requests can also finish after a revoke.
 
 The directory and files are owned by the trusted agent identity and must not be
 writable by bot identities. Each update uses a bot-specific lock, rechecks the
@@ -70,3 +74,16 @@ example drop-in is not installed merely
 because it exists in source. It must not be applied to a shared customer zone
 or to a zone whose complete enrollment list has not been verified. Rehearse
 upgrade, failure recovery and preservation of existing sessions first.
+
+On 2026-12-12 this opt-in configuration was enabled for the two test bots on
+`pizza-next` using agent `198c126`, executable SHA-256
+`dc323f2c113f22a7cfdd39e7f2ed9b1d5030d14102527e56321187df8bac3326`.
+Its [full CI](https://github.com/mehrnet/t4panel/actions/runs/48945013131),
+[exact-binary upgrade rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48947104788)
+and [synthetic HTTPS revocation](https://github.com/mehrnet/t4panel/actions/runs/48947105065)
+passed. Zero cutoffs preserved the existing sessions, and the public preflight,
+unauthenticated denial and preview write denial were checked. No real session
+was revoked during rollout. Caddy's previous configuration is retained at
+`/root/t4panel-artifacts/session-revocation-198c126/Caddyfile.before`.
+Older agents cannot enforce the store and must not be used as automatic
+rollback targets. The one-off switch is not crash-journaled.

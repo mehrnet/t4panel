@@ -470,6 +470,26 @@ and `/opt/t4panel-agent/releases/f88f945`. The operator switch has ordinary
 failure rollback, but no crash journal; inspect actual process hashes and the
 current link after a host failure. No Telegram message was sent.
 
+Later on 2026-12-12, the `198c126` panel agent replaced `824b603` on
+`pizza-next` after [full CI](https://github.com/mehrnet/t4panel/actions/runs/48945013131)
+and the [exact-binary upgrade, scheduler and session rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48947104788).
+The executable SHA-256 is
+`dc323f2c113f22a7cfdd39e7f2ed9b1d5030d14102527e56321187df8bac3326`.
+Only the two approved bots were enrolled for session revocation with zero
+cutoffs, preserving their sessions. The agent and dependent control sockets
+were restarted while both bots' cooperating control, lifecycle and mutation
+locks were held; the scheduler, update receiver and router PIDs did not
+change. Their PHP sockets were reachable, both local webhook registrations
+matched with zero pending Telegram updates, and peer and unauthenticated Git
+access were denied afterwards. No real session was revoked or Telegram
+message sent. This does not establish a user-visible bot reply.
+
+The zone now pins its agent executable and persists bot-scoped session
+cutoffs. Never restart an older agent that ignores those cutoffs, or recreate
+missing cutoff state. Cutoff transfer between zones and coordinated credential
+rotation remain unfinished; the switch itself is not crash-journaled. See
+[session revocation](session-revocation.md) before any recovery or migration.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and
