@@ -141,7 +141,8 @@ def execute(args, directory, secret):
 def checked_result(result, bot):
     fields = {'botId', 'verified', 'baseTableCount', 'databaseDefaults', 'gitIntegrityVerified',
               'inboxTotal', 'inboxQueued', 'inboxLeased', 'telegramStateIncluded', 'safeToActivate'}
-    if (not isinstance(result, dict) or set(result) != fields or result['botId'] != bot
+    if (not isinstance(result, dict) or set(result) not in (fields, fields | {'writeJournalIncluded'})
+            or ('writeJournalIncluded' in result and result['writeJournalIncluded'] is not True) or result['botId'] != bot
             or result['verified'] is not True or result['safeToActivate'] is not False
             or result['telegramStateIncluded'] is not False or type(result['gitIntegrityVerified']) is not bool):
         raise RuntimeError('isolated verification returned an invalid result')
@@ -172,6 +173,7 @@ def verify(bot, operation, source, key, scratch, image):
 
 def verify_locked(bot, operation, source, key, scratch, image):
     source, secret, scratch = paths(bot, operation, source, key, scratch)
+    expected = backup_set.verify(source, bot, operation, secret).get('writeJournalIncluded', False)
     with capacity.slot(scratch):
         directory = Path(tempfile.mkdtemp(prefix='t4panel-container-', dir=scratch))
         clean = False
@@ -182,7 +184,11 @@ def verify_locked(bot, operation, source, key, scratch, image):
             args = arguments(bot, operation, source, image, name, directory / 'cid', label)
             journal.create(GLOBAL_ROOT, label)
             marked = True
-            return checked_result(execute(args, directory, secret), bot)
+            result = checked_result(execute(args, directory, secret), bot)
+            if (result.get('writeJournalIncluded', False) != expected
+                    or backup_set.verify(source, bot, operation, secret).get('writeJournalIncluded', False) != expected):
+                raise RuntimeError('backup journal observation changed during verification')
+            return result
         finally:
             try:
                 if marked:

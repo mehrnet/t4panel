@@ -7,7 +7,7 @@ import re
 import secrets
 import shutil
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 import t4panel_backup_auth as auth
 import t4panel_backup_bundle as backup
@@ -100,9 +100,9 @@ def checked_destination(destination, operation, bot, tree):
     return parent
 
 
-def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, stage, operation,
-                   guard, fences, inbox_root, state_fd, runtime_locks, dispatch, intake, fence_dir, fence,
-                   parent, destination, verify_tree, space):
+def capture_journal_locked(manager, bot, tree, binding, read_binding, key_path, key, stage, operation,
+                           guard, fences, inbox_root, state_fd, runtime_locks, dispatch, intake, fence_dir, fence,
+                           parent, destination, verify_tree, space, observation):
     snapshot = stage / 'tree'
     snapshot.mkdir(mode=0o700)
     cnf = stage / 'database.cnf'
@@ -118,6 +118,8 @@ def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, sta
             check_stopped(manager, bot)
             if checked_binding(bot, read_binding) != binding or not hmac.compare_digest(auth.read_key(key_path), key):
                 raise RuntimeError('backup binding or key changed')
+            if observation is not None:
+                guard.verify_binding(binding)
             db.verify()
         verify()
         backup.create(bot, tree, binding['database'], cnf, key_path, snapshot / 'backup',
@@ -130,8 +132,11 @@ def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, sta
         finally:
             store.close()
         verify()
+        if observation is not None:
+            _write(snapshot / 'journal.json', observation.snapshot(operation, key))
         _write(snapshot / 'set.json', backup_set.make(snapshot, bot, operation, key, int(time.time()),
-                                                       defaults=db.defaults, base_table_count=len(db.tables)))
+            defaults=db.defaults, base_table_count=len(db.tables),
+            journal_zone=observation.zone if observation is not None else None))
         backup_set.verify(snapshot, bot, operation, key)
         _sync(snapshot)
         cnf.unlink()
@@ -140,6 +145,16 @@ def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, sta
         publish(stage, parent, destination)
         verify()
         return backup_set.verify(destination, bot, operation, key)
+
+
+def capture_locked(manager, bot, tree, binding, read_binding, key_path, key, stage, operation,
+                   guard, fences, inbox_root, state_fd, runtime_locks, dispatch, intake, fence_dir, fence,
+                   parent, destination, verify_tree, space):
+    scope = guard.observe(bot, fence_dir, fence) if hasattr(guard, 'observe') else nullcontext(None)
+    with scope as observation:
+        return capture_journal_locked(manager, bot, tree, binding, read_binding, key_path, key, stage, operation,
+            guard, fences, inbox_root, state_fd, runtime_locks, dispatch, intake, fence_dir, fence,
+            parent, destination, verify_tree, space, observation)
 
 
 def _capture_owned(manager, bot, worktree_root, read_binding, key_path, destination, operation,

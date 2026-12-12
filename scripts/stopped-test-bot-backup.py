@@ -10,6 +10,7 @@ import secrets
 import sys
 
 from t4panel_backup_agent_guard import AgentGuard
+from t4panel_backup_journal_guard import JournalGuard
 from t4panel_database_registry_writer import REGISTRY, directory, read_registry
 from t4panel_lifecycle import Manager, Readiness, checked_bot
 from t4panel_stopped_backup import capture_running
@@ -49,14 +50,26 @@ def main():
     parser.add_argument('--destination-root', required=True, type=Path)
     parser.add_argument('--recovery-root', type=Path, default=RECOVERY)
     parser.add_argument('--drain-timeout', type=float, default=30)
+    parser.add_argument('--journal', type=Path)
+    parser.add_argument('--zone')
+    parser.add_argument('--session-root', type=Path)
     args = parser.parse_args()
     try:
         checked_bot(args.bot_id)
         if os.geteuid() != 0:
             raise PermissionError('backup requires root')
         operation = secrets.token_hex(16)
-        agent = AgentGuard('t4panel-agent.service', args.agent_sha256, FENCES,
-                           pwd.getpwnam(AGENT_USER).pw_uid, registry=REGISTRY, worktrees=WORKTREES)
+        options = (args.journal, args.zone, args.session_root)
+        if any(value is not None for value in options) and not all(value is not None for value in options):
+            raise ValueError('journal, zone and session root must be provided together')
+        owner = pwd.getpwnam(AGENT_USER).pw_uid
+        if args.journal is None:
+            agent = AgentGuard('t4panel-agent.service', args.agent_sha256, FENCES, owner,
+                               registry=REGISTRY, worktrees=WORKTREES)
+        else:
+            agent = JournalGuard('t4panel-agent.service', args.agent_sha256, args.journal, FENCES, owner,
+                bot=args.bot_id, zone=args.zone, session_root=args.session_root, registry=REGISTRY,
+                worktrees=WORKTREES, socket=binding(args.bot_id)['socket'])
         result = capture_running(manager(), args.bot_id, WORKTREES, lambda: binding(args.bot_id),
                                  args.key_file, args.destination_root / (args.bot_id + '-' + operation),
                                  operation, guard=agent, fences=FENCES, inbox_root=INBOX,

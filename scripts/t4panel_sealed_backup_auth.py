@@ -29,8 +29,10 @@ def header(root, bot, operation, key):
     content = load_file(root, 'set.json', 4096)
     value = json.loads(content, object_pairs_hook=unique_fields)
     schema = value.get('schema') if isinstance(value, dict) else None
-    fields = stopped.FIELDS | {'databaseDefaults', 'baseTableCount'} if schema == 2 else stopped.FIELDS
-    if (not isinstance(value, dict) or type(schema) is not int or schema not in (1, 2)
+    fields = stopped.FIELDS | {'databaseDefaults', 'baseTableCount'} if schema in (2, 3) else stopped.FIELDS
+    if schema == 3:
+        fields |= {'journalZone', 'journalSha256'}
+    if (not isinstance(value, dict) or type(schema) is not int or schema not in (1, 2, 3)
             or set(value) != fields or value['botId'] != bot or value['operationId'] != operation
             or any(not isinstance(value[k], str) or not stopped.TAG.fullmatch(value[k])
                    for k in ('backupTag', 'inboxTag', 'tag'))
@@ -81,9 +83,10 @@ def verify(root, bot, operation, key):
             or not isinstance(key, bytes) or not 32 <= len(key) <= 4096):
         raise ValueError('invalid backup identity')
     root = private_root(Path(root), 0)
-    if sorted(os.listdir(root)) != ['backup', 'inbox', 'set.json']:
-        raise ValueError('invalid backup entries')
     receipt = header(root, bot, operation, key)
+    names = ['backup', 'inbox', 'journal.json', 'set.json'] if receipt['schema'] == 3 else ['backup', 'inbox', 'set.json']
+    if sorted(os.listdir(root)) != names:
+        raise ValueError('invalid backup entries')
     archive_tag = verify_bundle(root / 'backup', bot, key)
     if not hmac.compare_digest(archive_tag, receipt['backupTag']):
         raise ValueError('backup archive authentication mismatch')

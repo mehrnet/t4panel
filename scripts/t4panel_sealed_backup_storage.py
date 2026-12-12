@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import stat
 
-from t4panel_sealed_backup_frame import entries
+from t4panel_sealed_backup_frame import entries, has_journal
 from t4panel_telegram_install_paths import DIR, private_root
 
 RESERVE = 1024 * 1024 * 1024
@@ -48,7 +48,7 @@ def slot(parent, required):
 def set_size(root, bot):
     root = private_root(Path(root), 0)
     total = 0
-    for name, limit in entries(bot):
+    for name, limit in entries(bot, has_journal(root)):
         path = root / name
         private_root(path.parent, 0)
         info = path.stat(follow_symlinks=False)

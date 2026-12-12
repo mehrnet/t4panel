@@ -127,10 +127,13 @@ def verify(bot, operation, source, key_path, scratch_root, *, key_bytes=None):
                             check_space=space.verify, scratch=scratch)
             backup_set.verify(source, bot, operation, key)
             space.verify()
-    return {'botId': bot, 'verified': True, 'baseTableCount': result['baseTableCount'],
+    report = {'botId': bot, 'verified': True, 'baseTableCount': result['baseTableCount'],
             'databaseDefaults': result['databaseDefaults'], 'gitIntegrityVerified': git,
             'inboxTotal': inbox['total'], 'inboxQueued': inbox['queued'], 'inboxLeased': inbox['leased'],
             'telegramStateIncluded': False, 'safeToActivate': False}
+    if result.get('writeJournalIncluded') is True:
+        report['writeJournalIncluded'] = True
+    return report
 
 
 def container_hint():

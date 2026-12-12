@@ -7,12 +7,15 @@ on:
     paths:
       - 'scripts/t4panel_stopped_backup*.py'
       - 'scripts/t4panel_backup_*.py'
+      - 'scripts/t4panel_live_*.py'
+      - 'scripts/t4panel_sealed_backup*.py'
       - 'scripts/t4panel_update_snapshot.py'
       - 'scripts/stopped-test-bot-backup.py'
       - 'scripts/verify-test-bot-backup.py'
       - 'scripts/verify-test-bot-backup-container.py'
       - 'scripts/recover-test-bot-backup.py'
       - 'scripts/test-stopped-backup.py'
+      - 'scripts/test-stopped-backup-journal.py'
       - 'scripts/test_stopped_backup_fixture.py'
       - 'scripts/test_stopped_backup_interruption.py'
       - 'scripts/test_stopped_backup_capacity.py'
@@ -33,12 +36,12 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Install disposable MariaDB
-        run: sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get -o Acquire::Retries=3 install -y -qq mariadb-server mariadb-client
+        run: sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get -o Acquire::Retries=3 install -y -qq mariadb-server mariadb-client age
       - name: Build isolated agent
         run: cargo build --release --locked -p t4panel-agent
       - name: Package exact backup candidate
         run: |
-          tar -czf "$RUNNER_TEMP/t4panel-stopped-backup.tar.gz" scripts/t4panel_*.py scripts/stopped-test-bot-backup.py scripts/recover-test-bot-backup.py scripts/verify-test-bot-backup.py scripts/verify-test-bot-backup-container.py scripts/provision-mutation-fence.py scripts/public-router-readiness.py scripts/router-policy-inventory.py
+          tar -czf "$RUNNER_TEMP/t4panel-stopped-backup.tar.gz" scripts/t4panel_*.py scripts/stopped-test-bot-backup.py scripts/recover-test-bot-backup.py scripts/verify-test-bot-backup.py scripts/verify-test-bot-backup-container.py scripts/provision-mutation-fence.py scripts/provision-session-revocation.py scripts/public-router-readiness.py scripts/router-policy-inventory.py
           cd "$RUNNER_TEMP"
           sha256sum t4panel-stopped-backup.tar.gz > t4panel-stopped-backup.tar.gz.sha256
           sha256sum --check t4panel-stopped-backup.tar.gz.sha256
@@ -47,6 +50,8 @@ jobs:
           cp "$GITHUB_WORKSPACE"/scripts/test-*.py "$GITHUB_WORKSPACE"/scripts/test_*.py backup-package/scripts/
       - name: Test packaged backup with isolated agent and databases
         run: sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/backup-package/scripts/test-stopped-backup.py" "$GITHUB_WORKSPACE/target/release/t4panel-agent"
+      - name: Test packaged journal-aware backup, encryption and restore
+        run: sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/backup-package/scripts/test-stopped-backup-journal.py" "$GITHUB_WORKSPACE/target/release/t4panel-agent"
       - uses: actions/upload-artifact@v4
         with:
           name: t4panel-stopped-backup-${{ github.sha }}
