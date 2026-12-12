@@ -70,7 +70,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_pilot_php_render.py scripts/t4panel_pilot_php_preview.py scripts/t4panel_pilot_selected_php.py scripts/preview-static-pilot-config.py \
   scripts/t4panel_pilot_processes.py \
   scripts/prepare-static-pilot-database-account.py scripts/t4panel_live_agent_identity.py scripts/t4panel_session_transfer_capability.py \
-  scripts/t4panel_scheduler_cgroup.py scripts/t4panel_scheduler_cli.py \
+  scripts/t4panel_scheduler_cgroup.py scripts/t4panel_scheduler_cli.py scripts/t4panel_scheduler_output.py \
   scripts/t4panel_local_webhook.py scripts/t4panel_webhook_config.py scripts/t4panel_webhook_observe.py \
   scripts/t4panel_pilot_sidecar.py docs/pilot-sidecar-check.md \
   deploy/t4panel-webhook-observe-control.py deploy/t4panel-webhook-observe.socket deploy/t4panel-webhook-observe@.service \

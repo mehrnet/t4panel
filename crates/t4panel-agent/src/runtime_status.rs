@@ -89,6 +89,7 @@ pub(crate) async fn read(
     };
     tokio::task::spawn_blocking(move || {
         let logs = crate::runtime_logs::tail(&bot);
+        let cron = crate::runtime_logs::cron_tail(&bot);
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
@@ -111,7 +112,7 @@ pub(crate) async fn read(
         );
         Json(json!({"botId":bot,"php":{"health":php},
             "lifecycle":lifecycle, "webhook":webhook, "scheduler":scheduler,
-            "logs":{"phpErrorTail":logs}}))
+            "logs":{"phpErrorTail":logs,"cronTail":cron}}))
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)

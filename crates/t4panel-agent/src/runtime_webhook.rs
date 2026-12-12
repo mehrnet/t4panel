@@ -7,6 +7,7 @@ const SOCKET: &str = "/run/t4panel-webhook-observe.sock";
 const MAX_REPLY: u64 = 1024;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 static PERMITS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+static WAITERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(16);
 static FIRST_BOT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 static SECOND_BOT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
@@ -65,13 +66,15 @@ pub(crate) async fn observe(bot: &str) -> Value {
         "8973044179" => &SECOND_BOT,
         _ => return unknown(),
     };
-    let Ok(_bot_permit) = per_bot.try_acquire() else {
+    let Ok(_waiter) = WAITERS.try_acquire() else {
         return unknown();
     };
-    let Ok(_permit) = PERMITS.try_acquire() else {
-        return unknown();
+    let observe = async {
+        let _bot_permit = per_bot.acquire().await.ok()?;
+        let _permit = PERMITS.acquire().await.ok()?;
+        request(bot).await
     };
-    tokio::time::timeout(Duration::from_secs(3), request(bot))
+    tokio::time::timeout(Duration::from_secs(3), observe)
         .await
         .ok()
         .flatten()

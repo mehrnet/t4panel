@@ -28,6 +28,9 @@ test('accepts supported and older reports while binding an explicit bot ID', () 
   assert.equal(result.scheduler.attempts, 3);
   assert.equal(result.webhook.pendingUpdates, 3);
   assert.equal(result.logs.phpErrorTail, 'synthetic error');
+  assert.equal(result.logs.cronTail, undefined);
+  assert.equal(parseRuntimeReport({ ...legacy, logs: { ...legacy.logs, cronTail: 'scheduled' } }, '12345').logs.cronTail, 'scheduled');
+  assert.equal(parseRuntimeReport({ ...legacy, logs: { ...legacy.logs, cronTail: null } }, '12345').logs.cronTail, null);
   assert.ok(parseRuntimeReport({ ...legacy, botId: '12345' }, '12345'));
   assert.equal(parseRuntimeReport({ ...legacy, botId: '67890' }, '12345'), undefined);
   const withoutLifecycle = report();
@@ -40,7 +43,9 @@ test('rejects malformed health and never enables controls from invalid data', ()
   for (const bad of [null, [], {}, { ...valid, lifecycle: null },
     { ...valid, lifecycle: { state: 'running', canChange: 'true' } },
     { ...valid, php: { health: 'healthy' } }, { ...valid, webhook: { health: 'invented' } },
-    { ...valid, scheduler: { health: 'active-ish' } }, { ...valid, logs: { phpErrorTail: 4 } }]) {
+    { ...valid, scheduler: { health: 'active-ish' } }, { ...valid, logs: { phpErrorTail: 4 } },
+    { ...valid, logs: { phpErrorTail: null, cronTail: 4 } },
+    { ...valid, logs: { phpErrorTail: null, cronTail: 'x'.repeat(65537) } }]) {
     assert.equal(parseRuntimeReport(bad, '12345'), undefined);
   }
 });
@@ -67,13 +72,13 @@ test('bounds and validates streamed response bodies', async () => {
   assert.ok(await readRuntimeReport(Response.json(report()), '12345'));
   assert.equal(await readRuntimeReport(new Response('{}', { status: 503 }), '12345'), undefined);
   assert.equal(await readRuntimeReport(new Response('{'), '12345'), undefined);
-  assert.equal(await readRuntimeReport(new Response('{}', { headers: { 'content-length': '131073' } }), '12345'), undefined);
-  const oversized = new Response('x'.repeat(131073));
+  assert.equal(await readRuntimeReport(new Response('{}', { headers: { 'content-length': '262145' } }), '12345'), undefined);
+  const oversized = new Response('x'.repeat(262145));
   assert.equal(await readRuntimeReport(oversized, '12345'), undefined);
   assert.equal(await readRuntimeReport(new Response(Uint8Array.from([0xff])), '12345'), undefined);
   let cancelled = false;
   const stream = new ReadableStream({ cancel() { cancelled = true; } });
-  const declared = new Response(stream, { headers: { 'content-length': '131073' } });
+  const declared = new Response(stream, { headers: { 'content-length': '262145' } });
   assert.equal(await readRuntimeReport(declared, '12345'), undefined);
   assert.equal(cancelled, true);
 });

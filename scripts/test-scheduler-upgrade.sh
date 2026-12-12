@@ -16,7 +16,7 @@ python3 /fixture/scripts/provision-scheduler-state.py --fresh-offline-zone
 chmod 0755 /var/lib/t4panel-lifecycle /opt/t4panel/runtime/php
 install -m 0755 /fixture/deploy/run-cron.py /usr/local/libexec/t4panel/run-cron.py
 install -m 0644 /fixture/deploy/t4panel_scheduler_entrypoint.py /usr/local/libexec/t4panel/t4panel_scheduler_entrypoint.py
-for module in t4panel_scheduler_cgroup.py t4panel_scheduler_cli.py t4panel_scheduler_external.py t4panel_scheduler_owner.py; do
+for module in t4panel_scheduler_cgroup.py t4panel_scheduler_cli.py t4panel_scheduler_output.py t4panel_scheduler_external.py t4panel_scheduler_owner.py; do
   install -m 0644 "/fixture/scripts/$module" "/usr/local/libexec/t4panel/$module"
 done
 for script in check-t4panel-lifecycle.py check-t4panel-scheduler-owner.py; do

@@ -14,7 +14,7 @@ export type Report = {
     failed?: number; skippedOrExit75?: number; overlapSkips?: number; capacitySkips?: number; capacityCoalesced?: number;
     interrupted?: number;
   };
-  logs: { phpErrorTail: string | null };
+  logs: { phpErrorTail: string | null; cronTail?: string | null };
 };
 
 const when = (seconds: number | null | undefined) => seconds == null
@@ -68,6 +68,13 @@ export function RuntimeStatusView(props: {
     <h3>Recent PHP errors</h3>
     <Show when={props.report.logs.phpErrorTail} fallback={<p>No readable PHP error log.</p>}>
       {(log) => <pre style={{ "white-space": "pre-wrap", "max-height": "14rem", overflow: "auto" }}>{log()}</pre>}
+    </Show>
+    <Show when={props.report.logs.cronTail !== undefined}>
+      <h3>Recent scheduled output</h3>
+      <Show when={props.report.logs.cronTail} fallback={<p>No scheduled output available for this runtime.</p>}>
+        {(log) => <pre style={{ "white-space": "pre-wrap", "max-height": "14rem", overflow: "auto" }}>{log()}</pre>}
+      </Show>
+      <p>Output is retained until the scheduler restarts.</p>
     </Show>
     <Show when={props.report.lifecycle.canChange}>
       <RuntimeControls botId={props.botId} state={props.report.lifecycle.state} refresh={props.refresh} />

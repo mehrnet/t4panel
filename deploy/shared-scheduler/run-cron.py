@@ -15,6 +15,7 @@ import t4panel_scheduler_entrypoint as entrypoint
 import t4panel_scheduler_cgroup as cgroup
 import t4panel_scheduler_cli as cli
 import t4panel_scheduler_external as external
+import t4panel_scheduler_output as output
 
 
 BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
@@ -198,7 +199,10 @@ def execute(bot, tree, script, runtime, user, version, group=None):
                "mysqli.default_socket=/run/mysqld/mysqld.sock", "-d",
                f"auto_prepend_file={BOOTSTRAP}", str(script)]
     if group is not None:
-        return cgroup.execute(command, group, cwd=tree)
+        # A tracked cgroup ensures the supervisor retains the capture until all
+        # descendants have exited. Untracked runs keep their original streams.
+        with output.capture(bot):
+            return cgroup.execute(command, group, cwd=tree)
     return subprocess.run(command, cwd=tree, stdin=subprocess.DEVNULL,
                           close_fds=True, check=False).returncode
 

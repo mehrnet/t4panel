@@ -79,17 +79,20 @@ class LocalAPI(BaseHTTPRequestHandler):
 
 def verify_concurrency(port, server, observed):
     server.hold = BOT
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         held = pool.submit(request, port, BOT, owner(BOT))
         try:
             assert server.waiting.wait(5)
             before = observed.count(BOT)
-            assert json.loads(request(port, BOT, owner(BOT))[1])['webhook'] == {'health': 'unknown'}
+            waiting = pool.submit(request, port, BOT, owner(BOT))
+            time.sleep(.15)
+            assert not waiting.done()
             assert observed.count(BOT) == before
             assert json.loads(request(port, PEER, owner(PEER))[1])['webhook']['urlState'] == 'other'
         finally:
             server.release.set()
         assert json.loads(held.result(timeout=5)[1])['webhook']['urlState'] == 'absent'
+        assert json.loads(waiting.result(timeout=5)[1])['webhook']['urlState'] == 'absent'
     server.waiting.clear()
     server.release.clear()
     server.finished.clear()

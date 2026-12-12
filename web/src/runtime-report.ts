@@ -1,6 +1,6 @@
 import type { Report } from "./runtime-status-view";
 
-const MAX_BYTES = 128 * 1024;
+const MAX_BYTES = 256 * 1024;
 const MAX_SECONDS = 8_640_000_000;
 type RecordValue = Record<string, unknown>;
 
@@ -43,12 +43,15 @@ export function parseRuntimeReport(value: unknown, botId: string): Report | unde
   if (!choice(lifecycle.state, ["unknown", "starting", "running", "stopping", "stopped"])
       || typeof lifecycle.canChange !== "boolean" || !choice(php.health, ["unknown", "reachable"])
       || !choice(webhook.health, ["unknown"]) || !choice(scheduler.health, ["unknown", "active", "error"])
-      || !(logs.phpErrorTail === null || (typeof logs.phpErrorTail === "string" && logs.phpErrorTail.length <= 65536))) {
+      || !(logs.phpErrorTail === null || (typeof logs.phpErrorTail === "string" && logs.phpErrorTail.length <= 65536))
+      || !(logs.cronTail === undefined || logs.cronTail === null
+        || (typeof logs.cronTail === "string" && logs.cronTail.length <= 65536))) {
     return undefined;
   }
   const result: Report = { lifecycle: { state: lifecycle.state, canChange: lifecycle.canChange },
     php: { health: php.health }, webhook: { health: webhook.health },
     scheduler: schedulerFields(scheduler), logs: { phpErrorTail: logs.phpErrorTail } };
+  if (logs.cronTail !== undefined) result.logs.cronTail = logs.cronTail as string | null;
   if (choice(webhook.urlState, ["matching", "other", "absent"])
       && count(webhook.pendingUpdates) !== undefined && seconds(webhook.observedAt) !== undefined) {
     result.webhook.urlState = webhook.urlState as "matching" | "other" | "absent";

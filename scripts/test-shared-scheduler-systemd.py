@@ -113,6 +113,7 @@ def install_fixture(agent):
                    REPO / "deploy/shared-scheduler/t4panel_scheduler_entrypoint.py",
                    REPO / "scripts/t4panel_scheduler_cgroup.py",
                    REPO / "scripts/t4panel_scheduler_cli.py",
+                   REPO / "scripts/t4panel_scheduler_output.py",
                    REPO / "scripts/t4panel_scheduler_external.py",
                    REPO / "scripts/check-t4panel-lifecycle.py",
                    REPO / "scripts/check-t4panel-scheduler-owner.py",
@@ -133,6 +134,8 @@ def install_fixture(agent):
         write(entry, "<?php\n$status = file_get_contents('/proc/self/status');\n"
               "$cap = preg_match('/^CapEff:\\s*([0-9a-f]+)$/m', $status, $matches) "
               "? $matches[1] : 'missing';\n"
+              "echo 'stdout-' . getenv('T4PANEL_BOT_ID') . \"\\n\";\n"
+              "fwrite(STDERR, 'stderr-' . getenv('T4PANEL_BOT_ID') . \"\\n\");\n"
               "file_put_contents(__DIR__ . '/observed', "
               "getenv('T4PANEL_BOT_ID') . '|' . PHP_VERSION . '|' . getenv('PHPRC') . "
               "'|' . getcwd() . '|' . $cap . \"\\n\", FILE_APPEND | LOCK_EX);\n")
@@ -216,6 +219,12 @@ def verify_unit():
         state = json.loads((Path("/var/lib/t4panel-scheduler") / f"{bot}.json").read_text())
         if state["succeeded"] < 1 or state["exit_code"] != 0:
             raise RuntimeError(f"scheduler did not record successful tenant {bot}: {state!r}")
+        output = Path("/run/t4panel-scheduler") / f"{bot}.cron.log"
+        data = output.read_text()
+        if (f"stdout-{bot}" not in data or f"stderr-{bot}" not in data
+                or any(f"stdout-{peer}" in data for peer, _ in BOTS if peer != bot)
+                or output.stat().st_mode & 0o777 != 0o640):
+            raise RuntimeError(f"scheduler output was not bounded and isolated for {bot}")
         checked = json.loads(command([
             "/usr/local/libexec/t4panel/run-cron.py", "--check", bot]).stdout)
         if (checked.get("botId") != bot or checked.get("phpVersion") != version
