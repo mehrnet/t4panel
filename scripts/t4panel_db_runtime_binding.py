@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pwd
 import stat
+import subprocess
 
 import t4panel_pilot_php_config as config
 from t4panel_database_registry_writer import directory
@@ -24,7 +25,8 @@ def trusted_file(path):
     parent = directory(path.parent, 0)
     try:
         info = path.stat()
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022
+                or not 0 < info.st_size <= 128 * 1024 * 1024):
             raise ValueError('unsafe runtime config tool')
         return path, stamp(info)
     finally:
@@ -77,8 +79,28 @@ def literal(content, field):
     return value[1:-1]
 
 
+def tokenizer_extension(php, supplied):
+    code = 'echo function_exists("token_get_all") ? "builtin" : ini_get("extension_dir");'
+    probe = subprocess.run([str(php), '-n', '-r', code], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           timeout=5, check=False, cwd='/', env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
+    if probe.returncode or len(probe.stdout) > 1024:
+        raise ValueError('PHP tokenizer is unavailable')
+    try:
+        value = probe.stdout.decode('ascii')
+    except UnicodeDecodeError:
+        raise ValueError('invalid PHP extension directory') from None
+    if value == 'builtin':
+        if supplied is not None:
+            raise ValueError('built-in PHP tokenizer does not use a module')
+        return None, None
+    if not value.startswith('/') or '\0' in value:
+        raise ValueError('invalid PHP extension directory')
+    path = Path(supplied) if supplied is not None else Path(value) / 'tokenizer.so'
+    return trusted_file(path)
+
+
 class BoundRuntime:
-    def __init__(self, bot, parent, php, socket, database, accounts):
+    def __init__(self, bot, parent, php, socket, database, accounts, tokenizer=None):
         checked_bot(bot)
         self.bot, self.parent, self.socket, self.database = bot, Path(parent), str(socket), database
         if not self.parent.is_absolute() or os.path.realpath(self.parent) != str(self.parent):
@@ -96,6 +118,7 @@ class BoundRuntime:
         self.tokenizer, self.tokenizer_stamp = trusted_file(config.TOKENIZER)
         if Path(config.TOKENIZER) != self.tokenizer:
             raise ValueError('tokenizer path must be canonical')
+        self.extension, self.extension_stamp = tokenizer_extension(self.php, tokenizer)
         self.snapshot = self.inspect()
 
     def inspect(self):
@@ -104,8 +127,11 @@ class BoundRuntime:
         if trusted_file(self.php) != (self.php, self.php_stamp) or \
                 trusted_file(self.tokenizer) != (self.tokenizer, self.tokenizer_stamp):
             raise ValueError('runtime config tool changed')
+        if self.extension is not None and trusted_file(self.extension) != (self.extension, self.extension_stamp):
+            raise ValueError('runtime tokenizer extension changed')
         content, tree, file_stamp = read_config(self.parent, self.bot, self.owner)
-        fields = config.tokenize(content, php=str(self.php))
+        fields = config.tokenize(content, php=str(self.php),
+                                 tokenizer=str(self.extension) if self.extension is not None else None)
         if (fields['$dbhost']['value'] != 'localhost' or fields['$dbname']['value'] != self.database
                 or not hmac.compare_digest(literal(content, fields['$usernamedb']), self.user.encode('ascii'))
                 or not hmac.compare_digest(literal(content, fields['$passworddb']), self.password.encode('ascii'))):
@@ -116,6 +142,8 @@ class BoundRuntime:
         if trusted_file(self.php) != (self.php, self.php_stamp) or \
                 trusted_file(self.tokenizer) != (self.tokenizer, self.tokenizer_stamp):
             raise ValueError('runtime config tool changed')
+        if self.extension is not None and trusted_file(self.extension) != (self.extension, self.extension_stamp):
+            raise ValueError('runtime tokenizer extension changed')
         return tree, file_stamp, hashlib.sha256(content).digest()
 
     def verify(self):

@@ -98,7 +98,8 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
             raise ValueError('invalid database account fence configuration')
         if 'runtimeConfig' in account_fence:
             settings = account_fence['runtimeConfig']
-            if (not isinstance(settings, dict) or set(settings) != {'worktreeParent', 'php'}
+            if (not isinstance(settings, dict) or set(settings) not in
+                    ({'worktreeParent', 'php'}, {'worktreeParent', 'php', 'tokenizer'})
                     or Path(worktree) != Path(settings['worktreeParent']) / bot):
                 raise ValueError('invalid runtime config binding')
         from t4panel_db_account_fence import checked_accounts
@@ -131,7 +132,7 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                                 from t4panel_db_runtime_binding import BoundRuntime
                                 settings = account_fence['runtimeConfig']
                                 runtime_config = BoundRuntime(bot, settings['worktreeParent'], settings['php'],
-                                                              account_fence['socket'], database, account_fence['accounts'])
+                                    account_fence['socket'], database, account_fence['accounts'], settings.get('tokenizer'))
                             def verify_local():
                                 check_locks(manager, bot, state_fd, runtime, intake, dispatch, inbox_root)
                                 check_prepared(manager, bot, source, target, epoch, operation,

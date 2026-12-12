@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from t4panel_access_epoch import set_epoch
 import t4panel_live_agent_identity as agent_identity
+from t4panel_db_runtime_binding import tokenizer_extension
 import t4panel_pilot_php_config as config
 from t4panel_source_fence import prepare
 import test_recovery_account_fence_support as database_fixture
@@ -93,6 +94,10 @@ def reject_preconditions(manager, root, digest, paths, account_fence, path, pid)
     unknown['accounts'][1]['username'] = 'another_runtime_account'
     COORD.reject(lambda: COORD.take(manager, root, digest, paths, 'wrong-runtime', account_fence=unknown),
                  ValueError, 'runtime database config does not match')
+    unsafe = root / 'unsafe-tokenizer.so'; unsafe.write_bytes(b'fixture'); unsafe.chmod(0o666)
+    settings = {**account_fence['runtimeConfig'], 'tokenizer': str(unsafe)}
+    LIVE.denied(lambda: COORD.take(manager, root, digest, paths, 'unsafe-tokenizer',
+                                   account_fence={**account_fence, 'runtimeConfig': settings}))
     saved = path.with_name('saved-config'); path.rename(saved); path.symlink_to(saved)
     try:
         LIVE.denied(lambda: COORD.take(manager, root, digest, paths, 'symlink-config', account_fence=account_fence))
@@ -139,6 +144,9 @@ def main():
                 parent, tree, path, marker = create_tree(root, user, account_fence['accounts'])
                 paths = (tree, *paths[1:])
                 account_fence['runtimeConfig'] = {'worktreeParent': parent, 'php': '/usr/bin/php'}
+                extension, _stamp = tokenizer_extension(Path('/usr/bin/php').resolve(), None)
+                if extension is not None:
+                    account_fence['runtimeConfig']['tokenizer'] = str(extension)
                 with FIXTURE.agent(root, binary, socket, access_roots=True,
                                    database_registry=account_fence['registry'], worktrees=parent) as (base, pid):
                     token = COORD.grant(BOT, 1)
