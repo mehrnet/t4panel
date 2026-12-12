@@ -1046,6 +1046,16 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
 - [ ] Implement a full bot backup containing the working tree, Git history,
   required private files, SQL and a manifest. Bound resources, authenticate
   downloads, expire temporary artifacts and record audit events.
+  The existing authenticated test-bot sets can now be encrypted to an off-zone
+  age recipient and recovered into private staging. [CI run 48939882650](https://github.com/mehrnet/t4panel/actions/runs/48939882650)
+  passed for `e2d28cc`, including Git/SQL recovery and malformed, forged and
+  wrong-key input. The verified artifact sealed and unsealed both existing
+  test sets on `pizza-next`; isolated containers restored their 29 and 72
+  tables and Git history. Encrypted copies and the separate age identity were
+  checksum-verified off-zone; temporary unsealed copies and the zone identity
+  were removed. The original plaintext sets remain, and the old captures omit
+  Telegram state and are not usable for live rollback. See
+  [encrypted test backups](docs/encrypted-test-backups.md).
   A contained test-bot verifier passed synthetic restore and sandbox checks in
   [run 48764942947](https://github.com/mehrnet/t4panel/actions/runs/48764942947)
   for `b2e5fe3`; the checksum-verified image then restored both existing test

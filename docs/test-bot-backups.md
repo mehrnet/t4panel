@@ -57,6 +57,12 @@ makes it stale. Owner-facing downloads, scheduled backups, restore workflows,
 Telegram state handoff, write-outcome tracking and a tested reverse migration
 remain to be implemented before customer migration.
 
+The two later sets listed below were also encrypted, recovered and checked in
+the contained verifier using the operator-only procedure in
+[encrypted test backups](encrypted-test-backups.md). Their original plaintext
+copies remain; encryption does not make these historical captures current or
+include Telegram state.
+
 Focused [CI run 48641822033](https://github.com/mehrnet/t4panel/actions/runs/48641822033)
 tested the `c4b87b7` journal and recovery using a killed synthetic backup,
 including a live peer and changed or ambiguous lifecycle states. The exact

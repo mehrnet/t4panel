@@ -184,6 +184,18 @@ Run 48809947597 tested that a child cannot open its parent's memory, and both
 test sets restored again on `pizza-next`. The key remains in verifier memory;
 do not treat a container as protection against a compromised verifier or host.
 
+The operator-only encrypted test-backup tools from `e2d28cc` are staged under
+`/root/t4panel-artifacts/e2d28cc`; their archive SHA-256 is
+`f00f4e99d72a6de7dce93196a5760801a7610afdb0e7a7d5f05ba084025695b2`.
+Focused CI run 48939882650 passed, and both existing test sets were encrypted,
+unsealed and independently restored in the contained verifier on `pizza-next`.
+Their encrypted copies and the separate age identity were checksum-verified on
+the operator workstation; the zone's temporary identity and unsealed copies
+were removed. The original plaintext backups and HMAC key remain. The local
+identity and encrypted copies share a workstation; this is not redundant key
+custody or independent-host recovery. The sets are stale, omit Telegram state
+and do not authorize a live restore. See `docs/encrypted-test-backups.md`.
+
 The newer file-writer candidate requires an agent-owned mode-0700 private
 staging directory directly under the worktree parent. Provision and verify it
 before upgrading an agent; saves, uploads and copies fail closed without it.
