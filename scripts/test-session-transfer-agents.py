@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -102,7 +103,12 @@ def main():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true' or len(sys.argv) != 2:
         raise RuntimeError('requires an isolated root CI runner and agent artifact')
     with tempfile.TemporaryDirectory(prefix='t4-session-transfer-agent-') as name:
-        exercise(str(Path(sys.argv[1]).resolve()), Path(name))
+        root = Path(name)
+        root.chmod(0o755)
+        binary = root / 'agent'
+        shutil.copyfile(Path(sys.argv[1]).resolve(), binary)
+        binary.chmod(0o755)
+        exercise(str(binary), root)
     print('fenced source and target agents preserved revocations and peer sessions')
 
 
