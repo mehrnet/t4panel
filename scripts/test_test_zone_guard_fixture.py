@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pwd
 import subprocess
+import time
 from types import SimpleNamespace
 
 from t4panel_live_agent_identity import AgentIdentity
@@ -63,6 +64,16 @@ def module(root, base):
         pid = int(fixture.FIXTURE.command('show', fixture.FIXTURE.UNIT, '--property=MainPID', '--value').stdout)
         return digest(Path(f'/proc/{pid}/exe'))
 
+    def wait_digest(unit, expected):
+        for _ in range(150):
+            try:
+                if process_digest(unit) == expected:
+                    return
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
+            time.sleep(0.1)
+        raise RuntimeError('fixture agent did not start the expected executable')
+
     def tokens(_current):
         return {bot: fixture.TRACKED.grant(bot) for bot in guard.BOT_IDS}
 
@@ -73,6 +84,7 @@ def module(root, base):
         current.verify()
 
     prior = SimpleNamespace(STATE=root / 'sessions', ROSTER=roster, process_digest=process_digest,
+                            wait_digest=wait_digest,
                             command=command, tokens=tokens, probe=probe, enabled=lambda current: current.verify(),
                             main_pid=lambda _unit: os.getpid(), verify_shared=lambda pids: assert_pids(pids),
                             start_agent=lambda: fixture.FIXTURE.command('start', fixture.FIXTURE.UNIT))

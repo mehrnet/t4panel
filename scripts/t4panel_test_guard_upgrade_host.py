@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import pwd
+import subprocess
+import time
 
 from t4panel_journal_rollback_safety import inspect
 from t4panel_live_recovery import AgentJournal
@@ -57,8 +59,27 @@ class Host:
     def interrupt(self, _stage): pass
     def stop(self): self.prior.command('systemctl', 'stop', 't4panel-agent.service')
     def reload(self): self.prior.command('systemctl', 'daemon-reload')
-    def start_baseline(self): self.prior.start_agent()
-    def start_candidate(self): self.prior.start_agent()
+
+    def start_baseline(self):
+        self.prior.start_agent()
+        self.prior.wait_digest('t4panel-agent.service', OLD)
+        self.wait_agent(OLD)
+
+    def start_candidate(self):
+        self.prior.start_agent()
+        self.prior.wait_digest('t4panel-agent.service', NEW)
+        self.wait_agent(NEW)
+
+    def wait_agent(self, expected):
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            try:
+                with self.agent(expected) as current:
+                    current.verify()
+                return
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                time.sleep(0.1)
+        raise RuntimeError('agent did not become ready with the expected safeguards')
 
     @contextmanager
     def agent(self, expected):
