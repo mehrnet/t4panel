@@ -72,7 +72,8 @@ def _client():
         if capability:
             raise ValueError('database client must not have file capabilities')
     os.execve(binary, [binary, '--no-defaults', '--protocol=socket', '--socket=' + sys.argv[3],
-                       '--user=root', '--batch'], {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
+                       '--user=root', '--batch', '--comments', '--skip-reconnect'],
+              {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
 
 
 if __name__ == '__main__':
