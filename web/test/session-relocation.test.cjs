@@ -146,7 +146,9 @@ test('an in-flight read can use its refreshed successor without accepting a new 
     for (let i = 0; !release && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 1));
     assert.ok(release);
     assert.ok((await transport.refreshSession(context, old)).ok);
+    assert.equal(transport.sessionFollows(old, context.current()), true);
     if (replace) context.save({ ...context.current(), accessToken: 'new-sign-in' });
+    if (replace) assert.equal(transport.sessionFollows(old, context.current()), false);
     release();
     assert.deepEqual(await pending, replace ? { ok: false, status: 0 } : { ok: true, data: { ok: true } });
     assert.equal(calls.length, replace ? 2 : 3);

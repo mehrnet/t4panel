@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { accounts, freshSession, zoneRequest, type Result, type ZoneSession } from "./api";
+import { accounts, freshSession, sessionFollows, zoneRequest, type Result, type ZoneSession } from "./api";
 import { attemptNavigation } from "./navigation";
 
 export async function revokeSessions(botId: string): Promise<{
@@ -29,7 +29,7 @@ export function createSessionRevocation(currentBot: () => string | undefined, le
       void revokeSessions(bot).then(({ result, session }) => {
         if (result.ok) {
           setNotice("All sessions were signed out. You can sign in again shortly.");
-          if (session && accounts().find((entry) => entry.botId === bot) === session) leave(bot, true);
+          if (session && sessionFollows(session, accounts().find((entry) => entry.botId === bot) ?? null)) leave(bot, true);
         } else if (result.status === 404 || result.status === 405 || result.status === 501) {
           setNotice("Signing out all sessions is unavailable on this zone.");
         } else {

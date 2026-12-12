@@ -72,6 +72,7 @@ async function connect() {
 }
 
 const setup = `
+  const realNow=Date.now.bind(Date); window.__timeOffset=0; Date.now=()=>realNow()+window.__timeOffset;
   const expiryFixture = sessionStorage.getItem('t4panel-test-expiry') === '1';
   const relocationFixture = sessionStorage.getItem('t4panel-test-relocation');
   const relocationNow = Math.floor(Date.now()/1000), relocationDeadline = relocationNow + 28800;
@@ -104,10 +105,14 @@ const setup = `
       if (url.hostname === 'zone.invalid') { window.__sourceWrites++; return new Response('{}', {status:401}); }
       window.__targetWrites++; return Response.json({ok:true});
     }
-    if (url.pathname === '/v1/session/refresh') return new Response('{}', {status:window.__mode === 'expired' ? 401 : 503});
+    if (url.pathname === '/v1/session/refresh') {
+      if (window.__mode === 'revoke-refresh-race') return Response.json({accessToken:'refreshed',expiresAt:Date.now()+3600000});
+      return new Response('{}', {status:window.__mode === 'expired' ? 401 : 503});
+    }
     if (url.pathname === '/v1/session/revoke') {
       if (window.__mode === 'revoke-unsupported') return new Response('{}', {status:501});
       if (window.__mode === 'revoke-unknown') return new Response('{}', {status:503});
+      if (window.__mode === 'revoke-refresh-race') await new Promise(resolve => { window.__releaseRevoke=resolve; });
       return Response.json({ok:true});
     }
     if (url.pathname.endsWith('/runtime')) {
@@ -370,6 +375,18 @@ try {
   await client.evaluate("document.querySelector('.file-editor button[type=submit]').click()");
   await until(() => client.evaluate("window.__targetWrites === 1 && document.querySelector('.file-editor button[type=submit]').disabled"), "explicit save on target");
   assert.equal(await client.evaluate("window.__sourceWrites"), 1);
+  await client.evaluate("sessionStorage.removeItem('t4panel-test-relocation')");
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
+  await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]') && !!window.__refreshTick"), "revocation race fixture");
+  await client.evaluate(`window.__mode='revoke-refresh-race'; window.__confirmResult=true;
+    document.querySelector('[aria-label="Bot accounts"]').click();
+    [...document.querySelectorAll('.account-options button')].find(x => x.textContent === 'Sign out all sessions').click()`);
+  await until(() => client.evaluate("typeof window.__releaseRevoke === 'function'"), "pending session revocation");
+  await client.evaluate("window.__timeOffset=56*60*1000; window.__refreshTick()");
+  await until(() => client.evaluate("JSON.parse(sessionStorage.getItem('t4panel.zone-sessions')).accounts.find(x => x.botId === '8863203143').accessToken === 'refreshed'"), "concurrent session refresh");
+  await client.evaluate("window.__releaseRevoke()");
+  await until(() => client.evaluate("location.pathname.split('/')[1] === '12345'"), "sign out the refreshed session after revocation");
+  assert.deepEqual(await client.evaluate("JSON.parse(sessionStorage.getItem('t4panel.zone-sessions')).accounts.map(x => x.botId)"), ['12345']);
   console.log("browser history dialog, pagination, escaping, pilot scope and mobile scrolling passed");
 } finally {
   client?.socket.close();

@@ -12,7 +12,7 @@ const refreshing = new WeakMap<ZoneSession, Promise<Result<ZoneSession>>>();
 const relocating = new WeakMap<ZoneSession, Promise<Result<ZoneSession>>>();
 const successors = new WeakMap<ZoneSession, ZoneSession>();
 
-function followed(previous: ZoneSession, current: ZoneSession | null): current is ZoneSession {
+export function sessionFollows(previous: ZoneSession, current: ZoneSession | null): current is ZoneSession {
   for (let item: ZoneSession | undefined = previous, count = 0; item && count < 128; count++) {
     if (item === current) return true;
     item = successors.get(item);
@@ -121,7 +121,7 @@ async function withRelocation<T>(context: SessionContext, previous: ZoneSession,
   const result = await send(url, init);
   if (init.signal?.aborted) return { ok: false, status: 0 };
   const active = context.current();
-  if (!followed(previous, active)) return { ok: false, status: 0 };
+  if (!sessionFollows(previous, active)) return { ok: false, status: 0 };
   if (active === previous && (result.ok || (result.status !== 401 && result.status !== 0))) return result;
   if (active !== previous && !result.ok && result.status !== 401 && result.status !== 0) return result;
   const headers = new Headers(init.headers);
