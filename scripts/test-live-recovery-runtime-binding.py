@@ -39,7 +39,7 @@ def user_create():
         pass
     else:
         raise RuntimeError('refusing to replace an existing runtime user')
-    subprocess.run(['/usr/sbin/useradd', '--system', '--no-create-home', '--shell', '/usr/sbin/nologin', name],
+    subprocess.run(['/usr/sbin/useradd', '--system', '--user-group', '--no-create-home', '--shell', '/usr/sbin/nologin', name],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return pwd.getpwnam(name)
 
