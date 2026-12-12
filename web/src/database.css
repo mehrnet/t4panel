@@ -63,6 +63,9 @@
 }
 
 .database-write-capacity {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
   flex: none;
   min-height: 2rem;
   padding: .25rem .5rem;
@@ -73,6 +76,12 @@
 }
 
 .database-write-capacity:is(.is-near, .is-unavailable) { color: var(--danger); }
+.database-capacity-short { display: none; }
+@media (max-width: 44rem) {
+  .database-capacity-long { display: none; }
+  .database-capacity-short:not(:empty) { display: inline; }
+  .database-write-capacity { gap: .2rem; padding-inline: .3rem; }
+}
 
 .database-explorer .explorer-main .table-scroll { border-radius: 0; }
 

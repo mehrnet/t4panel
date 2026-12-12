@@ -360,20 +360,24 @@ try {
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");
   await client.evaluate("sessionStorage.setItem('fixture.trackingMode','nearHistory')");
   await openData("8863203143");
-  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.textContent.includes('History near limit 410 / 512')"), "near-full write history");
+  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.getAttribute('aria-label') === 'History near limit 410 / 512'"), "near-full write history");
   assert.ok(await client.evaluate("document.querySelector('.database-write-capacity').title.includes('New tracked writes stop')"));
+  await client.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
+  assert.ok(await client.evaluate("{const h=document.querySelector('.explorer-main .panel-head'); h.scrollWidth <= h.clientWidth}"));
+  await client.send("Emulation.clearDeviceMetricsOverride");
   await client.evaluate("window.__mode='fullHistory'; [...document.querySelectorAll('tbody td')].find(x=>x.textContent.trim()==='old').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
   await until(() => client.evaluate("!!document.querySelector('.database-cell-input')"), "cell editor near capacity");
   await client.evaluate("{const input=document.querySelector('.database-cell-input'); input.value='changed'; input.dispatchEvent(new Event('input',{bubbles:true})); input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}");
-  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.textContent.includes('History full 512 / 512')"), "write history refreshed after an edit");
+  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.getAttribute('aria-label') === 'History full 512 / 512'"), "write history refreshed after an edit");
   await client.evaluate("sessionStorage.setItem('fixture.trackingMode','slowCapacity')");
   await openData("8863203143");
   await until(() => client.evaluate("!!window.__releaseCapacity"), "pending first-bot capacity request");
   await client.evaluate("document.querySelector('[aria-label=\"Bot accounts\"]').click(); [...document.querySelectorAll('.account-options button')].find(x=>x.textContent.includes('8973044179')).click()");
   await until(() => client.evaluate("location.pathname.startsWith('/8973044179')"), "account switch during capacity request");
-  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.textContent.includes('History 1 / 512')"), "second-bot capacity");
+  await client.evaluate("history.pushState(null,'','/8973044179/database?table=items'); window.dispatchEvent(new PopStateEvent('popstate'))");
+  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.getAttribute('aria-label') === 'History 1 / 512'"), "second-bot capacity");
   await client.evaluate("window.__releaseCapacity(); new Promise(resolve=>setTimeout(resolve,200))");
-  assert.ok(await client.evaluate("document.querySelector('.database-write-capacity')?.textContent.includes('History 1 / 512')"));
+  assert.ok(await client.evaluate("document.querySelector('.database-write-capacity')?.getAttribute('aria-label') === 'History 1 / 512'"));
   console.log("tracked SQL UI: recovery, lost responses, older zones and bot isolation passed");
 } finally {
   client?.socket.close();
