@@ -7,6 +7,7 @@ on:
       - 'scripts/t4panel_live_journal*.py'
       - 'scripts/t4panel_session_transfer_capability.py'
       - 'scripts/test-journal-import*.py'
+      - 'scripts/test-journal-guard-boot.py'
       - 'scripts/test_live_journal_import*.py'
       - 'scripts/import-live-test-journal.py'
       - 'scripts/journal-import-start-guard.py'
@@ -20,6 +21,7 @@ on:
       - 'scripts/t4panel_live_journal*.py'
       - 'scripts/t4panel_session_transfer_capability.py'
       - 'scripts/test-journal-import*.py'
+      - 'scripts/test-journal-guard-boot.py'
       - 'scripts/test_live_journal_import*.py'
       - 'scripts/import-live-test-journal.py'
       - 'scripts/journal-import-start-guard.py'
@@ -51,6 +53,8 @@ jobs:
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-fence-http.py target/debug/t4panel-agent
       - name: Rehearse resumable live imports and interruptions
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-live.py target/debug/t4panel-agent
+      - name: Recreate volatile guard state under the hardened service
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-guard-boot.py target/debug/t4panel-agent
       - name: Confirm installed-agent artifact provenance
         env:
           GH_TOKEN: ${{ github.token }}
