@@ -17,6 +17,11 @@ scheduler process's own RSS. CI host contention and filesystem performance can
 change the numbers. The fixture detects overlapping runs for a single bot and
 rejects a first-run concurrency above four.
 
+Newer runs also record container CPU time from the first observed job start
+until the parent detects all first completions. That window includes the
+fixture's shell, cron helpers and completion polling, and its end can lag the
+last completion by about one second. It is not scheduler-only CPU time.
+
 This is a scheduler-only synthetic workload. It does not execute PHP bot code,
 exercise PHP-FPM, MariaDB or Telegram, simulate incoming webhooks, measure
 production-host hardware, or establish a safe number of customer bots. A

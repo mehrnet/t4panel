@@ -41,6 +41,7 @@ result = {
     'first_start_to_last_completion_ms': round((last - first) / 1_000_000, 1),
     'peak_first_run_concurrency': peak,
     'cpu_seconds_since_scheduler_start': round(int(os.environ['T4PANEL_CAPACITY_CPU_US']) / 1_000_000, 3),
+    'cpu_seconds_from_first_start_to_completion_observation': round(int(os.environ['T4PANEL_CAPACITY_BUSY_CPU_US']) / 1_000_000, 3),
     'container_memory_peak_bytes_including_setup': int((cgroup / 'memory.peak').read_text()),
     'capacity_skips': sum(state.get('capacity_skips', 0) for state in states),
     'capacity_coalesced': sum(state.get('capacity_coalesced', 0) for state in states),
