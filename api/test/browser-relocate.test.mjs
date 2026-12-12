@@ -15,7 +15,7 @@ function request(token, origin = "https://t4panel.mehrnet.com") {
     method: "POST", headers: { Origin: origin, Authorization: "Bearer " + token },
   });
 }
-function fixture(t) {
+function fixture(t, duringExchange = () => {}) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   for (const migration of ["0001_browser_access.sql", "0002_zone_inventory.sql", "0003_bot_username.sql",
@@ -39,6 +39,7 @@ function fixture(t) {
     const [claims, signature] = init.headers.Authorization.slice(7).split(".");
     assert.match(claims, new RegExp(`^relocate2:${bot}:pasta:7:[0-9]+:${deadline}$`));
     assert.equal(signature, createHmac("sha256", Buffer.from(targetKey, "hex")).update(claims).digest("hex"));
+    await duringExchange(db);
     return Response.json({ accessToken: "target-session", expiresAt: Date.now() + 30000 });
   });
   return { db, env, now, deadline, token, exchanges };
@@ -52,6 +53,14 @@ test("moves an authenticated prior-epoch session without extending its deadline"
   assert.ok(Number.isSafeInteger(expiresAt) && expiresAt > Date.now());
   assert.deepEqual(data, { botId: bot, username: "example_bot", zoneId: "pasta",
     zoneEndpoint: "https://pasta.example", accessToken: "target-session" });
+  assert.equal(exchanges.length, 1);
+});
+
+test("does not return a session if ownership changes while the target is responding", async (t) => {
+  const { env, token, exchanges } = fixture(t, async (db) => {
+    db.prepare("UPDATE bot_placements SET status='fenced' WHERE bot=?").run(bot);
+  });
+  assert.equal((await worker.fetch(request(token), env)).status, 503);
   assert.equal(exchanges.length, 1);
 });
 

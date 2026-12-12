@@ -3,7 +3,6 @@ export interface ZoneRoutes { ZONE_ROUTES?: string; EXTRA_ZONE_ROUTES?: string }
 export type ZoneRoute = { url: URL; key: Uint8Array<ArrayBuffer> };
 
 export function zoneRoute(env: ZoneRoutes, zoneId: string): ZoneRoute | null {
-  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(zoneId)) return null;
   const zones = JSON.parse(env.ZONE_ROUTES ?? "{}") as Record<string, { endpoint: string; key: string }>;
   const extra = Object.hasOwn(zones, zoneId) ? {} : JSON.parse(env.EXTRA_ZONE_ROUTES ?? "{}") as typeof zones;
   const route = Object.hasOwn(zones, zoneId) ? zones[zoneId] : Object.hasOwn(extra, zoneId) ? extra[zoneId] : undefined;

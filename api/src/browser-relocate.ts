@@ -23,6 +23,7 @@ function parseToken(token: string, now: number): Claims | null {
   const match = /^(zone2:([1-9][0-9]{0,19}):([a-z0-9][a-z0-9-]{0,62}):([1-9][0-9]{0,15}):([1-9][0-9]{0,15}):([1-9][0-9]{0,15}))\.([0-9a-f]{64})$/.exec(token);
   if (!match) return null;
   const [, signed, bot, source, rawEpoch, rawExpiry, rawDeadline, hex] = match;
+  if (!signed || !bot || !source || !rawEpoch || !rawExpiry || !rawDeadline || !hex) return null;
   const epoch = Number(rawEpoch), expiry = Number(rawExpiry), deadline = Number(rawDeadline);
   if (![epoch, expiry, deadline].every(Number.isSafeInteger) || epoch > Number.MAX_SAFE_INTEGER - 2
       || expiry <= now || expiry > now + 3600 || deadline < expiry || deadline > now + 8 * 3600
@@ -61,8 +62,13 @@ export async function relocate(env: RelocationEnv, token: string): Promise<Outco
   }
   const row = await ownership(env.ACCESS, claims.bot);
   if (!eligible(row, claims)) return { status: 503, error: "session_unavailable" };
+  if (claims.expiry <= Math.floor(Date.now() / 1000)) return { status: 401, error: "invalid_session" };
   const result = await exchangeAtZone(env, claims.bot, row.zone, row.epoch, claims.deadline, true);
   if (!result) return { status: 503, error: "session_unavailable" };
-  const username = row.username && /^[A-Za-z0-9_]{5,32}$/.test(row.username) ? row.username : undefined;
+  const latest = await ownership(env.ACCESS, claims.bot);
+  if (!eligible(latest, claims) || latest.zone !== row.zone || latest.epoch !== row.epoch
+      || latest.last_operation_id !== row.last_operation_id) return { status: 503, error: "session_unavailable" };
+  if (claims.expiry <= Math.floor(Date.now() / 1000)) return { status: 401, error: "invalid_session" };
+  const username = latest.username && /^[A-Za-z0-9_]{5,32}$/.test(latest.username) ? latest.username : undefined;
   return { status: 200, data: { botId: claims.bot, zoneId: row.zone, ...result, ...(username ? { username } : {}) } };
 }

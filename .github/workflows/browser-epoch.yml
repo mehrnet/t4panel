@@ -13,6 +13,7 @@ on:
       - 'crates/t4panel-agent/src/browser_grant.rs'
       - 'crates/t4panel-agent/src/epoch_transition*.rs'
       - 'scripts/test-browser-epoch-agents.mjs'
+      - 'scripts/test-browser-relocation-agents.mjs'
       - 'scripts/provision-epoch-transition.py'
       - 'scripts/test-provision-epoch-transition.py'
       - '.github/workflows/browser-epoch.yml'
@@ -47,3 +48,4 @@ jobs:
           cargo build --locked -p t4panel-agent
           cargo test --locked -p t4panel-agent epoch_transition
           sudo env GITHUB_ACTIONS=true "$(command -v node)" scripts/test-browser-epoch-agents.mjs target/debug/t4panel-agent
+          sudo env GITHUB_ACTIONS=true "$(command -v node)" scripts/test-browser-relocation-agents.mjs target/debug/t4panel-agent
