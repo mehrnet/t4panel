@@ -43,3 +43,34 @@ def switch(driver, *, check_only=False):
                     pass
                 raise RuntimeError('guarded agent upgrade requires manual recovery') from recovery
             raise original
+
+
+def recover(driver):
+    """Reconcile a recorded interrupted switch under the same bot fences."""
+    driver.check_recovery()
+    with driver.hold():
+        driver.check_recovery()
+        phase = driver.recovery_phase()
+        if phase == 'verified':
+            driver.confirm_candidate()
+            return {'recovered': False, 'active': 'candidate'}
+        if phase == 'baseline_restored':
+            driver.confirm_baseline()
+            return {'recovered': False, 'active': 'baseline'}
+        if phase not in ('prepared', 'stopped', 'configured', 'manual_recovery_required'):
+            raise RuntimeError('unrecognized guarded upgrade phase')
+        try:
+            driver.stop()
+            with driver.offline():
+                driver.restore()
+            driver.reload()
+            driver.start_baseline()
+            driver.confirm_baseline()
+            driver.record('baseline_restored')
+            return {'recovered': True, 'active': 'baseline'}
+        except BaseException as error:
+            try:
+                driver.record('manual_recovery_required')
+            except BaseException:
+                pass
+            raise RuntimeError('guarded agent upgrade requires manual recovery') from error

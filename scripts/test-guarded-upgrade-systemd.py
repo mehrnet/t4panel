@@ -2,11 +2,12 @@
 """Exercise the guarded switch and a failed install against a real systemd agent."""
 import os
 from pathlib import Path
+import signal
 import shutil
 import sys
 import tempfile
 
-from t4panel_guarded_agent_upgrade import switch
+from t4panel_guarded_agent_upgrade import recover, switch
 import test_guarded_upgrade_fixture as rollout
 import test_live_journal_import_fixture as fixture
 
@@ -34,6 +35,18 @@ def run(baseline, candidate):
                     raise AssertionError('failed install was accepted')
                 assert driver.events[-1] == 'baseline_restored'
                 fixture.LIVE.peer_write(base, 'b' * 32)
+                before = driver.observe()
+                interrupted = rollout.Driver(root, base, old, new, kill_install=True)
+                child = os.fork()
+                if child == 0:
+                    switch(interrupted)
+                    os._exit(2)
+                _, status = os.waitpid(child, 0)
+                assert os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGKILL
+                assert interrupted.recovery_phase() == 'stopped'
+                assert recover(interrupted) == {'recovered': True, 'active': 'baseline'}
+                assert interrupted.observe() == before
+                fixture.LIVE.peer_write(base, 'd' * 32)
                 assert switch(driver) == {'checked': True, 'activated': True}
                 assert driver.events[-1] == 'verified'
                 fixture.LIVE.peer_write(base, 'c' * 32)

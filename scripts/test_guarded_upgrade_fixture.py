@@ -2,8 +2,10 @@
 """Disposable systemd driver for the guarded agent-switch coordinator."""
 from contextlib import ExitStack, contextmanager
 import hashlib
+import json
 import os
 from pathlib import Path
+import signal
 import shutil
 
 from t4panel_journal_rollback_safety import inspect
@@ -20,11 +22,11 @@ def digest(path):
 
 
 class Driver:
-    def __init__(self, root, base, baseline, candidate, *, fail_install=False):
+    def __init__(self, root, base, baseline, candidate, *, fail_install=False, kill_install=False):
         self.root, self.base, self.baseline, self.candidate = root, base, baseline, candidate
         self.binary, self.unit = root / 'agent', fixture.FIXTURE.UNIT_PATH
         self.baseline_unit = self.unit.read_text()
-        self.fail_install, self.events = fail_install, []
+        self.fail_install, self.kill_install, self.events = fail_install, kill_install, []
 
     def check(self):
         assert digest(self.binary) == digest(self.baseline)
@@ -57,7 +59,27 @@ class Driver:
 
     def verify_baseline(self, before): self.verify_common(before, self.baseline)
     def verify_candidate(self, before): self.verify_common(before, self.candidate)
-    def record(self, phase): self.events.append(phase)
+    def record(self, phase):
+        self.events.append(phase)
+        temporary, target = self.root / 'upgrade.next', self.root / 'upgrade.json'
+        with temporary.open('w') as output:
+            json.dump({'phase': phase}, output)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, target)
+        directory = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+
+    def check_recovery(self):
+        assert self.recovery_phase() in ('prepared', 'stopped', 'configured', 'manual_recovery_required',
+                                         'baseline_restored', 'verified')
+
+    def recovery_phase(self): return json.loads((self.root / 'upgrade.json').read_text())['phase']
+    def confirm_baseline(self): self.verify_common(self.observe(), self.baseline)
+    def confirm_candidate(self): self.verify_common(self.observe(), self.candidate)
     def stop(self): fixture.FIXTURE.command('stop', fixture.FIXTURE.UNIT)
     def reload(self): fixture.FIXTURE.command('daemon-reload')
     def start_baseline(self): fixture.FIXTURE.command('start', fixture.FIXTURE.UNIT)
@@ -85,6 +107,8 @@ class Driver:
                  f'--attestation-root {self.root / "attestation"}\n')
         assert self.baseline_unit.count('ExecStart=') == 1
         self.unit.write_text(self.baseline_unit.replace('ExecStart=', guard + 'ExecStart='))
+        if self.kill_install:
+            os.kill(os.getpid(), signal.SIGKILL)
         if self.fail_install:
             self.fail_install = False
             raise RuntimeError('injected install failure')
