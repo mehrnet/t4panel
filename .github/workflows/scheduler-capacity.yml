@@ -1,0 +1,86 @@
+name: Isolated scheduler capacity
+
+on:
+  push:
+    branches: [codex/scheduler-capacity]
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Successful full CI run containing the exact agent artifact
+        required: true
+        default: '48324413864'
+      candidate_revision:
+        description: Full commit for the candidate agent
+        required: true
+        default: '02816b3e34075485f876b3dda151ee52caba0750'
+      candidate_sha256:
+        description: SHA-256 of the candidate agent archive
+        required: true
+        default: '2ad8109218ef6613e9ef1f1ae3e3f35283f9f9c27e7921d5e8920b0d9e79605a'
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  CANDIDATE_RUN: ${{ inputs.candidate_run || '48324413864' }}
+  CANDIDATE_REVISION: ${{ inputs.candidate_revision || '02816b3e34075485f876b3dda151ee52caba0750' }}
+  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || '2ad8109218ef6613e9ef1f1ae3e3f35283f9f9c27e7921d5e8920b0d9e79605a' }}
+
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Validate the successful source run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$CANDIDATE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+          expected="$(printf 'CI\tcompleted\tsuccess\t%s' "$CANDIDATE_REVISION")"
+          [[ "$actual" = "$expected" ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ env.CANDIDATE_REVISION }}
+          path: ${{ runner.temp }}/candidate-artifact
+          run-id: ${{ env.CANDIDATE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Verify the exact binary archive
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/candidate-artifact/t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz"
+          printf '%s  %s\n' "$CANDIDATE_SHA256" "$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/capacity-agent" "$RUNNER_TEMP/capacity-results"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/capacity-agent"
+      - name: Build disposable fixture image
+        run: docker build -f scripts/t4panel-scheduler-test.Dockerfile -t t4panel-scheduler-capacity:ci scripts
+      - name: Measure 10, 25 and 50 isolated synthetic bots
+        shell: bash
+        run: |
+          set -o pipefail
+          for count in 10 25 50; do
+            echo "Running $count synthetic tenants"
+            timeout 240 docker run --rm --network none --cpus=2 --memory=1g --memory-swap=1g \
+              --pids-limit=512 --cgroupns=private -e T4PANEL_CAPACITY_BOTS="$count" \
+              -v "$RUNNER_TEMP/capacity-agent:/fixture/agent:ro" \
+              -v "$GITHUB_WORKSPACE/scripts:/fixture/scripts:ro" \
+              -v "$GITHUB_WORKSPACE/deploy/shared-scheduler:/fixture/deploy:ro" \
+              t4panel-scheduler-capacity:ci /bin/sh /fixture/scripts/test-scheduler-capacity.sh \
+              | tee "$RUNNER_TEMP/capacity-results/$count.log"
+            sed -n 's/^CAPACITY_JSON=//p' "$RUNNER_TEMP/capacity-results/$count.log" > "$RUNNER_TEMP/capacity-results/$count.jsonl"
+            COUNT="$count" python3 -c 'import json,os,sys; p=sys.argv[1]; rows=open(p).read().splitlines(); assert len(rows)==1 and json.loads(rows[0])["tenants"]==int(os.environ["COUNT"])' "$RUNNER_TEMP/capacity-results/$count.jsonl"
+          done
+      - name: Publish synthetic measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheduler-capacity-${{ github.sha }}
+          path: ${{ runner.temp }}/capacity-results/
+          if-no-files-found: warn
