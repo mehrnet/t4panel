@@ -55,7 +55,8 @@ def check_browser(base, key, tree):
     code, headers, _ = request(base, 'OPTIONS', path, headers=preflight)
     require(code == 204 and headers.get('Access-Control-Allow-Origin') == ORIGIN, 'preflight or CORS')
     now = int(time.time())
-    grant = signature(f'exchange:{BOT}:fixture:{now + 30}:{now + 3600}', key)
+    grant = signature(f'exchange:{BOT}:fixture:{now + 30}:{now + 28800}', key)
+    peer_grant = signature(f'exchange:{PEER}:fixture:{now + 30}:{now + 28800}', key)
     code, headers, raw = request(base, 'POST', '/v1/session/refresh', token=grant)
     require(code == 200 and headers.get('Access-Control-Allow-Origin') == ORIGIN
             and 'no-store' in headers.get('Cache-Control', ''), 'session exchange')
@@ -67,8 +68,9 @@ def check_browser(base, key, tree):
                                headers={'Access-Control-Request-Method': 'POST',
                                         'Access-Control-Request-Headers': 'authorization'})
     require(code == 204 and headers.get('Access-Control-Allow-Origin') == ORIGIN, 'revocation preflight')
-    code, _, _ = request(base, 'POST', '/v1/session/revoke', token=session)
-    require(code == 501, 'unconfigured revocation must be unavailable')
+    code, _, raw = request(base, 'POST', '/v1/session/refresh', token=peer_grant)
+    require(code == 200, 'peer session exchange')
+    peer_session = json.loads(raw)['accessToken']
     code, _, raw = request(base, 'GET', path, token=session)
     require(code == 200 and json.loads(raw)['text'] == 'original', 'authenticated file read')
     require(request(base, 'GET', path)[0] == 401, 'anonymous access')
@@ -79,6 +81,12 @@ def check_browser(base, key, tree):
             'stale file save')
     require((tree / 'fixture.txt').read_text() == 'updated', 'file content')
     require(request(base, 'GET', '/not-a-t4panel-route')[0] == 404, 'unexposed route')
+    code, headers, raw = request(base, 'POST', '/v1/session/revoke', token=session)
+    require(code == 200 and headers.get('Access-Control-Allow-Origin') == ORIGIN
+            and json.loads(raw).get('ok') is True, 'authenticated session revocation')
+    require(request(base, 'POST', '/v1/session/refresh', token=session)[0] == 401, 'revoked session refresh')
+    require(request(base, 'GET', path, token=session)[0] == 401, 'revoked session access')
+    require(request(base, 'POST', '/v1/session/refresh', token=peer_session)[0] == 200, 'peer session preserved')
 
 
 def wait_agent(process, token):
@@ -145,6 +153,13 @@ def launch(args, env, log, processes):
 
 def exercise(binary, cloudflared, root):
     parent, snapshot = root / 'trees', root / 'snapshot'
+    revocations = root / 'revocations'
+    revocations.mkdir(mode=0o700)
+    for bot in (BOT, PEER):
+        (revocations / (bot + '.lock')).touch(mode=0o600)
+        state = revocations / (bot + '.cutoff')
+        state.write_text(f'0 {int(time.time())}\n')
+        state.chmod(0o600)
     tree = parent / BOT
     tree.mkdir(parents=True)
     (parent / '.t4panel-agent-staging').mkdir(mode=0o700)
@@ -153,6 +168,7 @@ def exercise(binary, cloudflared, root):
     token, key = secrets.token_hex(32), secrets.token_bytes(32)
     env = {'PATH': '/usr/bin:/bin', 'T4PANEL_AGENT_LISTEN': '127.0.0.1:7310',
            'T4PANEL_AGENT_TOKEN': token, 'T4PANEL_AGENT_ZONE': 'fixture', 'T4PANEL_AGENT_GRANT_KEY': key.hex(),
+           'T4PANEL_AGENT_REVOCATION_ROOT': str(revocations),
            'T4PANEL_AGENT_FILE_ROOT': str(snapshot), 'T4PANEL_AGENT_WORKTREE_PARENT': str(parent),
            'T4PANEL_AGENT_PILOT_WORKTREE': str(tree)}
     processes = []
