@@ -17,11 +17,11 @@ def interruption(root, socket):
     state = root / 'interrupted'; state.mkdir(mode=0o700)
     original = fence.mutation.run
     hit = []
-    def interrupt(target, bot, operation, user, action, *, panel=None):
+    def interrupt(target, bot, operation, user, action, *, panel=None, runtime=None):
         if action == 'kill' and user == accounts[1]['username'] and not hit:
             hit.append(True)
             raise RuntimeError('injected lost response')
-        return original(target, bot, operation, user, action, panel=panel)
+        return original(target, bot, operation, user, action, panel=panel, runtime=runtime)
     action = lambda: fence.fence(PEER, 'c' * 32, socket, 'bot_b', accounts, state, confirm=confirm)
     with patch.object(fence.mutation, 'run', side_effect=interrupt):
         reject(action, (RuntimeError,))
@@ -53,10 +53,10 @@ def killed_owner(root, socket):
     pid = os.fork()
     if pid == 0:
         original = fence.mutation.run
-        def terminate(target, bot, operation, user, phase, *, panel=None):
+        def terminate(target, bot, operation, user, phase, *, panel=None, runtime=None):
             if phase == 'kill' and user == accounts[1]['username']:
                 os._exit(73)
-            return original(target, bot, operation, user, phase, panel=panel)
+            return original(target, bot, operation, user, phase, panel=panel, runtime=runtime)
         fence.mutation.run = terminate
         try:
             action()
