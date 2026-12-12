@@ -9,10 +9,28 @@ import pwd
 import stat
 import sys
 
-from t4panel_lifecycle import checked_bot
-from t4panel_telegram_install_paths import private_root
+from t4panel_scheduler_roster import APPROVED_BOTS, BOT_ID
 
 SEAL_CONTENT = b't4-session-seal-v1\n'
+
+
+def checked_bot(bot):
+    if not isinstance(bot, str) or bot not in APPROVED_BOTS or not BOT_ID.fullmatch(bot):
+        raise ValueError('session enrollment is limited to the two approved test bots')
+
+
+def private_root(path):
+    info = path.lstat()
+    if (not path.is_absolute() or os.path.realpath(path) != str(path) or not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o700):
+        raise ValueError('unsafe session enrollment seal directory')
+    for parent in path.parents:
+        info = parent.lstat()
+        sticky = info.st_uid == 0 and bool(info.st_mode & stat.S_ISVTX)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+                or (info.st_mode & 0o022 and not sticky)):
+            raise ValueError('unsafe session enrollment directory ancestor')
+    return path
 
 
 def inspect(directory, name, uid):
@@ -43,7 +61,7 @@ def create(directory, name, uid, gid, value):
 def provision(root, bot, uid, gid, *, seals):
     checked_bot(bot)
     root = Path(root)
-    seals = private_root(Path(seals), 0)
+    seals = private_root(Path(seals))
     if seals == root or seals in root.parents or root in seals.parents:
         raise ValueError('session enrollment seals must use a separate protected directory')
     info = root.lstat()

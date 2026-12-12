@@ -10,6 +10,7 @@ on:
       - 'web/src/main.tsx'
       - 'web/src/session-revocation.ts'
       - 'scripts/provision-session-revocation.py'
+      - 'scripts/t4panel_scheduler_roster.py'
       - 'scripts/test-session-revocation-http.py'
       - 'scripts/test-session-revocation-systemd.py'
       - 'scripts/test-git-history-browser.mjs'
@@ -54,11 +55,33 @@ jobs:
       - name: Package the tested session enrollment tools
         run: |
           tar -czf "$RUNNER_TEMP/t4panel-session-revocation-tools.tar.gz" \
-            scripts/provision-session-revocation.py deploy/t4panel-agent-session-revocation.conf.example \
+            scripts/provision-session-revocation.py scripts/t4panel_scheduler_roster.py \
+            deploy/t4panel-agent-session-revocation.conf.example \
             deploy/Caddyfile.zone-browser docs/session-revocation.md
           cd "$RUNNER_TEMP"
           sha256sum t4panel-session-revocation-tools.tar.gz > t4panel-session-revocation-tools.tar.gz.sha256
           sha256sum --check t4panel-session-revocation-tools.tar.gz.sha256
+      - name: Exercise packaged enrollment without the source tree
+        run: |
+          mkdir "$RUNNER_TEMP/session-enrollment-package"
+          tar -xzf "$RUNNER_TEMP/t4panel-session-revocation-tools.tar.gz" -C "$RUNNER_TEMP/session-enrollment-package"
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin t4panel-agent
+          test_root="$(sudo mktemp -d /tmp/t4panel-session-package.XXXXXXXX)"
+          trap 'sudo rm -rf "$test_root"' EXIT
+          sudo install -d -m 0700 -o t4panel-agent "$test_root/state"
+          sudo install -d -m 0700 "$test_root/seals"
+          cd /tmp
+          for bot in 8863203143 8973044179; do
+            sudo env -i PATH=/usr/bin:/bin /usr/bin/python3 -S \
+              "$RUNNER_TEMP/session-enrollment-package/scripts/provision-session-revocation.py" "$bot" \
+              "$test_root/state" --seals "$test_root/seals"
+          done
+          if sudo env -i PATH=/usr/bin:/bin /usr/bin/python3 -S \
+            "$RUNNER_TEMP/session-enrollment-package/scripts/provision-session-revocation.py" 123 \
+            "$test_root/state" --seals "$test_root/seals"; then
+            echo 'Unexpectedly enrolled an unauthorized bot' >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: t4panel-session-revocation-tools-${{ github.sha }}
