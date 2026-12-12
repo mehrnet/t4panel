@@ -32,6 +32,7 @@ mod database_transactional;
 mod database_write_journal;
 mod database_write_journal_counts;
 mod database_write_journal_io;
+mod epoch_transition;
 mod file_download;
 mod file_edits;
 mod file_reads;

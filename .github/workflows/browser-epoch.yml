@@ -11,6 +11,7 @@ on:
       - 'api/migrations/*.sql'
       - 'crates/t4panel-agent/src/access_epoch.rs'
       - 'crates/t4panel-agent/src/browser_grant.rs'
+      - 'crates/t4panel-agent/src/epoch_transition*.rs'
       - 'scripts/test-browser-epoch-agents.mjs'
       - '.github/workflows/browser-epoch.yml'
   workflow_dispatch:
@@ -38,5 +39,6 @@ jobs:
         run: node --test api/test/browser-epoch-selective.test.mjs api/test/browser-worker.test.mjs api/test/runtime-ownership-activation.test.mjs
       - name: Exercise separate epoch and legacy zone agents
         run: |
+          cargo fmt --all -- --check
           cargo build --locked -p t4panel-agent
           sudo env GITHUB_ACTIONS=true "$(command -v node)" scripts/test-browser-epoch-agents.mjs target/debug/t4panel-agent

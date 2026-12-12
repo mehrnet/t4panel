@@ -58,7 +58,12 @@ fn session_details<'a>(
         && ((current_epoch.is_none() && version == kind && token_epoch.is_none())
             || (current_epoch.is_some()
                 && version == epoch_version
-                && token_epoch == current_epoch))
+                && token_epoch == current_epoch)
+            || (kind == "zone"
+                && version == "zone"
+                && current_epoch.is_some_and(|epoch| {
+                    crate::epoch_transition::allowed(bot, epoch, now, deadline)
+                })))
         && target == zone
         && crate::bot_id::valid(bot)
         && crate::access_gate::allowed(bot)
