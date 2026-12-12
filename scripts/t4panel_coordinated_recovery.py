@@ -91,9 +91,12 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
     identity(bot, source, target, epoch, operation, key)
     if os.geteuid() != 0 or manager.root_uid != 0 or epoch < 2:
         raise ValueError('coordinated capture requires a root-owned prepared source')
-    if account_fence is not None and (not isinstance(account_fence, dict)
-            or set(account_fence) != {'socket', 'accounts', 'journalRoot'}):
-        raise ValueError('invalid database account fence configuration')
+    if account_fence is not None:
+        if (not isinstance(account_fence, dict) or set(account_fence) not in
+                ({'socket', 'accounts', 'journalRoot'}, {'socket', 'accounts', 'journalRoot', 'registry'})):
+            raise ValueError('invalid database account fence configuration')
+        from t4panel_db_account_fence import checked_accounts
+        account_fence = {**account_fence, 'accounts': checked_accounts(bot, account_fence['accounts'])}
     roots = {'T4PANEL_AGENT_ACCESS_GATE_ROOT': gate_root, 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT': epoch_root}
     if session_root is not None:
         roots['T4PANEL_AGENT_REVOCATION_ROOT'] = session_root
@@ -110,10 +113,17 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                         raise RuntimeError('update dispatcher is busy')
                     try:
                         with intake_lock(bot, inbox_root, exclusive=True, owner=manager.root_uid) as intake:
+                            panel = None
+                            if account_fence is not None and 'registry' in account_fence:
+                                from t4panel_db_panel_binding import BoundPanel
+                                panel = BoundPanel(bot, account_fence['registry'], account_fence['socket'],
+                                                   database, account_fence['accounts'])
                             def verify_local():
                                 check_locks(manager, bot, state_fd, runtime, intake, dispatch, inbox_root)
                                 check_prepared(manager, bot, source, target, epoch, operation,
                                                gate_root, inbox_root, epoch_root)
+                                if panel is not None:
+                                    panel.verify()
                             def account_check(action):
                                 if account_fence is not None:
                                     import t4panel_db_account_fence as accounts
@@ -146,11 +156,14 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                                                   expected_agent=expected_agent, fences=fences, required_roots=roots,
                                                   required_zone=source if session_root is not None else None,
                                                   before_publish=verify, after_capture=after_capture,
-                                                  before_capture=prepare_capture, capture_scope=capture_scope)
+                                                  before_capture=prepare_capture, capture_scope=capture_scope,
+                                                  required_registry=account_fence.get('registry') if panel else None)
                             result['localFencesHeldDuringCapture'] = True
                             if account_fence is not None:
                                 result['dedicatedAccountsFenced'] = True
                                 result['databaseTablesReadLocked'] = True
+                                if panel is not None:
+                                    result['panelBindingVerified'] = True
                             return result
                     finally:
                         os.close(dispatch)

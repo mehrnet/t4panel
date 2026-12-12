@@ -196,6 +196,7 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, 
     if account_fence is not None and not changed:
         assert result[0]['dedicatedAccountsFenced']
         assert result[0]['databaseTablesReadLocked']
+    return result[0]
 
 
 def main():
