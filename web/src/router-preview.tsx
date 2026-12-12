@@ -35,7 +35,9 @@ export function RouterPreview(props: { botId: string }) {
       paths().split("\n").map((line) => line.trim()).filter(Boolean));
     setBusy(false);
     if (!response.ok) {
-      setResult(response.status === 409 ? "This policy changed elsewhere. Reload the workspace before saving." : "Could not save route policy.");
+      setResult(response.error === "session_moved_retry" ? "Your bot moved to another zone. Try saving again."
+        : response.status === 0 || response.status >= 500 ? "The save could not be confirmed. Reload the policy before retrying."
+        : response.status === 409 ? "This policy changed elsewhere. Reload the workspace before saving." : "Could not save route policy.");
       return;
     }
     setRevision(response.data.revision);

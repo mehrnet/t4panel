@@ -60,7 +60,8 @@ class DatabaseDelete {
       const result = await deleteDatabaseRows(bot, batch.table, batch.rows);
       if (!result.ok) {
         if (result.status === 401) this.options.expired();
-        else this.message[1](result.status === 409 ? "A selected row changed; refresh and select again."
+        else this.message[1](result.error === "session_moved_retry" ? "Your bot moved to another zone. Try deleting again."
+          : result.status === 409 ? "A selected row changed; refresh and select again."
           : writeOutcomeUnknown(result.status) ? writeOutcomeWarning
           : "Delete was rejected. Refresh and check the rows before retrying.");
         return;

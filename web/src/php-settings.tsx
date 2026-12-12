@@ -13,7 +13,9 @@ export function PhpSettings(props: { botId: string }) {
     setBusy(true); setMessage("");
     const result = await phpVersions(props.botId, selected());
     setBusy(false);
-    if (!result.ok) { setMessage(result.status === 409 ? "A scheduled job is running. Try again when it finishes."
+    if (!result.ok) { setMessage(result.error === "session_moved_retry" ? "Your bot moved to another zone. Try again."
+      : result.status === 0 || result.status >= 500 ? "The change could not be confirmed. Refresh and check before retrying."
+      : result.status === 409 ? "A scheduled job is running. Try again when it finishes."
       : result.status === 422 ? "This PHP version or a required extension is unavailable." : "Could not change PHP version."); return; }
     setMessage("PHP version updated for web and scheduled jobs."); void refetch();
   }

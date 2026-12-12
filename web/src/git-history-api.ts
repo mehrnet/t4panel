@@ -1,5 +1,4 @@
-import { freshSession, type Result } from "./api";
-import { request } from "./http";
+import { freshSession, zoneRequest, type Result } from "./api";
 
 export type Commit = { id: string; committedAt: number; author: string; subject: string };
 export type History = { botId: string; state: "ready" | "no_head" | "not_repository"; commits: Commit[]; nextCursor: string | null; truncated: boolean };
@@ -31,7 +30,7 @@ export async function getGitHistory(botId: string, next: string | null, signal: 
   if (!session.ok) return session;
   if (session.data.botId !== botId) return { ok: false, status: 401 };
   const query = next === null ? "" : "?" + new URLSearchParams({ cursor: next });
-  const response = await request<unknown>(`${session.data.zoneEndpoint}/v1/git/${botId}/history${query}`, {
+  const response = await zoneRequest<unknown>(session.data, `${session.data.zoneEndpoint}/v1/git/${botId}/history${query}`, {
     headers: { Authorization: "Bearer " + session.data.accessToken }, signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),
   });
   if (!response.ok) return response;

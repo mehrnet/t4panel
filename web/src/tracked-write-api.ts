@@ -1,5 +1,4 @@
-import { freshSession, type Result } from "./api";
-import { request } from "./http";
+import { freshSession, zoneRequest, type Result } from "./api";
 
 export type TrackedWrite = {
   botId: string; operationId: string; status: "unconfirmed" | "completed" | "indeterminate";
@@ -14,7 +13,7 @@ type Capabilities = { botId: string; available: boolean; cellAvailable?: boolean
 
 export async function trackedWriteCapabilities(botId: string): Promise<Result<Capabilities>> {
   const session = await freshSession(botId); if (!session.ok) return session;
-  const result = await request<Capabilities>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes`, {
+  const result = await zoneRequest<Capabilities>(session.data, `${session.data.zoneEndpoint}/v1/database/${botId}/writes`, {
     headers: { Authorization: "Bearer " + session.data.accessToken }, signal: AbortSignal.timeout(8000),
   });
   return result.ok && (result.data?.botId !== botId || typeof result.data.available !== "boolean" ||
@@ -39,7 +38,7 @@ function verified(result: Result<TrackedWrite>, botId: string, operationId: stri
 
 export async function submitTrackedWrite(botId: string, operationId: string, sql: string): Promise<Result<TrackedWrite>> {
   const session = await freshSession(botId); if (!session.ok) return session;
-  const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes`, {
+  const result = await zoneRequest<TrackedWrite>(session.data, `${session.data.zoneEndpoint}/v1/database/${botId}/writes`, {
     method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ operationId, sql, confirmWrite: true }), signal: AbortSignal.timeout(15000),
   });
@@ -48,7 +47,7 @@ export async function submitTrackedWrite(botId: string, operationId: string, sql
 
 export async function submitTrackedCell(botId: string, operationId: string, edit: TrackedCellEdit): Promise<Result<TrackedWrite>> {
   const session = await freshSession(botId); if (!session.ok) return session;
-  const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/cell`, {
+  const result = await zoneRequest<TrackedWrite>(session.data, `${session.data.zoneEndpoint}/v1/database/${botId}/writes/cell`, {
     method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ operationId, edit }), signal: AbortSignal.timeout(15000),
   });
@@ -57,7 +56,7 @@ export async function submitTrackedCell(botId: string, operationId: string, edit
 
 export async function submitTrackedBatch(botId: string, operationId: string, batch: TrackedBatchDelete): Promise<Result<TrackedWrite>> {
   const session = await freshSession(botId); if (!session.ok) return session;
-  const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/batch-delete`, {
+  const result = await zoneRequest<TrackedWrite>(session.data, `${session.data.zoneEndpoint}/v1/database/${botId}/writes/batch-delete`, {
     method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ operationId, batch, confirmDelete: true }), signal: AbortSignal.timeout(15000),
   });
@@ -66,7 +65,7 @@ export async function submitTrackedBatch(botId: string, operationId: string, bat
 
 export async function submitTrackedImport(botId: string, operationId: string, table: string, sql: string): Promise<Result<TrackedWrite>> {
   const session = await freshSession(botId); if (!session.ok) return session;
-  const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/table-import`, {
+  const result = await zoneRequest<TrackedWrite>(session.data, `${session.data.zoneEndpoint}/v1/database/${botId}/writes/table-import`, {
     method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ operationId, table, sql, confirmImport: true }), signal: AbortSignal.timeout(35000),
   });
@@ -75,7 +74,7 @@ export async function submitTrackedImport(botId: string, operationId: string, ta
 
 export async function readTrackedWrite(botId: string, operationId: string): Promise<Result<TrackedWrite>> {
   const session = await freshSession(botId); if (!session.ok) return session;
-  const result = await request<TrackedWrite>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/${operationId}`, {
+  const result = await zoneRequest<TrackedWrite>(session.data, `${session.data.zoneEndpoint}/v1/database/${botId}/writes/${operationId}`, {
     headers: { Authorization: "Bearer " + session.data.accessToken }, signal: AbortSignal.timeout(8000),
   });
   return verified(result, botId, operationId);
@@ -83,7 +82,7 @@ export async function readTrackedWrite(botId: string, operationId: string): Prom
 
 export async function readTrackedHistory(botId: string): Promise<Result<History>> {
   const session = await freshSession(botId); if (!session.ok) return session;
-  const result = await request<History>(`${session.data.zoneEndpoint}/v1/database/${botId}/writes/history`, {
+  const result = await zoneRequest<History>(session.data, `${session.data.zoneEndpoint}/v1/database/${botId}/writes/history`, {
     headers: { Authorization: "Bearer " + session.data.accessToken }, signal: AbortSignal.timeout(8000),
   });
   if (!result.ok) return result;

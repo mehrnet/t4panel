@@ -79,7 +79,8 @@ export class DatabaseImportState {
     if (!result.ok) {
       this.count[1](undefined);
       if (result.status === 401) this.props.onExpired();
-      this.notice[1](apply && writeOutcomeUnknown(result.status) ? writeOutcomeWarning : importError(result.status));
+      this.notice[1](result.error === "session_moved_retry" ? "Your bot moved to another zone. Try the import again."
+        : apply && writeOutcomeUnknown(result.status) ? writeOutcomeWarning : importError(result.status));
       return;
     }
     const conflicts = result.data.existingKeyConflicts;

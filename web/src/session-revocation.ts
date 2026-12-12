@@ -1,6 +1,5 @@
 import { createSignal } from "solid-js";
-import { accounts, freshSession, type Result, type ZoneSession } from "./api";
-import { request } from "./http";
+import { accounts, freshSession, zoneRequest, type Result, type ZoneSession } from "./api";
 import { attemptNavigation } from "./navigation";
 
 export async function revokeSessions(botId: string): Promise<{
@@ -10,7 +9,7 @@ export async function revokeSessions(botId: string): Promise<{
   const current = await freshSession(botId);
   if (!current.ok) return { result: current };
   const session = current.data;
-  const result = await request<{ ok: true }>(session.zoneEndpoint + "/v1/session/revoke", {
+  const result = await zoneRequest<{ ok: true }>(session, session.zoneEndpoint + "/v1/session/revoke", {
     method: "POST", headers: { Authorization: "Bearer " + session.accessToken },
     signal: AbortSignal.timeout(8000),
   });

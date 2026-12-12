@@ -38,7 +38,8 @@ export function FileEditor(props: { botId: string; path: string; text: string; o
       props.onSaved();
       setMessage(""); setToast((value) => value + 1);
     } else {
-      setMessage(result.status === 409 ? "This file changed in another session. Copy your edits before reopening it."
+      setMessage(result.error === "session_moved_retry" ? "Your bot moved to another zone. Your edits are still here; save again."
+        : result.status === 409 ? "This file changed in another session. Copy your edits before reopening it."
         : result.status === 423 ? "Another file operation is running for this bot. Your edits are still here; try again shortly."
         : result.status === 401 ? "Your session expired. Copy your edits before signing in again."
           : result.status === 403 ? "The server could not save this file with its current permissions or ownership. Your edits are still here."

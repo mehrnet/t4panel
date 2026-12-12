@@ -1,5 +1,4 @@
-import { freshSession, type Result } from "./api";
-import { request } from "./http";
+import { freshSession, zoneRequest, type Result } from "./api";
 
 export type UncertainUpdate = { updateId: string; startedAt: number; legacyRedelivery?: true };
 export type UnverifiedReceipt = { updateId: string; completedAt: number };
@@ -66,7 +65,7 @@ async function updateRequest(botId: string, path: "uncertain" | "status", resolu
   const session = await freshSession(botId);
   if (!session.ok) return session;
   if (session.data.botId !== botId) return { ok: false, status: 401 } as const;
-  return request<unknown>(`${session.data.zoneEndpoint}/v1/php/${botId}/updates/${path}`, {
+  return zoneRequest<unknown>(session.data, `${session.data.zoneEndpoint}/v1/php/${botId}/updates/${path}`, {
     method: resolution ? "POST" : "GET",
     headers: { Authorization: "Bearer " + session.data.accessToken, ...(resolution && { "Content-Type": "application/json" }) },
     body: resolution ? JSON.stringify(resolution) : undefined,

@@ -6,10 +6,11 @@ const ts = require('typescript');
 
 // Compile the real browser session module to a disposable CommonJS fixture.
 const fixture = fs.mkdtempSync(path.join(__dirname, '../../node_modules/.session-test-'));
-for (const name of ['api', 'http', 'table-search', 'database-write', 'update-control-api', 'git-history-api']) {
+for (const name of ['api', 'http', 'session-transport', 'table-search', 'database-write', 'update-control-api', 'git-history-api']) {
   let source = fs.readFileSync(path.join(__dirname, '../src', name + '.ts'), 'utf8');
   source = source.replace('from "./http"', 'from "./http.cjs"');
   source = source.replace('from "./api"', 'from "./api.cjs"');
+  source = source.replace('from "./session-transport"', 'from "./session-transport.cjs"');
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   fs.writeFileSync(path.join(fixture, name + '.cjs'), output);
 }

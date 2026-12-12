@@ -10,13 +10,13 @@ export type ZoneSession = {
 
 import { createSignal } from "solid-js";
 import { request } from "./http";
+import { freshSession as fresh, refreshSession as refresh, zoneRequest as zone, zoneDownload, zoneParsed, type SessionContext } from "./session-transport";
 
 const storageKey = "t4panel.zone-sessions";
 declare const __T4PANEL_API_ORIGIN__: string;
 const apiOrigin = typeof __T4PANEL_API_ORIGIN__ === "string" ? __T4PANEL_API_ORIGIN__ : "https://t4panel-api.mehrnet.com";
 const [accounts, setAccounts] = createSignal<ZoneSession[]>([]);
 const [activeBot, setActiveBot] = createSignal<string>();
-const refreshing = new Map<string, Promise<Result<ZoneSession>>>();
 export { accounts };
 
 function validSession(value: ZoneSession | null): value is ZoneSession {
@@ -69,6 +69,8 @@ function saveSession(value: ZoneSession) {
   persistSessions();
 }
 
+const sessionContext: SessionContext = { apiOrigin, current: currentSession,
+  find: (botId) => accounts().find((entry) => entry.botId === botId), save: saveSession, valid: validSession };
 
 export async function signIn(username: string, password: string): Promise<Result<ZoneSession>> {
   const result = await request<ZoneSession>(apiOrigin + "/v1/bot-session", {
@@ -84,36 +86,11 @@ export async function signIn(username: string, password: string): Promise<Result
   return result.ok ? { ok: false, status: 502 } : result;
 }
 
-export async function refreshSession(previous = currentSession()) {
-  if (!previous || previous.expiresAt <= Date.now()) return { ok: false, status: 401 } as const;
-  const existing = refreshing.get(previous.botId);
-  if (existing) return existing;
-  const task = request<Pick<ZoneSession, "accessToken" | "expiresAt">>(
-    previous.zoneEndpoint + "/v1/session/refresh",
-    { method: "POST", headers: { Authorization: "Bearer " + previous.accessToken }, signal: AbortSignal.timeout(8000) },
-  ).then((result): Result<ZoneSession> => {
-    if (!result.ok) return result;
-    if (accounts().find((entry) => entry.botId === previous.botId) !== previous) return { ok: false, status: 401 };
-    const next = { ...previous, accessToken: result.data.accessToken, expiresAt: result.data.expiresAt };
-    if (!validSession(next)) return { ok: false, status: 502 };
-    saveSession(next);
-    return { ok: true, data: next };
-  }).finally(() => { refreshing.delete(previous.botId); });
-  refreshing.set(previous.botId, task);
-  return task;
-}
-
-export async function freshSession(botId: string): Promise<Result<ZoneSession>> {
-  const previous = currentSession();
-  if (!previous || previous.botId !== botId) return { ok: false, status: 0 };
-  if (previous.expiresAt <= Date.now()) return { ok: false, status: 401 };
-  const refreshed = previous.expiresAt - Date.now() < 5 * 60_000 ? await refreshSession(previous) : null;
-  const grant = refreshed?.ok ? refreshed.data : previous;
-  if (currentSession() !== grant) return { ok: false, status: 0 };
-  if (refreshed && !refreshed.ok && refreshed.status === 401) return refreshed;
-  if (grant.expiresAt <= Date.now()) return { ok: false, status: 401 };
-  return { ok: true, data: grant };
-}
+export const refreshSession = (previous = currentSession()) => refresh(sessionContext, previous);
+export const freshSession = (botId: string) => fresh(sessionContext, botId);
+export const zoneRequest = <T>(session: ZoneSession, url: string, init?: RequestInit) => zone<T>(sessionContext, session, url, init);
+export const zoneReport = <T>(session: ZoneSession, url: string, signal: AbortSignal,
+  parse: (response: Response) => Promise<T | undefined>) => zoneParsed(sessionContext, session, url, signal, parse);
 
 export async function zoneRead<T>(view: "files" | "database", path: string | null, query: string, signal: AbortSignal) {
   const active = currentSession();
@@ -123,7 +100,7 @@ export async function zoneRead<T>(view: "files" | "database", path: string | nul
   const grant = session.data;
   if (signal.aborted) return { ok: false, status: 0 } as const;
   const suffix = path === null ? "" : "/" + path.split("/").map(encodeURIComponent).join("/");
-  const response = await request<T>(`${grant.zoneEndpoint}/v1/${view}/${grant.botId}${suffix}${query}`, {
+  const response = await zoneRequest<T>(grant, `${grant.zoneEndpoint}/v1/${view}/${grant.botId}${suffix}${query}`, {
     signal, headers: { Authorization: "Bearer " + grant.accessToken },
   });
   if (signal.aborted || currentSession()?.botId !== grant.botId) return { ok: false, status: 0 } as const;
@@ -133,7 +110,7 @@ export async function zoneRead<T>(view: "files" | "database", path: string | nul
 export async function saveSnapshotFile(botId: string, path: string, expected: string, text: string) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
   const suffix = path.split("/").map(encodeURIComponent).join("/");
-  return request<{ ok: true }>(`${active.zoneEndpoint}/v1/files/${active.botId}/${suffix}`, {
+  return zoneRequest<{ ok: true }>(active, `${active.zoneEndpoint}/v1/files/${active.botId}/${suffix}`, {
     method: "PUT",
     headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ expected, text }),
@@ -144,7 +121,7 @@ export async function saveDatabaseCell(botId: string, change: {
   table: string; column: string; key: string; expected: string | null; value: string | null;
 }) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<{ ok: true }>(`${active.zoneEndpoint}/v1/database/${botId}`, {
+  return zoneRequest<{ ok: true }>(active, `${active.zoneEndpoint}/v1/database/${botId}`, {
     method: "PUT", signal: AbortSignal.timeout(8000),
     headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify(change),
@@ -153,7 +130,7 @@ export async function saveDatabaseCell(botId: string, change: {
 
 export async function fileAction(botId: string, action: { action: string; path: string; destination?: string; data?: string }) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<{ ok: true }>(`${active.zoneEndpoint}/v1/files/${botId}`, {
+  return zoneRequest<{ ok: true }>(active, `${active.zoneEndpoint}/v1/files/${botId}`, {
     method: "POST", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify(action),
   });
@@ -161,7 +138,7 @@ export async function fileAction(botId: string, action: { action: string; path: 
 
 export async function previewRouter(botId: string, blocked_paths: string[]) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<{ blockedMatchers: string[]; applied: false }>(`${active.zoneEndpoint}/v1/router/${botId}/preview`, {
+  return zoneRequest<{ blockedMatchers: string[]; applied: false }>(active, `${active.zoneEndpoint}/v1/router/${botId}/preview`, {
     method: "POST", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ blocked_paths }),
   });
@@ -170,7 +147,7 @@ export async function previewRouter(botId: string, blocked_paths: string[]) {
 export type PhpVersions = { current: string; installed: { version: string; fullVersion: string }[] };
 export async function phpVersions(botId: string, version?: string) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<PhpVersions>(`${active.zoneEndpoint}/v1/php/${botId}`, {
+  return zoneRequest<PhpVersions>(active, `${active.zoneEndpoint}/v1/php/${botId}`, {
     method: version === undefined ? "GET" : "PUT",
     headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
     ...(version === undefined ? {} : { body: JSON.stringify({ version }) }),
@@ -179,7 +156,7 @@ export async function phpVersions(botId: string, version?: string) {
 
 export async function setBotLifecycle(botId: string, action: "start" | "stop") {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<{ botId: string; state: string; draining: boolean; publicRoute: string }>(
+  return zoneRequest<{ botId: string; state: string; draining: boolean; publicRoute: string }>(active,
     `${active.zoneEndpoint}/v1/php/${botId}/lifecycle`, {
       method: "PUT", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
       body: JSON.stringify({ action }), signal: AbortSignal.timeout(210000),
@@ -188,7 +165,7 @@ export async function setBotLifecycle(botId: string, action: "start" | "stop") {
 
 export async function queryDatabase(botId: string, sql: string, confirmWrite = false) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<{ columns: string[]; rows: (string | null)[][]; truncated: boolean; readOnly: boolean; affectedRows?: number }>(
+  return zoneRequest<{ columns: string[]; rows: (string | null)[][]; truncated: boolean; readOnly: boolean; affectedRows?: number }>(active,
     `${active.zoneEndpoint}/v1/database/${botId}/query`, {
       method: "POST", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
       body: JSON.stringify({ sql, confirm_write: confirmWrite }), signal: AbortSignal.timeout(15000),
@@ -198,28 +175,18 @@ export async function queryDatabase(botId: string, sql: string, confirmWrite = f
 export async function downloadFile(botId: string, path: string) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
   const suffix = path.split("/").map(encodeURIComponent).join("/");
-  try {
-    const response = await fetch(`${active.zoneEndpoint}/v1/download/${botId}/${suffix}`, {
-      headers: { Authorization: "Bearer " + active.accessToken }, credentials: "omit", cache: "no-store", redirect: "error",
-    });
-    if (!response.ok) return { ok: false, status: response.status } as const;
-    return { ok: true, data: await response.blob() } as const;
-  } catch { return { ok: false, status: 0 } as const; }
+  return zoneDownload(sessionContext, active, `${active.zoneEndpoint}/v1/download/${botId}/${suffix}`);
 }
 
 export async function downloadTable(botId: string, table: string) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  try {
-    const url = `${active.zoneEndpoint}/v1/database/${botId}/export?${new URLSearchParams({ table })}`;
-    const response = await fetch(url, { headers: { Authorization: "Bearer " + active.accessToken }, credentials: "omit", cache: "no-store", redirect: "error" });
-    if (!response.ok) return { ok: false, status: response.status } as const;
-    return { ok: true, data: await response.blob() } as const;
-  } catch { return { ok: false, status: 0 } as const; }
+  const url = `${active.zoneEndpoint}/v1/database/${botId}/export?${new URLSearchParams({ table })}`;
+  return zoneDownload(sessionContext, active, url);
 }
 
 export async function importTable(botId: string, table: string, sql: string, apply: boolean) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<{ table: string; rows: number; applied: boolean; schemaVerified?: boolean; existingKeyConflicts?: number | null }>(`${active.zoneEndpoint}/v1/database/${botId}/table-import`, {
+  return zoneRequest<{ table: string; rows: number; applied: boolean; schemaVerified?: boolean; existingKeyConflicts?: number | null }>(active, `${active.zoneEndpoint}/v1/database/${botId}/table-import`, {
     method: "POST", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ table, sql, apply }), signal: AbortSignal.timeout(35000),
   });
@@ -229,7 +196,7 @@ export async function changeDatabaseRow(botId: string, change: {
   action: "insert" | "delete"; table: string; values: Record<string, string | null>;
 }) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<{ ok: true }>(`${active.zoneEndpoint}/v1/database/${botId}/rows`, {
+  return zoneRequest<{ ok: true }>(active, `${active.zoneEndpoint}/v1/database/${botId}/rows`, {
     method: "POST", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify(change), signal: AbortSignal.timeout(15000),
   });
@@ -237,7 +204,7 @@ export async function changeDatabaseRow(botId: string, change: {
 
 export async function deleteDatabaseRows(botId: string, table: string, rows: Record<string, string | null>[]) {
   const session = await freshSession(botId); if (!session.ok) return session; const active = session.data;
-  return request<{ ok: true; deleted: number }>(`${active.zoneEndpoint}/v1/database/${botId}/rows/batch-delete`, {
+  return zoneRequest<{ ok: true; deleted: number }>(active, `${active.zoneEndpoint}/v1/database/${botId}/rows/batch-delete`, {
     method: "POST", headers: { Authorization: "Bearer " + active.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ table, rows }), signal: AbortSignal.timeout(15000),
   });

@@ -1,12 +1,11 @@
-import { freshSession, type Result } from "./api";
-import { request } from "./http";
+import { freshSession, zoneRequest, type Result } from "./api";
 
 export type RouterPolicy = { blocked_paths: string[]; revision: string; applied: boolean };
 
 export async function getRouterPolicy(botId: string): Promise<Result<RouterPolicy>> {
   const session = await freshSession(botId);
   if (!session.ok) return session;
-  return request<RouterPolicy>(`${session.data.zoneEndpoint}/v1/router/${botId}/policy`, {
+  return zoneRequest<RouterPolicy>(session.data, `${session.data.zoneEndpoint}/v1/router/${botId}/policy`, {
     headers: { Authorization: "Bearer " + session.data.accessToken },
   });
 }
@@ -16,7 +15,7 @@ export async function saveRouterPolicy(
 ): Promise<Result<RouterPolicy>> {
   const session = await freshSession(botId);
   if (!session.ok) return session;
-  return request<RouterPolicy>(`${session.data.zoneEndpoint}/v1/router/${botId}/policy`, {
+  return zoneRequest<RouterPolicy>(session.data, `${session.data.zoneEndpoint}/v1/router/${botId}/policy`, {
     method: "PUT",
     headers: {
       Authorization: "Bearer " + session.data.accessToken,

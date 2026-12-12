@@ -15,7 +15,9 @@ export function RuntimeControls(props: {
     const result = await setBotLifecycle(props.botId, action);
     setBusy(false);
     if (!result.ok) {
-      setMessage(result.status === 409 ? "The bot remains fenced while active work drains." : "Could not change bot state.");
+      setMessage(result.error === "session_moved_retry" ? "Your bot moved to another zone. Try again."
+        : result.status === 0 || result.status >= 500 ? "The change could not be confirmed. Refresh and check before retrying."
+        : result.status === 409 ? "The bot remains fenced while active work drains." : "Could not change bot state.");
       props.refresh();
       return;
     }

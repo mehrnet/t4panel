@@ -51,7 +51,9 @@ function createActionState(props: ActionProps) {
         ...(["move", "copy", "move_directory", "copy_directory"].includes(action) ? { destination: destination() } : {}),
         ...(data !== undefined ? { data } : {}) });
       if (!result.ok) {
-        setMessage(result.status === 409 ? "Destination exists or directory is not empty."
+        setMessage(result.error === "session_moved_retry" ? "Your bot moved to another zone. Try the operation again."
+          : result.status === 0 || result.status >= 500 ? "The result could not be confirmed. Refresh and check before retrying."
+          : result.status === 409 ? "Destination exists or directory is not empty."
           : result.status === 423 ? "Another file operation is running for this bot. Try again shortly."
           : result.status === 403 ? "Access denied. Check the file or folder's ownership and permissions."
             : "Operation failed. Check the path and permissions.");

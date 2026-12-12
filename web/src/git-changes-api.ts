@@ -1,5 +1,4 @@
-import { freshSession, type Result } from "./api";
-import { request } from "./http";
+import { freshSession, zoneRequest, type Result } from "./api";
 
 export type GitChange = { path: string; index: string; worktree: string };
 export type GitChanges = { botId: string; state: "ready" | "not_repository"; changes: GitChange[]; truncated: boolean };
@@ -29,7 +28,7 @@ export async function getGitChanges(botId: string, signal: AbortSignal): Promise
   const session = await freshSession(botId);
   if (!session.ok) return session;
   if (session.data.botId !== botId) return { ok: false, status: 401 };
-  const response = await request<unknown>(`${session.data.zoneEndpoint}/v1/git/${botId}/changes`, {
+  const response = await zoneRequest<unknown>(session.data, `${session.data.zoneEndpoint}/v1/git/${botId}/changes`, {
     headers: { Authorization: "Bearer " + session.data.accessToken }, signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),
   });
   if (!response.ok) return response;

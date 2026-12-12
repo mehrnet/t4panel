@@ -1,5 +1,5 @@
 import { createResource, Show } from "solid-js";
-import { currentSession, freshSession } from "./api";
+import { freshSession, zoneReport } from "./api";
 import { readRuntimeReport } from "./runtime-report";
 import { RuntimeStatusView } from "./runtime-status-view";
 import { getUpdateStatus } from "./update-control-api";
@@ -8,14 +8,9 @@ async function runtimeReport(botId: string) {
   const result = await freshSession(botId);
   if (!result.ok) return undefined;
   const session = result.data;
-  try {
-    const response = await fetch(`${session.zoneEndpoint}/v1/php/${botId}/runtime`, {
-      headers: { Authorization: "Bearer " + session.accessToken }, cache: "no-store",
-      redirect: "error", signal: AbortSignal.timeout(15000),
-    });
-    const report = await readRuntimeReport(response, botId);
-    return currentSession() === session ? report : undefined;
-  } catch { return undefined; }
+  const report = await zoneReport(session, `${session.zoneEndpoint}/v1/php/${botId}/runtime`,
+    AbortSignal.timeout(15000), (response) => readRuntimeReport(response, botId));
+  return report.ok ? report.data : undefined;
 }
 
 export function RuntimeStatus(props: { botId: string }) {

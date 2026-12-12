@@ -1,5 +1,4 @@
-import { freshSession, type Result } from "./api";
-import { request } from "./http";
+import { freshSession, zoneRequest, type Result } from "./api";
 
 export type GitPreview = { state: "ready"; text: string } | { state: "binary" | "too_large" };
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -24,7 +23,7 @@ export async function getGitPreview(botId: string, commit: string, path: string,
   const session = await freshSession(botId);
   if (!session.ok) return session;
   if (session.data.botId !== botId) return { ok: false, status: 401 };
-  const response = await request<unknown>(`${session.data.zoneEndpoint}/v1/git/${botId}/preview`, {
+  const response = await zoneRequest<unknown>(session.data, `${session.data.zoneEndpoint}/v1/git/${botId}/preview`, {
     method: "POST", headers: { Authorization: "Bearer " + session.data.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ commit, path }), signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),
   });

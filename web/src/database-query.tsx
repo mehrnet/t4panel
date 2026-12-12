@@ -51,7 +51,8 @@ export function DatabaseQuery(props: { botId: string; onExpired: () => void; onC
     if (props.botId !== botId) return;
     if (!response.ok) {
       if (response.status === 401) props.onExpired();
-      setError(queryError(response.status, write, schema));
+      setError(response.error === "session_moved_retry" ? "Your bot moved to another zone. Run the query again."
+        : queryError(response.status, write, schema));
       return;
     }
     setResult(response.data);

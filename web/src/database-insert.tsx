@@ -19,7 +19,7 @@ export function DatabaseInsert(props: { botId: string; table: string; close: () 
     if (!Object.keys(values).length) { setBusy(false); setError("Select at least one column."); return; }
     const result = await changeDatabaseRow(props.botId, { action: "insert", table: props.table, values });
     setBusy(false);
-    if (!result.ok) { if (result.status === 401) props.onExpired(); setError(writeOutcomeUnknown(result.status) ? writeOutcomeWarning : "Could not insert this row. Check values and database permissions."); return; }
+    if (!result.ok) { if (result.status === 401) props.onExpired(); setError(result.error === "session_moved_retry" ? "Your bot moved to another zone. Try inserting again." : writeOutcomeUnknown(result.status) ? writeOutcomeWarning : "Could not insert this row. Check values and database permissions."); return; }
     props.saved(); props.close();
   }
   return <form class="database-insert" onSubmit={save}>

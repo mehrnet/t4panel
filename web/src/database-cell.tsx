@@ -46,7 +46,8 @@ async function saveUntracked(context: CellController, edit: CellEdit, value: str
     });
     if (!result.ok) {
       if (result.status === 401) context.props.onExpired();
-      context.setError(result.status === 409 ? "This cell changed. Refresh the table before editing it again."
+      context.setError(result.error === "session_moved_retry" ? "Your bot moved to another zone. Your edit is still here; save again."
+        : result.status === 409 ? "This cell changed. Refresh the table before editing it again."
         : writeOutcomeUnknown(result.status) ? writeOutcomeWarning
         : "The cell could not be saved. Your edit is still here.");
       return;
