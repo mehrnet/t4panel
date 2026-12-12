@@ -86,6 +86,7 @@ def capture(bot, source, target, epoch, operation, key_path, journal_path, owner
                 raise RuntimeError('a journal import is incomplete')
             before_capture()
             with capture_scope():
+                before_publish()
                 records = journal.records(bot)
                 backup.create(bot, worktree, database, credentials, key_path, directory / 'backup')
                 if journal.records(bot) != records:

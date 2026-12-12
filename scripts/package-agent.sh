@@ -148,7 +148,7 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_metadata_validate.py scripts/t4panel_backup_metadata_capture.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
   scripts/t4panel_backup_sql.py scripts/t4panel_backup_read_lock.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
-  scripts/t4panel_database_credential_sql.py scripts/t4panel_db_account_fence.py scripts/t4panel_db_account_fence_journal.py scripts/t4panel_db_account_fence_server.py \
+  scripts/t4panel_database_credential_sql.py scripts/t4panel_db_account_fence.py scripts/t4panel_db_account_fence_journal.py scripts/t4panel_db_account_fence_server.py scripts/t4panel_db_account_fence_sql.py \
   scripts/t4panel_backup_agent_guard.py scripts/t4panel_backup_capacity.py scripts/t4panel_backup_transaction.py scripts/t4panel_stopped_backup.py scripts/t4panel_stopped_backup_set.py \
   scripts/stopped-test-bot-backup.py scripts/recover-test-bot-backup.py scripts/verify-test-bot-backup.py \
   scripts/t4panel_isolated_restore.py scripts/t4panel_verify_journal.py scripts/verify-test-bot-backup-container.py \
@@ -183,5 +183,5 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py scripts/t4panel_webhook_config.py \
   scripts/t4panel_telegram_state_install.py scripts/t4panel_telegram_install_journal.py scripts/t4panel_telegram_install_paths.py \
   scripts/t4panel_telegram_install_inspect.py \
-  docs/offline-backup-candidate.md docs/recovery-set.md docs/telegram-state-install.md
+  docs/offline-backup-candidate.md docs/recovery-set.md docs/telegram-state-install.md docs/database-account-fence.md
 (cd "$output" && sha256sum "$backup_archive" > "$backup_archive.sha256")

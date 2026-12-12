@@ -14,6 +14,7 @@ import re
 import t4panel_database_credential_sql as sql
 import t4panel_db_account_fence_journal as journal
 import t4panel_db_account_fence_server as server
+import t4panel_db_account_fence_sql as mutation
 from t4panel_backup_manifest import DATABASE
 from t4panel_lifecycle import checked_bot
 
@@ -93,12 +94,12 @@ def active_sessions(socket, user):
     return int(rows[0])
 
 
-def drain(socket, user):
+def drain(socket, bot, operation, user):
     if not account_state(socket, user):
-        sql.command(socket, f"ALTER USER '{user}'@'localhost' ACCOUNT LOCK")
+        mutation.run(socket, bot, operation, user, 'lock')
     if not account_state(socket, user):
         raise RuntimeError('database account was not locked')
-    sql.command(socket, f"KILL USER '{user}'")
+    mutation.run(socket, bot, operation, user, 'kill')
     if active_sessions(socket, user) != 0 or not account_state(socket, user):
         raise RuntimeError('database account still has active sessions')
 
@@ -122,6 +123,8 @@ def verify(bot, operation, socket, database, accounts, root, *, confirm):
             verify_record(record, expected)
             if record['stage'] != 'fenced':
                 raise RuntimeError('database account fence is incomplete')
+            if mutation.pending(socket, bot, operation):
+                raise RuntimeError('database fence has an unfinished administrative command')
             for row in accounts:
                 if not account_state(socket, row['username']) or active_sessions(socket, row['username']) != 0:
                     raise RuntimeError('database account fence is no longer active')
@@ -165,12 +168,16 @@ def fence(bot, operation, socket, database, accounts, root, *, confirm):
                 journal.write(root_fd, bot, expected, first=True)
                 record = expected
             verify_record(record, expected)
+            if mutation.pending(socket, bot, operation):
+                raise RuntimeError('database fence has an unfinished administrative command')
             for row in accounts:
                 guard(socket, identity, root, root_fd, confirm)
                 if record['stage'] == 'fenced' and not account_state(socket, row['username']):
                     raise RuntimeError('completed database account fence was removed')
-                drain(socket, row['username'])
+                drain(socket, bot, operation, row['username'])
             guard(socket, identity, root, root_fd, confirm)
+            if mutation.pending(socket, bot, operation):
+                raise RuntimeError('database fence has an unfinished administrative command')
             if snapshot(bot, operation, socket, identity, database, accounts) != expected:
                 raise ValueError('database account grants changed')
             if record['stage'] != 'fenced':
