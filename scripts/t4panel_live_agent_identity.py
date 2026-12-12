@@ -65,6 +65,8 @@ def process_environment(pid, journal, fences, required_roots=None):
         if b'=' not in item:
             continue
         key, value = item.split(b'=', 1)
+        if key == b'T4PANEL_AGENT_REVOCATION_ROOT':
+            raise RuntimeError('session revocation state is not included in this recovery capture')
         if key in needed:
             if key in found:
                 raise RuntimeError('duplicate agent configuration')

@@ -78,8 +78,8 @@ def check_preconditions(root, binary_hash, paths):
         moved.rename(seal)
 
 
-def peer_write(base):
-    token, operation = TRACKED.grant(PEER), 'c' * 32
+def peer_write(base, operation='c' * 32):
+    token = TRACKED.grant(PEER)
     code, body = TRACKED.call(base, 'POST', PEER, '', token,
         {'operationId': operation, 'sql': "UPDATE items SET value='peer-updated' WHERE id=1", 'confirmWrite': True})
     TRACKED.worktrees.expect(code, 202, body)
@@ -176,6 +176,30 @@ def reject_unsealed_agent(root, binary_hash, base):
         os.close(fd)
 
 
+def reject_missing_session_state(root, binary_hash, base, paths):
+    state = root / 'revocations'
+    state.mkdir(mode=0o700)
+    os.chown(state, FIXTURE.WRITES.UID, -1)
+    env = root / 'agent.env'
+    original = env.read_text()
+    env.write_text(original + f"\nT4PANEL_AGENT_REVOCATION_ROOT='{state}'\n")
+    try:
+        FIXTURE.command('restart', FIXTURE.UNIT)
+        FIXTURE.wait_ready(int(base.rsplit(':', 1)[1]))
+        try:
+            take(root, binary_hash, paths, 'missing-session-state')
+        except RuntimeError as error:
+            assert str(error) == 'session revocation state is not included in this recovery capture'
+        else:
+            raise AssertionError('capture silently omitted active session revocations')
+        assert not (paths[3] / 'missing-session-state').exists()
+    finally:
+        env.write_text(original)
+        FIXTURE.command('restart', FIXTURE.UNIT)
+        FIXTURE.wait_ready(int(base.rsplit(':', 1)[1]))
+    peer_write(base, 'e' * 32)
+
+
 def main():
     if len(sys.argv) != 2 or os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and agent artifact')
@@ -198,6 +222,7 @@ def main():
                 BOUNDARIES.replaced_fence(root, binary_hash, paths, sys.modules[__name__])
                 command_capture(root, binary_hash, paths)
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
+                reject_missing_session_state(root, binary_hash, base, paths)
                 reject_agent_restart(root, binary_hash)
                 reject_unsealed_agent(root, binary_hash, base)
         finally:
