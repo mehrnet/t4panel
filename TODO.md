@@ -782,8 +782,9 @@ revocation and stale placement fail safely without affecting other bots.
   undo it, and explicitly save with the existing expected-content check.
   Warn before leaving unsaved edits and preserve the editor during session
   expiry. [Workspace CI run 48934225815](https://github.com/mehrnet/t4panel/actions/runs/48934225815)
-  passed its build and Chromium checks for `4f911aa`; `npm run check` passed
-  in full run 48934225861. Worker version
+  passed its build and Chromium checks for `4f911aa`; full
+  [CI run 48934225861](https://github.com/mehrnet/t4panel/actions/runs/48934225861)
+  subsequently passed. Worker version
   `97f978f9-d5b7-42d2-8bf4-fcbcf745875e` serves the verified artifact.
   This is not a full backup, atomic restore or durable unsaved draft.
 - [ ] Add recoverable snapshots, followed by

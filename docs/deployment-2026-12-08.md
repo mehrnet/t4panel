@@ -83,8 +83,9 @@ did not exercise a live authenticated browser session or change the API Worker.
 Later on 2026-12-12, the `4f911aa` workspace was deployed as Worker version
 `97f978f9-d5b7-42d2-8bf4-fcbcf745875e` after
 [workspace CI run 48934225815](https://github.com/mehrnet/t4panel/actions/runs/48934225815)
-passed its build and Chromium checks; `npm run check` also passed in the full
-CI run 48934225861, which was still running at deployment. The verified web
+passed its build and Chromium checks; full
+[CI run 48934225861](https://github.com/mehrnet/t4panel/actions/runs/48934225861)
+subsequently passed. The verified web
 archive SHA-256 was
 `e735d3d27cacee2c986dda485ea0b73e914da8dee8f6e0e1663ab75841f0011c`.
 The owner can load a historical file preview into a clean editor, undo it, and
