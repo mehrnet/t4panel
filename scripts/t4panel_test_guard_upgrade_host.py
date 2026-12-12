@@ -20,12 +20,14 @@ ATTESTATION = Path('/run/t4panel-agent-journal-guard')
 
 
 class Host:
-    def __init__(self, prior_module, start_guard, capability, policy, *, mapping=Path('/etc/t4panel/git-history.json')):
+    def __init__(self, prior_module, start_guard, capability, policy, *, mapping=Path('/etc/t4panel/git-history.json'),
+                 existing_guard=False):
         self.module, self.start_guard, self.capability = prior_module, start_guard, capability
         self.old = prior_module.Driver()
         self.prior, self.p, self.guard = self.old.previous, self.old.p, prior_module.guard
         self.policy = Path(policy)
         self.mapping = Path(mapping)
+        self.existing_guard = existing_guard
         self.owner = pwd.getpwnam('t4panel-agent').pw_uid
 
     def scope(self, *, require_sockets=True):
@@ -89,7 +91,7 @@ class Host:
         try:
             current = self.guard.EnabledAgent(self.old.agent_identity, self.prior.STATE)
             self.prior.enabled(current)
-            if expected == NEW:
+            if expected == NEW or self.existing_guard:
                 self.capability.verify(current.pid, 'journal')
                 self.start_guard.verify(current.identity.invocation, NEW, self.policy, self.guard.JOURNAL,
                                         self.owner, ATTESTATION)

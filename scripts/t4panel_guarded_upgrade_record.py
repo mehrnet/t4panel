@@ -22,6 +22,8 @@ class Record:
                          'oldSha256': files.old_hash, 'newSha256': files.new_hash,
                          'current': str(files.current), 'pin': str(files.pin), 'policy': str(files.policy),
                          'dropin': str(files.dropin), 'guardSha256': hashlib.sha256(files.guard).hexdigest()}
+        if files.existing_guard:
+            self.identity['existingGuard'] = True
 
     def encoded(self, phase):
         if phase not in PHASES:

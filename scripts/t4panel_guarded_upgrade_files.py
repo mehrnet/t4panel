@@ -14,20 +14,29 @@ HEX = re.compile(r'[0-9a-f]{64}\Z', re.ASCII)
 
 
 class UpgradeFiles:
-    def __init__(self, current, pin, policy, dropin, baseline, candidate, old_hash, new_hash, guard):
+    def __init__(self, current, pin, policy, dropin, baseline, candidate, old_hash, new_hash, guard,
+                 *, existing_guard=False):
         self.current, self.pin, self.policy, self.dropin = map(Path, (current, pin, policy, dropin))
         self.baseline, self.candidate = map(Path, (baseline, candidate))
         if (os.geteuid() != 0 or not HEX.fullmatch(old_hash) or not HEX.fullmatch(new_hash)
                 or old_hash == new_hash or not isinstance(guard, bytes) or not 0 < len(guard) <= 8192
                 or any(not item.is_absolute() for item in (self.current, self.pin, self.policy, self.dropin,
                                                            self.baseline, self.candidate))
+                or not isinstance(existing_guard, bool)
                 or len({self.current, self.pin, self.policy, self.dropin}) != 4):
             raise ValueError('invalid guarded upgrade paths')
         self.old_hash, self.new_hash, self.guard = old_hash, new_hash, guard
+        self.existing_guard = existing_guard
         self.old_pin = f'{old_hash}  {self.current}/t4panel-agent\n'.encode('ascii')
         self.new_pin = f'{new_hash}  {self.current}/t4panel-agent\n'.encode('ascii')
         self.policy_data = (json.dumps({'schema': 1, 'compatibleSha256': [new_hash]},
                                        separators=(',', ':')) + '\n').encode('ascii')
+        self.baseline_policy = (json.dumps({'schema': 1, 'compatibleSha256': [old_hash]},
+                                           separators=(',', ':')) + '\n').encode('ascii') if existing_guard else None
+        self.baseline_dropin = guard if existing_guard else None
+
+    def baseline_state(self):
+        return str(self.baseline), self.old_pin, self.baseline_policy, self.baseline_dropin
 
     def releases(self):
         if executable(self.baseline / 't4panel-agent') != self.old_hash \
@@ -74,7 +83,8 @@ class UpgradeFiles:
 
     def clean_stages(self):
         self.check_stage_names()
-        for path, values, mode in ((self.policy, (self.policy_data,), 0o600),
+        policies = (self.policy_data, self.baseline_policy) if self.existing_guard else (self.policy_data,)
+        for path, values, mode in ((self.policy, policies, 0o600),
                                    (self.dropin, (self.guard,), 0o644),
                                    (self.pin, (self.old_pin, self.new_pin), 0o644)):
             clean_stage(path, values, mode)
@@ -98,20 +108,21 @@ class UpgradeFiles:
         link, pin = self.link(), read(self.pin, 0o644)
         policy = read(self.policy, 0o600, missing=True)
         dropin = read(self.dropin, 0o644, missing=True)
-        if pin not in (self.old_pin, self.new_pin) or policy not in (None, self.policy_data) \
-                or dropin not in (None, self.guard):
+        if pin not in (self.old_pin, self.new_pin) or policy not in (self.baseline_policy, self.policy_data) \
+                or dropin not in (self.baseline_dropin, self.guard):
             raise ValueError('guarded upgrade configuration is unfamiliar')
         return link, pin, policy, dropin
 
     def install(self, fault=lambda _stage: None):
-        if self.inspect() != (str(self.baseline), self.old_pin, None, None):
+        if self.inspect() != self.baseline_state():
             raise RuntimeError('guarded upgrade did not start from its baseline')
         self.check_stage_names()
         for path in (self.current, self.pin, self.policy, self.dropin):
             if os.path.lexists(stage(path)):
                 raise RuntimeError('an earlier guarded upgrade stage is present')
-        publish(self.policy, self.policy_data, 0o600, replace=False, fault=fault, label='policy')
-        publish(self.dropin, self.guard, 0o644, replace=False, fault=fault, label='dropin')
+        publish(self.policy, self.policy_data, 0o600, replace=self.existing_guard, fault=fault, label='policy')
+        if not self.existing_guard:
+            publish(self.dropin, self.guard, 0o644, replace=False, fault=fault, label='dropin')
         publish(self.pin, self.new_pin, 0o644, replace=True, fault=fault, label='pin')
         self.set_link(self.candidate, fault)
         if self.inspect() != (str(self.candidate), self.new_pin, self.policy_data, self.guard):
@@ -122,7 +133,10 @@ class UpgradeFiles:
         self.clean_stages()
         self.set_link(self.baseline)
         publish(self.pin, self.old_pin, 0o644, replace=True)
-        remove(self.dropin, self.guard, 0o644)
-        remove(self.policy, self.policy_data, 0o600)
-        if self.inspect() != (str(self.baseline), self.old_pin, None, None):
+        if self.existing_guard:
+            publish(self.policy, self.baseline_policy, 0o600, replace=True)
+        else:
+            remove(self.dropin, self.guard, 0o644)
+            remove(self.policy, self.policy_data, 0o600)
+        if self.inspect() != self.baseline_state():
             raise RuntimeError('guarded upgrade baseline was not restored')

@@ -17,7 +17,7 @@ def sha(path):
         return hashlib.file_digest(binary, 'sha256').hexdigest()
 
 
-def fixture(root):
+def fixture(root, *, existing_guard=False):
     old, new = root / 'old', root / 'new'
     old.mkdir(); new.mkdir()
     for source, target in (('/usr/bin/true', old), ('/usr/bin/false', new)):
@@ -28,11 +28,16 @@ def fixture(root):
     pin, policy, dropin = config / 'pin', config / 'policy', config / 'dropin'
     old_hash, new_hash = sha(old / 't4panel-agent'), sha(new / 't4panel-agent')
     pin.write_text(f'{old_hash}  {current}/t4panel-agent\n'); pin.chmod(0o644)
-    return UpgradeFiles(current, pin, policy, dropin, old, new, old_hash, new_hash, b'[Service]\n# guard\n')
+    files = UpgradeFiles(current, pin, policy, dropin, old, new, old_hash, new_hash,
+                         b'[Service]\n# guard\n', existing_guard=existing_guard)
+    if existing_guard:
+        policy.write_bytes(files.baseline_policy); policy.chmod(0o600)
+        dropin.write_bytes(files.guard); dropin.chmod(0o644)
+    return files
 
 
 def baseline(files):
-    assert files.inspect() == (str(files.baseline), files.old_pin, None, None)
+    assert files.inspect() == files.baseline_state()
     assert all(not os.path.lexists(stage(path)) for path in (files.current, files.pin, files.policy, files.dropin))
 
 
@@ -45,7 +50,8 @@ def denied(callback):
 
 
 def interrupted(files):
-    stages = tuple(label + ':' + boundary for label in ('policy', 'dropin', 'pin')
+    labels = ('policy', 'pin') if files.existing_guard else ('policy', 'dropin', 'pin')
+    stages = tuple(label + ':' + boundary for label in labels
                    for boundary in ('opened', 'staged', 'published')) + ('link:staged', 'link:published')
     for selected in stages:
         child = os.fork()
@@ -98,6 +104,16 @@ def main():
         files.install()
         assert files.inspect() == (str(files.candidate), files.new_pin, files.policy_data, files.guard)
         files.restore(); baseline(files)
+    with tempfile.TemporaryDirectory(prefix='t4-existing-guard-') as name:
+        root = Path(name); root.chmod(0o755)
+        files = fixture(root, existing_guard=True)
+        baseline(files)
+        interrupted(files)
+        assert files.dropin.read_bytes() == files.guard
+        files.install()
+        assert files.inspect() == (str(files.candidate), files.new_pin, files.policy_data, files.guard)
+        files.restore(); baseline(files)
+        assert files.dropin.read_bytes() == files.guard
     print('guarded upgrade files recovered each durable publication boundary')
 
 

@@ -13,7 +13,7 @@ class Driver:
         self.host.check()
         if self.ledger.load(missing=True) is not None:
             raise RuntimeError('an earlier guarded upgrade requires reconciliation')
-        if self.files.inspect() != (str(self.files.baseline), self.files.old_pin, None, None):
+        if self.files.inspect() != self.files.baseline_state():
             raise RuntimeError('guarded upgrade baseline differs from expected')
         self.settled()
 
@@ -40,7 +40,7 @@ class Driver:
     def offline(self): return self.host.offline()
     def observe(self): return self.host.observe()
     def verify_baseline(self, before):
-        if self.files.inspect() != (str(self.files.baseline), self.files.old_pin, None, None):
+        if self.files.inspect() != self.files.baseline_state():
             raise RuntimeError('baseline configuration differs from expected')
         self.files_settled()
         self.host.verify_baseline(before)
@@ -52,7 +52,7 @@ class Driver:
         self.files_settled()
         self.host.verify_candidate(before)
     def confirm_baseline(self):
-        if self.files.inspect() != (str(self.files.baseline), self.files.old_pin, None, None):
+        if self.files.inspect() != self.files.baseline_state():
             raise RuntimeError('restored baseline configuration differs from expected')
         self.settled()
         self.host.confirm_baseline()

@@ -7,10 +7,12 @@ on:
       - 'scripts/t4panel_guarded_*.py'
       - 'scripts/t4panel_test_guard_upgrade_host.py'
       - 'scripts/t4panel-test-zone-guard-upgrade.py'
+      - 'scripts/t4panel-test-zone-agent-upgrade.py'
       - 'scripts/t4panel_journal_rollback_safety.py'
       - 'scripts/test-guarded-*.py'
       - 'scripts/test_guarded_*.py'
       - 'scripts/test-test-zone-guard-*.py'
+      - 'scripts/test-test-zone-agent-upgrade.py'
       - 'scripts/test_test_zone_guard_*.py'
       - '.github/workflows/guard-operator.yml'
 
@@ -70,6 +72,7 @@ jobs:
             scripts/t4panel_guarded_upgrade_record.py scripts/t4panel_guarded_upgrade_files.py \
             scripts/t4panel_guarded_upgrade_stage.py scripts/t4panel_journal_rollback_safety.py \
             scripts/t4panel_test_guard_upgrade_host.py scripts/t4panel-test-zone-guard-upgrade.py \
+            scripts/t4panel-test-zone-agent-upgrade.py \
             "$RUNNER_TEMP/operator/scripts/"
           tar -czf "$RUNNER_TEMP/guard-operator.tar.gz" -C "$RUNNER_TEMP/operator" .
           (cd "$RUNNER_TEMP" && sha256sum guard-operator.tar.gz > guard-operator.tar.gz.sha256)
@@ -85,8 +88,11 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/package-test/scripts/test-guarded-upgrade-record.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/package-test/scripts/test-guarded-upgrade-driver.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/package-test/scripts/test-test-zone-guard-host.py"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/package-test/scripts/test-test-zone-agent-upgrade.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/package-test/scripts/test-test-zone-guard-systemd.py" \
             "$RUNNER_TEMP/baseline-bin/t4panel-agent" "$RUNNER_TEMP/candidate-bin/t4panel-agent"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/package-test/scripts/test-test-zone-guard-systemd.py" \
+            "$RUNNER_TEMP/candidate-bin/t4panel-agent" "$RUNNER_TEMP/candidate-bin/t4panel-agent" --existing-guard
       - uses: actions/upload-artifact@v4
         with:
           name: t4panel-guard-operator-${{ github.sha }}
