@@ -78,10 +78,11 @@ def prepare_backup(root):
     finally:
         store.close()
     from t4panel_backup_inventory import summarize
+    from t4panel_backup_rows import summarize as summarize_rows
     inventory = summarize(b'baseTables\t6974656D73\n')
     receipt = backup_set.make(source, BOT, OP, KEY, 1700000000,
         defaults={'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}, base_table_count=1,
-        object_inventory=inventory)
+        object_inventory=inventory, row_inventory=summarize_rows([('items', 1)]))
     snapshot._write(source / 'set.json', receipt)
     scratch = root / 'scratch'
     scratch.mkdir(mode=0o700)
@@ -217,6 +218,7 @@ def exercise(root, image):
     result = isolated.verify(BOT, OP, source, key, scratch, image)
     assert result['verified'] and result['containerIsolated'] and result['gitIntegrityVerified']
     assert result['baseTableCount'] == 1 and result['inboxQueued'] == 1 and result['databaseObjectsVerified']
+    assert result['databaseRowsVerified']
     assert not result['telegramStateIncluded'] and not result['safeToActivate']
     assert KEY.decode() not in json.dumps(result)
     assert host_secret.read_text() == 'not mounted'
@@ -224,12 +226,17 @@ def exercise(root, image):
     receipt = source / 'set.json'
     original_receipt = receipt.read_bytes()
     from t4panel_backup_inventory import summarize
+    from t4panel_backup_rows import summarize as summarize_rows
     objects = summarize(b'baseTables\t6974656D73\n')
     wrong = {**objects, 'sha256': '0' * 64}
     options = {'defaults': {'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'},
                'base_table_count': 1}
     try:
-        receipt.write_bytes(backup_set.make(source, BOT, OP, KEY, 1700000000, **options, object_inventory=wrong))
+        receipt.write_bytes(backup_set.make(source, BOT, OP, KEY, 1700000000, **options,
+                                           object_inventory=wrong, row_inventory=summarize_rows([('items', 1)])))
+        reject(lambda: isolated.verify(BOT, OP, source, key, scratch, image))
+        receipt.write_bytes(backup_set.make(source, BOT, OP, KEY, 1700000000, **options,
+                                           object_inventory=objects, row_inventory=summarize_rows([('items', 2)])))
         reject(lambda: isolated.verify(BOT, OP, source, key, scratch, image))
         receipt.write_bytes(backup_set.make(source, BOT, OP, KEY, 1700000000, **options))
         assert 'databaseObjectsVerified' not in isolated.verify(BOT, OP, source, key, scratch, image)

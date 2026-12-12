@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import t4panel_backup_bundle as bundle
 import t4panel_backup_inventory as objects
+import t4panel_backup_rows as rows
 import t4panel_sealed_backup as sealed
 import t4panel_sealed_backup_crypto as crypto
 import t4panel_sealed_backup_frame as frame
@@ -76,12 +77,14 @@ def fixture(root, socket, key):
         _copy(store, inbox)
     finally:
         store.close()
-    inventory = objects.read(client + ['--batch', '--skip-column-names'], 'source_db')
+    reader = client + ['--batch', '--skip-column-names']
+    inventory = objects.read(reader, 'source_db')
+    row_inventory = rows.read(reader, 'source_db', rows.tables(reader, 'source_db'))
     assert inventory['counts'] == {'baseTables': 4, 'views': 1, 'triggers': 1,
                                     'procedures': 1, 'functions': 1, 'events': 1, 'sequences': 1}
     _write(target / 'set.json', stopped.make(target, BOT, OPERATION, KEY, 123456,
                                             defaults={'characterSet': 'utf8mb4', 'collation': 'utf8mb4_general_ci'},
-                                            base_table_count=4, object_inventory=inventory))
+                                            base_table_count=4, object_inventory=inventory, row_inventory=row_inventory))
     return target, head
 
 
@@ -116,6 +119,8 @@ def restore_check(root, recovered, key, target_socket, head):
     command(client + ['-e', 'CREATE DATABASE source_db CHARACTER SET utf8mb4'])
     command(client + ['source_db'], input=(restored / 'database.sql').read_bytes())
     assert objects.read(client + ['--batch', '--skip-column-names'], 'source_db') == receipt['databaseObjects']
+    reader = client + ['--batch', '--skip-column-names']
+    assert rows.read(reader, 'source_db', rows.tables(reader, 'source_db')) == receipt['databaseRows']
     result = command(client + ['--batch', '--skip-column-names', 'source_db', '-e',
                               'SELECT COUNT(*) FROM items; SELECT COUNT(*) FROM item_view']).stdout
     assert result.splitlines() == [b'2', b'2']

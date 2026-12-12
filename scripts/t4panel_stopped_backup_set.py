@@ -16,6 +16,7 @@ from t4panel_webhook_config import unique_fields
 import t4panel_live_journal_format as journal_format
 import t4panel_session_backup_format as session_format
 import t4panel_backup_inventory as objects
+import t4panel_backup_rows as rows
 
 OPERATION = re.compile(r'[0-9a-f]{32}\Z', re.ASCII)
 TAG = re.compile(r'[0-9a-f]{64}\Z', re.ASCII)
@@ -64,7 +65,7 @@ def session_digest(root, bot, operation, key, zone):
 
 
 def make(root, bot, operation, key, created_at, *, defaults=None, base_table_count=None, journal_zone=None,
-         session_included=False, object_inventory=None):
+         session_included=False, object_inventory=None, row_inventory=None):
     checked_bot(bot)
     if (not isinstance(operation, str) or not OPERATION.fullmatch(operation)
             or not isinstance(key, bytes) or not 32 <= len(key) <= 4096
@@ -94,11 +95,12 @@ def make(root, bot, operation, key, created_at, *, defaults=None, base_table_cou
         if body['schema'] != 3:
             raise ValueError('session backup requires a journal observation')
         body.update(schema=4, sessionSha256=session_digest(root, bot, operation, key, journal_zone))
-    if object_inventory is not None:
+    if object_inventory is not None or row_inventory is not None:
         if body['schema'] not in (2, 3, 4):
             raise ValueError('object inventory requires database metadata')
         body.update(schema={2: 5, 3: 6, 4: 7}[body['schema']],
-                    databaseObjects=objects.validate(object_inventory, base_table_count))
+                    databaseObjects=objects.validate(object_inventory, base_table_count),
+                    databaseRows=rows.validate(row_inventory, base_table_count))
     body['tag'] = hmac.new(key, DOMAIN + encoded(body), hashlib.sha256).hexdigest()
     return encoded(body)
 
@@ -120,7 +122,7 @@ def verify(root, bot, operation, key):
     if schema in SESSION_SCHEMAS:
         fields |= {'sessionSha256'}
     if schema in OBJECT_SCHEMAS:
-        fields |= {'databaseObjects'}
+        fields |= {'databaseObjects', 'databaseRows'}
     expected_names = ['backup', 'inbox', 'set.json']
     if schema in JOURNAL_SCHEMAS:
         expected_names.insert(2, 'journal.json')
@@ -141,6 +143,7 @@ def verify(root, bot, operation, key):
         metadata['session_included'] = True
     if schema in OBJECT_SCHEMAS:
         metadata['object_inventory'] = value['databaseObjects']
+        metadata['row_inventory'] = value['databaseRows']
     expected = make(root, bot, operation, key, value['createdAt'], **metadata)
     if not hmac.compare_digest(content, expected):
         raise ValueError('stopped backup authentication failed')
@@ -155,4 +158,5 @@ def verify(root, bot, operation, key):
         result['sessionStateIncluded'] = True
     if schema in OBJECT_SCHEMAS:
         result['databaseObjects'] = value['databaseObjects']
+        result['databaseRows'] = value['databaseRows']
     return result

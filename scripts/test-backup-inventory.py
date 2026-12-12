@@ -4,6 +4,7 @@ import copy
 from unittest.mock import patch
 
 import t4panel_backup_inventory as inventory
+import t4panel_backup_rows as rows
 
 
 def reject(action):
@@ -35,6 +36,18 @@ def main():
     with patch.object(inventory, 'MAX_OBJECTS', 1):
         reject(lambda: inventory.summarize(b'views\t61\nviews\t62\n'))
     reject(lambda: inventory.read(['/usr/bin/false'], "test'; DROP DATABASE other; --"))
+    counts = rows.summarize([('first', 3), ('دوم', 8)])
+    assert counts == rows.summarize([('دوم', 8), ('first', 3)])
+    assert counts['rows'] == 11 and counts['tables'] == 2 and 'first' not in repr(counts)
+    assert rows.validate(counts, 2) == counts
+    assert rows.summarize([('first', 4), ('دوم', 7)]) != counts
+    assert rows.summarize([])['tables'] == 0 and rows.summarize([])['rows'] == 0
+    for bad in ([('first', -1)], [('first', True)], [('first', 1), ('first', 2)],
+                [('bad\0name', 1)], [('first', rows.MAX_COUNT + 1)], [('first',)], ['bad']):
+        reject(lambda: rows.summarize(bad))
+    reject(lambda: rows.validate({**counts, 'rows': True}, 2))
+    reject(lambda: rows.validate(counts, 1))
+    reject(lambda: rows.read(['/usr/bin/false'], "test'; DROP DATABASE other; --", []))
     print('database object summary ordering, validation and bounds passed')
 
 

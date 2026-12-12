@@ -17,6 +17,7 @@ import t4panel_backup_bundle as backup
 import t4panel_backup_capacity as capacity
 import t4panel_backup_manifest as spec
 import t4panel_backup_inventory as objects
+import t4panel_backup_rows as rows
 import t4panel_backup_sql as sql_helper
 import t4panel_stopped_backup_set as backup_set
 from t4panel_lifecycle import checked_bot
@@ -77,7 +78,7 @@ def scratch_database(root, check_space=None):
                 process.wait(timeout=10)
 
 
-def restore_sql(client, database, defaults, sql, expected_count, *, object_inventory=None,
+def restore_sql(client, database, defaults, sql, expected_count, *, object_inventory=None, row_inventory=None,
                 check_space=None, scratch=None):
     charset, collation = defaults['characterSet'], defaults['collation']
     if not spec.DATABASE.fullmatch(database):
@@ -96,6 +97,10 @@ def restore_sql(client, database, defaults, sql, expected_count, *, object_inven
         objects.validate(object_inventory, expected_count)
         if objects.read(client, database) != object_inventory:
             raise RuntimeError('restored database object inventory does not match the backup')
+    if row_inventory is not None:
+        rows.validate(row_inventory, expected_count)
+        if rows.read(client, database, rows.tables(client, database)) != row_inventory:
+            raise RuntimeError('restored database row inventory does not match the backup')
 
 
 def check_git(tree, *, check_space=None, scratch=None):
@@ -131,6 +136,7 @@ def verify(bot, operation, source, key_path, scratch_root, *, key_bytes=None):
                 restore_sql(client, manifest['database'], result['databaseDefaults'],
                             restored / 'database.sql', result['baseTableCount'],
                             object_inventory=result.get('databaseObjects'),
+                            row_inventory=result.get('databaseRows'),
                             check_space=space.verify, scratch=scratch)
             backup_set.verify(source, bot, operation, key)
             space.verify()
@@ -144,6 +150,7 @@ def verify(bot, operation, source, key_path, scratch_root, *, key_bytes=None):
         report['sessionStateIncluded'] = True
     if 'databaseObjects' in result:
         report['databaseObjectsVerified'] = True
+        report['databaseRowsVerified'] = True
     return report
 
 

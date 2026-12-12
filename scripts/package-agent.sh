@@ -147,7 +147,7 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_bundle.py scripts/t4panel_backup_manifest.py \
   scripts/t4panel_backup_metadata_validate.py scripts/t4panel_backup_metadata_capture.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
-  scripts/t4panel_backup_sql.py scripts/t4panel_backup_read_lock.py scripts/t4panel_backup_inventory.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
+  scripts/t4panel_backup_sql.py scripts/t4panel_backup_read_lock.py scripts/t4panel_backup_inventory.py scripts/t4panel_backup_rows.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
   scripts/t4panel_database_credential_sql.py scripts/t4panel_db_account_fence.py scripts/t4panel_db_account_fence_journal.py scripts/t4panel_db_account_fence_server.py scripts/t4panel_db_account_fence_sql.py scripts/t4panel_db_panel_binding.py scripts/t4panel_db_runtime_binding.py \
   scripts/t4panel_pilot_php_config.py scripts/t4panel-pilot-config-tokens.php \
   scripts/t4panel_backup_agent_guard.py scripts/t4panel_backup_journal_guard.py scripts/t4panel_held_flock.py scripts/t4panel_session_backup_guard.py scripts/t4panel_session_backup_format.py scripts/t4panel_session_backup_merge.py scripts/merge-session-test-backup.py scripts/t4panel_backup_capacity.py scripts/t4panel_backup_transaction.py scripts/t4panel_stopped_backup.py scripts/t4panel_stopped_backup_inputs.py scripts/t4panel_stopped_backup_set.py \

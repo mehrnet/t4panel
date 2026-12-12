@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import t4panel_live_journal_format as wire
 import t4panel_backup_inventory as objects
+import t4panel_backup_rows as rows
 import t4panel_session_backup_format as session_wire
 import t4panel_stopped_backup_set as stopped
 from t4panel_update_snapshot import _write
@@ -48,11 +49,12 @@ def backup(root, socket):
              entry('3' * 32, 'unconfirmed', None)]
     _write(source / 'journal.json', wire.build(BOT, PAIR.SOURCE, BACKUP_OP, stopped.journal_key(KEY), items))
     _write(source / 'session.json', session_wire.build(BOT, PAIR.SOURCE, BACKUP_OP, stopped.session_key(KEY), 0, 1))
+    client = ['mariadb', '--no-defaults', f'--socket={socket}', '-uroot', '--batch', '--skip-column-names']
     (source / 'set.json').write_bytes(stopped.make(source, BOT, BACKUP_OP, KEY, 123456,
         defaults={'characterSet': 'utf8mb4', 'collation': 'utf8mb4_general_ci'}, base_table_count=4,
         journal_zone=PAIR.SOURCE, session_included=True,
-        object_inventory=objects.read(['mariadb', '--no-defaults', f'--socket={socket}', '-uroot',
-                                       '--batch', '--skip-column-names'], 'source_db')))
+        object_inventory=objects.read(client, 'source_db'),
+        row_inventory=rows.read(client, 'source_db', rows.tables(client, 'source_db'))))
     return source, key, items
 
 

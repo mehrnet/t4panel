@@ -14,6 +14,7 @@ import subprocess
 
 from t4panel_backup_manifest import DATABASE
 import t4panel_backup_inventory as objects
+import t4panel_backup_rows as rows
 
 MAX_TABLES = 5000
 MAX_METADATA = 3 * 1024 * 1024
@@ -112,6 +113,7 @@ class ReadFence:
         self.tables, self.process, self.timeout = tuple(tables), process, timeout
         self.defaults = schema_defaults
         self.objects = inventory
+        self.rows = None
 
     def verify(self):
         if socket_identity(self.socket) != self.identity:
@@ -155,6 +157,8 @@ def read_lock(database, socket, *, timeout=30):
             process.stdin.flush()
             wait_ready(process, timeout)
         fence = ReadFence(database, socket, identity, tables, schema_defaults, object_summary, process, timeout)
+        fence.verify()
+        fence.rows = rows.validate(rows.read(client(socket), database, tables), len(tables))
         fence.verify()
         yield fence
         fence.verify()

@@ -91,6 +91,7 @@ def inspect_backup(root, destination):
     report = backup_set.verify(destination, BOT, operation, KEY)
     assert report['writeJournalIncluded'] and report['databaseDefaultsCaptured']
     assert report['databaseObjects']['counts']['baseTables'] == report['baseTableCount']
+    assert report['databaseRows']['tables'] == report['baseTableCount']
     data = (destination / 'journal.json').read_bytes()
     observed = wire.verify(data, BOT, PAIR.SOURCE, operation, backup_set.journal_key(KEY))
     assert [(row['operationId'], row['status']) for row in observed['records']] == [
@@ -120,6 +121,7 @@ def encryption(root, destination, key):
     report = backup_set.verify(restored, BOT, operation, KEY)
     assert report['writeJournalIncluded'] and report['sessionStateIncluded']
     assert report['databaseObjects'] == backup_set.verify(destination, BOT, operation, KEY)['databaseObjects']
+    assert report['databaseRows'] == backup_set.verify(destination, BOT, operation, KEY)['databaseRows']
     assert (restored / 'journal.json').read_bytes() == (destination / 'journal.json').read_bytes()
 
 

@@ -24,7 +24,8 @@ def make_backup(root, source, bot, operation, key, zone):
     (destination / 'session.json').write_bytes(wire.build(bot, zone, operation, stopped.session_key(key), 123, 456))
     (destination / 'set.json').write_bytes(stopped.make(destination, bot, operation, key, receipt['createdAt'],
         defaults=receipt['databaseDefaults'], base_table_count=receipt['baseTableCount'],
-        journal_zone=zone, session_included=True, object_inventory=receipt.get('databaseObjects')))
+        journal_zone=zone, session_included=True, object_inventory=receipt.get('databaseObjects'),
+        row_inventory=receipt.get('databaseRows')))
     return destination
 
 

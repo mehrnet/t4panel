@@ -35,7 +35,7 @@ def header(root, bot, operation, key):
     if schema in stopped.SESSION_SCHEMAS:
         fields |= {'sessionSha256'}
     if schema in stopped.OBJECT_SCHEMAS:
-        fields |= {'databaseObjects'}
+        fields |= {'databaseObjects', 'databaseRows'}
     if (not isinstance(value, dict) or type(schema) is not int or schema not in stopped.SCHEMAS
             or set(value) != fields or value['botId'] != bot or value['operationId'] != operation
             or any(not isinstance(value[k], str) or not stopped.TAG.fullmatch(value[k])

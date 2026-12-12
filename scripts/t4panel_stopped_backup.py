@@ -127,7 +127,7 @@ def capture_journal_locked(manager, bot, tree, binding, read_binding, key_path, 
             defaults=db.defaults, base_table_count=len(db.tables),
             journal_zone=observation.zone if observation is not None else None,
             session_included=observation is not None and observation.session is not None,
-            object_inventory=db.objects))
+            object_inventory=db.objects, row_inventory=db.rows))
         backup_set.verify(snapshot, bot, operation, key)
         _sync(snapshot)
         cnf.unlink()

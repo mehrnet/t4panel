@@ -12,6 +12,7 @@ import time
 import t4panel_backup_read_lock as locks
 import t4panel_backup_sql as backup_sql
 import t4panel_backup_inventory as objects
+import t4panel_backup_rows as rows
 
 SPEC = importlib.util.spec_from_file_location('backup_fixture', Path(__file__).with_name('test-backup-mariadb.py'))
 FIXTURE = importlib.util.module_from_spec(SPEC)
@@ -48,6 +49,8 @@ def block_one_bot(root, socket, client):
             assert set(fence.tables) == {'items', 'odd`name'}
             assert fence.defaults == {'characterSet': 'utf8mb4', 'collation': 'utf8mb4_unicode_ci'}
             expected = fence.objects
+            expected_rows = fence.rows
+            assert expected_rows['tables'] == 2 and expected_rows['rows'] == 1
             assert expected['counts'] == {'baseTables': 2, 'views': 1, 'triggers': 1,
                                           'procedures': 1, 'functions': 1, 'events': 1, 'sequences': 0}
             writer = subprocess.Popen(client + ['-e', 'INSERT INTO backup_a.items VALUES (2)'],
@@ -62,7 +65,8 @@ def block_one_bot(root, socket, client):
         restored, restored_socket = FIXTURE.start_server(root, 'restored')
         try:
             target = locks.client(restored_socket)
-            VERIFY.restore_sql(target, 'backup_a', fence.defaults, snapshot, 2, object_inventory=expected)
+            VERIFY.restore_sql(target, 'backup_a', fence.defaults, snapshot, 2,
+                               object_inventory=expected, row_inventory=expected_rows)
             assert command(target, 'SELECT COUNT(*) FROM backup_a.items') == ['1']
             assert objects.read(target, 'backup_a') == expected
             command(target, 'DROP EVENT backup_a.fixture_event')
@@ -71,6 +75,11 @@ def block_one_bot(root, socket, client):
             wrong = {**expected, 'sha256': '0' * 64}
             reject(lambda: VERIFY.restore_sql(target, 'backup_a', fence.defaults, snapshot, 2,
                                               object_inventory=wrong))
+            command(target, 'DROP DATABASE backup_a')
+            wrong_rows = rows.summarize([('items', 0), ('odd`name', 1)])
+            assert wrong_rows['rows'] == expected_rows['rows']
+            reject(lambda: VERIFY.restore_sql(target, 'backup_a', fence.defaults, snapshot, 2,
+                                              row_inventory=wrong_rows))
         finally:
             FIXTURE.stop_server(restored)
     finally:

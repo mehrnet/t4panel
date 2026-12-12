@@ -141,9 +141,10 @@ def execute(args, directory, secret):
 def checked_result(result, bot):
     fields = {'botId', 'verified', 'baseTableCount', 'databaseDefaults', 'gitIntegrityVerified',
               'inboxTotal', 'inboxQueued', 'inboxLeased', 'telegramStateIncluded', 'safeToActivate'}
-    optional = {'writeJournalIncluded', 'sessionStateIncluded', 'databaseObjectsVerified'}
+    optional = {'writeJournalIncluded', 'sessionStateIncluded', 'databaseObjectsVerified', 'databaseRowsVerified'}
     if (not isinstance(result, dict) or not fields <= set(result) or set(result) - fields - optional
             or ('sessionStateIncluded' in result and 'writeJournalIncluded' not in result)
+            or (('databaseObjectsVerified' in result) != ('databaseRowsVerified' in result))
             or any(result.get(key) is not True for key in optional if key in result)
             or result['botId'] != bot
             or result['verified'] is not True or result['safeToActivate'] is not False
@@ -192,8 +193,10 @@ def verify_locked(bot, operation, source, key, scratch, image):
             observed = backup_set.verify(source, bot, operation, secret)
             if (state(result) != state(expected)
                     or result.get('databaseObjectsVerified', False) != ('databaseObjects' in expected)
+                    or result.get('databaseRowsVerified', False) != ('databaseRows' in expected)
                     or state(observed) != state(expected)
-                    or observed.get('databaseObjects') != expected.get('databaseObjects')):
+                    or observed.get('databaseObjects') != expected.get('databaseObjects')
+                    or observed.get('databaseRows') != expected.get('databaseRows')):
                 raise RuntimeError('backup state observations changed during verification')
             return result
         finally:

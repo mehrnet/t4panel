@@ -7,6 +7,7 @@ on:
     paths:
       - scripts/t4panel_backup_read_lock.py
       - scripts/t4panel_backup_inventory.py
+      - scripts/t4panel_backup_rows.py
       - scripts/t4panel_backup_sql.py
       - scripts/t4panel_backup_manifest.py
       - scripts/test-backup-read-lock.py
@@ -33,7 +34,7 @@ jobs:
       - run: sudo env GITHUB_ACTIONS=true python3 scripts/test-backup-read-lock.py
       - name: Package tested database fence
         run: |
-          tar -czf "$RUNNER_TEMP/t4panel-backup-read-lock.tar.gz" scripts/t4panel_backup_read_lock.py scripts/t4panel_backup_inventory.py scripts/t4panel_backup_manifest.py scripts/t4panel_backup_metadata_validate.py
+          tar -czf "$RUNNER_TEMP/t4panel-backup-read-lock.tar.gz" scripts/t4panel_backup_read_lock.py scripts/t4panel_backup_inventory.py scripts/t4panel_backup_rows.py scripts/t4panel_backup_manifest.py scripts/t4panel_backup_metadata_validate.py
           cd "$RUNNER_TEMP"
           sha256sum t4panel-backup-read-lock.tar.gz > t4panel-backup-read-lock.tar.gz.sha256
           sha256sum --check t4panel-backup-read-lock.tar.gz.sha256
