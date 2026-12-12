@@ -99,7 +99,7 @@ The public workspace runs `c9a71ca`, deployed from workspace CI run
 48998180150 as Worker version `1bc67118-e0fc-4af4-b2a1-c0a00e94f273`.
 Its 152 current and retained static files and both test-bot routes matched.
 It can show recent scheduler output from a compatible agent; the installed
-agent and cron runner have not yet been upgraded to provide that output.
+agent has not yet been upgraded to expose that output.
 The browser can preserve unsaved edits and avoid replaying writes during a
 future session relocation, but the central exchange is disabled and was not
 deployed with this static update. The database workspace shows the last
@@ -201,6 +201,19 @@ source, fence PHP or direct database writers, or authorize a migration. See
 
 The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.
+On 2026-12-12 its service was restarted on `pizza-next` with
+`persistent-output.conf`, which pins this exact release independently of
+the agent's mutable `current` link and checks
+`/etc/t4panel-scheduler/scheduler-binary.sha256` before startup. Do not remove
+the pin or restart the scheduler through the unpinned base unit. The
+checksum-verified `c9a71ca` cron runner captures up to 16 KiB per bot in
+root-owned, agent-readable files under `/var/log/t4panel-scheduler-output`.
+Both bots completed a scheduled run successfully after the switch; no output
+content was read. The switch's root-only operator and `rollout.json` are in
+`/root/t4panel-artifacts/scheduler-output-c9-wBcokkAb`. The exact installed
+scheduler, persistent logging, pinned startup, real PHP and surviving children
+passed isolated [run 48999677803](https://github.com/mehrnet/t4panel/actions/runs/48999677803).
+The agent still runs `819fc2e` and does not expose these new logs to owners.
 Full CI run 48935557523 and isolated upgrade/rollback runs 48937873610 and
 48937876722 passed before the switch. On 2026-12-12, a test-zone-only rollout
 held both bots' cooperating lifecycle, scheduler, agent-write and PHP locks;

@@ -1722,6 +1722,17 @@ package upgrade plus recovery from a failed schema change.
   `49021de096e1edd8c2e792e1e512790c98d2654ab2c17539106e2aefa7bff84d`.
   A matching URL does not establish delivery or ownership. The observer is not
   installed on Pizza and the complete telemetry and runtime handoff remain open.
+- [x] Capture bounded, bot-isolated persistent scheduler output and pin the
+  scheduler independently from the agent's mutable `current` link. On the
+  two-test-bot `pizza-next` zone, the `c9a71ca` runner is installed and both
+  bots completed subsequent scheduled runs successfully. The exact running
+  scheduler, hash-pin rejection, PHP output isolation and a surviving PHP child
+  across supervisor failure and scheduler restart passed isolated
+  [run 48999677803](https://github.com/mehrnet/t4panel/actions/runs/48999677803).
+  The deployed workspace supports the output field; the live agent remains
+  `819fc2e` and does not yet expose it. The one-off rollout record is under
+  `/root/t4panel-artifacts/scheduler-output-c9-wBcokkAb`; it is not a general
+  production installer or proof of customer migration readiness.
 - [x] Measure 10, 25 and 50 one-second synthetic cron jobs with the exact
   scheduler binary observed running on `pizza-next`, in an isolated CI
   container limited to two vCPUs, 1 GiB RAM and no swap. In

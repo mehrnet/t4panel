@@ -582,6 +582,19 @@ reported recent successful completions; their message content was not read.
 This verifies the observed replies, not every package feature or a complete
 cross-zone rollback.
 
+The shared scheduler was restarted on 2026-12-12 with a checksum-pinned
+`824b603` executable and the `c9a71ca` runner. The pin prevents the scheduler
+from silently changing versions when the agent's `current` link changes.
+Its persistent output directory contains separate root-owned, agent-readable
+files for the two bots; both completed a scheduled run after the change. The
+update receiver, router, agent, Caddy and MariaDB kept their PIDs. The
+one-off operator and verified rollout record remain under
+`/root/t4panel-artifacts/scheduler-output-c9-wBcokkAb`. The exact scheduler,
+pin, isolated PHP output and a surviving child across a restart passed
+[GitHub Actions run 48999677803](https://github.com/mehrnet/t4panel/actions/runs/48999677803).
+The live agent still does not expose the new output; its separate upgrade is
+pending. No customer deployment or old Pizza domain was changed.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and
