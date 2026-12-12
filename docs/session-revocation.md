@@ -102,3 +102,14 @@ sessions and peer denial, and left the scheduler, update receiver and router
 processes running. Its root-owned operation journal records switch stages;
 it is not an automatic interruption recovery service. The `198c126` baseline
 also enforces this state; earlier agents must not be used as rollbacks.
+
+The optional schema-4 stopped test-bot backup records the selected bot's
+session cutoff and latest issuance while its session lock and enrollment seal
+are checked. The exact installed agent passed the
+[backup rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48977360963),
+and the two authorized test bots' later encrypted sets were reopened and
+verified in isolated containers. This is a point-in-time observation, not a
+restoration of session state: subsequent revocations or issuances can make it
+stale. Never replace a newer cutoff with the captured value. A live handoff
+still requires the independent access gate, ownership and monotonic merge
+protocol; see [test-bot backups](test-bot-backups.md).

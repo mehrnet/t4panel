@@ -12,9 +12,10 @@ it on ordinary success or failure. It checks the selected bot's sealed agent
 mutation fence, runtime and scheduler locks, database table read locks, source
 directory, agent identity and database registry throughout capture. Database
 charset, collation and base-table count are authenticated with the set.
-The newer optional format also includes the bot's retained tracked-write
-outcomes while its agent mutation fence is held. Older sets do not include
-those records; no format here includes session-revocation state.
+The newer optional formats also include the bot's retained tracked-write
+outcomes while its agent mutation fence is held, and can include enrolled
+session-revocation state under the bot's session lock. Older sets do not
+include those records.
 
 The candidate does not include local Telegram server state, does not fence
 privileged external writers, and cannot detect a schema change that is made
@@ -283,3 +284,40 @@ bots' health before using it. The tool is restricted to the two approved test
 bots; it is not an owner-facing or scheduled backup feature. A host failure or
 forced kill can require the documented lifecycle recovery and inspection of
 any published or partial set.
+
+## Session-aware test-bot captures
+
+With `--session-seals` added to the journal-aware invocation, receipt schema 4
+also authenticates `session.json`. The selected session-state lock and
+enrollment seal are checked while the backup is captured. This records the
+cutoff and latest observed issuance at that time; it does not apply or merge
+them during verification. A later revocation or issuance makes the snapshot
+stale. Never overwrite newer session state with a backup or use it to bypass
+the required ownership and access fences.
+
+The checksum-verified `744000b` tools passed the
+[exact installed-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48977360963),
+including blocked revocation during capture, changed state, a replaced lock,
+agent restart, peer access, encryption and a synthetic restore. The
+[contained verifier](https://github.com/mehrnet/t4panel/actions/runs/48977361113)
+passed older and new set formats. The backup archive SHA-256 is
+`754b60e3754230d60988acfcbc3553fe2fe95e5cb31d5aa86ef71f44d68614ff`.
+The exact tools are staged under `/root/t4panel-artifacts/journal-backup-744000b`;
+the verifier tools and image are under `/root/t4panel-artifacts/verifier-744000b`.
+The loaded verifier platform image ID is
+`sha256:529b144d7ab3a9cf6ffc1766127a4e3ed34768f541f428d1b941d823a01403f8`.
+
+On 2026-12-12, these test-only sets were captured and restored in the
+constrained verifier, then encrypted, reopened and restored again:
+
+- `8863203143-bb1a341c93895c2e9c1bbdcd13eab64f`: 29 base tables.
+- `8973044179-bcf4dacf606aeca963ebf13c4f405db1`: 72 base tables.
+
+Both include their journal and session observations, Git history and an empty
+captured inbox. They are stored under
+`/var/lib/t4panel-test-backups/session-aware-744000b`; those originals remain
+plaintext. Both bots resumed, with reachable PHP, active schedules, matching
+webhooks and zero pending updates at the subsequent check. Public owner Git
+access and cross-bot and anonymous denial passed. These sets still omit
+Telegram-local state, do not fence all external writers, and are not live
+restore or migration authorization.

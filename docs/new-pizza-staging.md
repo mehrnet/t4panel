@@ -552,6 +552,16 @@ separate. These point-in-time sets omit Telegram and session state and cannot
 authorize a live restore or migration. The old Pizza domains and customer
 deployments were not changed. See [test-bot backups](test-bot-backups.md).
 
+The subsequent `744000b` test-only captures also recorded session-revocation
+state under the selected bot's lock and enrollment seal. Each test bot was
+captured separately, resumed, and its original and encrypted reopened set
+passed a contained restore. The encrypted copies matched their off-zone
+copies; temporary key, recovery directories and verifier containers were
+removed. Both bots reported healthy PHP, schedulers and webhooks with zero
+pending updates, and owner Git and isolation checks passed. Session snapshots
+can become stale after capture, and Telegram-local state, external-writer
+fencing and a safe live handoff remain open.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

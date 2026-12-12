@@ -1062,6 +1062,15 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   and retained journal outcomes verified. The copies are point-in-time, omit
   Telegram and session state, and do not establish safe live restore or handoff.
   See [test-bot backups](docs/test-bot-backups.md).
+- [x] Capture the enrolled session cutoff and latest issuance with each
+  authorized test-bot backup while the session lock and seal are checked.
+  The [exact-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48977360963)
+  and [contained verifier](https://github.com/mehrnet/t4panel/actions/runs/48977361113)
+  tested blocked revocation, altered state, replaced locks, encryption and
+  synthetic restoration. Both live test bots were captured separately and
+  their encrypted copies were reopened and restored in isolated containers.
+  These observations can become stale, omit Telegram-local state and do not
+  implement a safe session restore, ownership handoff or customer backup.
 - [x] Add an opt-in tracked single-row insert/delete candidate for API
   consumers, with explicit confirmation, bot-scoped operation IDs and an
   InnoDB metadata lock. Focused

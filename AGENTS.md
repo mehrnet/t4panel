@@ -130,6 +130,17 @@ zone. These sets become stale after subsequent activity, omit Telegram and
 session state, and are not an authorization to restore or migrate. See
 `docs/test-bot-backups.md` and `docs/encrypted-test-backups.md`.
 
+The newer checksum-verified `744000b` test-only backup tools also capture the
+selected session cutoff and latest issuance under its lock and enrollment
+seal. Exact installed-agent rehearsal 48977360963 and contained-verifier run
+48977361113 passed. Each test bot was cold-captured and resumed again; both
+new sets and encrypted reopened copies restored in the isolated verifier with
+their Git, 29 or 72 tables, inbox, journal and session observations intact.
+Encrypted copies were checksum-matched off-zone, and temporary recovery keys
+and directories were removed. The captured cutoff may already be stale; do
+not overwrite newer session state or treat these sets as an ownership or
+Telegram handoff. The original source sets remain plaintext on the test zone.
+
 The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.
 Full CI run 48935557523 and isolated upgrade/rollback runs 48937873610 and

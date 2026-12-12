@@ -97,3 +97,14 @@ The age identity, HMAC key and encrypted copies share one operator workstation,
 so this does not establish independent-host recovery or redundant key custody.
 These are point-in-time backups and do not include Telegram-local or session
 state or authorize a live restore.
+
+Later, the two `744000b` session-aware sets were encrypted under
+`/var/lib/t4panel-test-backups/session-aware-744000b-encrypted`, copied to the
+operator's private recovery directory and checksum-matched. Each encrypted
+set was reopened and restored with the `744000b` contained verifier, including
+its write-journal and session-state observations. The temporary age identity,
+recovered plaintext and verifier containers were removed after verification;
+the original plaintext source sets remain on the zone. The keys and off-zone
+copies remain on one workstation, so they do not establish independent-host
+recovery or redundant key custody. The sets are point-in-time, omit
+Telegram-local state and do not authorize a live restore.
