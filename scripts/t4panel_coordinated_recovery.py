@@ -157,7 +157,8 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                                                   required_zone=source if session_root is not None else None,
                                                   before_publish=verify, after_capture=after_capture,
                                                   before_capture=prepare_capture, capture_scope=capture_scope,
-                                                  required_registry=account_fence.get('registry') if panel else None)
+                                                  required_registry=account_fence.get('registry') if panel else None,
+                                                  required_socket=account_fence['socket'] if panel else None)
                             result['localFencesHeldDuringCapture'] = True
                             if account_fence is not None:
                                 result['dedicatedAccountsFenced'] = True

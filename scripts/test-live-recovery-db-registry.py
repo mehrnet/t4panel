@@ -16,6 +16,7 @@ from unittest.mock import patch
 from t4panel_access_epoch import set_epoch
 from t4panel_recovery_capture import verify_capture
 from t4panel_source_fence import prepare
+import t4panel_live_agent_identity as agent_identity
 import test_recovery_account_fence_support as database_fixture
 
 
@@ -81,13 +82,25 @@ def changed_binding(manager, root, digest, paths, account_fence):
     assert not (paths[3] / 'registry-changed').exists()
 
 
-def exercise(manager, root, base, digest, paths, account_fence):
+def exercise(manager, root, base, digest, paths, account_fence, pid):
     registry = account_fence['registry']
     wrong = registry.with_name('other.json')
     shutil.copyfile(registry, wrong); os.chown(wrong, 0, pwd.getpwnam('nobody').pw_gid); wrong.chmod(0o640)
     candidate = {**account_fence, 'registry': wrong}
     COORD.reject(lambda: COORD.take(manager, root, digest, paths, 'wrong-registry', account_fence=candidate),
                  RuntimeError, 'agent is not configured')
+    assert not (account_fence['journalRoot'] / (BOT + '.json')).exists()
+    actual_stat = os.stat
+    agent_socket = f"/proc/{pid}/root{account_fence['socket']}"
+    def different_socket(path, *args, **kwargs):
+        value = actual_stat(path, *args, **kwargs)
+        if isinstance(path, (str, bytes, Path)) and os.fsdecode(path) == agent_socket:
+            fields = list(value); fields[1] += 1
+            return os.stat_result(fields)
+        return value
+    with patch.object(agent_identity.os, 'stat', side_effect=different_socket):
+        COORD.reject(lambda: COORD.take(manager, root, digest, paths, 'wrong-socket', account_fence=account_fence),
+                     RuntimeError, 'agent directory differs from the host')
     assert not (account_fence['journalRoot'] / (BOT + '.json')).exists()
     result = COORD.run_capture(manager, root, base, digest, paths, 'registry-good', account_fence=account_fence)
     assert result['panelBindingVerified'] and not result['sourceComplete'] and not result['safeToActivate']
@@ -117,7 +130,7 @@ def main():
             account_fence = database_fixture.account_fixture(root, socket, BOT)
             account_fence['registry'] = registry_file(root, socket, account_fence['accounts'])
             with FIXTURE.agent(root, binary, socket, access_roots=True,
-                               database_registry=account_fence['registry']) as (base, _pid):
+                               database_registry=account_fence['registry']) as (base, pid):
                 token = COORD.grant(BOT, 1)
                 code, body = TRACKED.submit(base, token, 'd' * 32, "UPDATE items SET value='saved' WHERE id=1")
                 TRACKED.worktrees.expect(code, 202, body)
@@ -125,7 +138,7 @@ def main():
                 manager.stop(BOT, timeout=0)
                 prepare(manager, BOT, PAIR.SOURCE, PAIR.TARGET, PAIR.EPOCH, PAIR.OPERATION, PAIR.KEY,
                         root / 'gate', root / 'fences', root / 'inbox', root / 'epochs', 1)
-                exercise(manager, root, base, digest, paths, account_fence)
+                exercise(manager, root, base, digest, paths, account_fence, pid)
         finally:
             database.terminate(); database.wait(timeout=15)
     print('agent registry and panel binding protected the recovery capture; peer stayed available')

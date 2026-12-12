@@ -17,6 +17,9 @@ class BoundPanel:
         self.socket, self.database = str(socket), database
         if not isinstance(accounts, list) or any(not isinstance(row, dict) for row in accounts):
             raise ValueError('invalid panel account identity')
+        if any(not isinstance(row.get('username'), str) for row in accounts):
+            raise ValueError('invalid database account identity')
+        self.users = frozenset(row['username'] for row in accounts)
         panels = [row for row in accounts if row.get('purpose') == 'panel']
         if len(panels) != 1 or not isinstance(panels[0].get('username'), str) \
                 or not isinstance(panels[0].get('password'), str):
@@ -44,7 +47,7 @@ class BoundPanel:
             if (row['database'] != self.database or row['socket'] != self.socket or row['username'] != self.user
                     or not hmac.compare_digest(row['password'].encode(), self.password.encode())):
                 raise ValueError('panel database binding changed')
-            if any(other['botId'] != self.bot and other['username'] == self.user for other in registry['bindings']):
-                raise ValueError('panel database account is shared')
+            if any(other['botId'] != self.bot and other['username'] in self.users for other in registry['bindings']):
+                raise ValueError('database account is shared')
         finally:
             os.close(descriptor)

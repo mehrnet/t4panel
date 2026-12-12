@@ -43,7 +43,8 @@ def process_start(pid):
     return int(tail[1].split()[19])
 
 
-def process_environment(pid, journal, fences, required_roots=None, required_zone=None, required_registry=None):
+def process_environment(pid, journal, fences, required_roots=None, required_zone=None, required_registry=None,
+                        required_socket=None):
     with open(f'/proc/{pid}/environ', 'rb') as source:
         raw = source.read(256 * 1024 + 1)
     if len(raw) > 256 * 1024:
@@ -70,6 +71,9 @@ def process_environment(pid, journal, fences, required_roots=None, required_zone
         if not registry.is_absolute() or os.path.realpath(registry.parent) != str(registry.parent):
             raise ValueError('unsafe required database registry')
         needed[b'T4PANEL_AGENT_DATABASE_REGISTRY'] = os.fsencode(registry)
+    if required_socket is not None and (required_registry is None or not Path(required_socket).is_absolute()
+            or os.path.realpath(required_socket) != str(required_socket)):
+        raise ValueError('unsafe required database socket')
     found = {}
     for item in raw.split(b'\x00'):
         if b'=' not in item:
@@ -90,7 +94,8 @@ def process_environment(pid, journal, fences, required_roots=None, required_zone
     if len(command) != 2 or command[1] != b'serve':
         raise RuntimeError('agent is not running its server')
     registry_parent = () if required_registry is None else (Path(required_registry).parent,)
-    for path in (journal, fences, *roots.values(), *registry_parent):
+    database_socket = () if required_socket is None else (Path(required_socket),)
+    for path in (journal, fences, *roots.values(), *registry_parent, *database_socket):
         host, process = os.stat(path), os.stat(f'/proc/{pid}/root' + os.fspath(path))
         if (host.st_dev, host.st_ino) != (process.st_dev, process.st_ino):
             raise RuntimeError('agent directory differs from the host')
@@ -144,13 +149,14 @@ def lock_holder(pid, lock):
 
 class AgentIdentity:
     def __init__(self, unit, expected, journal, fences, owner, required_roots=None, required_zone=None,
-                 required_registry=None):
+                 required_registry=None, required_socket=None):
         if os.geteuid() != 0 or type(owner) is not int or owner <= 0:
             raise PermissionError('agent observation requires root and an unprivileged agent')
         self.unit, self.journal, self.fences, self.owner = unit, Path(journal), Path(fences), owner
         self.required_roots = dict(required_roots or {})
         self.required_zone = required_zone
         self.required_registry = required_registry
+        self.required_socket = required_socket
         self.pid, self.invocation = unit_state(unit)
         self.started = process_start(self.pid)
         self.executable = executable(self.pid, expected)
@@ -165,7 +171,7 @@ class AgentIdentity:
         if stamp != self.executable:
             raise RuntimeError('running agent executable changed')
         process_environment(self.pid, self.journal, self.fences, self.required_roots, self.required_zone,
-                            self.required_registry)
+                            self.required_registry, self.required_socket)
         lock_holder(self.pid, lock)
         if unit_state(self.unit) != (self.pid, self.invocation) or process_start(self.pid) != self.started:
             raise RuntimeError('running agent changed')

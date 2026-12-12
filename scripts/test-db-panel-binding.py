@@ -39,6 +39,9 @@ def main():
         duplicate = {**peer, 'socket': str(root / 'other.sock'), 'username': panel['username']}
         write(path, {'schema': 1, 'bindings': [first, duplicate]})
         reject(guard.verify)
+        duplicate['username'] = accounts[1]['username']
+        write(path, {'schema': 1, 'bindings': [first, duplicate]})
+        reject(guard.verify)
         write(path, value)
         path.chmod(0o644)
         reject(guard.verify)
