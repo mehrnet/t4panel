@@ -70,10 +70,12 @@ The `pizza-next` update receiver files now match the checksum-verified
 per-bot last-successful update duration without message content. On
 2026-12-11, a later read-only status check
 showed a 562 ms successful update for `8863203143`; this does not establish a
-user-visible reply. The `f88f945` web build passed workspace CI run
-48932336457 and is deployed as Worker version
-`017a62e6-920b-4949-a8d4-55a6ca97c31a`. The old hashed assets remain available.
-It shows Git history, changes and a selected file's historical text; older
+user-visible reply. The `4f911aa` web build passed workspace CI run
+48934225815 and is deployed as Worker version
+`97f978f9-d5b7-42d2-8bf4-fcbcf745875e`. The old hashed assets remain available.
+It shows Git history, changes and a selected file's historical text; an owner
+can load that text into a clean editor and explicitly save it. Navigation and
+session-expiry guards protect unsaved edits, but are not durable drafts. Older
 agents report unsupported views as unavailable. The root-owned Git mapping
 on `pizza-next` remains limited to the two authorized test bots. Preview is
 read-only and is not a snapshot, restore, Git push, or full backup.

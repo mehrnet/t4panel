@@ -778,6 +778,14 @@ revocation and stale placement fail safely without affecting other bots.
   and is deployed as Worker version `017a62e6-920b-4949-a8d4-55a6ca97c31a`.
   Preview is limited to 64 KiB of UTF-8 text; ignored files are absent from
   changes, and repositories needing external filters fail closed.
+- [x] Let owners load a historical text preview into a clean file editor,
+  undo it, and explicitly save with the existing expected-content check.
+  Warn before leaving unsaved edits and preserve the editor during session
+  expiry. [Workspace CI run 48934225815](https://github.com/mehrnet/t4panel/actions/runs/48934225815)
+  passed its build and Chromium checks for `4f911aa`; `npm run check` passed
+  in full run 48934225861. Worker version
+  `97f978f9-d5b7-42d2-8bf4-fcbcf745875e` serves the verified artifact.
+  This is not a full backup, atomic restore or durable unsaved draft.
 - [ ] Add recoverable snapshots, followed by
   authenticated Git Smart HTTPS. Define conflict handling, access controls and
   safe behavior for uncommitted edits before enabling pushes.

@@ -79,3 +79,17 @@ passed its build and Chromium checks. Its archive SHA-256 was
 The previous hashed assets were retained; 69 current and retained files and
 both test-bot file-manager routes matched the staged files over HTTPS. This
 did not exercise a live authenticated browser session or change the API Worker.
+
+Later on 2026-12-12, the `4f911aa` workspace was deployed as Worker version
+`97f978f9-d5b7-42d2-8bf4-fcbcf745875e` after
+[workspace CI run 48934225815](https://github.com/mehrnet/t4panel/actions/runs/48934225815)
+passed its build and Chromium checks; `npm run check` also passed in the full
+CI run 48934225861, which was still running at deployment. The verified web
+archive SHA-256 was
+`e735d3d27cacee2c986dda485ea0b73e914da8dee8f6e0e1663ab75841f0011c`.
+The owner can load a historical file preview into a clean editor, undo it, and
+choose whether to save. The workspace warns before leaving unsaved edits and
+keeps them visible on session expiry. The previous assets were retained; 78
+current and retained files and both test-bot file-manager routes matched the
+staged files over HTTPS. This did not exercise a live authenticated browser
+session or change the API Worker or zone services.
