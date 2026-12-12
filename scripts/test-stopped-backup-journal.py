@@ -20,6 +20,7 @@ import t4panel_stopped_backup as backup
 import t4panel_stopped_backup_set as backup_set
 import test_stopped_backup_fixture as fixture
 import test_stopped_backup_sessions as session_checks
+import test_stopped_session_merge as merge_checks
 
 LIVE, FIXTURE, TRACKED = fixture.LIVE, fixture.FIXTURE, fixture.TRACKED
 BOT, PEER, KEY = fixture.BOT, fixture.PEER, fixture.KEY
@@ -227,6 +228,7 @@ def main():
                     fixture.restore(root, destination, key, target_socket, head, '1' * 32)
                 finally:
                     fixture.DB.stop_server(target)
+                merge_checks.exercise(root, base, digest, destination, BOT, key, sys.modules[__name__])
                 assert readiness.enabled(PEER)
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) != pid
         finally:
