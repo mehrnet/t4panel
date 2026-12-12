@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/t4panel_live_*.py'
       - 'scripts/test-live-recovery-*.py'
+      - 'scripts/test-live-journal-snapshot.py'
       - 'scripts/test_recovery_account_fence_support.py'
       - 'scripts/t4panel_recovery_capture.py'
       - 'scripts/t4panel_coordinated_recovery.py'
@@ -23,6 +24,7 @@ on:
     paths:
       - 'scripts/t4panel_live_*.py'
       - 'scripts/test-live-recovery-*.py'
+      - 'scripts/test-live-journal-snapshot.py'
       - 'scripts/test_recovery_account_fence_support.py'
       - 'scripts/t4panel_recovery_capture.py'
       - 'scripts/t4panel_coordinated_recovery.py'
@@ -56,6 +58,8 @@ jobs:
         run: cargo build --locked -p t4panel-agent
       - name: Rehearse target-only capture with the real agent and systemd
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-systemd.py target/debug/t4panel-agent
+      - name: Snapshot one live bot journal with a real agent
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-journal-snapshot.py target/debug/t4panel-agent
       - name: Rehearse runtime-coordinated capture and peer availability
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-coordinated.py target/debug/t4panel-agent
       - name: Bind recovery to the active dynamic database registry
