@@ -193,7 +193,9 @@ fn observe_with_clock(
 }
 
 pub(crate) fn revoke(path: &Path, bot: &str, now: u64, deadline: u64) -> io::Result<bool> {
-    revoke_with_gate(path, bot, now, deadline, || crate::access_gate::allowed(bot))
+    revoke_with_gate(path, bot, now, deadline, || {
+        crate::access_gate::allowed(bot)
+    })
 }
 
 fn revoke_with_gate(

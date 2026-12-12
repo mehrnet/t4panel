@@ -12,6 +12,8 @@ import sys
 import tempfile
 import time
 
+from t4panel_session_transfer_capability import verify as verify_capability
+
 
 def load(name, file):
     spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(file))
@@ -48,6 +50,11 @@ def agent(binary, state, gate, zone):
                 time.sleep(.05)
         else:
             raise RuntimeError('fixture agent did not start')
+        status, _ = HTTP.FIXTURE.request(port, 'GET', '/v1/capabilities/session-transfer-fence', 'invalid')
+        assert status == 401
+        status, body = HTTP.FIXTURE.request(port, 'GET', '/v1/capabilities/session-transfer-fence', 'a' * 64)
+        assert status == 200 and json.loads(body) == {'version': 1, 'sessionGateRecheck': True}
+        verify_capability(process.pid)
         yield port
     finally:
         HTTP.stop(process)

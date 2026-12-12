@@ -52,7 +52,8 @@ def process_environment(pid, journal, fences, required_roots=None):
               b'T4PANEL_AGENT_MUTATION_FENCE_ROOT': os.fsencode(fences),
               b'T4PANEL_AGENT_MUTATION_FENCE_SEALS': b'1'}
     roots = required_roots or {}
-    allowed = {'T4PANEL_AGENT_ACCESS_GATE_ROOT', 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT'}
+    allowed = {'T4PANEL_AGENT_ACCESS_GATE_ROOT', 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT',
+               'T4PANEL_AGENT_REVOCATION_ROOT'}
     if not set(roots).issubset(allowed):
         raise ValueError('unsupported agent root requirement')
     for key, path in roots.items():
@@ -65,7 +66,7 @@ def process_environment(pid, journal, fences, required_roots=None):
         if b'=' not in item:
             continue
         key, value = item.split(b'=', 1)
-        if key == b'T4PANEL_AGENT_REVOCATION_ROOT':
+        if key == b'T4PANEL_AGENT_REVOCATION_ROOT' and key not in needed:
             raise RuntimeError('session revocation state is not included in this recovery capture')
         if key in needed:
             if key in found:
@@ -80,6 +81,9 @@ def process_environment(pid, journal, fences, required_roots=None):
         host, process = os.stat(path), os.stat(f'/proc/{pid}/root' + os.fspath(path))
         if (host.st_dev, host.st_ino) != (process.st_dev, process.st_ino):
             raise RuntimeError('agent directory differs from the host')
+    if 'T4PANEL_AGENT_REVOCATION_ROOT' in roots:
+        from t4panel_session_transfer_capability import verify
+        verify(pid)
 
 
 def executable(pid, expected):

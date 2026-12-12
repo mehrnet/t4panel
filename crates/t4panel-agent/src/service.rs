@@ -25,6 +25,7 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut app = Router::new()
         .route("/v1/capabilities", get(get_capabilities))
+        .route("/v1/capabilities/session-transfer-fence", get(get_session_fence))
         .with_state(Arc::<str>::from(token));
     match (
         std::env::var_os("T4PANEL_AGENT_ZONE"),
@@ -95,6 +96,14 @@ async fn get_capabilities(
         return Err(StatusCode::UNAUTHORIZED);
     }
     Ok(Json(capabilities()))
+}
+
+async fn get_session_fence(
+    state: State<Arc<str>>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, StatusCode> {
+    get_capabilities(state, headers).await?;
+    Ok(Json(serde_json::json!({"version": 1, "sessionGateRecheck": true})))
 }
 async fn check_read(
     State(config): State<Arc<(String, [u8; 32])>>,
