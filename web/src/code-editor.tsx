@@ -1,7 +1,7 @@
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { tags } from "@lezer/highlight";
 import { createEffect, onCleanup, onMount } from "solid-js";
@@ -35,6 +35,7 @@ const highlights = HighlightStyle.define([
 
 export default function CodeEditor(props: {
   path: string; text: string; readOnly?: boolean; onChange?: (text: string) => void; onSave?: () => void;
+  replacement?: { id: number; text: string }; acceptReplacement?: (id: number) => boolean;
 }) {
   let host!: HTMLDivElement;
   const access = new Compartment();
@@ -62,6 +63,12 @@ export default function CodeEditor(props: {
     createEffect(() => {
       const readOnly = props.readOnly ?? false;
       editor.dispatch({ effects: access.reconfigure([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly), EditorView.contentAttributes.of(readOnly ? { tabindex: "0" } : {})]) });
+    });
+    createEffect(() => {
+      const replacement = props.replacement;
+      if (!replacement || props.readOnly || !props.acceptReplacement?.(replacement.id)) return;
+      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: replacement.text },
+        annotations: isolateHistory.of("full") });
     });
     onCleanup(() => { disposed = true; editor.destroy(); });
   });

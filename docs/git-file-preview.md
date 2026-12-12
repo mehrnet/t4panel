@@ -9,6 +9,12 @@ UTF-8 without NUL and at most 64 KiB; binary and larger objects are reported
 without returning their contents. An older zone or a file absent at the chosen
 commit reports the preview as unavailable.
 
+The workspace candidate can load previewed text into an editable, clean file
+editor. This does not save the file; the owner can undo the replacement or
+explicitly save it through the existing expected-content check. Loading is
+disabled while the editor has unsaved changes or a save is in progress. This
+is a single-file editing aid, not a backup or an atomic bot rollback.
+
 The owner-scoped agent accepts a bounded JSON selection and passes it through the
 existing socket to the configured bot identity. The bridge validates the full
 commit hash and relative path, verifies that the object is a commit, and uses

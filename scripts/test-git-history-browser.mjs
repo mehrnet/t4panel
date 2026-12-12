@@ -76,7 +76,7 @@ const setup = `
     accessToken:'fixture', expiresAt:Date.now()+3600000});
   sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
     accounts:[fixtureSession('8863203143'), fixtureSession('12345')], activeBot:'8863203143'}));
-  window.__mode='ready'; window.__calls=[];
+  window.__mode='ready'; window.__calls=[]; window.__fileWrites=0;
   const normalFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
@@ -99,7 +99,7 @@ const setup = `
     }
     const parts = url.pathname.split('/');
     if (parts.length === 5 && parts[1] === 'v1' && parts[2] === 'files' && parts[4] === 'config.php') {
-      if (init?.method === 'PUT') return new Response('', {status:423});
+      if (init?.method === 'PUT') { window.__fileWrites++; return new Response('', {status:423}); }
       return Response.json({path:'config.php',text:'before',editable:true});
     }
     if (parts.length === 4 && parts[1] === 'v1' && parts[2] === 'files') {
@@ -230,6 +230,19 @@ try {
   await until(() => client.evaluate("!!document.querySelector('.git-preview-content')"), "file history preview");
   assert.equal(await client.evaluate("document.querySelector('.git-preview-content').textContent"), "historic <img src=x onerror=alert(1)>");
   assert.equal(await client.evaluate("document.querySelector('.git-preview-content').children.length"), 0);
+  await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Load into editor').click()");
+  await until(() => client.evaluate("document.querySelector('.cm-content')?.textContent.includes('historic <img')"), "historical text loaded into editor");
+  assert.equal(await client.evaluate("window.__fileWrites"), 0, "loading a historical file must not write it");
+  assert.equal(await client.evaluate("document.querySelector('.file-editor button[type=submit]').disabled"), false);
+  await client.evaluate("document.querySelector('.cm-content').focus()");
+  await client.send("Input.dispatchKeyEvent", {type:"rawKeyDown",key:"z",code:"KeyZ",windowsVirtualKeyCode:90,nativeVirtualKeyCode:90,modifiers:2});
+  await client.send("Input.dispatchKeyEvent", {type:"keyUp",key:"z",code:"KeyZ",windowsVirtualKeyCode:90,nativeVirtualKeyCode:90,modifiers:2});
+  await until(() => client.evaluate("document.querySelector('.cm-content')?.textContent === 'before'"), "undo historical replacement");
+  assert.equal(await client.evaluate("document.querySelector('.file-editor button[type=submit]').disabled"), true);
+  await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("!!document.querySelector('.git-preview-button:not(:disabled)')"), "reopened file history");
+  await client.evaluate("document.querySelector('.git-preview-button').click()");
+  await until(() => client.evaluate("!!document.querySelector('.git-preview-content')"), "reopened historical preview");
   for (const [mode, text] of [['preview-large', '64 KiB'], ['preview-binary', 'Binary files']]) {
     await client.evaluate(`window.__mode='${mode}'; [...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Back to history').click(); document.querySelector('.git-preview-button').click()`);
     await until(() => client.evaluate(`document.querySelector('dialog')?.textContent.includes('${text}')`), mode);
@@ -238,6 +251,14 @@ try {
   await client.evaluate("document.querySelector('.cm-content').focus()");
   await client.send("Input.insertText", { text: " changed" });
   await until(() => client.evaluate("!document.querySelector('.file-editor button[type=submit]').disabled"), "unsaved file edit");
+  await client.evaluate("document.querySelector('[aria-label=\"Git history\"]').click()");
+  await until(() => client.evaluate("!!document.querySelector('.git-preview-button:not(:disabled)')"), "dirty file history");
+  await client.evaluate("document.querySelector('.git-preview-button').click()");
+  await until(() => client.evaluate("!!document.querySelector('.git-preview-content')"), "dirty file preview");
+  assert.equal(await client.evaluate("[...document.querySelectorAll('dialog button')].find(x => x.textContent === 'Load into editor').disabled"), true);
+  assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('changed')"));
+  assert.equal(await client.evaluate("window.__fileWrites"), 0);
+  await client.evaluate("document.querySelector('dialog [aria-label=\"Close\"]').click()");
   await client.evaluate("document.querySelector('.file-editor button[type=submit]').click()");
   await until(() => client.evaluate("document.querySelector('.file-editor [role=alert]')?.textContent.includes('Another file operation')"), "busy save message");
   assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('changed')"));

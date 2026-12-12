@@ -11,6 +11,7 @@ const CodeEditor = lazy(() => import("./code-editor"));
 type FileEntry = { path: string; directory?: boolean; bytes?: number | null };
 type FileList = { entries: FileEntry[]; writable?: boolean };
 type Preview = FileEntry & { text: string | null; editable?: boolean; editingUnavailable?: boolean };
+type Replacement = { id: number; botId: string; path: string; text: string };
 type Folder = { name: string; path: string; folders: Map<string, Folder>; files: FileEntry[] };
 
 function fileTree(entries: FileEntry[]) {
@@ -128,7 +129,8 @@ function FileTree(props: { entries: FileEntry[]; path: string | null; botId: str
   </Show>;
 }
 
-function FilePreview(props: { botId: string; data: Preview; onSaved: () => void; onBusyOrDirty: (value: boolean) => void }) {
+function FilePreview(props: { botId: string; data: Preview; onSaved: () => void; onBusyOrDirty: (value: boolean) => void;
+  replacement?: Replacement; onReplacementApplied: (id: number) => void }) {
   return <Show when={props.data.editable} fallback={<>
     <div class="panel-head"><Icon name="file" /><h2 title={props.data.path}>{props.data.path}</h2></div>
       <Show when={props.data.editingUnavailable}><p class="empty" role="status">Editing is temporarily unavailable. You can still view your files.</p></Show>
@@ -139,21 +141,43 @@ function FilePreview(props: { botId: string; data: Preview; onSaved: () => void;
         </Suspense>
       </Show>
     </>}>
-      <FileEditor botId={props.botId} path={props.data.path} text={props.data.text ?? ""} onSaved={props.onSaved} onBusyOrDirty={props.onBusyOrDirty} />
+      <FileEditor botId={props.botId} path={props.data.path} text={props.data.text ?? ""} onSaved={props.onSaved} onBusyOrDirty={props.onBusyOrDirty}
+        replacement={props.replacement?.botId === props.botId && props.replacement.path === props.data.path ? props.replacement : undefined}
+        onReplacementApplied={props.onReplacementApplied} />
   </Show>;
+}
+
+function createHistoryReplacement(props: { botId: string; path: string | null }, preview: ReturnType<typeof createRead<Preview>>,
+  writable: () => boolean | undefined, busy: () => boolean) {
+  const [replacement, setReplacement] = createSignal<Replacement>();
+  let replacementId = 0;
+  createEffect(on(() => [props.botId, props.path], () => setReplacement(undefined), { defer: true }));
+  const canLoad = () => {
+    const result = preview.result();
+    return !!props.path && writable() === true && !busy() && !preview.result.loading
+      && !!result?.ok && result.data.path === props.path && result.data.editable === true;
+  };
+  function load(path: string, text: string) {
+    if (!canLoad() || path !== props.path) return false;
+    setReplacement({ id: ++replacementId, botId: props.botId, path, text });
+    return true;
+  }
+  return { replacement, canLoad, load, applied: (id: number) => setReplacement((current) => current?.id === id ? undefined : current) };
 }
 
 export function Files(props: { botId: string; path: string | null; onExpired: () => void }) {
   const [search, setSearch] = createSignal("");
   const [directory, setDirectory] = createSignal<string | null>(null);
   const [busyOrDirty, setBusyOrDirty] = createSignal(false);
-  createEffect(on(() => props.path, () => setDirectory(null), { defer: true }));
+  createEffect(on(() => [props.botId, props.path], () => setDirectory(null), { defer: true }));
   const list = createRead<FileList>("files", () => "", props.onExpired);
   const preview = createRead<Preview>("files", () => props.path ?? false, props.onExpired);
   const fileList = () => { const result = list.result(); return result?.ok && Array.isArray(result.data.entries) ? result.data : undefined; };
   const writable = () => fileList()?.writable;
+  const history = createHistoryReplacement(props, preview, writable, busyOrDirty);
   return <Explorer title="File tree" icon="files" selection={props.path} searchLabel="Search files"
-    search={search()} onSearch={setSearch} actions={<><GitHistory botId={props.botId} path={props.path} onExpired={props.onExpired} /><Show when={writable()}>
+    search={search()} onSearch={setSearch} actions={<><GitHistory botId={props.botId} path={props.path} onExpired={props.onExpired}
+      canLoad={history.canLoad()} onLoad={history.load} /><Show when={writable()}>
       <FileActions botId={props.botId} selected={directory() ? null : props.path} directory={directory()} openFile={props.path} busyOrDirty={busyOrDirty()}
         refresh={list.retry} onChanged={(action, path, destination) => {
           if (action === "delete_directory" && directory()?.replace(/\/$/, "") === path) setDirectory(null);
@@ -178,7 +202,8 @@ export function Files(props: { botId: string; path: string | null; onExpired: ()
       <ExplorerEmpty icon="file" title="Select a file" detail="Choose a file from the tree to view its contents." />
     }>
       <ReadResult read={preview} label="file" valid={(data) => data.text === null || typeof data.text === "string"}>
-        {(data) => <FilePreview botId={props.botId} data={data} onSaved={list.retry} onBusyOrDirty={setBusyOrDirty} />}
+        {(data) => <FilePreview botId={props.botId} data={data} onSaved={list.retry} onBusyOrDirty={setBusyOrDirty} replacement={history.replacement()}
+          onReplacementApplied={history.applied} />}
       </ReadResult>
     </Show>
   </Explorer>;

@@ -2,7 +2,8 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { currentSession } from "./api";
 import { getGitPreview, type GitPreview } from "./git-preview-api";
 
-export function GitFilePreview(props: { botId: string; path: string; commit: string; onExpired: () => void; onBack: () => void }) {
+export function GitFilePreview(props: { botId: string; path: string; commit: string; onExpired: () => void; onBack: () => void;
+  canLoad: boolean; onLoad: (text: string) => boolean }) {
   const [data, setData] = createSignal<GitPreview>();
   const [error, setError] = createSignal("");
   const [copied, setCopied] = createSignal(false);
@@ -23,9 +24,17 @@ export function GitFilePreview(props: { botId: string; path: string; commit: str
     try { await navigator.clipboard.writeText(value.text); setCopied(true); }
     catch { setError("Copy failed. Select the text to copy it instead."); }
   }
+  function load() {
+    const value = data();
+    if (value?.state === "ready" && props.canLoad) props.onLoad(value.text);
+  }
   return <section class="git-preview">
     <div class="git-preview-heading"><button type="button" onClick={props.onBack}>Back to history</button>
-      <Show when={data()?.state === "ready"}><button type="button" onClick={() => void copy()}>{copied() ? "Copied" : "Copy text"}</button></Show>
+      <Show when={data()?.state === "ready"}><div class="git-preview-actions">
+        <button type="button" onClick={() => void copy()}>{copied() ? "Copied" : "Copy text"}</button>
+        <button type="button" disabled={!props.canLoad} onClick={load}
+          title={props.canLoad ? "Load into the editor without saving" : "Finish current edits before loading"}>Load into editor</button>
+      </div></Show>
     </div>
     <p>Preview of <strong>{props.path}</strong> at <span class="mono">{props.commit.slice(0, 12)}</span>. The live file is unchanged.</p>
     <Show when={error()}><p class="error" role="alert">{error()}</p></Show>

@@ -164,6 +164,7 @@
 .git-changes-list strong { font-family: var(--mono); }
 .git-preview-button { display: block; margin-top: .5rem; min-height: 2rem; font-size: .78rem; }
 .git-preview-heading { display: flex; justify-content: space-between; gap: .5rem; }
+.git-preview-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .git-preview p { margin: .65rem 0; overflow-wrap: anywhere; }
 .git-preview-content { max-height: 50dvh; overflow: auto; padding: .8rem; border: 1px solid var(--border);
   border-radius: .4rem; background: var(--bg); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }

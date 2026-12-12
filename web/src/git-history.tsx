@@ -53,7 +53,8 @@ function HistoryContents(props: { history: History; busy: boolean; path: string 
   </>;
 }
 
-function GitHistoryDialog(props: { botId: string; path: string | null; onExpired: () => void }) {
+function GitHistoryDialog(props: { botId: string; path: string | null; onExpired: () => void;
+  canLoad: boolean; onLoad: (path: string, text: string) => boolean }) {
   const state = createHistoryState(props);
   const [view, setView] = createSignal<"history" | "changes" | "preview">("history");
   const [preview, setPreview] = createSignal<{ commit: string; path: string }>();
@@ -77,7 +78,11 @@ function GitHistoryDialog(props: { botId: string; path: string | null; onExpired
         </div>
         <Show when={view() === "changes"}><GitChangesView botId={props.botId} onExpired={props.onExpired} /></Show>
         <Show when={view() === "preview" ? preview() : undefined}>{(selection) => <GitFilePreview botId={props.botId}
-          path={selection().path} commit={selection().commit} onExpired={props.onExpired} onBack={() => setView("history")} />}</Show>
+          path={selection().path} commit={selection().commit} onExpired={props.onExpired} onBack={() => setView("history")}
+          canLoad={props.canLoad} onLoad={(text) => {
+            if (!props.onLoad(selection().path, text)) return false;
+            dialog.close(); return true;
+          }} />}</Show>
         <Show when={view() === "history"}>
           <Show when={state.error()}><p class="error" role="alert">{state.error()}</p></Show>
           <Show when={state.data()}>{(history) => <HistoryContents history={history()} busy={state.busy()} path={props.path} load={state.load}
@@ -89,6 +94,7 @@ function GitHistoryDialog(props: { botId: string; path: string | null; onExpired
   </>;
 }
 
-export function GitHistory(props: { botId: string; path: string | null; onExpired: () => void }) {
-  return <GitHistoryDialog botId={props.botId} path={props.path} onExpired={props.onExpired} />;
+export function GitHistory(props: { botId: string; path: string | null; onExpired: () => void;
+  canLoad: boolean; onLoad: (path: string, text: string) => boolean }) {
+  return <GitHistoryDialog botId={props.botId} path={props.path} onExpired={props.onExpired} canLoad={props.canLoad} onLoad={props.onLoad} />;
 }
