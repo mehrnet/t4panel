@@ -24,7 +24,7 @@ PROVISION = load('provision_session_revocation', 'provision-session-revocation.p
 FIRST, PEER = FIXTURE.BOTS
 
 
-def start(binary, root):
+def start(binary, root, epoch_root=None):
     with socket.socket() as reservation:
         reservation.bind(('127.0.0.1', 0))
         port = reservation.getsockname()[1]
@@ -33,6 +33,8 @@ def start(binary, root):
                 'T4PANEL_AGENT_ZONE': 'pizza', 'T4PANEL_AGENT_GRANT_KEY': FIXTURE.KEY.hex()})
     if root is not None:
         env['T4PANEL_AGENT_REVOCATION_ROOT'] = str(root)
+    if epoch_root is not None:
+        env['T4PANEL_AGENT_ACCESS_EPOCH_ROOT'] = str(epoch_root)
     process = subprocess.Popen([binary, 'serve'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     for _ in range(100):
         try:
@@ -56,9 +58,10 @@ def stop(process):
         process.stderr.close()
 
 
-def exchange(port, bot):
+def exchange(port, bot, epoch=None):
     now = int(time.time())
-    grant = FIXTURE.token(f'exchange:{bot}:pizza:{now + 30}:{now + 28800}')
+    kind = f'exchange:{bot}:pizza' if epoch is None else f'exchange2:{bot}:pizza:{epoch}'
+    grant = FIXTURE.token(f'{kind}:{now + 30}:{now + 28800}')
     status, payload = FIXTURE.request(port, 'POST', '/v1/session/refresh', grant)
     assert status == 200
     return grant, json.loads(payload)['accessToken']
@@ -110,6 +113,28 @@ def restart_check(binary, root, first, peer):
         stop(process)
 
 
+def epoch_check(binary, parent):
+    root, epochs = parent / 'epoch-revocations', parent / 'epochs'
+    root.mkdir(mode=0o700)
+    epochs.mkdir(mode=0o755)
+    for bot in (FIRST, PEER):
+        PROVISION.provision(root, bot, os.geteuid(), os.getegid())
+        (epochs / (bot + '.epoch')).write_text('1\n')
+        (epochs / (bot + '.epoch')).chmod(0o644)
+    process, port = start(binary, root, epochs)
+    try:
+        _, first = exchange(port, FIRST, 1)
+        _, peer = exchange(port, PEER, 1)
+        assert FIXTURE.request(port, 'POST', '/v1/session/revoke', first)[0] == 200
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
+        next_second()
+        _, fresh = exchange(port, FIRST, 1)
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', fresh)[0] == 200
+    finally:
+        stop(process)
+
+
 def run(binary):
     with tempfile.TemporaryDirectory(prefix='t4panel-session-revoke-') as name:
         root = Path(name) / 'revocations'
@@ -120,6 +145,7 @@ def run(binary):
         first, peer = exercise(binary, root)
         assert PROVISION.provision(root, FIRST, os.geteuid(), os.getegid())['cutoff'] > 0
         restart_check(binary, root, first, peer)
+        epoch_check(binary, Path(name))
         process, port = start(binary, None)
         try:
             _, session = exchange(port, FIRST)
