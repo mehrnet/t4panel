@@ -2,6 +2,7 @@
 """Rehearse monotonic backup session merging with a fenced disposable agent."""
 import grp
 import json
+import os
 from pathlib import Path
 import pwd
 import shutil
@@ -99,6 +100,9 @@ def merge_checks(root, base, digest, backup, bot, operation, key_path, key, fixt
         fixture.FIXTURE.wait_ready(int(base.rsplit(':', 1)[1]))
     reject(lambda: invoke(root, digest, backup, bot, operation, key, fixture, before_publish=restart_agent))
     assert current.read_bytes() == b'0 10\n'
+    replace_lock(root, digest, backup, bot, operation, key, fixture)
+    replace_backup(root, digest, backup, bot, operation, key, fixture)
+    assert current.read_bytes() == b'0 10\n'
     def interrupted():
         raise RuntimeError('synthetic interruption after publication')
     reject(lambda: invoke(root, digest, backup, bot, operation, key, fixture, after_publish=interrupted))
@@ -110,6 +114,33 @@ def merge_checks(root, base, digest, backup, bot, operation, key_path, key, fixt
     assert current.read_bytes() == b'200 900\n'
     command(root, digest, backup, bot, operation, key_path, fixture)
     peer_available(base, fixture)
+
+
+def replace_lock(root, digest, backup, bot, operation, key, fixture):
+    path = root / 'sessions' / (bot + '.lock')
+    previous = root / 'sessions' / (bot + '.previous')
+    def replace():
+        info = path.stat()
+        path.rename(previous)
+        path.touch(mode=0o600)
+        os.chown(path, info.st_uid, info.st_gid)
+    try:
+        fixture.LIVE.denied(lambda: invoke(root, digest, backup, bot, operation, key, fixture,
+                                           before_publish=replace))
+    finally:
+        if previous.exists():
+            path.unlink(missing_ok=True)
+            previous.rename(path)
+
+
+def replace_backup(root, digest, backup, bot, operation, key, fixture):
+    path = backup / 'session.json'
+    original = path.read_bytes()
+    try:
+        fixture.LIVE.denied(lambda: invoke(root, digest, backup, bot, operation, key, fixture,
+                                           before_publish=lambda: path.write_bytes(original + b' ')))
+    finally:
+        path.write_bytes(original)
 
 
 def exercise(root, base, digest, source, bot, key_path, fixture):
