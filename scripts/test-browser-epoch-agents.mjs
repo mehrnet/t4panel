@@ -1,7 +1,7 @@
 /** Test selective issuance against two disposable zone agents. */
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFile, chmod, chown, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -86,7 +86,7 @@ function signed(claims) {
   return claims + "." + createHmac("sha256", Buffer.from(keys.pizza, "hex")).update(claims).digest("hex");
 }
 
-async function exercise(env, db, zones, epochFile, gate, revocations) {
+async function exercise(env, db, zones, epochFile, gate, revocations, enroll) {
   const first = await login(env, bots[0]), peer = await login(env, bots[1]);
   assert.equal(first.status, 200); assert.equal(peer.status, 200);
   const selected = (await first.json()).accessToken, legacy = (await peer.json()).accessToken;
@@ -99,9 +99,15 @@ async function exercise(env, db, zones, epochFile, gate, revocations) {
   const old = signed(claims);
   assert.equal((await read(zones.pizza.origin, bots[0], old)).status, 401);
   const marker = join(dirname(epochFile), bots[0] + ".legacy");
-  await writeFile(marker, `5 ${now + 28800}\n`, { mode: 0o644 });
+  const firstEnrollment = enroll();
+  assert.equal(firstEnrollment.status, 0, firstEnrollment.stderr);
+  const saved = await readFile(marker, "utf8"), until = Number(saved.trim().split(" ")[1]);
+  assert.ok(until >= now + 28800);
+  const retriedEnrollment = enroll();
+  assert.equal(retriedEnrollment.status, 0, retriedEnrollment.stderr);
+  assert.equal(await readFile(marker, "utf8"), saved);
   assert.equal((await read(zones.pizza.origin, bots[0], old)).status, 204);
-  const late = signed(`zone:${bots[0]}:pizza:${now + 60}:${now + 28801}`);
+  const late = signed(`zone:${bots[0]}:pizza:${now + 60}:${until + 1}`);
   assert.equal((await read(zones.pizza.origin, bots[0], late)).status, 401);
   const exchange = signed(`exchange:${bots[0]}:pizza:${now + 30}:${now + 28800}`);
   assert.equal((await nativeFetch(zones.pizza.origin + "/v1/session/refresh", {
@@ -114,9 +120,9 @@ async function exercise(env, db, zones, epochFile, gate, revocations) {
   const upgraded = (await refreshed.json()).accessToken;
   assert.match(upgraded, /^zone2:8863203143:pizza:5:/);
   assert.equal(upgraded.split(":")[5].split(".")[0], String(now + 28800));
-  await writeFile(marker, `4 ${now + 28800}\n`);
+  await writeFile(marker, `4 ${until}\n`);
   assert.equal((await read(zones.pizza.origin, bots[0], old)).status, 401);
-  await writeFile(marker, `5 ${now + 28800}\n`);
+  await writeFile(marker, saved);
   const denied = join(gate, bots[0] + ".denied");
   await writeFile(denied, "", { mode: 0o644 });
   assert.equal((await read(zones.pizza.origin, bots[0], old)).status, 401);
@@ -138,12 +144,19 @@ if (process.getuid?.() !== 0 || process.env.GITHUB_ACTIONS !== "true" || !proces
 }
 const root = await mkdtemp(join(tmpdir(), "t4-browser-epoch-"));
 await chmod(root, 0o755);
-const binary = join(root, "agent"), epochFile = join(root, bots[0] + ".epoch");
+const binary = join(root, "agent"), epochs = join(root, "epochs"), epochFile = join(epochs, bots[0] + ".epoch");
 await copyFile(resolve(process.argv[2]), binary); await chmod(binary, 0o755);
+await mkdir(epochs, { mode: 0o755 });
 await writeFile(epochFile, "5\n", { mode: 0o644 });
 const gate = join(root, "gate"), revocations = join(root, "revocations");
 await mkdir(gate, { mode: 0o755 }); await mkdir(revocations, { mode: 0o700 });
 await chown(revocations, 65534, 65534);
+const transitionSeals = join(root, "transition-seals"), revocationSeals = join(root, "revocation-seals");
+const control = join(root, "control");
+await mkdir(transitionSeals, { mode: 0o700 }); await mkdir(revocationSeals, { mode: 0o700 });
+await mkdir(control, { mode: 0o755 });
+await writeFile(join(epochs, bots[0] + ".lock"), "", { mode: 0o600 });
+await writeFile(join(revocationSeals, bots[0] + ".seal"), "t4-session-seal-v1\n", { mode: 0o600 });
 for (const [name, content] of [[bots[0] + ".lock", ""], [bots[0] + ".cutoff", "0 0\n"]]) {
   const path = join(revocations, name);
   await writeFile(path, content, { mode: 0o600 }); await chown(path, 65534, 65534);
@@ -151,7 +164,7 @@ for (const [name, content] of [[bots[0] + ".lock", ""], [bots[0] + ".cutoff", "0
 let db, first, second;
 try {
   db = await database();
-  first = await agent(binary, "pizza", root, gate, revocations);
+  first = await agent(binary, "pizza", epochs, gate, revocations);
   second = await agent(binary, "pasta");
   const zones = { pizza: first, pasta: second };
   globalThis.fetch = (url, options) => {
@@ -164,7 +177,11 @@ try {
     ZONE_ROUTES: JSON.stringify(Object.fromEntries(Object.entries(keys).map(([zone, key]) =>
       [zone, { endpoint: `https://${zone}.example`, key }]))),
     ACCESS: { prepare: (sql) => ({ bind: (...args) => ({ first: async () => db.prepare(sql).get(...args) ?? null }) }) } };
-  await exercise(env, db, zones, epochFile, gate, revocations);
+  const enroll = () => spawnSync("/usr/bin/python3", ["scripts/provision-epoch-transition.py", bots[0],
+    "--epoch-root", epochs, "--transition-seals", transitionSeals, "--revocation-root", revocations,
+    "--revocation-seals", revocationSeals, "--gate-root", gate, "--control-root", control,
+    "--agent-user", "nobody"], { encoding: "utf8" });
+  await exercise(env, db, zones, epochFile, gate, revocations, enroll);
   console.log("selective central issuance, epoch invalidation and legacy peer isolation passed");
 } finally {
   globalThis.fetch = nativeFetch;

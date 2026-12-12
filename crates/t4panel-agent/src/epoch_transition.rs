@@ -20,7 +20,14 @@ pub(crate) fn allowed(bot: &str, epoch: u64, now: u64, deadline: u64) -> bool {
         .unwrap_or(false)
 }
 
-fn read_from(root: &Path, bot: &str, owner: u32, epoch: u64, now: u64, deadline: u64) -> io::Result<bool> {
+fn read_from(
+    root: &Path,
+    bot: &str,
+    owner: u32,
+    epoch: u64,
+    now: u64,
+    deadline: u64,
+) -> io::Result<bool> {
     if !crate::bot_id::valid(bot) || !root.is_absolute() || fs::canonicalize(root)? != root {
         return Err(io::Error::other("unsafe epoch transition directory"));
     }
@@ -42,7 +49,8 @@ fn read_from(root: &Path, bot: &str, owner: u32, epoch: u64, now: u64, deadline:
     };
     let file = File::from(fd);
     let info = file.metadata()?;
-    if !info.is_file() || info.uid() != owner || info.nlink() != 1 || info.mode() & 0o7777 != 0o644 {
+    if !info.is_file() || info.uid() != owner || info.nlink() != 1 || info.mode() & 0o7777 != 0o644
+    {
         return Err(io::Error::other("unsafe epoch transition file"));
     }
     let mut content = String::new();
@@ -55,7 +63,10 @@ fn read_from(root: &Path, bot: &str, owner: u32, epoch: u64, now: u64, deadline:
     if content != format!("{observed} {until}\n") {
         return Err(io::Error::other("invalid epoch transition file"));
     }
-    Ok(observed == epoch && until > now && until <= now.saturating_add(LIFETIME) && deadline <= until)
+    Ok(observed == epoch
+        && until > now
+        && until <= now.saturating_add(LIFETIME)
+        && deadline <= until)
 }
 
 #[cfg(test)]

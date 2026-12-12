@@ -67,6 +67,21 @@ the corresponding agents, central ownership records and a safe continuity path
 for existing sessions are ready. The current agent epoch configuration applies
 to every bot it serves, so all bots on a participating zone must be prepared.
 
+An uninstalled agent candidate can preserve already-issued sessions while a
+zone first enables epochs. A root-owned, bot-specific transition record binds
+acceptance to one epoch and an eight-hour deadline. It accepts only existing
+`zone` sessions with an original deadline inside that window; it does not
+accept old central exchange grants. Refresh converts an accepted session to
+the epoch format without extending its original deadline. A changed epoch,
+closed access gate, revoked session or expired window denies the old token.
+The gate and revocation store must be configured as well. A separate protected
+enrollment seal makes a retry reuse the original deadline and refuses to
+recreate a missing record; this helper is restricted to the two test bots.
+This only covers enabling epochs on the same zone, not changing zones or
+preserving a session after its original deadline. Direct privileged edits to
+the records bypass the helper. Clock rollback and previously unseen exchanges
+remain subject to the limitations in [session revocation](session-revocation.md).
+
 ## Fencing and inboxes
 
 The offline source coordinator records an operation-bound intent, denies owner

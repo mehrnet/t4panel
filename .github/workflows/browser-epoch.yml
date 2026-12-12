@@ -13,6 +13,8 @@ on:
       - 'crates/t4panel-agent/src/browser_grant.rs'
       - 'crates/t4panel-agent/src/epoch_transition*.rs'
       - 'scripts/test-browser-epoch-agents.mjs'
+      - 'scripts/provision-epoch-transition.py'
+      - 'scripts/test-provision-epoch-transition.py'
       - '.github/workflows/browser-epoch.yml'
   workflow_dispatch:
 
@@ -37,6 +39,8 @@ jobs:
       - run: npm run build --workspace t4panel-api
       - name: Test selective and existing ownership sessions
         run: node --test api/test/browser-epoch-selective.test.mjs api/test/browser-worker.test.mjs api/test/runtime-ownership-activation.test.mjs
+      - name: Test bounded transition enrollment and interrupted retries
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-provision-epoch-transition.py
       - name: Exercise separate epoch and legacy zone agents
         run: |
           cargo fmt --all -- --check
