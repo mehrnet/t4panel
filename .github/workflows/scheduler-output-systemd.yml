@@ -46,6 +46,6 @@ jobs:
       - name: Install disposable PHP CLI
         run: sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get install -y -qq php-cli
       - name: Test real PHP output and bot isolation under systemd
-        run: sudo python3 scripts/test-shared-scheduler-systemd.py "$RUNNER_TEMP/binary/t4panel-agent"
+        run: sudo env T4PANEL_TEST_PINNED_SCHEDULER=1 python3 scripts/test-shared-scheduler-systemd.py "$RUNNER_TEMP/binary/t4panel-agent"
       - name: Test surviving cron output after a killed supervisor and scheduler restart
-        run: sudo python3 scripts/test-scheduler-cgroup-runtime.py "$RUNNER_TEMP/binary/t4panel-agent"
+        run: sudo env T4PANEL_TEST_PINNED_SCHEDULER=1 python3 scripts/test-scheduler-cgroup-runtime.py "$RUNNER_TEMP/binary/t4panel-agent"

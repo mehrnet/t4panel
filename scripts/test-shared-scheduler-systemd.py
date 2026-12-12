@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install the packaged scheduler unit on the isolated GitHub Actions host."""
 import grp
+import hashlib
 import importlib.util
 import json
 import os
@@ -27,12 +28,15 @@ ROOTS = tuple(Path(path) for path in (
     "/var/lib/t4panel-lifecycle", "/var/lib/t4panel-scheduler",
     "/run/t4panel-runtime", "/run/t4panel-scheduler", "/var/log/t4panel-scheduler-output", "/t4panel",
     "/opt/t4panel-agent", "/opt/t4panel/runtime/php", "/opt/t4panel/php",
-    "/usr/local/libexec/t4panel"))
+    "/usr/local/libexec/t4panel", "/etc/systemd/system/t4panel-scheduler.service.d"))
 UNIT_PATH = Path("/etc/systemd/system") / UNIT
 EXTERNAL_UNIT = "botsaz-zone-scheduler.service"
 EXTERNAL_PATH = UNIT_PATH.parent / EXTERNAL_UNIT
 LOCK_PATHS = tuple(Path("/run/lock") / f"t4panel-{bot}-php.lock" for bot, _ in BOTS)
 created_users, created_groups = [], []
+PINNED = os.environ.get('T4PANEL_TEST_PINNED_SCHEDULER') == '1'
+PIN = Path('/etc/t4panel-scheduler/scheduler-binary.sha256')
+PINNED_BINARY = Path('/opt/t4panel-agent/releases/824b603/t4panel-agent')
 
 
 def command(args, *, check=True):
@@ -80,6 +84,18 @@ def write(path, content, mode=0o644):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
     path.chmod(mode)
+
+
+def pin_scheduler(agent):
+    mkdir(PINNED_BINARY.parent)
+    shutil.copyfile(agent, PINNED_BINARY)
+    PINNED_BINARY.chmod(0o755)
+    digest = hashlib.sha256(PINNED_BINARY.read_bytes()).hexdigest()
+    write(PIN, f'{digest}  {PINNED_BINARY}\n')
+    dropin = Path('/etc/systemd/system/t4panel-scheduler.service.d/persistent-output.conf')
+    write(dropin, '[Service]\n'
+          f'ExecStartPre=/usr/bin/sha256sum --status --strict --check {PIN}\n'
+          f'ExecStart=\nExecStart={PINNED_BINARY} scheduler\n')
 
 
 def install_fixture(agent):
@@ -170,6 +186,8 @@ def install_fixture(agent):
 
     shutil.copyfile(REPO / "deploy/shared-scheduler/t4panel-scheduler.service", UNIT_PATH)
     UNIT_PATH.chmod(0o644)
+    if PINNED:
+        pin_scheduler(agent)
     command(["systemctl", "daemon-reload"])
 
 
@@ -191,6 +209,14 @@ def verify_unit():
     ).stdout.lower().split()
     if set(ambient) != expected_capabilities:
         raise RuntimeError(f"scheduler service has unexpected ambient capabilities: {ambient!r}")
+    if PINNED:
+        valid = PIN.read_text()
+        PIN.write_text('0' * 64 + '  ' + str(PINNED_BINARY) + '\n')
+        rejected = command(['systemctl', 'start', UNIT], check=False)
+        if rejected.returncode == 0:
+            raise RuntimeError('scheduler accepted an unpinned binary')
+        PIN.write_text(valid)
+        command(['systemctl', 'reset-failed', UNIT])
     command(["systemctl", "start", UNIT])
     expected_php = command(["/usr/bin/php", "-r", "echo PHP_VERSION;"]).stdout.strip()
     deadline = time.monotonic() + 75
