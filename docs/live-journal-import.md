@@ -61,9 +61,13 @@ The exact `428c1e4` installed agent and `819fc2e` candidate passed an isolated
 Focused [run 48983148287](https://github.com/mehrnet/t4panel/actions/runs/48983148287)
 tested the shipped guard drop-in with service filesystem hardening, cleared
 volatile state and unsafe paths. The verified candidate binary is staged under
-`/opt/t4panel-agent/releases/819fc2e` on `pizza-next`; the installed agent and
-configuration remain unchanged. The guard and import tool have not been
-enabled there.
+`/opt/t4panel-agent/releases/819fc2e` on `pizza-next`. Guard tools from
+[full CI 48983148290](https://github.com/mehrnet/t4panel/actions/runs/48983148290)
+are staged separately under `/opt/t4panel-agent/journal-import-guard`, with
+root ownership. A scratch-only probe against the current journal accepted the
+candidate and rejected the older agent; no service was restarted. The
+installed agent and configuration remain unchanged. The guard and import tool
+have not been enabled there.
 
 The separate offline rollback inspection rejects unknown or unfinished journal
 stages while holding the journal and both authorized test bots' control and
@@ -79,6 +83,7 @@ and an injected installation failure in
 [run 48984300469](https://github.com/mehrnet/t4panel/actions/runs/48984300469).
 [Run 48984860709](https://github.com/mehrnet/t4panel/actions/runs/48984860709)
 also killed that coordinator during installation and recovered the baseline
-under the fixture's locks. That fixture is not a live deployment driver; a
-real driver must provide durable, validated operation records and maintain
-the required locks through deployment and recovery.
+under the fixture's locks. [Run 48985275455](https://github.com/mehrnet/t4panel/actions/runs/48985275455)
+covered seven interruption points, including a verified candidate. That fixture
+is not a live deployment driver; a real driver must provide durable, validated
+operation records and maintain the required locks through deployment and recovery.

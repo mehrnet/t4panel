@@ -1097,8 +1097,10 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   [focused run](https://github.com/mehrnet/t4panel/actions/runs/48984300469)
   exercised the guarded switch coordinator with systemd and an injected
   installation failure. [Run 48984860709](https://github.com/mehrnet/t4panel/actions/runs/48984860709)
-  also killed the coordinator mid-switch and recovered the baseline. Its test
-  driver is not a live deployment driver.
+  also killed the coordinator mid-switch and recovered the baseline;
+  [run 48985275455](https://github.com/mehrnet/t4panel/actions/runs/48985275455)
+  checked seven interruption boundaries. Its test driver is not a live
+  deployment driver.
 - [ ] Integrate guarded agent deployment and recovery with a fresh, complete
   source fence and target activation. The existing journal importer and
   session merge do not transfer the database, fence all writers, establish

@@ -160,12 +160,20 @@ deployment and recovery have been rehearsed. The exact `428c1e4` and
 checksum-verified candidate is staged under `/opt/t4panel-agent/releases/819fc2e`
 and `/root/t4panel-artifacts/agent-819fc2e-xqiITpOR` but is not running. Its
 executable SHA-256 is `bc940020155a9d271dc4483021087cf29696b9bf591d285d64357cf6d63a6075`.
+The verified `12d8d2d` guard tools from full CI 48983148290 are staged under
+`/opt/t4panel-agent/journal-import-guard` and
+`/root/t4panel-artifacts/journal-guard-12d8d2d-P9ygSBdl`; the service drop-in
+and policy are not enabled. A scratch-only probe accepted the staged binary,
+rejected the older binary, and checked the current journal without a service
+restart. The original archive extracts with non-root ownership by default;
+the staged tool tree was re-extracted with `--no-same-owner` and is root-owned.
 The focused reboot and guard tests passed in run 48983148287. The offline
 rollback inspection in run 48983822555 holds both test-bot fences only while
 its context remains open; exact-binary run 48984031178 also passed. It does not
 switch the agent. Focused run 48984300469 exercised a guarded-switch
 coordinator with a disposable systemd driver. Run 48984860709 also killed the
-coordinator during installation and recovered that fixture; no live deployment
+coordinator during installation and recovered that fixture; run 48985275455
+covered seven interruption boundaries. No live deployment
 driver is installed. The import does not establish a fresh source,
 fence PHP or direct database writers, or authorize opening the target gate.
 See `docs/live-journal-import.md`.
