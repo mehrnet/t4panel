@@ -7,6 +7,8 @@ on:
       - 'scripts/t4panel_live_journal*.py'
       - 'scripts/t4panel_session_transfer_capability.py'
       - 'scripts/test-journal-import*.py'
+      - 'scripts/test_live_journal_import*.py'
+      - 'scripts/import-live-test-journal.py'
       - '.github/workflows/journal-import.yml'
   pull_request:
     paths:
@@ -14,15 +16,18 @@ on:
       - 'scripts/t4panel_live_journal*.py'
       - 'scripts/t4panel_session_transfer_capability.py'
       - 'scripts/test-journal-import*.py'
+      - 'scripts/test_live_journal_import*.py'
+      - 'scripts/import-live-test-journal.py'
       - '.github/workflows/journal-import.yml'
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
@@ -36,3 +41,27 @@ jobs:
           cargo build --locked -p t4panel-agent
       - name: Test bot-specific barriers and peer access
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-fence-http.py target/debug/t4panel-agent
+      - name: Rehearse resumable live imports and interruptions
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-live.py target/debug/t4panel-agent
+      - name: Confirm installed-agent artifact provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48954952667" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+          expected="$(printf 'CI\tcompleted\tsuccess\t428c1e4d7f8fd53afd2440fe57087f5f1d7a0f9c')"
+          [[ "$actual" = "$expected" ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-428c1e4d7f8fd53afd2440fe57087f5f1d7a0f9c
+          path: ${{ runner.temp }}/agent-artifact
+          run-id: 48954952667
+          github-token: ${{ github.token }}
+      - name: Reject the old installed agent before starting an import
+        run: |
+          archive="$(find "$RUNNER_TEMP/agent-artifact" -name 't4panel-agent-[0-9]*-x86_64-unknown-linux-musl.tar.gz' -print)"
+          [[ -f "$archive" ]]
+          printf '%s  %s\n' 7741dbefd4eb0aa9e04baec7cc5484b076a501c173652959e5d1070b8f82cbf0 "$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/agent-binary"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/agent-binary"
+          printf '%s  %s\n' 4c9e7a9c3f277eb20162d1130c7d507e751661f28e4bfcbecf58eca38d8184ea "$RUNNER_TEMP/agent-binary/t4panel-agent" | sha256sum --check
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-live.py "$RUNNER_TEMP/agent-binary/t4panel-agent" --expect-old
