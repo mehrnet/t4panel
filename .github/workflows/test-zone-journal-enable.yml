@@ -8,6 +8,8 @@ on:
       - scripts/test_journal_enable_database.py
       - scripts/test_journal_enable_driver.py
       - scripts/t4panel_journal_rollout.py
+      - scripts/t4panel-test-zone-journal.py
+      - scripts/t4panel_test_journal_guard.py
       - scripts/test-journal-rollout.py
       - scripts/test-agent-upgrade-systemd.py
       - scripts/test_agent_upgrade_files.py
@@ -30,7 +32,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Check switch and interruption ordering
-        run: python3 scripts/test-journal-rollout.py
+        run: |
+          python3 scripts/test-journal-rollout.py
+          python3 -m py_compile scripts/t4panel-test-zone-journal.py scripts/t4panel_test_journal_guard.py
       - name: Confirm installed-agent artifact provenance
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,10 +77,17 @@ jobs:
       - name: Package the rehearsed rollout components
         run: |
           mkdir -p "$RUNNER_TEMP/journal-rollout"
-          cp scripts/t4panel_journal_rollout.py scripts/provision-write-journal.py \
+          cp scripts/t4panel_journal_rollout.py scripts/t4panel-test-zone-journal.py \
+             scripts/t4panel_test_journal_guard.py scripts/provision-write-journal.py \
              deploy/t4panel-agent-write-journal.conf.example "$RUNNER_TEMP/journal-rollout/"
+          archive="$RUNNER_TEMP/agent-artifact/t4panel-runtime-config-0.1.0.tar.gz"
+          printf '%s  %s\n' e27b87cd487e025b5dc35c9bb5f3baffead0e054d5bd342c8ca5c32d92965db3 "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP/journal-rollout" --strip-components=1 \
+            scripts/t4panel_live_agent_identity.py scripts/t4panel_session_transfer_capability.py
           cd "$RUNNER_TEMP/journal-rollout"
-          sha256sum t4panel_journal_rollout.py provision-write-journal.py t4panel-agent-write-journal.conf.example > SHA256SUMS
+          sha256sum t4panel_journal_rollout.py t4panel-test-zone-journal.py t4panel_test_journal_guard.py \
+            provision-write-journal.py t4panel-agent-write-journal.conf.example \
+            t4panel_live_agent_identity.py t4panel_session_transfer_capability.py > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: test-zone-journal-rollout-${{ github.sha }}
