@@ -87,6 +87,22 @@ function signed(claims) {
   return claims + "." + createHmac("sha256", Buffer.from(keys.pizza, "hex")).update(claims).digest("hex");
 }
 
+function refresh(origin, accessToken) {
+  return nativeFetch(origin + "/v1/session/refresh", {
+    method: "POST", headers: { Authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(5000),
+  });
+}
+
+async function checkRelocationPrerequisites(binary, epochs, gate, revocations) {
+  const now = Math.floor(Date.now() / 1000);
+  const transfer = signed(`relocate2:${bots[0]}:pizza:5:${now + 30}:${now + 28800}`);
+  for (const [gateRoot, revocationRoot] of [[undefined, revocations], [gate, undefined]]) {
+    const isolated = await agent(binary, "pizza", epochs, gateRoot, revocationRoot);
+    try { assert.equal((await refresh(isolated.origin, transfer)).status, 401); }
+    finally { await stop(isolated.child); }
+  }
+}
+
 async function checkTransition(zones, epochFile, gate, revocations, enroll, old) {
   const now = Math.floor(Date.now() / 1000);
   const originalDeadline = Number(old.split(":")[4].split(".")[0]);
@@ -105,12 +121,10 @@ async function checkTransition(zones, epochFile, gate, revocations, enroll, old)
   const late = signed(`zone:${bots[0]}:pizza:${now + 60}:${until + 1}`);
   assert.equal((await read(zones.pizza.origin, bots[0], late)).status, 401);
   const exchange = signed(`exchange:${bots[0]}:pizza:${now + 30}:${originalDeadline}`);
-  assert.equal((await nativeFetch(zones.pizza.origin + "/v1/session/refresh", {
-    method: "POST", headers: { Authorization: "Bearer " + exchange }, signal: AbortSignal.timeout(5000),
-  })).status, 401);
-  const refreshed = await nativeFetch(zones.pizza.origin + "/v1/session/refresh", {
-    method: "POST", headers: { Authorization: "Bearer " + old }, signal: AbortSignal.timeout(5000),
-  });
+  assert.equal((await refresh(zones.pizza.origin, exchange)).status, 401);
+  const transfer = signed(`relocate2:${bots[0]}:pizza:5:${now + 30}:${originalDeadline}`);
+  assert.equal((await refresh(zones.pizza.origin, transfer)).status, 200);
+  const refreshed = await refresh(zones.pizza.origin, old);
   assert.equal(refreshed.status, 200);
   const upgraded = (await refreshed.json()).accessToken;
   assert.match(upgraded, /^zone2:8863203143:pizza:5:/);
@@ -121,6 +135,7 @@ async function checkTransition(zones, epochFile, gate, revocations, enroll, old)
   const denied = join(gate, bots[0] + ".denied");
   await writeFile(denied, "", { mode: 0o644 });
   assert.equal((await read(zones.pizza.origin, bots[0], old)).status, 401);
+  assert.equal((await refresh(zones.pizza.origin, transfer)).status, 401);
   await unlink(denied);
   const older = signed(`zone:${bots[0]}:pizza:${now + 60}:${originalDeadline - 10}`);
   assert.equal((await read(zones.pizza.origin, bots[0], older)).status, 204);
@@ -129,6 +144,8 @@ async function checkTransition(zones, epochFile, gate, revocations, enroll, old)
   await writeFile(cutoff, `${originalDeadline - 28805} ${latest}\n`);
   assert.equal((await read(zones.pizza.origin, bots[0], older)).status, 401);
   assert.equal((await read(zones.pizza.origin, bots[0], old)).status, 204);
+  const revokedTransfer = signed(`relocate2:${bots[0]}:pizza:5:${now + 30}:${originalDeadline - 10}`);
+  assert.equal((await refresh(zones.pizza.origin, revokedTransfer)).status, 401);
   return upgraded;
 }
 
@@ -178,6 +195,7 @@ for (const [name, content] of [[bots[0] + ".lock", ""], [bots[0] + ".cutoff", "0
 let db, first, second;
 try {
   db = await database();
+  await checkRelocationPrerequisites(binary, epochs, gate, revocations);
   first = await agent(binary, "pizza", undefined, gate, revocations);
   second = await agent(binary, "pasta");
   const zones = { pizza: first, pasta: second };

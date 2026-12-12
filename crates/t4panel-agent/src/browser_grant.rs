@@ -44,6 +44,7 @@ fn session_details<'a>(
     let epoch_version = match kind {
         "zone" => "zone2",
         "exchange" => "exchange2",
+        "relocate" => "relocate2",
         _ => return None,
     };
     let token_epoch = if version == epoch_version {
@@ -53,8 +54,12 @@ fn session_details<'a>(
     };
     let expiry = fields.next()?.parse::<u64>().ok()?;
     let deadline = fields.next()?.parse::<u64>().ok()?;
-    let limit = if kind == "exchange" { 30 } else { 3600 };
+    let limit = if kind == "zone" { 3600 } else { 30 };
     (fields.next().is_none()
+        && (kind != "relocate"
+            || (current_epoch.is_some()
+                && std::env::var_os("T4PANEL_AGENT_ACCESS_GATE_ROOT").is_some()
+                && std::env::var_os("T4PANEL_AGENT_REVOCATION_ROOT").is_some()))
         && ((current_epoch.is_none() && version == kind && token_epoch.is_none())
             || (current_epoch.is_some()
                 && version == epoch_version
@@ -90,6 +95,7 @@ pub async fn refresh(
         .as_secs();
     let (bot, deadline, epoch) = session_details(token, &config.1, &config.0, now, "zone")
         .or_else(|| session_details(token, &config.1, &config.0, now, "exchange"))
+        .or_else(|| session_details(token, &config.1, &config.0, now, "relocate"))
         .ok_or(StatusCode::UNAUTHORIZED)?;
     if !crate::session_revocation::observe(bot, deadline).await? {
         return Err(StatusCode::UNAUTHORIZED);

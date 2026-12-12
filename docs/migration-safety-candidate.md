@@ -82,6 +82,18 @@ preserving a session after its original deadline. Direct privileged edits to
 the records bypass the helper. Clock rollback and previously unseen exchanges
 remain subject to the limitations in [session revocation](session-revocation.md).
 
+A separate, disabled-by-default central relocation candidate accepts only a
+still-valid epoch-bound token from the immediately preceding source zone. It
+verifies that zone's signature and requires active D1 ownership and placement
+on the target at the expected next epoch. The target receives a separately
+signed relocation exchange, which it accepts only with its epoch, access gate
+and revocation store configured; the original session deadline is retained.
+Legacy tokens do not qualify. This does not independently prove that the
+source was fenced or that the target imported the source cutoff. Do not enable
+`ENABLE_SESSION_RELOCATION` until the complete coordinator and trusted
+evidence establish those prerequisites. An unavailable target or incomplete
+handoff returns an unavailable result rather than creating a session.
+
 ## Fencing and inboxes
 
 The offline source coordinator records an operation-bound intent, denies owner
