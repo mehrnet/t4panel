@@ -8,6 +8,7 @@ import stat
 import sys
 
 from t4panel_lifecycle import checked_bot
+from t4panel_scheduler_control import CONTROL_ROOT, control_lock
 
 ROOT = Path('/etc/t4panel-agent/access-gate')
 
@@ -50,6 +51,16 @@ def set_denied(bot, root, denied, *, owner=0):
         os.close(directory)
 
 
+def change(bot, root, denied, *, control_root=CONTROL_ROOT, owner=0):
+    checked_bot(bot)
+    control_root = Path(control_root)
+    with control_lock(bot, root=control_root, owner=owner):
+        if not denied and any(os.path.lexists(control_root / (bot + suffix))
+                              for suffix in ('.migration-intent', '.migration-fence')):
+            raise RuntimeError('migration still owns the access fence')
+        set_denied(bot, root, denied, owner=owner)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('deny', 'allow'))
@@ -58,7 +69,7 @@ def main():
     if os.geteuid() != 0:
         parser.error('access fence management requires root')
     try:
-        set_denied(args.bot_id, ROOT, args.action == 'deny')
+        change(args.bot_id, ROOT, args.action == 'deny')
         print(json.dumps({'botId': args.bot_id, 'denied': args.action == 'deny'}, separators=(',', ':')))
         return 0
     except Exception:

@@ -10,6 +10,8 @@ on:
       - 'scripts/t4panel_session_transfer_*.py'
       - 'scripts/t4panel_live_*.py'
       - 'scripts/t4panel_coordinated_recovery.py'
+      - 'scripts/t4panel_access_gate.py'
+      - 'scripts/t4panel_source_fence.py'
       - 'scripts/test-recovery-closed-capture.py'
       - 'scripts/test-recovery-full-restore.py'
       - 'scripts/test_recovery_session_apply.py'

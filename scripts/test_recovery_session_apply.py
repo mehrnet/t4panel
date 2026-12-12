@@ -9,6 +9,8 @@ import subprocess
 import sys
 import time
 
+from t4panel_scheduler_control import control_lock
+
 
 def arguments(root, digest, paths, telegram, sessions, seals, gate, account, fixture, *, complete=False):
     pair, bot = fixture.PAIR, fixture.BOT
@@ -18,7 +20,8 @@ def arguments(root, digest, paths, telegram, sessions, seals, gate, account, fix
             '--bot-id', bot, '--source', pair.SOURCE, '--target', pair.TARGET, '--epoch', str(pair.EPOCH),
             '--operation', pair.OPERATION, '--key-file', str(paths[2]), *location,
             '--webhook-config-dir', str(telegram[1]), '--session-root', str(sessions), '--session-seals', str(seals),
-            '--gate-root', str(gate), '--agent-sha256', digest, '--agent-unit', fixture.FIXTURE.UNIT,
+            '--gate-root', str(gate), '--control-root', str(root / 'target-control'),
+            '--agent-sha256', digest, '--agent-unit', fixture.FIXTURE.UNIT,
             '--agent-user', account.pw_name, '--agent-group', grp.getgrgid(account.pw_gid).gr_name]
 
 
@@ -30,11 +33,19 @@ def target_environment(original, root, sessions, gate, pair):
     return target
 
 
+def peer_available(base, fixture):
+    now = int(time.time())
+    peer = fixture.TRACKED.worktrees.token(
+        f'zone2:{fixture.PEER}:{fixture.PAIR.TARGET}:1:{now + 600}:{now + 28800}', fixture.TRACKED.KEY)
+    assert fixture.TRACKED.worktrees.call(base, 'GET', f'/v1/read-access/{fixture.PEER}/files', peer)[0] == 204
+
+
 def exercise(root, base, digest, paths, telegram, fixture):
     sessions, seals, gate = (root / name for name in ('target-sessions', 'target-session-seals', 'target-gate'))
     sessions.mkdir(mode=0o700)
     seals.mkdir(mode=0o700)
     gate.mkdir(mode=0o755)
+    (root / 'target-control').mkdir(mode=0o755)
     account = pwd.getpwnam('nobody')
     os.chown(sessions, account.pw_uid, account.pw_gid)
     for bot in (fixture.BOT, fixture.PEER):
@@ -51,6 +62,9 @@ def exercise(root, base, digest, paths, telegram, fixture):
         env.write_text(target_environment(original, root, sessions, gate, fixture.PAIR))
         fixture.FIXTURE.command('restart', fixture.FIXTURE.UNIT)
         fixture.FIXTURE.wait_ready(int(base.rsplit(':', 1)[1]))
+        with control_lock(fixture.BOT, root=root / 'target-control'):
+            assert subprocess.run(complete_args, capture_output=True, timeout=30).returncode != 0
+            peer_available(base, fixture)
         assert_applied(base, sessions, marker, args, complete_args, root, paths, fixture)
     finally:
         env.write_text(original)
@@ -80,10 +94,7 @@ def assert_applied(base, sessions, marker, args, complete_args, root, paths, fix
     assert int(state.read_text().split()[0]) == 123
     assert not json.loads(subprocess.run(args, check=True, capture_output=True, timeout=30).stdout)['changed']
     assert (sessions / (fixture.PEER + '.cutoff')).read_bytes() == peer_before
-    now = int(time.time())
-    peer = fixture.TRACKED.worktrees.token(
-        f'zone2:{fixture.PEER}:{fixture.PAIR.TARGET}:1:{now + 600}:{now + 28800}', fixture.TRACKED.KEY)
-    assert fixture.TRACKED.worktrees.call(base, 'GET', f'/v1/read-access/{fixture.PEER}/files', peer)[0] == 204
+    peer_available(base, fixture)
     marker.unlink()
     assert subprocess.run(args, capture_output=True, timeout=30).returncode != 0
     assert int(state.read_text().split()[0]) == 123

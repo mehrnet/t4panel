@@ -27,6 +27,7 @@ def register(commands, common):
         if action in ('apply-session-from-closed', 'apply-session-from-complete'):
             for name in ('session-root', 'session-seals', 'gate-root', 'agent-sha256', 'agent-user', 'agent-group'):
                 parser.add_argument('--' + name, required=True)
+            parser.add_argument('--control-root', default='/var/lib/t4panel-lifecycle')
             parser.add_argument('--agent-unit', choices=('t4panel-agent.service', 't8panel-agent.service'), required=True)
         if action == 'prepare-complete-workspace':
             parser.add_argument('--telegram-archive', required=True)

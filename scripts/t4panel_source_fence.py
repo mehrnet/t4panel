@@ -130,7 +130,8 @@ def prepare(manager, bot, source, target, epoch, operation, key, gate_root, muta
     if os.path.lexists(marker):
         attest_source(manager, bot, source, target, epoch, operation, key)
     _intent(manager, bot, source, target, epoch, expected_epoch, operation)
-    _gate(bot, gate_root, owner)
+    with control_lock(bot, root=manager.state_root, owner=owner):
+        _gate(bot, gate_root, owner)
     mutation = _mutation(bot, mutation_root, owner)
     try:
         if read_epoch(epoch_root / (bot + '.epoch'), owner) == expected_epoch:
