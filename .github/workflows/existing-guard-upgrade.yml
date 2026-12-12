@@ -1,0 +1,70 @@
+name: Already-guarded agent upgrade rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Successful full CI run containing the candidate agent
+        required: true
+        type: string
+      candidate_revision:
+        description: Exact candidate commit SHA
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Confirm both artifact sources passed full CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          CANDIDATE_REVISION: ${{ inputs.candidate_revision }}
+        run: |
+          [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ && "$CANDIDATE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          for pair in "48980806992 819fc2e88a290ed24994f450ec8d8b61b2b9d9b1" "$CANDIDATE_RUN $CANDIDATE_REVISION"; do
+            read -r run revision <<< "$pair"
+            actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+            [[ "$actual" = "$(printf 'CI\tcompleted\tsuccess\t%s' "$revision")" ]]
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-819fc2e88a290ed24994f450ec8d8b61b2b9d9b1
+          path: ${{ runner.temp }}/baseline
+          run-id: 48980806992
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ inputs.candidate_revision }}
+          path: ${{ runner.temp }}/candidate
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+      - name: Verify the exact artifacts
+        run: |
+          (cd "$RUNNER_TEMP/baseline" && sha256sum --check ./*.sha256)
+          (cd "$RUNNER_TEMP/candidate" && sha256sum --check ./*.sha256)
+          mkdir "$RUNNER_TEMP/old-bin" "$RUNNER_TEMP/new-bin"
+          tar -xzf "$RUNNER_TEMP/baseline/t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz" -C "$RUNNER_TEMP/old-bin"
+          tar -xzf "$RUNNER_TEMP/candidate/t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz" -C "$RUNNER_TEMP/new-bin"
+          printf '%s  %s\n' bc940020155a9d271dc4483021087cf29696b9bf591d285d64357cf6d63a6075 "$RUNNER_TEMP/old-bin/t4panel-agent" | sha256sum --check
+          sha256sum "$RUNNER_TEMP/new-bin/t4panel-agent" | tee "$RUNNER_TEMP/candidate-binary.sha256"
+      - name: Install disposable MariaDB
+        run: sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get install -y -qq mariadb-server nginx
+      - name: Rehearse exact-binary switch, interruption recovery and rollback
+        run: |
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-test-zone-guard-systemd.py \
+            "$RUNNER_TEMP/old-bin/t4panel-agent" "$RUNNER_TEMP/new-bin/t4panel-agent" --existing-guard
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t4panel-existing-guard-rehearsal-${{ inputs.candidate_revision }}
+          path: ${{ runner.temp }}/candidate-binary.sha256
+          if-no-files-found: error
