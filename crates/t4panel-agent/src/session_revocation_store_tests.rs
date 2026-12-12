@@ -1,7 +1,10 @@
 use super::*;
 use std::{
     os::unix::fs::{PermissionsExt, symlink},
-    sync::{Arc, Barrier, atomic::{AtomicU64, Ordering}},
+    sync::{
+        Arc, Barrier,
+        atomic::{AtomicU64, Ordering},
+    },
     thread,
 };
 
@@ -10,8 +13,11 @@ const PEER: &str = "7654321099";
 
 fn fixture() -> std::path::PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let path = std::env::temp_dir().join(format!("t4-revoke-{}-{}", std::process::id(),
-                                                NEXT.fetch_add(1, Ordering::Relaxed)));
+    let path = std::env::temp_dir().join(format!(
+        "t4-revoke-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     fs::create_dir(&path).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
     for bot in [FIRST, PEER] {
@@ -75,8 +81,11 @@ fn concurrent_revocations_do_not_restore_old_access() {
         }));
     }
     barrier.wait();
-    let successes = tasks.into_iter().map(|task| task.join())
-        .filter(|result| matches!(result, Ok(Ok(true)))).count();
+    let successes = tasks
+        .into_iter()
+        .map(|task| task.join())
+        .filter(|result| matches!(result, Ok(Ok(true))))
+        .count();
     assert_eq!(successes, 1);
     assert!(!allowed(&path, FIRST, now - 1 + LIFETIME).unwrap());
     assert!(allowed(&path, PEER, now - 1 + LIFETIME).unwrap());

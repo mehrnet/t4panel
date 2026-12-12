@@ -40,7 +40,10 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
                 Router::new()
                     .route("/v1/read-access/{bot}/{view}", get(check_read))
                     .route("/v1/session/refresh", post(crate::browser_grant::refresh))
-                    .route("/v1/session/revoke", post(crate::session_revocation::revoke))
+                    .route(
+                        "/v1/session/revoke",
+                        post(crate::session_revocation::revoke),
+                    )
                     .with_state(Arc::new((zone.clone(), key))),
             );
             let raw = std::env::var_os("T4PANEL_AGENT_DATABASES");

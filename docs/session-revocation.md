@@ -30,6 +30,9 @@ Persist this state across agent upgrades and restores. Replacing it with an
 older state can make previously revoked tokens valid again. Cross-zone moves
 must transfer and fence the cutoff together with ownership before this feature
 can be considered safe for migration; that protocol is not implemented. A
+rollback to an agent that does not enforce this store can also revive revoked
+tokens. Fence browser access for affected bots before such a rollback and do
+not re-enable it until the replacement enforces the retained state. A
 password change or credential removal does **not** automatically update the
 zone cutoff. A coordinated credential change must fence new logins while the
 central credential and zone cutoff change; until that exists, operators must
