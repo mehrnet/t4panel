@@ -1,4 +1,4 @@
-# Git file preview candidate
+# Git file preview
 
 The file workspace can request a read-only preview of the selected path at one
 exact Git commit. The user must select a file and then choose a commit in Git
@@ -16,5 +16,9 @@ fixed `git cat-file` commands in the same no-child, no-socket seccomp sandbox
 as the working-tree changes view. Git warnings, missing objects, access errors,
 unsafe paths and unavailable sandbox support fail closed. These controls do not
 prove full tenant isolation without the zone's filesystem permissions and
-systemd sandbox. The candidate must pass packaged and cross-tenant integration
-tests, an isolated upgrade/rollback, and test-zone checks before live use.
+systemd sandbox. Full CI run 48818379911 and isolated upgrade/rollback run
+48932328857 passed for `f88f945`. The candidate is installed on `pizza-next`
+for the two test bots; their owner previews and cross-bot denials passed over
+local agent and public HTTPS. The web build passed workspace CI run 48932336457
+and is deployed. The public checks did not use an interactive owner browser
+session, and this feature does not establish a safe production migration.

@@ -433,6 +433,23 @@ second bot still had ten historical unverified receipts; these were preserved.
 Scheduler counters showed no failed or interrupted runs at the observation.
 This check did not send a Telegram message or establish a user-visible reply.
 
+On 2026-12-12, the verified `f88f945` agent and Git bridge replaced `8270d6f`
+after [full CI](https://github.com/mehrnet/t4panel/actions/runs/48818379911)
+and an [isolated exact-artifact upgrade/rollback](https://github.com/mehrnet/t4panel/actions/runs/48932328857).
+The deployed executable SHA-256 is
+`0ce10d129a02b30fe3158e2f7cb0a313fb2dd1abc6f5ef14303c43cb61ea7e36`.
+Before the switch, a read-only, network-isolated sidecar checked both live Git
+statuses and historical-file previews without changing either index. The
+switch held both bots' cooperating control, lifecycle and mutation locks.
+History, changes, file preview, peer denial and unauthenticated denial passed
+locally and through public HTTPS. Both lifecycle states remained running; both
+inboxes reported zero queued, leased or uncertain updates. The scheduler,
+update receiver and router stayed active. The old release and bridge are
+retained under `/opt/t4panel-agent/releases/8270d6f` and
+`/root/t4panel-artifacts/f88f945/rollback`. No Telegram messages were sent.
+These observations do not prove a user-visible reply, a current full backup,
+or a write-aware rollback.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

@@ -765,13 +765,25 @@ revocation and stale placement fail safely without affecting other bots.
   passed for `eb926b3`; Worker version
   `af75dd89-457e-4a6b-9495-6013630c3b77` serves the verified artifact and 59
   current and retained assets.
-- [ ] Roll out owner-visible Git history and add recoverable snapshots, followed by
+- [x] Add and deploy owner-visible working-tree changes and a read-only preview
+  of a selected file at a commit. Full
+  [CI run 48818379911](https://github.com/mehrnet/t4panel/actions/runs/48818379911)
+  passed for `f88f945` after an unrelated runner package mirror failure was
+  retried. The exact installed `8270d6f` agent and candidate passed
+  [upgrade/rollback run 48932328857](https://github.com/mehrnet/t4panel/actions/runs/48932328857).
+  Both test bots' history, changes and preview passed locally and via public
+  HTTPS, including peer denial, with their indexes unchanged in a read-only
+  sidecar. The web artifact passed
+  [workspace run 48932336457](https://github.com/mehrnet/t4panel/actions/runs/48932336457)
+  and is deployed as Worker version `017a62e6-920b-4949-a8d4-55a6ca97c31a`.
+  Preview is limited to 64 KiB of UTF-8 text; ignored files are absent from
+  changes, and repositories needing external filters fail closed.
+- [ ] Add recoverable snapshots, followed by
   authenticated Git Smart HTTPS. Define conflict handling, access controls and
   safe behavior for uncommitted edits before enabling pushes.
-  A read-only working-tree changes view is under test; it does not create
-  snapshots, restore files or modify the Git index. Its Git status subprocess
-  must block child processes and fail closed on warnings, since repository
-  filters can otherwise execute commands while status is being computed.
+  The deployed read-only views do not create snapshots, restore files or
+  modify the Git index. Git status blocks child processes and fails closed on
+  warnings, since repository filters can otherwise execute commands.
 - [ ] Implement pinned upstream package imports and a reviewed three-way
   merge. Provide a pre-change recovery point and handle interrupted updates.
 

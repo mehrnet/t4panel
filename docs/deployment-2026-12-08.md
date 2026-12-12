@@ -70,3 +70,12 @@ unsupported agents report it unavailable, including older agents that return
 401 for a valid non-pilot session. The index, both test-bot file-manager
 routes and all 59 current and retained assets matched the verified deployment.
 The generalized zone-agent candidate was not deployed by this web update.
+
+On 2026-12-12, the `f88f945` workspace was deployed as Worker version
+`017a62e6-920b-4949-a8d4-55a6ca97c31a` after
+[workspace CI run 48932336457](https://github.com/mehrnet/t4panel/actions/runs/48932336457)
+passed its build and Chromium checks. Its archive SHA-256 was
+`ee1ada16dfbce4f47ea954ad2f3c0a5fb5ca08f68c1ce23e3b319edb0ad3acf7`.
+The previous hashed assets were retained; 69 current and retained files and
+both test-bot file-manager routes matched the staged files over HTTPS. This
+did not exercise a live authenticated browser session or change the API Worker.

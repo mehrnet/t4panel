@@ -108,14 +108,21 @@ systemd sandbox active, enforce the per-bot filesystem boundary and retain the
 bounded output and timeout checks. Very large, invalid or unsupported metadata
 returns an error rather than partial history.
 
-## Working-tree changes candidate
+## Working-tree changes
 
-The source candidate adds a bounded, owner-scoped Changes view for staged,
+The deployed agent adds a bounded, owner-scoped Changes view for staged,
 unstaged, untracked and conflicted files. It does not update the Git index or
 create a commit. Untracked files ignored by Git are omitted. Git can invoke
 repository-defined filters while computing status, so the status child requires
 `libseccomp.so.2` and is restricted from spawning processes or opening sockets.
 If the sandbox is unavailable, or Git emits a warning such as a filter it
 cannot run, the operation fails closed instead of reporting a partial result.
-This candidate is not yet installed on the zone; snapshots, restore, push and
-package merges remain separate work.
+On 2026-12-12, the checksum-verified `f88f945` candidate was installed on
+`pizza-next` after [full CI](https://github.com/mehrnet/t4panel/actions/runs/48818379911)
+and an [exact-artifact upgrade/rollback rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48932328857).
+A network-isolated, read-only sidecar observed 13 and 215 change entries for
+the two test bots respectively, with their indexes unchanged. Both views and
+cross-bot denial passed through the local agent and public HTTPS. The mapping
+remains limited to the two test bots. See [file preview](git-file-preview.md)
+for the additional read-only commit view. Snapshots, restore, push and package
+merges remain separate work.

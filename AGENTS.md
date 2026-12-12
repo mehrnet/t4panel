@@ -52,13 +52,14 @@ a fresh drained reverse capture and a new Telegram ownership handoff. The
 source and target capture directories contain private data; see
 `docs/new-pizza-staging.md`. No customer bot or old Pizza domain was moved.
 
-The `pizza-next` agent is `8270d6fe7f8d73bab25641baa1e7c7d561e77d2d`,
-installed from full CI run 48758921807 after an exact-artifact upgrade and
-rollback rehearsal in run 48762401726. Its executable SHA-256 is
-`e75cf9cf3141b2bb11bdc25aca355bb8c410a59fda18b8c12c392db41d4a222e`.
-The two test bots' Git history and peer-denial checks passed through the local
-agent and public zone HTTPS route. The shared scheduler, update receiver and
-router were not restarted. The previous `8b7e32c` release and previous Git
+The `pizza-next` agent is `f88f9456dbc187e123af15eace1cf4b61202ac44`,
+installed from full CI run 48818379911 after an exact-artifact upgrade and
+rollback rehearsal in run 48932328857. Its executable SHA-256 is
+`0ce10d129a02b30fe3158e2f7cb0a313fb2dd1abc6f5ef14303c43cb61ea7e36`.
+Both test bots' Git history, working-tree changes and historical-file preview
+passed through the local agent and public zone HTTPS route, with peer and
+unauthenticated requests denied. The shared scheduler, update receiver and
+router were not restarted. The previous `8270d6f` release and previous Git
 bridge remain available for rollback. Its scheduler CLI
 preparation helper is the separately tested `3f906ae` version from focused CI
 run 48581247506. See `docs/new-pizza-staging.md` for the scoped observations
@@ -69,12 +70,13 @@ The `pizza-next` update receiver files now match the checksum-verified
 per-bot last-successful update duration without message content. On
 2026-12-11, a later read-only status check
 showed a 562 ms successful update for `8863203143`; this does not establish a
-user-visible reply. The later `eb926b3` web build passed workspace CI run
-48759463380 and is deployed as Worker version
-`af75dd89-457e-4a6b-9495-6013630c3b77`. The old hashed assets remain available.
-It shows the Git history control for tenants and tolerates older agents. The
-generalized Git-history agent and bridge are installed on `pizza-next`, with
-the mapping still limited to the two authorized test bots.
+user-visible reply. The `f88f945` web build passed workspace CI run
+48932336457 and is deployed as Worker version
+`017a62e6-920b-4949-a8d4-55a6ca97c31a`. The old hashed assets remain available.
+It shows Git history, changes and a selected file's historical text; older
+agents report unsupported views as unavailable. The root-owned Git mapping
+on `pizza-next` remains limited to the two authorized test bots. Preview is
+read-only and is not a snapshot, restore, Git push, or full backup.
 On 2026-12-11, each test bot's runtime identity used its selected PHP CLI and
 FPM pool to call `getMe` through the TLS loopback Telegram compatibility route.
 The local API returned the expected bot ID for each; temporary FPM probe files
