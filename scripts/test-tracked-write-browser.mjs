@@ -116,6 +116,13 @@ const setup = `
       if (window.__mode === 'slowHistory') return await new Promise(resolve => {
         window.__releaseHistory=()=>resolve(new Response('{}', {status:401}));
       });
+      if (window.__mode === 'slowCapacity' && bot === '8863203143') return await new Promise(resolve => {
+        window.__releaseCapacity=()=>resolve(Response.json({botId:bot,operationIds:Array.from({length:512},(_,i)=>i.toString(16).padStart(32,'0')),limit:512}));
+      });
+      if (window.__mode === 'nearHistory' || window.__mode === 'fullHistory') {
+        const count=window.__mode === 'nearHistory' ? 410 : 512;
+        return Response.json({botId:bot,operationIds:Array.from({length:count},(_,i)=>i.toString(16).padStart(32,'0')),limit:512});
+      }
       return Response.json({botId:bot,operationIds:['f'.repeat(32)],limit:512});
     }
     if (url.pathname.includes('/writes/')) {
@@ -351,6 +358,22 @@ try {
   assert.ok(await client.evaluate("[...document.querySelectorAll('.account-options button')].some(x=>x.textContent.includes('8863203143'))"));
   await open("8973044179");
   assert.equal(await client.evaluate("document.querySelector('#tracked-write-id').value"), "");
+  await client.evaluate("sessionStorage.setItem('fixture.trackingMode','nearHistory')");
+  await openData("8863203143");
+  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.textContent.includes('History near limit 410 / 512')"), "near-full write history");
+  assert.ok(await client.evaluate("document.querySelector('.database-write-capacity').title.includes('New tracked writes stop')"));
+  await client.evaluate("window.__mode='fullHistory'; [...document.querySelectorAll('tbody td')].find(x=>x.textContent.trim()==='old').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
+  await until(() => client.evaluate("!!document.querySelector('.database-cell-input')"), "cell editor near capacity");
+  await client.evaluate("{const input=document.querySelector('.database-cell-input'); input.value='changed'; input.dispatchEvent(new Event('input',{bubbles:true})); input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}");
+  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.textContent.includes('History full 512 / 512')"), "write history refreshed after an edit");
+  await client.evaluate("sessionStorage.setItem('fixture.trackingMode','slowCapacity')");
+  await openData("8863203143");
+  await until(() => client.evaluate("!!window.__releaseCapacity"), "pending first-bot capacity request");
+  await client.evaluate("document.querySelector('[aria-label=\"Bot accounts\"]').click(); [...document.querySelectorAll('.account-options button')].find(x=>x.textContent.includes('8973044179')).click()");
+  await until(() => client.evaluate("location.pathname.startsWith('/8973044179')"), "account switch during capacity request");
+  await until(() => client.evaluate("document.querySelector('.database-write-capacity')?.textContent.includes('History 1 / 512')"), "second-bot capacity");
+  await client.evaluate("window.__releaseCapacity(); new Promise(resolve=>setTimeout(resolve,200))");
+  assert.ok(await client.evaluate("document.querySelector('.database-write-capacity')?.textContent.includes('History 1 / 512')"));
   console.log("tracked SQL UI: recovery, lost responses, older zones and bot isolation passed");
 } finally {
   client?.socket.close();

@@ -3,6 +3,8 @@ import { DatabaseExport } from "./database-export";
 import { DatabaseImport } from "./database-import";
 import { createRead, ReadResult } from "./explorer";
 import { Link, workspaceUrl } from "./navigation";
+import { TrackedWriteCapacity } from "./tracked-write-capacity";
+import { trackedWriteAvailability } from "./tracked-write-availability";
 
 type TablePage = { tables: string[]; nextOffset: number | null; total?: number };
 const pageSize = 25;
@@ -10,12 +12,14 @@ const pageSize = 25;
 export function DatabaseRecovery(props: { botId: string; onExpired: () => void }) {
   const [table, setTable] = createSignal("");
   const [offset, setOffset] = createSignal(0);
+  const tracking = trackedWriteAvailability(() => props.botId, "import");
   const tables = createRead<TablePage>("database", () => new URLSearchParams({
     limit: String(pageSize), offset: String(offset()),
   }).toString(), props.onExpired);
   createEffect(on(() => props.botId, () => { setTable(""); setOffset(0); tables.retry(); }, { defer: true }));
   return <section class="panel" style={{ padding: "1.25rem", display: "grid", gap: "1rem" }}>
-    <div class="panel-head"><h2>Table export and import</h2><Link href={workspaceUrl("database", props.botId)}>Back to tables</Link></div>
+    <div class="panel-head"><h2>Table export and import</h2><TrackedWriteCapacity botId={props.botId} availability={tracking} />
+      <Link href={workspaceUrl("database", props.botId)}>Back to tables</Link></div>
     <p>Export or import rows for one existing table. This is not a full database or bot backup.</p>
     <ReadResult read={tables} label="tables" valid={(data) => Array.isArray(data.tables)}>
       {(page) => <>

@@ -8,6 +8,7 @@ import { createDatabaseDelete } from "./database-delete";
 import { DatabaseRecovery } from "./database-recovery";
 import { confirmedCellSave, DatabaseCell, pendingCellSaves, type CellEdit } from "./database-cell";
 import { trackedWriteFeatures, type trackedWriteAvailability } from "./tracked-write-availability";
+import { TrackedWriteCapacity } from "./tracked-write-capacity";
 import "./database.css";
 import { Icon } from "./icon";
 import { Link, navigate, useLocation, workspaceUrl } from "./navigation";
@@ -145,6 +146,7 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
     () => props.table === null || mode() !== "data" ? false : databaseQuery(props.offset, props.table), props.onExpired);
   return <Show when={props.table !== null} fallback={
     <><div class="panel-head"><Icon name="database" /><h2>Query</h2>
+      <TrackedWriteCapacity botId={props.botId} availability={() => features("query")} />
       <button class="database-refresh" type="button" aria-label="Refresh" title="Refresh" onClick={props.refreshTables}><Icon name="refresh" /></button>
     </div><DatabaseQuery botId={props.botId} onExpired={props.onExpired} onChanged={props.refreshTables} />
     <div class="explorer-pagination database-schema-footer" aria-hidden="true" /></>
@@ -155,6 +157,7 @@ function DatabaseRows(props: DatabaseProps & { tablesOffset: number; refreshTabl
         <button type="button" aria-pressed={mode() === "schema"} onClick={() => setMode("schema")}>Schema</button>
         <button type="button" aria-pressed={mode() === "query"} onClick={() => setMode("query")}>Query</button>
       </div>
+      <TrackedWriteCapacity botId={props.botId} availability={() => features("query")} />
       <button class="database-refresh" type="button" aria-label="Refresh" title="Refresh" onClick={() => {
         props.refreshTables();
         if (mode() === "data") rows.retry();
