@@ -73,3 +73,7 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/agent-binary"
           printf '%s  %s\n' 4c9e7a9c3f277eb20162d1130c7d507e751661f28e4bfcbecf58eca38d8184ea "$RUNNER_TEMP/agent-binary/t4panel-agent" | sha256sum --check
           sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-live.py "$RUNNER_TEMP/agent-binary/t4panel-agent" --expect-old
+      - name: Rehearse guarded upgrade, interruption and clean rollback
+        run: |
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-upgrade.py \
+            "$RUNNER_TEMP/agent-binary/t4panel-agent" target/debug/t4panel-agent
