@@ -11,6 +11,7 @@ on:
       - 'web/src/session-revocation.ts'
       - 'scripts/provision-session-revocation.py'
       - 'scripts/test-session-revocation-http.py'
+      - 'scripts/test-session-revocation-systemd.py'
       - 'scripts/test-git-history-browser.mjs'
       - 'deploy/Caddyfile.zone-browser'
       - '.github/workflows/session-revocation.yml'
@@ -43,6 +44,8 @@ jobs:
           cargo test --locked -p t4panel-agent
       - name: Exercise real agent session revocation
         run: sudo python3 scripts/test-session-revocation-http.py target/debug/t4panel-agent
+      - name: Exercise opt-in service isolation and restart
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-session-revocation-systemd.py target/debug/t4panel-agent
       - run: npm ci
       - run: npm run check --workspace t4panel-web
       - run: node scripts/check-source.mjs
