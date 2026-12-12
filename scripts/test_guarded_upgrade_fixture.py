@@ -2,12 +2,13 @@
 """Disposable systemd driver for the guarded agent-switch coordinator."""
 from contextlib import ExitStack, contextmanager
 import hashlib
-import json
 import os
 from pathlib import Path
 import signal
 
+from t4panel_guarded_upgrade_driver import Driver
 from t4panel_guarded_upgrade_files import UpgradeFiles
+from t4panel_guarded_upgrade_record import Record
 from t4panel_journal_rollback_safety import inspect
 from t4panel_live_recovery import open_fence
 from t4panel_scheduler_control import control_lock
@@ -21,7 +22,7 @@ def digest(path):
         return hashlib.file_digest(binary, 'sha256').hexdigest()
 
 
-class Driver:
+class Host:
     def __init__(self, root, base, baseline, candidate, dropin, *, fail_install=False, kill_at=None):
         self.root, self.base = root, base
         self.baseline, self.candidate = baseline / 't4panel-agent', candidate / 't4panel-agent'
@@ -35,8 +36,13 @@ class Driver:
                                   baseline, candidate, digest(self.baseline), digest(self.candidate), guard)
 
     def interrupt(self, stage):
+        if stage.startswith('record:'):
+            self.events.append(stage.removeprefix('record:'))
         if self.kill_at == stage:
             os.kill(os.getpid(), signal.SIGKILL)
+        if self.fail_install and stage == 'install':
+            self.fail_install = False
+            raise RuntimeError('injected install failure')
 
     def check(self):
         assert digest(self.binary) == digest(self.baseline)
@@ -69,26 +75,7 @@ class Driver:
 
     def verify_baseline(self, before): self.verify_common(before, self.baseline)
     def verify_candidate(self, before): self.verify_common(before, self.candidate)
-    def record(self, phase):
-        self.events.append(phase)
-        temporary, target = self.root / 'upgrade.next', self.root / 'upgrade.json'
-        with temporary.open('w') as output:
-            json.dump({'phase': phase}, output)
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary, target)
-        directory = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-        self.interrupt('record:' + phase)
-
-    def check_recovery(self):
-        assert self.recovery_phase() in ('prepared', 'stopped', 'configured', 'manual_recovery_required',
-                                         'baseline_restored', 'verified')
-
-    def recovery_phase(self): return json.loads((self.root / 'upgrade.json').read_text())['phase']
+    def check_recovery(self): pass
     def confirm_baseline(self): self.verify_common(self.observe(), self.baseline)
     def confirm_candidate(self): self.verify_common(self.observe(), self.candidate)
     def stop(self): fixture.FIXTURE.command('stop', fixture.FIXTURE.UNIT)
@@ -110,12 +97,11 @@ class Driver:
             yield
             assert inspect(journal) == before
 
-    def install(self):
-        self.files.install(self.interrupt)
-        self.interrupt('install')
-        if self.fail_install:
-            self.fail_install = False
-            raise RuntimeError('injected install failure')
 
-    def restore(self):
-        self.files.restore()
+
+def driver(root, base, baseline, candidate, dropin, operation, **kwargs):
+    host = Host(root, base, baseline, candidate, dropin, **kwargs)
+    records = root / operation
+    records.mkdir(mode=0o700)
+    ledger = Record(records, host.files)
+    return Driver(host.files, ledger, host)

@@ -19,7 +19,7 @@ def crash_recovery(root, base, old, new, dropin):
     phases = ('prepared', 'stopped', 'stopped', 'stopped', 'stopped', 'stopped', 'stopped',
               'configured', 'configured', 'configured', 'verified')
     for index, (stage, phase) in enumerate(zip(stages, phases)):
-        interrupted = rollout.Driver(root, base, old, new, dropin, kill_at=stage)
+        interrupted = rollout.driver(root, base, old, new, dropin, f'operation-{index}', kill_at=stage)
         before = interrupted.observe()
         child = os.fork()
         if child == 0:
@@ -28,7 +28,7 @@ def crash_recovery(root, base, old, new, dropin):
         _, status = os.waitpid(child, 0)
         assert os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGKILL
         assert interrupted.recovery_phase() == phase
-        interrupted.kill_at = None
+        interrupted.host.kill_at = None
         result = recover(interrupted)
         if phase == 'verified':
             assert result == {'recovered': False, 'active': 'candidate'}
@@ -76,18 +76,19 @@ def run(baseline, candidate):
                 with fixture.agent(root, current / 't4panel-agent', socket, guarded=False, hardened=True,
                                    extra_service=pin_check) as (base, _pid):
                     fixture.LIVE.peer_write(base, 'a' * 32)
-                    driver = rollout.Driver(root, base, old, new, dropin, fail_install=True)
+                    driver = rollout.driver(root, base, old, new, dropin, 'operation-failure', fail_install=True)
                     try:
                         switch(driver)
                     except RuntimeError as error:
                         assert str(error) == 'injected install failure'
                     else:
                         raise AssertionError('failed install was accepted')
-                    assert driver.events[-1] == 'baseline_restored'
+                    assert driver.host.events[-1] == 'baseline_restored'
                     fixture.LIVE.peer_write(base, 'b' * 32)
                     crash_recovery(root, base, old, new, dropin)
+                    driver = rollout.driver(root, base, old, new, dropin, 'operation-success')
                     assert switch(driver) == {'checked': True, 'activated': True}
-                    assert driver.events[-1] == 'verified'
+                    assert driver.host.events[-1] == 'verified'
                     fixture.LIVE.peer_write(base, 'c' * 32)
             finally:
                 database.terminate()
