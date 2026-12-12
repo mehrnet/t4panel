@@ -1550,6 +1550,14 @@ package upgrade plus recovery from a failed schema change.
   `49021de096e1edd8c2e792e1e512790c98d2654ab2c17539106e2aefa7bff84d`.
   A matching URL does not establish delivery or ownership. The observer is not
   installed on Pizza and the complete telemetry and runtime handoff remain open.
+- [x] Measure 10, 25 and 50 one-second synthetic cron jobs with the exact
+  scheduler binary observed running on `pizza-next`, in an isolated CI
+  container limited to two vCPUs, 1 GiB RAM and no swap. In
+  [run 48935799065](https://github.com/mehrnet/t4panel/actions/runs/48935799065),
+  first-start to last-completion times were 4.96, 12.96 and 25.20 seconds;
+  all jobs completed with at most four concurrent runs and no recorded
+  capacity skips or coalescing. See [the fixture](docs/scheduler-capacity.md).
+  This does not measure real PHP, FPM, Telegram or production-zone capacity.
 - [ ] Load-test the shared services with representative tenant and cron counts
   on isolated infrastructure, and establish resource and latency thresholds.
 
