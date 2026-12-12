@@ -28,8 +28,8 @@ def reject(action, expected=(ValueError, RuntimeError, OSError)):
     raise AssertionError('unsafe database account fence was accepted')
 
 
-def generated(bot):
-    return [{'purpose': purpose, 'username': 't4' + bot + suffix + 'a' * 12, 'password': password * 64}
+def generated(bot, marker='a'):
+    return [{'purpose': purpose, 'username': 't4' + bot + suffix + marker * 12, 'password': password * 64}
             for purpose, suffix, password in (('panel', 'p', 'a'), ('runtime', 'r', 'b'))]
 
 
@@ -100,6 +100,8 @@ def exercise(root, socket):
         assert other.poll() is None and connect(other_cfg, socket) == 0
         assert connect(selected_cfg, socket) != 0
         assert sql.command(socket, 'SELECT COUNT(*) FROM bot_a.items') == ['0']
+        sql.command(socket, 'INSERT INTO bot_a.items VALUES (8)')
+        assert sql.command(socket, 'SELECT COUNT(*) FROM bot_a.items') == ['1']
         assert action() == result
         reject(lambda: action('b' * 32))
         sql.command(socket, f"ALTER USER '{accounts[0]['username']}'@'localhost' ACCOUNT UNLOCK")
@@ -137,6 +139,39 @@ def interruption(root, socket):
         os.close(descriptor)
 
 
+def killed_owner(root, socket):
+    accounts = generated(BOT, 'b')
+    sql.command(socket, 'CREATE DATABASE bot_c')
+    for row in accounts:
+        sql.create(socket, 'bot_c', row['username'], row['password'])
+    state = root / 'killed'; state.mkdir(mode=0o700)
+    action = lambda: fence.fence(BOT, 'd' * 32, socket, 'bot_c', accounts, state, confirm=confirm)
+    pid = os.fork()
+    if pid == 0:
+        original = sql.command
+        def terminate(target, query, **kwargs):
+            if query.startswith('KILL USER') and accounts[1]['username'] in query:
+                os._exit(73)
+            return original(target, query, **kwargs)
+        sql.command = terminate
+        try:
+            action()
+        finally:
+            os._exit(74)
+    _pid, status = os.waitpid(pid, 0)
+    assert os.WIFEXITED(status) and os.WEXITSTATUS(status) == 73
+    path = state / (BOT + '.json')
+    assert json.loads(path.read_text())['stage'] == 'prepared'
+    assert all(fence.account_state(socket, item['username']) for item in accounts)
+    assert action()['accountsFenced'] == 2
+    saved = path.read_bytes()
+    value = json.loads(saved); value['server']['pid'] += 1
+    path.write_text(json.dumps(value)); path.chmod(0o600)
+    reject(action)
+    path.write_bytes(saved); path.chmod(0o600)
+    assert action()['accountsFenced'] == 2
+
+
 def main():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('this fixture requires an isolated root CI runner')
@@ -146,6 +181,7 @@ def main():
         try:
             exercise(root, socket)
             interruption(root, socket)
+            killed_owner(root, socket)
         finally:
             fixture.stop_server(server)
     print('dedicated account locks, session drain, peer isolation and interrupted retry passed')

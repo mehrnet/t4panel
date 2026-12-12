@@ -13,8 +13,8 @@ import re
 
 import t4panel_database_credential_sql as sql
 import t4panel_db_account_fence_journal as journal
+import t4panel_db_account_fence_server as server
 from t4panel_backup_manifest import DATABASE
-from t4panel_backup_read_lock import socket_identity
 from t4panel_lifecycle import checked_bot
 
 OPERATION = re.compile(r'[0-9a-f]{32}\Z', re.ASCII)
@@ -59,8 +59,8 @@ def grants(socket, accounts):
 
 
 def guard(socket, identity, root, root_fd, confirm):
-    if socket_identity(socket) != identity:
-        raise RuntimeError('database socket changed')
+    if server.identity(socket) != identity:
+        raise RuntimeError('database server identity changed')
     journal.verify_root(root, root_fd)
     confirm()
 
@@ -68,7 +68,7 @@ def guard(socket, identity, root, root_fd, confirm):
 def snapshot(bot, operation, socket, identity, database, accounts):
     account_grants, public_grants = grants(socket, accounts)
     return {'schema': 1, 'botId': bot, 'operation': operation, 'socket': str(socket),
-            'socketDevice': identity[0], 'socketInode': identity[1], 'database': database,
+            'server': identity, 'database': database,
             'accounts': [{'purpose': row['purpose'], 'username': row['username']} for row in accounts],
             'grantHashes': account_grants, 'publicGrantsHash': public_grants, 'stage': 'prepared'}
 
@@ -76,7 +76,9 @@ def snapshot(bot, operation, socket, identity, database, accounts):
 def verify_record(record, expected):
     if (not isinstance(record, dict) or set(record) != set(expected)
             or type(record.get('schema')) is not int or record.get('schema') != 1
-            or type(record.get('socketDevice')) is not int or type(record.get('socketInode')) is not int
+            or not isinstance(record.get('server'), dict)
+            or set(record['server']) != set(expected['server'])
+            or any(type(value) is not int for value in record['server'].values())
             or record.get('stage') not in ('prepared', 'fenced')):
         raise ValueError('invalid database fence journal')
     if {**record, 'stage': 'prepared'} != expected:
@@ -103,7 +105,7 @@ def fence(bot, operation, socket, database, accounts, root, *, confirm):
         raise ValueError('invalid database account fence request')
     accounts = checked_accounts(bot, accounts)
     socket = Path(socket)
-    identity = socket_identity(socket)
+    identity = server.identity(socket)
     root_fd = journal.open_root(root)
     try:
         lock_fd = journal.lock(root_fd, bot)
