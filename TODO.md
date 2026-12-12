@@ -1559,6 +1559,18 @@ package upgrade plus recovery from a failed schema change.
   all jobs completed with at most four concurrent runs and no recorded
   capacity skips or coalescing. See [the fixture](docs/scheduler-capacity.md).
   This does not measure real PHP, FPM, Telegram or production-zone capacity.
+- [x] Reduce short-job queue delay without permanently increasing polling for
+  long jobs. Full [CI run 48935557523](https://github.com/mehrnet/t4panel/actions/runs/48935557523)
+  passed for `824b603`; [the paired synthetic comparison](https://github.com/mehrnet/t4panel/actions/runs/48937829738)
+  measured median 50-job completion of 25.53 versus 16.63 seconds, with
+  similar container CPU and peak memory. Exact-binary upgrade and rollback
+  rehearsals against the running scheduler and agent passed in
+  [run 48937873610](https://github.com/mehrnet/t4panel/actions/runs/48937873610)
+  and [run 48937876722](https://github.com/mehrnet/t4panel/actions/runs/48937876722),
+  including surviving cron children. The candidate agent and scheduler are
+  active on `pizza-next`; both test-bot workspaces and scoped authorization
+  passed after the switch. The switch is not crash-journaled and this does not
+  establish real workload capacity or customer migration readiness.
 - [ ] Load-test the shared services with representative tenant and cron counts
   on isolated infrastructure, and establish resource and latency thresholds.
 

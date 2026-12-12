@@ -450,6 +450,26 @@ retained under `/opt/t4panel-agent/releases/8270d6f` and
 These observations do not prove a user-visible reply, a current full backup,
 or a write-aware rollback.
 
+On 2026-12-12, the checksum-verified `824b603` executable replaced the
+`f88f945` agent and the still-running `02816b3` scheduler on `pizza-next`.
+Full [CI](https://github.com/mehrnet/t4panel/actions/runs/48935557523) and
+exact-artifact upgrade/rollback rehearsals against both baselines
+([scheduler](https://github.com/mehrnet/t4panel/actions/runs/48937873610),
+[agent](https://github.com/mehrnet/t4panel/actions/runs/48937876722)) passed.
+The executable SHA-256 is
+`6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.
+Before switching, D1 placement, the two-bot roster and both running states were
+checked. The switch held cooperating scheduler, lifecycle, agent mutation and
+PHP execution locks, and rejected active cron descendants. It restarted only
+the agent and scheduler; update receiver and router PIDs stayed unchanged.
+Afterwards both lifecycle states were running, queued/leased/uncertain inbox
+counts were zero, and owner Git operations, peer denial and unauthenticated
+denial passed through public HTTPS. The previous scheduler and agent releases
+remain under `/opt/t4panel-agent/releases/02816b3e34075485f876b3dda151ee52caba0750`
+and `/opt/t4panel-agent/releases/f88f945`. The operator switch has ordinary
+failure rollback, but no crash journal; inspect actual process hashes and the
+current link after a host failure. No Telegram message was sent.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

@@ -33,6 +33,9 @@ if ! mkdir "$active" 2>/dev/null; then
   exit 1
 fi
 trap 'rmdir "$active"' EXIT
+if mkdir /tmp/t4capacity-first 2>/dev/null; then
+  awk '$1 == "usage_usec" { print $2 }' /sys/fs/cgroup/cpu.stat > /tmp/t4capacity-first/cpu
+fi
 /usr/bin/date +%s%N >> "$BOTSAZ_INSTANCE_DIR/starts"
 sleep 1
 /usr/bin/date +%s%N >> "$BOTSAZ_INSTANCE_DIR/ends"
@@ -80,4 +83,6 @@ while :; do
   [ "$i" -lt 180 ] || { echo 'synthetic cron completion timed out' >&2; exit 1; }
 done
 cpu_after=$(awk '$1 == "usage_usec" { print $2 }' /sys/fs/cgroup/cpu.stat)
-T4PANEL_CAPACITY_IDS="$bots" T4PANEL_CAPACITY_CPU_US="$((cpu_after - cpu_before))" python3 /fixture/scripts/test-scheduler-capacity-result.py
+cpu_first=$(cat /tmp/t4capacity-first/cpu)
+T4PANEL_CAPACITY_IDS="$bots" T4PANEL_CAPACITY_CPU_US="$((cpu_after - cpu_before))" \
+  T4PANEL_CAPACITY_BUSY_CPU_US="$((cpu_after - cpu_first))" python3 /fixture/scripts/test-scheduler-capacity-result.py

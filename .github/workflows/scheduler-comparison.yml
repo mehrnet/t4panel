@@ -1,0 +1,92 @@
+name: Isolated scheduler comparison
+
+on:
+  push:
+    branches: [codex/scheduler-comparison]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  BASELINE_RUN: '48324413864'
+  BASELINE_REVISION: '02816b3e34075485f876b3dda151ee52caba0750'
+  BASELINE_SHA256: '2ad8109218ef6613e9ef1f1ae3e3f35283f9f9c27e7921d5e8920b0d9e79605a'
+  CANDIDATE_RUN: '48935557523'
+  CANDIDATE_REVISION: '824b603e66cbea12a8e009304413565e3337223d'
+  CANDIDATE_SHA256: 'ec3ddc1ab55043f1b968d70c3a6990260b6437134e526851cdac18bcdbdcfe93'
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Validate the successful source runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for kind in BASELINE CANDIDATE; do
+            run_var="${kind}_RUN"; revision_var="${kind}_REVISION"; sha_var="${kind}_SHA256"
+            run="${!run_var}"; revision="${!revision_var}"; sha="${!sha_var}"
+            [[ "$run" =~ ^[0-9]+$ && "$revision" =~ ^[0-9a-f]{40}$ && "$sha" =~ ^[0-9a-f]{64}$ ]]
+            actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+            expected="$(printf 'CI\tcompleted\tsuccess\t%s' "$revision")"
+            [[ "$actual" = "$expected" ]]
+          done
+          [[ "$BASELINE_REVISION" != "$CANDIDATE_REVISION" ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ env.BASELINE_REVISION }}
+          path: ${{ runner.temp }}/baseline-artifact
+          run-id: ${{ env.BASELINE_RUN }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-${{ env.CANDIDATE_REVISION }}
+          path: ${{ runner.temp }}/candidate-artifact
+          run-id: ${{ env.CANDIDATE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Verify the exact binary archives
+        shell: bash
+        run: |
+          for kind in baseline candidate; do
+            archive="$RUNNER_TEMP/$kind-artifact/t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz"
+            if [ "$kind" = baseline ]; then expected="$BASELINE_SHA256"; else expected="$CANDIDATE_SHA256"; fi
+            printf '%s  %s\n' "$expected" "$archive" | sha256sum --check
+            mkdir "$RUNNER_TEMP/$kind-agent"
+            tar -xzf "$archive" -C "$RUNNER_TEMP/$kind-agent"
+          done
+          mkdir "$RUNNER_TEMP/comparison-results"
+      - name: Build disposable fixture image
+        run: docker build -f scripts/t4panel-scheduler-test.Dockerfile -t t4panel-scheduler-comparison:ci scripts
+      - name: Alternate 50-bot baseline and candidate measurements
+        shell: bash
+        run: |
+          set -o pipefail
+          for round in 1 2 3; do
+            if [ "$round" = 2 ]; then order='candidate baseline'; else order='baseline candidate'; fi
+            for kind in $order; do
+              echo "Running $kind, round $round"
+              timeout 240 docker run --rm --network none --cpus=2 --memory=1g --memory-swap=1g \
+                --pids-limit=512 --cgroupns=private -e T4PANEL_CAPACITY_BOTS=50 \
+                -v "$RUNNER_TEMP/$kind-agent:/fixture/agent:ro" \
+                -v "$GITHUB_WORKSPACE/scripts:/fixture/scripts:ro" \
+                -v "$GITHUB_WORKSPACE/deploy/shared-scheduler:/fixture/deploy:ro" \
+                t4panel-scheduler-comparison:ci /bin/sh /fixture/scripts/test-scheduler-capacity.sh \
+                | tee "$RUNNER_TEMP/comparison-results/$kind-$round.log"
+              sed -n 's/^CAPACITY_JSON=//p' "$RUNNER_TEMP/comparison-results/$kind-$round.log" > "$RUNNER_TEMP/comparison-results/$kind-$round.json"
+            done
+          done
+          python3 scripts/summarize-scheduler-comparison.py "$RUNNER_TEMP/comparison-results"
+      - name: Publish synthetic measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheduler-comparison-${{ github.sha }}
+          path: ${{ runner.temp }}/comparison-results/
+          if-no-files-found: warn

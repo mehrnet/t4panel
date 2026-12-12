@@ -52,7 +52,19 @@ a fresh drained reverse capture and a new Telegram ownership handoff. The
 source and target capture directories contain private data; see
 `docs/new-pizza-staging.md`. No customer bot or old Pizza domain was moved.
 
-The `pizza-next` agent is `f88f9456dbc187e123af15eace1cf4b61202ac44`,
+The `pizza-next` agent and shared scheduler now run the exact `824b603`
+executable, SHA-256
+`6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.
+Full CI run 48935557523 and isolated upgrade/rollback runs 48937873610 and
+48937876722 passed before the switch. On 2026-12-12, a test-zone-only rollout
+held both bots' cooperating lifecycle, scheduler, agent-write and PHP locks;
+the update receiver and router were not restarted. Both bot states, empty
+queued/leased/uncertain inbox counts, owner Git access and peer denial passed
+afterwards. The prior scheduler `02816b3` and agent `f88f945` releases remain
+available for a scoped rollback; the one-off switch is not crash-journaled.
+See `docs/new-pizza-staging.md` and `docs/scheduler-capacity.md` for limits.
+
+Previously, the `pizza-next` agent was `f88f9456dbc187e123af15eace1cf4b61202ac44`,
 installed from full CI run 48818379911 after an exact-artifact upgrade and
 rollback rehearsal in run 48932328857. Its executable SHA-256 is
 `0ce10d129a02b30fe3158e2f7cb0a313fb2dd1abc6f5ef14303c43cb61ea7e36`.
@@ -65,12 +77,12 @@ preparation helper is the separately tested `3f906ae` version from focused CI
 run 48581247506. See `docs/new-pizza-staging.md` for the scoped observations
 and do not treat them as customer migration readiness.
 
-A read-only check on 2026-12-12 found the still-running shared scheduler's
-executable is the older `02816b3e34075485f876b3dda151ee52caba0750`, SHA-256
+A read-only check before that switch found the shared scheduler's
+executable was the older `02816b3e34075485f876b3dda151ee52caba0750`, SHA-256
 `eca8a5700db7e9095e1a2a5ee82d58d012bfc634c141cb25975cf44e0cafd168`.
-It was not restarted during the agent upgrade; future scheduler changes must
-compare against that running binary and separately rehearse its restart and
-rollback, including surviving cron children and peer isolation.
+It had not been restarted during the earlier agent upgrade. Future scheduler
+changes must verify the actual running binary and separately rehearse restart
+and rollback, including surviving cron children and peer isolation.
 
 The `pizza-next` update receiver files now match the checksum-verified
 `f8bf0f8` artifact from CI run 48601558304. It reports an ephemeral

@@ -54,6 +54,7 @@ mod scheduler_job;
 mod scheduler_poll;
 mod scheduler_reconcile;
 mod scheduler_state;
+mod scheduler_wait;
 mod service;
 mod shared_php;
 mod update_control;

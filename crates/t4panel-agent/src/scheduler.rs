@@ -7,7 +7,6 @@ use std::{
     io,
     os::unix::fs::MetadataExt,
     path::Path,
-    thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -150,6 +149,7 @@ pub(crate) fn run() -> io::Result<()> {
         Path::new(STATE_ROOT).join("fault-reservations.json"),
     )?;
     let mut poll_faults = HashSet::new();
+    let mut cadence = crate::scheduler_wait::Cadence::new(Instant::now());
     loop {
         let current = now()?;
         let current_minute = minute(current);
@@ -164,6 +164,7 @@ pub(crate) fn run() -> io::Result<()> {
             }
         }
         let mut active = crate::scheduler_poll::poll(&mut jobs, current, &mut poll_faults);
+        let before_dispatch = crate::scheduler_poll::occupied_slots(&active, unavailable);
         dispatch_due(
             &mut jobs,
             &mut active,
@@ -177,7 +178,7 @@ pub(crate) fn run() -> io::Result<()> {
             report_all(&jobs, &active, &revisions, &mut faults.drain);
             next_report = Instant::now() + STATUS_INTERVAL;
         }
-        thread::sleep(Duration::from_secs(1));
+        cadence.sleep(&jobs, &active, before_dispatch, unavailable);
     }
 }
 
