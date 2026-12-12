@@ -86,7 +86,7 @@ def held_capture(manager, root, base, digest, paths, telegram, account_fence):
 def prepare_target(root, paths, telegram, user):
     captured, key = paths[3] / 'runtime-closed', paths[2]
     assert CLOSED.verify(captured, *CLOSED.COMMON, CLOSED.TOKEN)['verified']
-    target, mapping = root / 'target-workspace', root / 'identity-map.json'
+    target, mapping = root / 'target-workspace', paths[3] / 'identity-map.json'
     target.mkdir(mode=0o700)
     nobody = pwd.getpwnam('nobody')
     mapping.write_text(json.dumps({'schema': 1, 'users': {'0': nobody.pw_uid, str(user.pw_uid): user.pw_uid},
