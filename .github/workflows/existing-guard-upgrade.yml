@@ -1,6 +1,9 @@
 name: Already-guarded agent upgrade rehearsal
 
 on:
+  push:
+    branches: [codex/isolated-workspace-preview]
+    paths: [.github/workflows/existing-guard-upgrade.yml]
   workflow_dispatch:
     inputs:
       candidate_run:
@@ -16,6 +19,10 @@ permissions:
   actions: read
   contents: read
 
+env:
+  CANDIDATE_RUN: ${{ inputs.candidate_run || '48998775878' }}
+  CANDIDATE_REVISION: ${{ inputs.candidate_revision || '4347ba6886a841d2520131850df41b064ed9943c' }}
+
 jobs:
   rehearsal:
     runs-on: ubuntu-latest
@@ -27,8 +34,6 @@ jobs:
       - name: Confirm both artifact sources passed full CI
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_RUN: ${{ inputs.candidate_run }}
-          CANDIDATE_REVISION: ${{ inputs.candidate_revision }}
         run: |
           [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ && "$CANDIDATE_REVISION" =~ ^[0-9a-f]{40}$ ]]
           for pair in "48980806992 819fc2e88a290ed24994f450ec8d8b61b2b9d9b1" "$CANDIDATE_RUN $CANDIDATE_REVISION"; do
@@ -44,9 +49,9 @@ jobs:
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          name: t4panel-agent-${{ inputs.candidate_revision }}
+          name: t4panel-agent-${{ env.CANDIDATE_REVISION }}
           path: ${{ runner.temp }}/candidate
-          run-id: ${{ inputs.candidate_run }}
+          run-id: ${{ env.CANDIDATE_RUN }}
           github-token: ${{ github.token }}
       - name: Verify the exact artifacts
         run: |
@@ -65,6 +70,6 @@ jobs:
             "$RUNNER_TEMP/old-bin/t4panel-agent" "$RUNNER_TEMP/new-bin/t4panel-agent" --existing-guard
       - uses: actions/upload-artifact@v4
         with:
-          name: t4panel-existing-guard-rehearsal-${{ inputs.candidate_revision }}
+          name: t4panel-existing-guard-rehearsal-${{ env.CANDIDATE_REVISION }}
           path: ${{ runner.temp }}/candidate-binary.sha256
           if-no-files-found: error
