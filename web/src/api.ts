@@ -10,8 +10,8 @@ export type ZoneSession = {
 
 import { createSignal } from "solid-js";
 import { request } from "./http";
-import { freshSession as fresh, refreshSession as refresh, zoneRequest as zone, zoneDownload, zoneParsed, type SessionContext } from "./session-transport";
-export { sessionFollows } from "./session-transport";
+import { freshSession as fresh, refreshSession as refresh, sessionFollows, zoneRequest as zone, zoneDownload, zoneParsed, type SessionContext } from "./session-transport";
+export { sessionFollows };
 
 const storageKey = "t4panel.zone-sessions";
 declare const __T4PANEL_API_ORIGIN__: string;
