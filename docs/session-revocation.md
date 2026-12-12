@@ -113,3 +113,24 @@ restoration of session state: subsequent revocations or issuances can make it
 stale. Never replace a newer cutoff with the captured value. A live handoff
 still requires the independent access gate, ownership and monotonic merge
 protocol; see [test-bot backups](test-bot-backups.md).
+
+An uninstalled `20d882f` test-bot recovery candidate can authenticate the
+session observation in a schema-4 backup and merge each counter monotonically
+into an enrolled target while its access gate and session lock remain held.
+The [exact installed-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48978676109)
+covered a newer target cutoff, an interrupted merge and retry, changed backup
+content, a replaced lock, an agent restart and continued peer access. The
+checksum-verified tools archive is staged under
+`/root/t4panel-artifacts/session-merge-20d882f`, SHA-256
+`55dbe3909a26b70a1f9d8ec9d76faabbf5e4db3be0483bfceb027d1c839f8c44`.
+A read-only check authenticated the session observation in each current
+`744000b` test-bot set; no target state was merged and no live gate was enabled.
+
+The command authenticates the session receipt and its binding to the backup
+header, not the entire backup or the freshness of the source state. It holds a
+cooperating control lock and checks a running compatible agent and the denied
+gate throughout the merge. A forced interruption can leave the monotonic
+update applied even when no success was reported; keep the gate closed, inspect
+and retry the same verified set. This does not fence a noncooperating
+administrator, establish source ownership, or authorize opening the gate or
+activating a bot. An older backup may lack a later source revocation.

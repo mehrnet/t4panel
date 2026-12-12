@@ -141,6 +141,16 @@ and directories were removed. The captured cutoff may already be stale; do
 not overwrite newer session state or treat these sets as an ownership or
 Telegram handoff. The original source sets remain plaintext on the test zone.
 
+The uninstalled `20d882f` candidate can merge an authenticated session
+observation from a schema-4 backup monotonically while a compatible target
+agent's access gate and the selected session lock remain held. Exact-agent
+rehearsal 48978676109 tested retries and changed inputs. Its verified tools
+under `/root/t4panel-artifacts/session-merge-20d882f` authenticated both
+current backup observations read-only; no live state was merged and no gate
+was enabled. It does not authenticate the entire backup, establish freshness
+or source ownership, or authorize opening the gate. See
+`docs/session-revocation.md`.
+
 The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.
 Full CI run 48935557523 and isolated upgrade/rollback runs 48937873610 and

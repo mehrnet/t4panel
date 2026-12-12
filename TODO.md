@@ -1071,6 +1071,15 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   their encrypted copies were reopened and restored in isolated containers.
   These observations can become stale, omit Telegram-local state and do not
   implement a safe session restore, ownership handoff or customer backup.
+- [x] Add an uninstalled, test-bot-only session merge from an authenticated
+  backup behind a verified target access gate. The
+  [exact installed-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48978676109)
+  exercised interruption and retry, newer target state, changed input, a
+  replaced lock and an available peer. The checksum-verified `20d882f` tools
+  authenticated both existing test-bot session observations on `pizza-next`
+  read-only. No state was merged and no gate was enabled there. The command
+  verifies the session receipt rather than the entire backup, never activates
+  a target, and cannot prove that the source snapshot is fresh or complete.
 - [x] Add an opt-in tracked single-row insert/delete candidate for API
   consumers, with explicit confirmation, bot-scoped operation IDs and an
   InnoDB metadata lock. Focused
