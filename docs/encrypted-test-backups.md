@@ -76,3 +76,24 @@ verification. The original plaintext backups and HMAC key remain. The local
 identity and encrypted copies share one workstation, so this is not an
 independent-host recovery or a redundant key custody arrangement. These old
 sets remain stale and omit local Telegram state.
+
+## Journal-aware test-bot sets
+
+The newer framed format can also carry a schema-3 stopped-backup set with its
+retained write journal; older frames remain readable. Its packaged
+[exact-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48975727720)
+and [contained-verifier rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48975301051)
+covered encrypted synthetic sets, tampering and restoration.
+
+The two new `3f929cd` test-bot sets are encrypted under
+`/var/lib/t4panel-test-backups/journal-aware-3f929cd-encrypted`; matching
+copies under the operator's private local t4panel recovery directory passed a
+SHA-256 comparison. Each encrypted set was reopened on `pizza-next` and the
+result restored in the constrained verifier, including its journal. The
+separate age identity was briefly present in a private tmpfs directory during
+that verification and removed along with the recovered plaintext; no verifier
+container remained. The original captured sets remain plaintext on the zone.
+The age identity, HMAC key and encrypted copies share one operator workstation,
+so this does not establish independent-host recovery or redundant key custody.
+These are point-in-time backups and do not include Telegram-local or session
+state or authorize a live restore.

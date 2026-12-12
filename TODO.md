@@ -1047,10 +1047,21 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   holds that bot's sealed agent mutation lock while the shared agent runs.
   The isolated [real-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48974094466)
   tested peer writes, unconfirmed outcomes, tampering, an agent restart and
-  an ambiguous failure after publication. The command and packaged artifact
-  still require verification. This observation does not fence PHP, cron or
+  an ambiguous failure after publication. Its command passed the later
+  [focused run](https://github.com/mehrnet/t4panel/actions/runs/48974368198).
+  The standalone observation has not been used on the live zone. It does not fence PHP, cron or
   direct database writers, prove freshness after release, or authorize a
   restore or zone handoff; journal retention and cross-zone transfer remain open.
+- [x] Include the retained write journal in a cold backup of each authorized
+  test bot. [Exact installed-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48975727720)
+  and the [contained verifier](https://github.com/mehrnet/t4panel/actions/runs/48975301051)
+  exercised interruption, peer isolation, encrypted sets and synthetic
+  restoration. On `pizza-next` both bots were captured separately, resumed,
+  and their encrypted copies were independently reopened and restored in a
+  constrained container. Their Git histories, 29 and 72 database tables, inboxes
+  and retained journal outcomes verified. The copies are point-in-time, omit
+  Telegram and session state, and do not establish safe live restore or handoff.
+  See [test-bot backups](docs/test-bot-backups.md).
 - [x] Add an opt-in tracked single-row insert/delete candidate for API
   consumers, with explicit confirmation, bot-scoped operation IDs and an
   InnoDB metadata lock. Focused

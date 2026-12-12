@@ -12,6 +12,9 @@ it on ordinary success or failure. It checks the selected bot's sealed agent
 mutation fence, runtime and scheduler locks, database table read locks, source
 directory, agent identity and database registry throughout capture. Database
 charset, collation and base-table count are authenticated with the set.
+The newer optional format also includes the bot's retained tracked-write
+outcomes while its agent mutation fence is held. Older sets do not include
+those records; no format here includes session-revocation state.
 
 The candidate does not include local Telegram server state, does not fence
 privileged external writers, and cannot detect a schema change that is made
@@ -233,3 +236,50 @@ The authentication key is still present in the verifier's own memory while it
 checks the backup. A container shares the host kernel, and protection from
 same-container process inspection is not proof against an exploit of the
 verifier itself or a privileged host process.
+
+## Journal-aware test-bot captures
+
+The optional journal-aware operator mode captures the selected bot's retained
+write records in the same authenticated set as its stopped worktree, SQL and
+inbox. It checks the running agent, journal lock, session-root configuration,
+zone, database registry and socket, worktree view and the held sealed mutation
+lock. A newer set uses receipt schema 3 and binds `journal.json` to the bot,
+zone and operation using a derived HMAC key. Earlier schema 1 and 2 sets
+remain readable. The journal includes outcomes and query digests, not SQL.
+It must not be used to replace newer journal state.
+
+[Rehearsal 48975727720](https://github.com/mehrnet/t4panel/actions/runs/48975727720)
+used the exact installed agent, disposable MariaDB and the packaged tools. It
+exercised peer access, changed history, agent restart, an unheld fence, ordinary
+failure recovery, encryption and a synthetic restore. The
+[contained verifier](https://github.com/mehrnet/t4panel/actions/runs/48975301051)
+tested the new format and its sandbox. The `3f929cd` tools archive SHA-256 is
+`21a978e11697c95c148209d3becef89ee22308a3297c27f3228ef2751c667f7e`;
+the exact artifact is staged at
+`/root/t4panel-artifacts/journal-backup-3f929cd` on `pizza-next`.
+The contained verifier tools and image from `06c1695` are staged under
+`/root/t4panel-artifacts/verifier-06c1695`; the loaded platform image ID is
+`sha256:36d71b2fec01a344ff95b7c1a3f9ed121e5dde2557ee63272b83858fb717d539`.
+
+On 2026-12-12, these test-only sets were captured one bot at a time:
+
+- `8863203143-5da3822eefcd4b84eb6fce37b2457516`: 29 base tables.
+- `8973044179-f0ef5e3044cdb27f0ced4917a496884d`: 72 base tables.
+
+Both have `utf8mb4_unicode_ci` defaults, an empty captured inbox and one
+completed retained write record. Each original set and its encrypted, reopened
+copy passed the contained Git and database restore. Both bots resumed; PHP,
+scheduler, webhook observations, public owner Git access and peer denial
+passed. There were no pending updates at the subsequent check. The original
+plaintext sets are under `/var/lib/t4panel-test-backups/journal-aware-3f929cd`;
+they have not been deleted. Each set becomes stale when the bot runs again.
+The procedure does not capture Telegram-local state or session-revocation
+state, fence all privileged writers, or authorize a restore or migration.
+
+The supported operator invocation is the existing stopped-bot command with
+`--journal`, `--zone` and `--session-root` supplied together. Check the actual
+agent hash, registry, placement, available space, recovery journal and both
+bots' health before using it. The tool is restricted to the two approved test
+bots; it is not an owner-facing or scheduled backup feature. A host failure or
+forced kill can require the documented lifecycle recovery and inspection of
+any published or partial set.

@@ -113,10 +113,22 @@ owner sessions, public cross-bot denial, webhooks, PHP and scheduler passed
 afterwards. Each completed one zero-row tracked database write; replaying its
 operation ID returned the saved result. Do not remove the journal drop-in,
 reinitialize or discard the journal, or start an agent that cannot read it.
-Existing stopped-bot backups predate this state. The journal retains at most
+Earlier stopped-bot backups predate this state. The journal retains at most
 512 operations per bot and has no automatic retention or live transfer yet;
 this test-zone activation is not a production migration solution. See
 `docs/tracked-sql-writes.md`.
+
+Later on 2026-12-12, the checksum-verified `3f929cd` operator tools captured
+each running test bot separately with its retained write journal, then resumed
+it. The exact installed agent passed isolated backup rehearsal 48975727720;
+contained verifier image `06c1695` passed CI run 48975301051. Each live set
+and its encrypted, reopened copy restored successfully in a constrained
+container with intact Git history, 29 or 72 tables and one completed journal
+record. Encrypted copies and the separately stored age and HMAC keys exist
+off-zone on the operator workstation. The originals remain plaintext on the
+zone. These sets become stale after subsequent activity, omit Telegram and
+session state, and are not an authorization to restore or migrate. See
+`docs/test-bot-backups.md` and `docs/encrypted-test-backups.md`.
 
 The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.

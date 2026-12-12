@@ -22,8 +22,9 @@ session-revocation state and a compatible configured agent during any restart,
 upgrade or recovery. Never disable the journal, reset its marker or discard
 records to create capacity. Previous test-bot backups predate this state.
 The 512-operation per-bot limit remains in force without automatic retention;
-when reached, new tracked writes are rejected. Live journal backup and
-cross-zone transfer are still open. No customer zone was changed.
+when reached, new tracked writes are rejected. The later stopped test-bot
+backups include the retained journal; continuous backup and cross-zone
+transfer are still open. No customer zone was changed.
 
 The deployed database workspace shows the number of retained operations and
 the limit last reported by the selected bot's zone. It refreshes after a
@@ -170,8 +171,9 @@ mutation lock, and checks the journal again before and after publication. Its
 HMAC binds the bot, zone, snapshot ID and records; it does not encrypt them.
 The [isolated real-agent rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48974094466)
 tested peer writes, unconfirmed outcomes, tampering, agent restart and a
-failure after linking the file. The command and extracted package still need
-their own checks before use on a zone.
+failure after linking the file. Its command also passed the later
+[focused rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48974368198);
+the standalone observation has not been used on the live zone.
 
 A snapshot is evidence of the journal at that instant only. It does not
 include the working tree, database, Telegram state or session state; it does

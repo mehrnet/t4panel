@@ -541,6 +541,17 @@ backup and cross-zone transfer remain open. No customer deployment or old
 Pizza domain was changed; no Telegram message was sent. See
 [tracked writes](tracked-sql-writes.md).
 
+The two test bots were later cold-backed up one at a time with the
+checksum-verified `3f929cd` tools, including each bot's retained write
+journal. They resumed and both reported reachable PHP, active schedules,
+matching webhooks and zero pending updates. Each new set and its encrypted,
+reopened copy passed a constrained restore of Git, SQL and the inbox. Public
+owner Git access and cross-bot and anonymous denial passed afterward. Encrypted
+copies were checksum-matched off-zone; their age identity and HMAC key remain
+separate. These point-in-time sets omit Telegram and session state and cannot
+authorize a live restore or migration. The old Pizza domains and customer
+deployments were not changed. See [test-bot backups](test-bot-backups.md).
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and
