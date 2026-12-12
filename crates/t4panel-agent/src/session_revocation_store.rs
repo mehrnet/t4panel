@@ -84,7 +84,15 @@ pub(crate) fn allowed(path: &Path, bot: &str, deadline: u64) -> io::Result<bool>
     if !crate::bot_id::valid(bot) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    Ok(permits(read(&root(path)?, bot)?, deadline))
+    let directory = root(path)?;
+    // Both files are required: accepting sessions with a missing lock would
+    // leave the owner unable to revoke those sessions safely.
+    let _lock = open_file(
+        &directory,
+        &format!("{bot}.lock"),
+        OFlags::RDWR | OFlags::NONBLOCK,
+    )?;
+    Ok(permits(read(&directory, bot)?, deadline))
 }
 
 fn publish(directory: &File, bot: &str, cutoff: u64) -> io::Result<()> {

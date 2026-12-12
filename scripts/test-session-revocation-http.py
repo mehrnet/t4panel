@@ -100,6 +100,15 @@ def restart_check(binary, root, seals, first, peer):
     try:
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
+        peer_lock = root / (PEER + '.lock')
+        held_lock = root / (PEER + '.lock-held')
+        peer_lock.rename(held_lock)
+        try:
+            assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 401
+            assert FIXTURE.request(port, 'POST', '/v1/session/revoke', peer)[0] == 401
+        finally:
+            held_lock.rename(peer_lock)
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
         (root / (FIRST + '.cutoff')).unlink()
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200

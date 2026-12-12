@@ -49,6 +49,14 @@ fn revokes_only_one_bot_and_keeps_new_logins() {
 #[test]
 fn fails_closed_for_missing_unsafe_or_malformed_state() {
     let path = fixture();
+    let lock = path.join(format!("{FIRST}.lock"));
+    fs::remove_file(&lock).unwrap();
+    assert!(allowed(&path, FIRST, 10).is_err());
+    symlink(path.join(format!("{PEER}.lock")), &lock).unwrap();
+    assert!(allowed(&path, FIRST, 10).is_err());
+    fs::remove_file(&lock).unwrap();
+    fs::write(&lock, "").unwrap();
+    fs::set_permissions(&lock, fs::Permissions::from_mode(0o600)).unwrap();
     let cutoff = path.join(format!("{FIRST}.cutoff"));
     fs::remove_file(&cutoff).unwrap();
     assert!(allowed(&path, FIRST, 10).is_err());
