@@ -24,23 +24,12 @@ for script in check-t4panel-lifecycle.py check-t4panel-scheduler-owner.py; do
   install -m 0755 "/fixture/scripts/$script" "/usr/local/libexec/t4panel/$script"
 done
 printf '<?php\n' > /opt/t4panel/runtime/php/bootstrap.php
-cat > /usr/bin/php8.2 <<'PHP'
-#!/bin/sh
-set -eu
-active="$BOTSAZ_INSTANCE_DIR/.capacity-active"
-if ! mkdir "$active" 2>/dev/null; then
-  echo overlap >> "$BOTSAZ_INSTANCE_DIR/overlap"
-  exit 1
-fi
-trap 'rmdir "$active"' EXIT
-if mkdir /tmp/t4capacity-first 2>/dev/null; then
-  awk '$1 == "usage_usec" { print $2 }' /sys/fs/cgroup/cpu.stat > /tmp/t4capacity-first/cpu
-fi
-/usr/bin/date +%s%N >> "$BOTSAZ_INSTANCE_DIR/starts"
-sleep 1
-/usr/bin/date +%s%N >> "$BOTSAZ_INSTANCE_DIR/ends"
-PHP
-chmod 0755 /usr/bin/php8.2
+workload=${T4PANEL_CAPACITY_WORKLOAD:-sleep}
+case "$workload" in
+  sleep) sh /fixture/scripts/test-scheduler-capacity-fake.sh ;;
+  php-mariadb) sh /fixture/scripts/test-scheduler-capacity-db.sh start ;;
+  *) exit 1 ;;
+esac
 bots=
 i=0
 while [ "$i" -lt "$count" ]; do
@@ -51,6 +40,10 @@ while [ "$i" -lt "$count" ]; do
   useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --gid "$user" "$user"
   mkdir -p "/t4panel/$bot/cronbot" "/run/t4panel-runtime/$bot"
   touch "/t4panel/$bot/cronbot/run.php" "/run/lock/t4panel-$bot-php.lock"
+  if [ "$workload" = php-mariadb ]; then
+    sh /fixture/scripts/test-scheduler-capacity-db.sh prepare "$bot"
+    cp /fixture/scripts/test-scheduler-capacity-job.php "/t4panel/$bot/cronbot/run.php"
+  fi
   chown -R "$user:$user" "/t4panel/$bot"
   chmod 0750 "/t4panel/$bot" "/t4panel/$bot/cronbot"
   chown "root:$user" "/run/t4panel-runtime/$bot"
@@ -83,6 +76,9 @@ while :; do
   [ "$i" -lt 180 ] || { echo 'synthetic cron completion timed out' >&2; exit 1; }
 done
 cpu_after=$(awk '$1 == "usage_usec" { print $2 }' /sys/fs/cgroup/cpu.stat)
+if [ "$workload" = php-mariadb ]; then
+  for bot in $bots; do sh /fixture/scripts/test-scheduler-capacity-db.sh verify "$bot"; done
+fi
 cpu_first=$(cat /tmp/t4capacity-first/cpu)
 T4PANEL_CAPACITY_IDS="$bots" T4PANEL_CAPACITY_CPU_US="$((cpu_after - cpu_before))" \
   T4PANEL_CAPACITY_BUSY_CPU_US="$((cpu_after - cpu_first))" python3 /fixture/scripts/test-scheduler-capacity-result.py

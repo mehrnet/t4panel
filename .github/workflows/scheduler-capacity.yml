@@ -5,6 +5,11 @@ on:
     branches: [codex/scheduler-capacity]
   workflow_dispatch:
     inputs:
+      workload:
+        description: Scheduled job workload
+        type: choice
+        options: [sleep, php-mariadb]
+        default: sleep
       candidate_run:
         description: Successful full CI run containing the exact agent artifact
         required: true
@@ -23,6 +28,7 @@ permissions:
   contents: read
 
 env:
+  WORKLOAD: ${{ inputs.workload || 'sleep' }}
   CANDIDATE_RUN: ${{ inputs.candidate_run || '48324413864' }}
   CANDIDATE_REVISION: ${{ inputs.candidate_revision || '02816b3e34075485f876b3dda151ee52caba0750' }}
   CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || '2ad8109218ef6613e9ef1f1ae3e3f35283f9f9c27e7921d5e8920b0d9e79605a' }}
@@ -60,7 +66,10 @@ jobs:
           mkdir "$RUNNER_TEMP/capacity-agent" "$RUNNER_TEMP/capacity-results"
           tar -xzf "$archive" -C "$RUNNER_TEMP/capacity-agent"
       - name: Build disposable fixture image
-        run: docker build -f scripts/t4panel-scheduler-test.Dockerfile -t t4panel-scheduler-capacity:ci scripts
+        run: |
+          file=scripts/t4panel-scheduler-test.Dockerfile
+          if [[ "$WORKLOAD" == php-mariadb ]]; then file=scripts/t4panel-scheduler-db-test.Dockerfile; fi
+          docker build -f "$file" -t t4panel-scheduler-capacity:ci scripts
       - name: Measure 10, 25 and 50 isolated synthetic bots
         shell: bash
         run: |
@@ -68,7 +77,7 @@ jobs:
           for count in 10 25 50; do
             echo "Running $count synthetic tenants"
             timeout 240 docker run --rm --network none --cpus=2 --memory=1g --memory-swap=1g \
-              --pids-limit=512 --cgroupns=private -e T4PANEL_CAPACITY_BOTS="$count" \
+              --pids-limit=512 --cgroupns=private -e T4PANEL_CAPACITY_WORKLOAD="$WORKLOAD" -e T4PANEL_CAPACITY_BOTS="$count" \
               -v "$RUNNER_TEMP/capacity-agent:/fixture/agent:ro" \
               -v "$GITHUB_WORKSPACE/scripts:/fixture/scripts:ro" \
               -v "$GITHUB_WORKSPACE/deploy/shared-scheduler:/fixture/deploy:ro" \

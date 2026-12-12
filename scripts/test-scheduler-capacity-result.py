@@ -34,7 +34,7 @@ cpu_quota = (cgroup / 'cpu.max').read_text().strip()
 if memory_limit != 1024 ** 3 or swap_limit != 0 or cpu_quota != '200000 100000':
     raise SystemExit('container hardware limits were not applied')
 result = {
-    'tenants': len(bots), 'fake_cron_seconds': 1, 'worker_limit': 4,
+    'tenants': len(bots), 'workload': os.getenv('T4PANEL_CAPACITY_WORKLOAD', 'sleep'), 'worker_limit': 4,
     'first_start_spread_p50_ms': round(spreads[(len(spreads) - 1) // 2], 1),
     'first_start_spread_p95_ms': round(spreads[((len(spreads) * 95 + 99) // 100) - 1], 1),
     'first_start_spread_max_ms': round(spreads[-1], 1),
@@ -46,4 +46,9 @@ result = {
     'capacity_skips': sum(state.get('capacity_skips', 0) for state in states),
     'capacity_coalesced': sum(state.get('capacity_coalesced', 0) for state in states),
 }
+if result['workload'] == 'sleep':
+    result['fake_cron_seconds'] = 1
+else:
+    durations = sorted((end - start) / 1_000_000 for start, end in runs)
+    result['php_transaction_job_p95_ms'] = round(durations[(len(durations) * 95 + 99) // 100 - 1], 1)
 print('CAPACITY_JSON=' + json.dumps(result, sort_keys=True), flush=True)
