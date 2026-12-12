@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import pwd
 import shutil
+import stat
 import subprocess
 from unittest.mock import patch
 
@@ -127,3 +128,28 @@ def reject_old_start(root, binary, socket):
             pass
     finally:
         policy.write_bytes(original)
+
+
+def reboot_attestation(root, base, run_import):
+    attestation = root / 'attestation'
+    shutil.rmtree(attestation)
+    LIVE.denied(run_import)
+    attestation.symlink_to(root / 'policy', target_is_directory=True)
+    try:
+        assert FIXTURE.command('restart', FIXTURE.UNIT, check=False).returncode != 0
+    finally:
+        attestation.unlink()
+    attestation.mkdir(mode=0o755)
+    attestation.chmod(0o755)
+    try:
+        FIXTURE.command('reset-failed', FIXTURE.UNIT, check=False)
+        assert FIXTURE.command('start', FIXTURE.UNIT, check=False).returncode != 0
+        assert stat.S_IMODE(attestation.stat().st_mode) == 0o755
+    finally:
+        attestation.rmdir()
+    FIXTURE.command('reset-failed', FIXTURE.UNIT, check=False)
+    FIXTURE.command('start', FIXTURE.UNIT)
+    FIXTURE.wait_ready(int(base.rsplit(':', 1)[1]))
+    assert attestation.stat().st_uid == 0 and stat.S_IMODE(attestation.stat().st_mode) == 0o700
+    assert run_import()['imported'] == 0
+    LIVE.peer_write(base, '6' * 32)
