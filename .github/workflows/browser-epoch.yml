@@ -9,6 +9,9 @@ on:
       - 'api/test/browser-*.test.mjs'
       - 'api/test/runtime-ownership-*.test.mjs'
       - 'api/migrations/*.sql'
+      - 'crates/t4panel-agent/src/access_epoch.rs'
+      - 'crates/t4panel-agent/src/browser_grant.rs'
+      - 'scripts/test-browser-epoch-agents.mjs'
       - '.github/workflows/browser-epoch.yml'
   workflow_dispatch:
 
@@ -27,8 +30,13 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
       - run: npm run build --workspace @t4panel/contracts
       - run: npm run build --workspace t4panel-api
       - name: Test selective and existing ownership sessions
         run: node --test api/test/browser-epoch-selective.test.mjs api/test/browser-worker.test.mjs api/test/runtime-ownership-activation.test.mjs
+      - name: Exercise separate epoch and legacy zone agents
+        run: |
+          cargo build --locked -p t4panel-agent
+          sudo env GITHUB_ACTIONS=true "$(command -v node)" scripts/test-browser-epoch-agents.mjs target/debug/t4panel-agent
