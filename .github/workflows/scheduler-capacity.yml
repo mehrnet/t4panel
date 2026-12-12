@@ -74,7 +74,8 @@ jobs:
               -v "$GITHUB_WORKSPACE/deploy/shared-scheduler:/fixture/deploy:ro" \
               t4panel-scheduler-capacity:ci /bin/sh /fixture/scripts/test-scheduler-capacity.sh \
               | tee "$RUNNER_TEMP/capacity-results/$count.log"
-            grep '^CAPACITY_JSON=' "$RUNNER_TEMP/capacity-results/$count.log" > "$RUNNER_TEMP/capacity-results/$count.jsonl"
+            sed -n 's/^CAPACITY_JSON=//p' "$RUNNER_TEMP/capacity-results/$count.log" > "$RUNNER_TEMP/capacity-results/$count.jsonl"
+            COUNT="$count" python3 -c 'import json,os,sys; p=sys.argv[1]; rows=open(p).read().splitlines(); assert len(rows)==1 and json.loads(rows[0])["tenants"]==int(os.environ["COUNT"])' "$RUNNER_TEMP/capacity-results/$count.jsonl"
           done
       - name: Publish synthetic measurements
         if: always()
