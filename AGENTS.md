@@ -157,6 +157,12 @@ Do not use the new stopped-backup path for databases with sequences or
 unsupported table types: a sequence advanced during a disposable read-lock
 test. The counts do not verify row values or SQL object definitions.
 
+On 2026-12-12 the user confirmed that `/start` received a reply from both
+`@aex_test_2_bot` and `@aex_test_1_bot` on `pizza-next`. Their workers separately
+reported recent successful update completion; no message content was read.
+This verifies the user's observed replies, not every bot feature or a migration
+rollback.
+
 The uninstalled `20d882f` candidate can merge an authenticated session
 observation from a schema-4 backup monotonically while a compatible target
 agent's access gate and the selected session lock remain held. Exact-agent

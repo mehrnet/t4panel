@@ -26,7 +26,7 @@ staging zone is named explicitly.
   Pizza DNS or production bot placements. Swap, isolated services, staging
   HTTPS, seven PHP versions, synthetic workspace isolation and a reboot were
   verified. See [the staging record](docs/new-pizza-staging.md).
-- [ ] Complete Botsaz feature parity, observed test-bot delivery, backup and
+- [ ] Complete Botsaz feature parity, broader delivery coverage, backup and
   recovery, capacity testing and operator controls before moving old domains
   or proposing any production bot migration.
 - [x] Privately preseed and restore the authorized `8863203143` test bot's
@@ -47,8 +47,9 @@ staging zone is named explicitly.
   snapshot, a closed Telegram state transfer and a test-bot-only source fence.
   Its webhook, shared scheduler, workspace writes and old-session relay are
   active. Eleven inbound updates reached durable completion receipts with no
-  queued updates at the time checked; the message content and user-visible
-  replies were not inspected. Write-aware rollback remains open.
+  queued updates at the time checked. On 2026-12-12 the user confirmed that
+  both test bots replied to `/start`; the worker separately reported a recent
+  successful completion for each bot. Write-aware rollback remains open.
 - [x] Cold-migrate the second approved test bot, `8973044179`, from the shared
   Botsaz runtime to `pizza-next`. A drained fresh capture restored all 72
   database tables, the worktree and closed local Telegram state. The old bot
@@ -56,7 +57,8 @@ staging zone is named explicitly.
   file/database access and cross-bot denial were checked. No source updates
   were pending during capture; ten legacy completion markers are retained as
   unverified. A network-isolated copy responded through a fake Telegram server;
-  an actual user-visible reply and write-aware reverse migration remain open.
+  a user-visible reply was later confirmed by the user; write-aware reverse
+  migration remains open.
 - [x] Preserve the selected PHP CLI version and managed bootstrap for scheduled
   child processes. [Focused CI run 48549338560](https://github.com/mehrnet/t4panel/actions/runs/48549338560)
   and [full CI run 48549338609](https://github.com/mehrnet/t4panel/actions/runs/48549338609)

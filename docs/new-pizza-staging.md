@@ -576,11 +576,17 @@ and cross-zone activation are not enabled. The root-only operator and switch
 record paths and the older-agent restriction are in
 [live journal imports](live-journal-import.md).
 
+On 2026-12-12 the user confirmed that both `@aex_test_2_bot` and
+`@aex_test_1_bot` replied to `/start` on this zone. The update workers also
+reported recent successful completions; their message content was not read.
+This verifies the observed replies, not every package feature or a complete
+cross-zone rollback.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and
-runtime supervision; verify unmodified package behavior, actual second-bot
-inbound delivery, broader Telegram outgoing requests and local-file access;
+runtime supervision; verify unmodified package behavior, broader Telegram
+outgoing requests and local-file access;
 complete the durable webhook and
 scheduler handoff, backups, isolated restores, write-aware rollback,
 monitoring, operator controls and representative capacity tests. Rehearse
