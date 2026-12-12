@@ -3,8 +3,10 @@
 import hashlib
 import importlib.util
 import json
+import fcntl
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 from unittest.mock import patch
@@ -145,6 +147,15 @@ def failures(root, source, encrypted, key, identity, other_identity, recipient):
     with patch.object(storage, 'RESERVE', 1 << 60):
         rejected(lambda: sealed.unseal(encrypted, dest, BOT, OPERATION, key, identity))
     assert not dest.exists()
+    lock = os.open(dest_root / '.sealed-backup.lock', os.O_RDWR | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        rejected(lambda: sealed.unseal(encrypted, dest, BOT, OPERATION, key, identity))
+    finally:
+        os.close(lock)
+    link = root / 'identity-link'
+    link.symlink_to(identity)
+    rejected(lambda: sealed.unseal(encrypted, dest, BOT, OPERATION, key, link))
     extra = source / 'unexpected'
     _write(extra, b'x')
     try:
@@ -188,6 +199,14 @@ def forged_inputs(root, source, dest, key, identity, recipient):
         crypto.run(forged, ciphertext, recipient=recipient)
         with patch('t4panel_update_restore.sqlite3.connect', side_effect=AssertionError('unauthenticated SQLite')):
             rejected(lambda: sealed.unseal(ciphertext, dest, BOT, OPERATION, key, identity))
+        assert not dest.exists()
+    for name, content in (('large', original[:len(frame.MAGIC)] + struct.pack('!Q', 4097) + original[len(frame.MAGIC) + 8:]),
+                          ('trailing', original + b'x')):
+        malformed = root / ('malformed-' + name)
+        _write(malformed, content)
+        ciphertext = root / ('malformed-' + name + '.age')
+        crypto.run(malformed, ciphertext, recipient=recipient)
+        rejected(lambda: sealed.unseal(ciphertext, dest, BOT, OPERATION, key, identity))
         assert not dest.exists()
 
 
