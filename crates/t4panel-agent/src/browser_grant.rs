@@ -86,6 +86,9 @@ pub async fn refresh(
     let (bot, deadline, epoch) = session_details(token, &config.1, &config.0, now, "zone")
         .or_else(|| session_details(token, &config.1, &config.0, now, "exchange"))
         .ok_or(StatusCode::UNAUTHORIZED)?;
+    if !crate::session_revocation::observe(bot, deadline).await? {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
     let expires = (now + 3600).min(deadline);
     let claims = match epoch {
         Some(value) => format!("zone2:{bot}:{}:{value}:{expires}:{deadline}", config.0),

@@ -19,6 +19,19 @@ pub(crate) fn allowed(bot: &str, deadline: u64) -> bool {
     }
 }
 
+pub(crate) async fn observe(bot: &str, deadline: u64) -> Result<bool, StatusCode> {
+    let Some(root) = std::env::var_os("T4PANEL_AGENT_REVOCATION_ROOT") else {
+        return Ok(true);
+    };
+    let bot = bot.to_owned();
+    tokio::task::spawn_blocking(move || {
+        crate::session_revocation_store::observe(Path::new(&root), &bot, deadline)
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
+}
+
 pub(crate) async fn revoke(
     State(config): State<Arc<(String, [u8; 32])>>,
     headers: HeaderMap,

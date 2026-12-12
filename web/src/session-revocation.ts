@@ -29,7 +29,7 @@ export function createSessionRevocation(currentBot: () => string | undefined, le
       setBusy(true); setNotice("");
       void revokeSessions(bot).then(({ result, session }) => {
         if (result.ok) {
-          setNotice("All sessions were signed out. Wait a second before signing in again.");
+          setNotice("All sessions were signed out. You can sign in again shortly.");
           if (session && accounts().find((entry) => entry.botId === bot) === session) leave(bot, true);
         } else if (result.status === 404 || result.status === 405 || result.status === 501) {
           setNotice("Signing out all sessions is unavailable on this zone.");

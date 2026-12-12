@@ -21,7 +21,7 @@ fn fixture() -> std::path::PathBuf {
     fs::create_dir(&path).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
     for bot in [FIRST, PEER] {
-        for (suffix, content) in [("cutoff", "0\n"), ("lock", "")] {
+        for (suffix, content) in [("cutoff", "0 0\n"), ("lock", "")] {
             let file = path.join(format!("{bot}.{suffix}"));
             fs::write(&file, content).unwrap();
             fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
@@ -63,14 +63,29 @@ fn fails_closed_for_missing_unsafe_or_malformed_state() {
     symlink(path.join(format!("{PEER}.cutoff")), &cutoff).unwrap();
     assert!(allowed(&path, FIRST, 10).is_err());
     fs::remove_file(&cutoff).unwrap();
-    fs::write(&cutoff, "01\n").unwrap();
+    fs::write(&cutoff, "01 0\n").unwrap();
     fs::set_permissions(&cutoff, fs::Permissions::from_mode(0o600)).unwrap();
     assert!(allowed(&path, FIRST, 10).is_err());
-    fs::write(&cutoff, "0\n").unwrap();
+    fs::write(&cutoff, "0 0\n").unwrap();
     fs::set_permissions(&cutoff, fs::Permissions::from_mode(0o666)).unwrap();
     assert!(allowed(&path, FIRST, 10).is_err());
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(allowed(&path, PEER, 10).is_err());
+    fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
+fn revocation_keeps_its_cutoff_after_the_clock_moves_backwards() {
+    let path = fixture();
+    let older = 100 + LIFETIME;
+    let newer = 200 + LIFETIME;
+    assert!(observe(&path, FIRST, older).unwrap());
+    assert!(observe(&path, FIRST, newer).unwrap());
+    assert!(revoke(&path, FIRST, 150, older).unwrap());
+    assert!(!allowed(&path, FIRST, newer).unwrap());
+    assert!(!observe(&path, FIRST, newer).unwrap());
+    assert!(allowed(&path, FIRST, 201 + LIFETIME).unwrap());
+    assert!(allowed(&path, PEER, older).unwrap());
     fs::remove_dir_all(path).unwrap();
 }
 

@@ -34,7 +34,7 @@ def unit_arguments(binary, unit, root, port, enabled, pin=None):
     options = ['systemd-run', '--quiet', '--unit=' + unit, '--service-type=exec',
                '-p', 'User=nobody', '-p', 'Group=nogroup', '-p', 'ProtectSystem=strict',
                '-p', 'ProtectHome=yes', '-p', 'PrivateTmp=yes', '-p', 'NoNewPrivileges=yes',
-               '-p', 'StateDirectory=' + root.name, '-p', 'StateDirectoryMode=0700']
+               '-p', 'StateDirectory=' + str(root.relative_to('/var/lib')), '-p', 'StateDirectoryMode=0700']
     environment = {'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}', 'T4PANEL_AGENT_TOKEN': 'a' * 64,
                    'T4PANEL_AGENT_ZONE': 'pizza', 'T4PANEL_AGENT_GRANT_KEY': FIXTURE.KEY.hex()}
     if enabled:
@@ -73,12 +73,18 @@ def run(binary):
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('disposable GitHub Actions runner required')
     name = 't4panel-session-fixture-' + secrets.token_hex(8)
-    root = Path('/var/lib') / name
+    parent = Path('/var/lib') / (name + '-parent')
+    root = parent / 'session-revocations'
+    sibling = parent / 'router-policies'
     seals = Path('/var/lib') / (name + '-seals')
     installed = Path('/usr/local/bin') / name
     current = Path('/usr/local/bin') / (name + '-current')
     pin = Path('/var/lib') / (name + '.sha256')
     account = pwd.getpwnam('nobody')
+    parent.mkdir(mode=0o750)
+    os.chown(parent, 0, account.pw_gid)
+    sibling.mkdir(mode=0o700)
+    os.chown(sibling, account.pw_uid, account.pw_gid)
     root.mkdir(mode=0o700)
     seals.mkdir(mode=0o700)
     units = [name + '-legacy', name + '-active', name + '-downgrade', name + '-restart']
@@ -106,6 +112,9 @@ def run(binary):
         assert FIXTURE.request(port, 'POST', '/v1/session/revoke', first)[0] == 501
         command(['systemctl', 'stop', units[0]])
         start(str(current), units[1], root, port, True, pin)
+        assert (parent.stat().st_uid, parent.stat().st_gid, parent.stat().st_mode & 0o777) == (0, account.pw_gid, 0o750)
+        assert (sibling.stat().st_uid, sibling.stat().st_gid, sibling.stat().st_mode & 0o777) == (
+            account.pw_uid, account.pw_gid, 0o700)
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 200
         assert FIXTURE.request(port, 'POST', '/v1/session/revoke', first)[0] == 200
         assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
@@ -126,7 +135,7 @@ def run(binary):
     finally:
         for unit in units:
             command(['systemctl', 'stop', unit], check=False)
-        shutil.rmtree(root)
+        shutil.rmtree(parent)
         shutil.rmtree(seals)
         current.unlink(missing_ok=True)
         pin.unlink(missing_ok=True)

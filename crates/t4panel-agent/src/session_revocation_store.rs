@@ -54,23 +54,33 @@ fn open_file(directory: &File, name: &str, flags: OFlags) -> io::Result<File> {
     Ok(file)
 }
 
-fn read(directory: &File, bot: &str) -> io::Result<u64> {
+#[derive(Clone, Copy)]
+struct State {
+    cutoff: u64,
+    latest_issued: u64,
+}
+
+fn read(directory: &File, bot: &str) -> io::Result<State> {
     let file = open_file(
         directory,
         &format!("{bot}.cutoff"),
         OFlags::RDONLY | OFlags::NONBLOCK,
     )?;
     let mut content = String::new();
-    file.take(22).read_to_string(&mut content)?;
-    let cutoff = content
+    file.take(43).read_to_string(&mut content)?;
+    let (cutoff, latest_issued) = content
         .strip_suffix('\n')
-        .and_then(|value| value.parse::<u64>().ok())
-        .filter(|value| *value <= u64::MAX - LIFETIME)
+        .and_then(|value| value.split_once(' '))
+        .and_then(|(cutoff, latest)| Some((cutoff.parse::<u64>().ok()?, latest.parse::<u64>().ok()?)))
+        .filter(|(cutoff, latest)| *cutoff <= u64::MAX - LIFETIME && *latest <= u64::MAX - LIFETIME)
         .ok_or_else(|| io::Error::other("invalid session cutoff"))?;
-    if content != format!("{cutoff}\n") {
+    if content != format!("{cutoff} {latest_issued}\n") {
         return Err(io::Error::other("invalid session cutoff"));
     }
-    Ok(cutoff)
+    Ok(State {
+        cutoff,
+        latest_issued,
+    })
 }
 
 pub(crate) fn permits(cutoff: u64, deadline: u64) -> bool {
@@ -92,10 +102,10 @@ pub(crate) fn allowed(path: &Path, bot: &str, deadline: u64) -> io::Result<bool>
         &format!("{bot}.lock"),
         OFlags::RDWR | OFlags::NONBLOCK,
     )?;
-    Ok(permits(read(&directory, bot)?, deadline))
+    Ok(permits(read(&directory, bot)?.cutoff, deadline))
 }
 
-fn publish(directory: &File, bot: &str, cutoff: u64) -> io::Result<()> {
+fn publish(directory: &File, bot: &str, state: State) -> io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let temp = format!(
         ".cutoff-{}-{}",
@@ -111,7 +121,7 @@ fn publish(directory: &File, bot: &str, cutoff: u64) -> io::Result<()> {
     )?;
     let mut file = File::from(fd);
     let result = (|| {
-        writeln!(file, "{cutoff}")?;
+        writeln!(file, "{} {}", state.cutoff, state.latest_issued)?;
         file.sync_all()?;
         renameat(directory, temp.as_str(), directory, format!("{bot}.cutoff"))?;
         directory.sync_all()
@@ -120,6 +130,38 @@ fn publish(directory: &File, bot: &str, cutoff: u64) -> io::Result<()> {
         let _ = unlinkat(directory, temp.as_str(), rustix::fs::AtFlags::empty());
     }
     result
+}
+
+pub(crate) fn observe(path: &Path, bot: &str, deadline: u64) -> io::Result<bool> {
+    if !crate::bot_id::valid(bot) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let issued = deadline
+        .checked_sub(LIFETIME)
+        .ok_or_else(|| io::Error::other("invalid session deadline"))?;
+    let directory = root(path)?;
+    let lock = open_file(
+        &directory,
+        &format!("{bot}.lock"),
+        OFlags::RDWR | OFlags::NONBLOCK,
+    )?;
+    let existing = read(&directory, bot)?;
+    if !permits(existing.cutoff, deadline) {
+        return Ok(false);
+    }
+    if issued <= existing.latest_issued {
+        return Ok(true);
+    }
+    flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
+    let mut state = read(&directory, bot)?;
+    if !permits(state.cutoff, deadline) {
+        return Ok(false);
+    }
+    if issued > state.latest_issued {
+        state.latest_issued = issued;
+        publish(&directory, bot, state)?;
+    }
+    Ok(true)
 }
 
 pub(crate) fn revoke(path: &Path, bot: &str, now: u64, deadline: u64) -> io::Result<bool> {
@@ -133,11 +175,12 @@ pub(crate) fn revoke(path: &Path, bot: &str, now: u64, deadline: u64) -> io::Res
         OFlags::RDWR | OFlags::NONBLOCK,
     )?;
     flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
-    let old = read(&directory, bot)?;
-    if !permits(old, deadline) {
+    let mut state = read(&directory, bot)?;
+    if !permits(state.cutoff, deadline) {
         return Ok(false);
     }
-    publish(&directory, bot, old.max(now))?;
+    state.cutoff = state.cutoff.max(now).max(state.latest_issued);
+    publish(&directory, bot, state)?;
     let current = root(path)?;
     let before = directory.metadata()?;
     let after = current.metadata()?;

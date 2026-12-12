@@ -68,7 +68,7 @@ jobs:
           sudo useradd --system --no-create-home --shell /usr/sbin/nologin t4panel-agent
           test_root="$(sudo mktemp -d /tmp/t4panel-session-package.XXXXXXXX)"
           trap 'sudo rm -rf "$test_root"' EXIT
-          sudo install -d -m 0700 -o t4panel-agent "$test_root/state"
+          sudo install -d -m 0700 -o t4panel-agent -g t4panel-agent "$test_root/state"
           sudo install -d -m 0700 "$test_root/seals"
           cd /tmp
           for bot in 8863203143 8973044179; do

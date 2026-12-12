@@ -154,6 +154,33 @@ def epoch_check(binary, parent):
         stop(process)
 
 
+def clock_rollback_check(binary, parent):
+    root, seals = parent / 'clock-revocations', parent / 'clock-seals'
+    root.mkdir(mode=0o700)
+    seals.mkdir(mode=0o700)
+    for bot in (FIRST, PEER):
+        PROVISION.provision(root, bot, os.geteuid(), os.getegid(), seals=seals)
+    process, port = start(binary, root)
+    try:
+        _, first = exchange(port, FIRST)
+        _, peer = exchange(port, PEER)
+        latest = int(time.time()) + 90
+        (root / (FIRST + '.cutoff')).write_text(f'0 {latest}\n')
+        assert FIXTURE.request(port, 'POST', '/v1/session/revoke', first)[0] == 200
+        cutoff, observed = map(int, (root / (FIRST + '.cutoff')).read_text().split())
+        assert cutoff == observed == latest
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
+    finally:
+        stop(process)
+    process, port = start(binary, root)
+    try:
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
+    finally:
+        stop(process)
+
+
 def run(binary):
     with tempfile.TemporaryDirectory(prefix='t4panel-session-revoke-') as name:
         root = Path(name) / 'revocations'
@@ -179,6 +206,7 @@ def run(binary):
             seal.write_bytes(original)
         restart_check(binary, root, seals, first, peer)
         epoch_check(binary, Path(name))
+        clock_rollback_check(binary, Path(name))
         process, port = start(binary, None)
         try:
             _, session = exchange(port, FIRST)

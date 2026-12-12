@@ -23,6 +23,18 @@ interrupted first enrollment requires operator inspection. The seal directory
 must be retained separately and is not writable by the agent. This helper is
 not a general tenant provisioner.
 
+Each bot's state also records the highest issued-at time observed during a
+successful session exchange or refresh. Revocation advances the cutoff to at
+least that value, even if the zone clock has subsequently moved backwards.
+Updating this watermark and revoking a session share the same bot lock and
+durable atomic write. A contended refresh can temporarily fail and be retried.
+Before enabling the feature, the operator must establish that the zone clock
+is correct and has not moved backwards within the lifetime of existing
+sessions. Enrollment initializes the watermark to the current zone time;
+earlier clock rollback cannot be reconstructed from existing opaque tokens.
+The files used by earlier experimental candidates had a different format and
+cannot be substituted for this state.
+
 The directory and files are owned by the trusted agent identity and must not be
 writable by bot identities. Each update uses a bot-specific lock, rechecks the
 caller against the current cutoff, atomically replaces the state file and syncs

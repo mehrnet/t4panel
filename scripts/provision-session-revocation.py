@@ -8,6 +8,7 @@ from pathlib import Path
 import pwd
 import stat
 import sys
+import time
 
 from t4panel_scheduler_roster import APPROVED_BOTS, BOT_ID
 
@@ -38,9 +39,9 @@ def inspect(directory, name, uid):
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != uid or info.st_nlink != 1
-                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 21):
+                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 42):
             raise ValueError('unsafe session revocation state')
-        return os.read(fd, 22)
+        return os.read(fd, 43)
     finally:
         os.close(fd)
 
@@ -95,17 +96,24 @@ def enroll(directory, seals, bot, uid, gid):
         create(seals, seal, 0, 0, SEAL_CONTENT)
         os.fsync(seals)
         create(directory, names[0], uid, gid, b'')
-        create(directory, names[1], uid, gid, b'0\n')
+        now = int(time.time())
+        if not 0 < now <= 18446744073709522815:
+            raise ValueError('invalid session enrollment time')
+        create(directory, names[1], uid, gid, f'0 {now}\n'.encode())
         os.fsync(directory)
     elif not sealed or existing != [True, True]:
         raise RuntimeError('session enrollment state requires inspection')
     if inspect(seals, seal, 0) != SEAL_CONTENT:
         raise ValueError('invalid session enrollment seal')
     lock, cutoff = (inspect(directory, name, uid) for name in names)
-    if lock or not cutoff.endswith(b'\n') or not cutoff[:-1].isdigit():
+    if lock or not cutoff.endswith(b'\n'):
         raise ValueError('invalid session revocation state')
-    value = int(cutoff)
-    if cutoff != f'{value}\n'.encode() or value > 18446744073709522815:
+    fields = cutoff[:-1].split(b' ')
+    if len(fields) != 2 or not all(field.isdigit() for field in fields):
+        raise ValueError('invalid session revocation state')
+    value, latest_issued = map(int, fields)
+    if (cutoff != f'{value} {latest_issued}\n'.encode()
+            or max(value, latest_issued) > 18446744073709522815):
         raise ValueError('invalid session revocation cutoff')
     return {'botId': bot, 'provisioned': True, 'cutoff': value}
 
