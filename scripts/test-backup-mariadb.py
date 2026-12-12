@@ -30,6 +30,7 @@ CREATE TABLE source_db.audit (id INT);
 CREATE TABLE source_db.children (id INT PRIMARY KEY, parent_id INT,
   CONSTRAINT child_parent FOREIGN KEY (parent_id) REFERENCES source_db.items(id));
 CREATE TABLE source_db.binary_data (id INT PRIMARY KEY, payload BLOB);
+CREATE SEQUENCE source_db.fixture_sequence START WITH 10 NOCACHE;
 CREATE TRIGGER source_db.item_insert AFTER INSERT ON source_db.items
   FOR EACH ROW INSERT INTO source_db.audit VALUES (NEW.id);
 INSERT INTO source_db.items VALUES (1, 'fixture'), (2, 'private');

@@ -6,7 +6,7 @@ import subprocess
 
 from t4panel_backup_manifest import DATABASE
 
-KINDS = ('baseTables', 'events', 'functions', 'procedures', 'triggers', 'views')
+KINDS = ('baseTables', 'events', 'functions', 'procedures', 'sequences', 'triggers', 'views')
 MAX_OBJECTS = 20000
 MAX_OUTPUT = 12 * 1024 * 1024
 HEX = re.compile(rb'(?:[0-9A-F]{2})+\Z', re.ASCII)
@@ -61,6 +61,9 @@ def read(client, database):
     statements = (
         select('baseTables', 'TABLE_NAME', 'TABLES', 'TABLE_SCHEMA', " AND TABLE_TYPE='BASE TABLE'"),
         select('views', 'TABLE_NAME', 'TABLES', 'TABLE_SCHEMA', " AND TABLE_TYPE='VIEW'"),
+        select('sequences', 'TABLE_NAME', 'TABLES', 'TABLE_SCHEMA', " AND TABLE_TYPE='SEQUENCE'"),
+        select('unsupported', 'TABLE_NAME', 'TABLES', 'TABLE_SCHEMA',
+               " AND TABLE_TYPE NOT IN ('BASE TABLE','VIEW','SEQUENCE')"),
         select('triggers', 'TRIGGER_NAME', 'TRIGGERS', 'TRIGGER_SCHEMA'),
         select('procedures', 'ROUTINE_NAME', 'ROUTINES', 'ROUTINE_SCHEMA', " AND ROUTINE_TYPE='PROCEDURE'"),
         select('functions', 'ROUTINE_NAME', 'ROUTINES', 'ROUTINE_SCHEMA', " AND ROUTINE_TYPE='FUNCTION'"),

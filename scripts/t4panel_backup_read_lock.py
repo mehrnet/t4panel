@@ -36,12 +36,13 @@ def client(socket):
             '--user=root', '--batch', '--raw', '--skip-column-names']
 
 
-def inventory(database, socket):
+def inventory(database, socket, *, include_sequences=False):
     if not isinstance(database, str) or not DATABASE.fullmatch(database):
         raise ValueError('invalid database identity')
+    types = "('BASE TABLE','SEQUENCE')" if include_sequences else "('BASE TABLE')"
     query = ("SELECT 't4panel-schema-present' FROM information_schema.SCHEMATA WHERE BINARY SCHEMA_NAME = BINARY '" +
              database + "'; SELECT HEX(TABLE_NAME) FROM information_schema.TABLES WHERE BINARY TABLE_SCHEMA = BINARY '" +
-             database + "' AND TABLE_TYPE='BASE TABLE' ORDER BY BINARY TABLE_NAME LIMIT 5001")
+             database + "' AND TABLE_TYPE IN " + types + " ORDER BY BINARY TABLE_NAME LIMIT 5001")
     result = subprocess.run(client(socket) + ['-e', query], stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=False)
     if result.returncode or len(result.stdout) > MAX_METADATA:
@@ -107,9 +108,10 @@ def stop(process):
 
 
 class ReadFence:
-    def __init__(self, database, socket, identity, tables, schema_defaults, inventory, process, timeout):
+    def __init__(self, database, socket, identity, tables, locked_tables, schema_defaults, inventory, process, timeout):
         self.database, self.socket, self.identity = database, socket, identity
         self.tables, self.process, self.timeout = tuple(tables), process, timeout
+        self.locked_tables = tuple(locked_tables)
         self.defaults = schema_defaults
         self.objects = inventory
 
@@ -127,6 +129,8 @@ class ReadFence:
                 raise RuntimeError('database read lock was lost during backup') from error
         if tuple(inventory(self.database, self.socket)) != self.tables:
             raise RuntimeError('database inventory changed during backup')
+        if tuple(inventory(self.database, self.socket, include_sequences=True)) != self.locked_tables:
+            raise RuntimeError('database lock inventory changed during backup')
         if defaults(self.database, self.socket) != self.defaults:
             raise RuntimeError('database defaults changed during backup')
         if objects.read(client(self.socket), self.database) != self.objects:
@@ -141,18 +145,22 @@ def read_lock(database, socket, *, timeout=30):
         raise ValueError('invalid database read-lock request')
     identity = socket_identity(socket)
     tables = inventory(database, socket)
+    locked_tables = inventory(database, socket, include_sequences=True)
     schema_defaults = defaults(database, socket)
     object_summary = objects.validate(objects.read(client(socket), database), len(tables))
+    if len(locked_tables) != len(tables) + object_summary['counts']['sequences']:
+        raise RuntimeError('database lock inventory is inconsistent')
     process = None
     try:
-        if tables:
+        if locked_tables:
             process = subprocess.Popen(client(socket) + ['--unbuffered'], stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            locks = ','.join(quoted(database) + '.' + quoted(name) + ' READ' for name in tables)
+            locks = ','.join(quoted(database) + '.' + quoted(name) + ' READ' for name in locked_tables)
             process.stdin.write(('LOCK TABLES ' + locks + "; SELECT 't4panel-read-lock-ready';\n").encode())
             process.stdin.flush()
             wait_ready(process, timeout)
-        fence = ReadFence(database, socket, identity, tables, schema_defaults, object_summary, process, timeout)
+        fence = ReadFence(database, socket, identity, tables, locked_tables, schema_defaults,
+                          object_summary, process, timeout)
         fence.verify()
         yield fence
         fence.verify()

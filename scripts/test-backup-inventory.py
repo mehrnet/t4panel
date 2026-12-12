@@ -23,7 +23,7 @@ def main():
     assert summary['counts']['functions'] == 1 and 'items' not in repr(summary)
     assert inventory.validate(summary, 1) == summary
     for bad in (b'views\t\n', b'views\t00\n', b'views\tff\n', b'unknown\t61\n',
-                b'views\t61\nviews\t61\n', b'views\tGG\n', b'views\tFF\n',
+                b'views\t61\nviews\t61\n', b'views\tGG\n', b'views\tFF\n', b'unsupported\t61\n',
                 b'views\t' + b'41' * 257 + b'\n'):
         reject(lambda: inventory.summarize(bad))
     for change in ({'sha256': 'x' * 64}, {'sha256': '0' * 63}, {'counts': {'baseTables': 1}},

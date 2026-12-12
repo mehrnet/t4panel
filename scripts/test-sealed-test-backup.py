@@ -78,7 +78,7 @@ def fixture(root, socket, key):
         store.close()
     inventory = objects.read(client + ['--batch', '--skip-column-names'], 'source_db')
     assert inventory['counts'] == {'baseTables': 4, 'views': 1, 'triggers': 1,
-                                    'procedures': 1, 'functions': 1, 'events': 1}
+                                    'procedures': 1, 'functions': 1, 'events': 1, 'sequences': 1}
     _write(target / 'set.json', stopped.make(target, BOT, OPERATION, KEY, 123456,
                                             defaults={'characterSet': 'utf8mb4', 'collation': 'utf8mb4_general_ci'},
                                             base_table_count=4, object_inventory=inventory))
