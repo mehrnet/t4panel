@@ -15,6 +15,12 @@ pub async fn record(request: Request, next: Next) -> Response {
         }
         (Some("v1"), Some("database")) => "database",
         (Some("v1"), Some("read-access")) => "read_access",
+        (Some("v1"), Some("session"))
+            if request.method() == axum::http::Method::POST
+                && request.uri().path() == "/v1/session/revoke" =>
+        {
+            "session_revoke"
+        }
         _ => return next.run(request).await,
     };
     let bot = segments

@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Exercise durable session revocation against a disposable local zone agent."""
+from concurrent.futures import ThreadPoolExecutor
+import importlib.util
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(file))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+FIXTURE = load('access_gate_http_fixture', 'test-access-gate-http.py')
+PROVISION = load('provision_session_revocation', 'provision-session-revocation.py')
+FIRST, PEER = FIXTURE.BOTS
+
+
+def start(binary, root):
+    with socket.socket() as reservation:
+        reservation.bind(('127.0.0.1', 0))
+        port = reservation.getsockname()[1]
+    env = {key: value for key, value in os.environ.items() if not key.startswith('T4PANEL_AGENT_')}
+    env.update({'T4PANEL_AGENT_LISTEN': f'127.0.0.1:{port}', 'T4PANEL_AGENT_TOKEN': 'a' * 64,
+                'T4PANEL_AGENT_ZONE': 'pizza', 'T4PANEL_AGENT_GRANT_KEY': FIXTURE.KEY.hex()})
+    if root is not None:
+        env['T4PANEL_AGENT_REVOCATION_ROOT'] = str(root)
+    process = subprocess.Popen([binary, 'serve'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    for _ in range(100):
+        try:
+            FIXTURE.request(port, 'GET', '/v1/read-access/' + FIRST + '/files', 'invalid')
+            return process, port
+        except OSError:
+            if process.poll() is not None:
+                raise RuntimeError('agent exited before startup')
+            time.sleep(.05)
+    raise RuntimeError('agent did not start')
+
+
+def stop(process):
+    process.terminate()
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=10)
+    if process.stderr:
+        process.stderr.close()
+
+
+def exchange(port, bot):
+    now = int(time.time())
+    grant = FIXTURE.token(f'exchange:{bot}:pizza:{now + 30}:{now + 28800}')
+    status, payload = FIXTURE.request(port, 'POST', '/v1/session/refresh', grant)
+    assert status == 200
+    return grant, json.loads(payload)['accessToken']
+
+
+def next_second():
+    before = int(time.time())
+    while int(time.time()) <= before:
+        time.sleep(.03)
+
+
+def exercise(binary, root):
+    process, port = start(binary, root)
+    try:
+        first_grant, first = exchange(port, FIRST)
+        _, peer = exchange(port, PEER)
+        assert FIXTURE.request(port, 'POST', '/v1/session/revoke', first_grant)[0] == 401
+        assert FIXTURE.request(port, 'GET', f'/v1/read-access/{FIRST}/files', first)[0] == 204
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(lambda _: FIXTURE.request(port, 'POST', '/v1/session/revoke', first)[0], range(2)))
+        assert statuses.count(200) == 1 and all(code in (200, 401, 503) for code in statuses)
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first_grant)[0] == 401
+        assert FIXTURE.request(port, 'GET', f'/v1/read-access/{FIRST}/files', first)[0] == 401
+        assert FIXTURE.request(port, 'GET', f'/v1/read-access/{PEER}/files', peer)[0] == 204
+        next_second()
+        _, fresh = exchange(port, FIRST)
+        assert FIXTURE.request(port, 'GET', f'/v1/read-access/{FIRST}/files', fresh)[0] == 204
+    finally:
+        stop(process)
+    return first, peer
+
+
+def restart_check(binary, root, first, peer):
+    process, port = start(binary, root)
+    try:
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
+        (root / (FIRST + '.cutoff')).unlink()
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', first)[0] == 401
+        assert FIXTURE.request(port, 'POST', '/v1/session/refresh', peer)[0] == 200
+        try:
+            PROVISION.provision(root, FIRST, os.geteuid(), os.getegid())
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError('missing revoked cutoff was reset')
+    finally:
+        stop(process)
+
+
+def run(binary):
+    with tempfile.TemporaryDirectory(prefix='t4panel-session-revoke-') as name:
+        root = Path(name) / 'revocations'
+        root.mkdir(mode=0o700)
+        for bot in (FIRST, PEER):
+            assert PROVISION.provision(root, bot, os.geteuid(), os.getegid())['cutoff'] == 0
+            assert PROVISION.provision(root, bot, os.geteuid(), os.getegid())['cutoff'] == 0
+        first, peer = exercise(binary, root)
+        assert PROVISION.provision(root, FIRST, os.geteuid(), os.getegid())['cutoff'] > 0
+        restart_check(binary, root, first, peer)
+        process, port = start(binary, None)
+        try:
+            _, session = exchange(port, FIRST)
+            assert FIXTURE.request(port, 'POST', '/v1/session/revoke', session)[0] == 501
+            assert FIXTURE.request(port, 'POST', '/v1/session/refresh', session)[0] == 200
+        finally:
+            stop(process)
+    print('durable bot-scoped session revocation, restart, races and peer isolation passed')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        raise SystemExit('usage: test-session-revocation-http.py AGENT_BINARY')
+    run(str(Path(sys.argv[1]).resolve()))

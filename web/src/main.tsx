@@ -5,6 +5,7 @@ import { Icon } from "./icon";
 import { attemptNavigation, hasPendingEdits, Link, navigate, routes, useLocation, views, workspaceRoute, workspaceUrl, type WorkspaceView } from "./navigation";
 import { SignIn } from "./status";
 import { ReadView } from "./workspace";
+import { revokeSessions } from "./session-revocation";
 import "./style.css";
 
 function WorkspaceNav(props: { botId: string; view: WorkspaceView; mobile?: boolean }) {
@@ -17,7 +18,8 @@ function WorkspaceNav(props: { botId: string; view: WorkspaceView; mobile?: bool
   </nav>;
 }
 
-type AccountActions = { switchTo: (botId: string) => void; add: () => void; signOut: () => void };
+type AccountActions = { switchTo: (botId: string) => void; add: () => void; signOut: () => void;
+  signOutAll: () => void };
 
 function Accounts(props: { actions: AccountActions }) {
   let menu!: HTMLDetailsElement;
@@ -38,6 +40,9 @@ function Accounts(props: { actions: AccountActions }) {
       }</For>
       <button type="button" onClick={() => choose(props.actions.add)}>Add account</button>
       <button type="button" onClick={() => choose(props.actions.signOut)}>Sign out of this account</button>
+      <Show when={import.meta.env.VITE_T4PANEL_PREVIEW !== "1"}>
+        <button type="button" onClick={() => choose(props.actions.signOutAll)}>Sign out all sessions</button>
+      </Show>
     </div>
   </details>;
 }
@@ -97,6 +102,8 @@ function App() {
   const [expired, setExpired] = createSignal(false);
   const [adding, setAdding] = createSignal(false);
   const [expiredBot, setExpiredBot] = createSignal<string>();
+  const [sessionNotice, setSessionNotice] = createSignal("");
+  const [revoking, setRevoking] = createSignal(false);
   const botId = () => currentSession()?.botId;
   function leave(bot: string, timedOut: boolean) {
     const active = botId() === bot;
@@ -118,8 +125,28 @@ function App() {
     },
     add: () => { attemptNavigation(() => setAdding(true)); },
     signOut() { const bot = botId(); if (bot) attemptNavigation(() => leave(bot, false)); },
+    signOutAll() {
+      const bot = botId();
+      if (!bot || revoking()) return;
+      attemptNavigation(() => {
+        if (!window.confirm("Sign out all sessions for this bot, including this one?")) return;
+        setRevoking(true); setSessionNotice("");
+        void revokeSessions(bot).then(({ result, session }) => {
+          if (result.ok) {
+            setSessionNotice("All sessions were signed out. Wait a second before signing in again.");
+            if (session && accounts().find((entry) => entry.botId === bot) === session) leave(bot, true);
+          } else if (result.status === 404 || result.status === 405 || result.status === 501) {
+            setSessionNotice("Signing out all sessions is unavailable on this zone.");
+          } else {
+            setSessionNotice("The sign-out could not be confirmed and may have completed. Sign in again if needed.");
+          }
+        }).finally(() => setRevoking(false));
+      });
+    },
   };
-  return <Switch>
+  return <><Show when={sessionNotice()}><div class="session-expired-notice" role="alert">
+    {sessionNotice()} <button type="button" onClick={() => setSessionNotice("")}>Dismiss</button>
+  </div></Show><Switch>
     <Match when={!botId() || adding()}>
       <Header />
       <SignIn expired={expired()} onCancel={botId() ? () => setAdding(false) : undefined}
@@ -132,7 +159,7 @@ function App() {
       </div></Show>
       <Workspace botId={bot} onExpired={() => leave(bot, true)} actions={actions} />
     </>}</Match>
-  </Switch>;
+  </Switch></>;
 }
 
 const root = document.getElementById("app");

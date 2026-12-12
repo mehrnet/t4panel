@@ -1,0 +1,6 @@
+# Provision one cutoff and lock per enrolled bot before applying this drop-in.
+# Retain the state directory across upgrades, restores and zone transfers.
+[Service]
+StateDirectory=t4panel-agent/session-revocations
+StateDirectoryMode=0700
+Environment=T4PANEL_AGENT_REVOCATION_ROOT=/var/lib/t4panel-agent/session-revocations

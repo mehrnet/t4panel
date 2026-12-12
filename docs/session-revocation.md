@@ -1,0 +1,43 @@
+# Bot-scoped session revocation candidate
+
+The optional zone-side revocation store lets an owner sign out all browser
+sessions for one bot. The existing sign-in Worker grants a fixed eight-hour
+renewal deadline based on the sign-in second; refresh preserves that deadline.
+The zone stores a per-bot cutoff and rejects signed browser sessions whose
+original sign-in second is at or before it. It applies the same check to
+exchange and refresh requests. A new sign-in in the cutoff second can also be
+rejected; wait until the following second. Other bots are unaffected. This does
+not change passwords, revoke separate central read grants, abort requests that
+were already authorized, or shorten the normal eight-hour deadline by itself.
+
+The feature is off unless `T4PANEL_AGENT_REVOCATION_ROOT` is configured. While
+it is off, existing tokens retain their previous behavior and the revoke action
+returns unavailable. Before enabling it, provision protected `<bot>.cutoff`
+and `<bot>.lock` files for **every** bot served by the agent. A zero cutoff
+preserves existing sessions. When configured, missing, malformed, unsafe or
+unreadable state fails closed for the affected bot. The test-bot-only helper
+`provision-session-revocation.py` creates a new zero state once; it refuses to
+reset or repair a partial state. It is not a general tenant provisioner.
+
+The directory and files are owned by the trusted agent identity and must not be
+writable by bot identities. Each update uses a bot-specific lock, rechecks the
+caller against the current cutoff, atomically replaces the state file and syncs
+the directory. An error after replacement can leave the outcome unknown; the
+owner should sign in again and check before assuming any session remains valid.
+Other in-flight requests may finish after a revoke.
+
+Persist this state across agent upgrades and restores. Replacing it with an
+older state can make previously revoked tokens valid again. Cross-zone moves
+must transfer and fence the cutoff together with ownership before this feature
+can be considered safe for migration; that protocol is not implemented. A
+password change or credential removal does **not** automatically update the
+zone cutoff. A coordinated credential change must fence new logins while the
+central credential and zone cutoff change; until that exists, operators must
+not claim immediate revocation from password rotation alone.
+
+A live rollout also needs the browser Caddy route for `/v1/session/revoke`,
+all enrolled bots' state files, a checked agent and explicit recovery of the
+previous service configuration. The example drop-in is not installed merely
+because it exists in source. It must not be applied to a shared customer zone
+or to a zone whose complete enrollment list has not been verified. Rehearse
+upgrade, failure recovery and preservation of existing sessions first.
