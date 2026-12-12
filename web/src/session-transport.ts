@@ -129,6 +129,7 @@ async function withRelocation<T>(context: SessionContext, previous: ZoneSession,
   try { old = new URL(url); } catch { return result; }
   if (headers.get("Authorization") !== "Bearer " + previous.accessToken || old.origin !== previous.zoneEndpoint) return result;
   if (active !== previous) return retryOnSuccessor(context, previous, active, old, init, result, send);
+  if (result.ok) return result;
   if (context.find(previous.botId) !== previous) return { ok: false, status: 0 };
   const moved = await relocateSession(context, previous);
   if (init.signal?.aborted || (moved.ok ? context.current() !== moved.data : context.current() !== previous)) {
