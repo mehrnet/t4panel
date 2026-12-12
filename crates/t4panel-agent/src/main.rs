@@ -57,6 +57,7 @@ mod scheduler_reconcile;
 mod scheduler_state;
 mod scheduler_wait;
 mod service;
+mod service_fence_capabilities;
 mod session_revocation;
 mod session_revocation_store;
 mod shared_php;

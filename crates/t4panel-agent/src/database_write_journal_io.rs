@@ -42,6 +42,17 @@ fn safe_file(file: &File, owner: u32) -> io::Result<()> {
 }
 
 impl Directory {
+    pub(crate) fn check_bot_import(&self, bot: &str) -> io::Result<()> {
+        if !crate::bot_id::valid(bot) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        self.check()?;
+        match fs::symlink_metadata(self.path.join(format!(".import-pending-{bot}"))) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            _ => Err(io::Error::other("bot write journal import is incomplete")),
+        }
+    }
+
     pub(crate) fn stamp(&self) -> io::Result<Stamp> {
         self.check()?;
         let info = self.directory.metadata()?;

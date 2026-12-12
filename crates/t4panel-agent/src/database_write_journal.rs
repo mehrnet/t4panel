@@ -81,13 +81,16 @@ impl Store {
     }
 
     fn read_locked(&self, bot: &str, operation: &str) -> io::Result<Option<Record>> {
+        self.directory.check_bot_import(bot)?;
         let Some(bytes) = self.directory.read(&name(bot, operation)?)? else {
+            self.directory.check_bot_import(bot)?;
             return Ok(None);
         };
         let record: Record = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
         if !record.valid(bot, operation) {
             return Err(io::ErrorKind::InvalidData.into());
         }
+        self.directory.check_bot_import(bot)?;
         Ok(Some(record))
     }
 
@@ -103,6 +106,7 @@ impl Store {
         if !crate::bot_id::valid(bot) {
             return Err(io::ErrorKind::InvalidInput.into());
         }
+        self.directory.check_bot_import(bot)?;
         let prefix = format!("{bot}.");
         let mut ids = Vec::new();
         for name in self.directory.names(&prefix, MAX_PER_BOT)? {
@@ -114,6 +118,7 @@ impl Store {
             ids.push(operation.to_owned());
         }
         ids.sort_unstable();
+        self.directory.check_bot_import(bot)?;
         Ok(ids)
     }
 
@@ -142,6 +147,7 @@ impl Store {
             affected_rows: None,
         };
         let bytes = serde_json::to_vec(&record).map_err(io::Error::other)?;
+        self.directory.check_bot_import(bot)?;
         if let Err(error) = self.directory.create(&name(bot, operation)?, &bytes) {
             counts.invalidate();
             return Err(error);
@@ -177,6 +183,7 @@ impl Store {
         };
         record.affected_rows = affected;
         let bytes = serde_json::to_vec(&record).map_err(io::Error::other)?;
+        self.directory.check_bot_import(bot)?;
         let temporary = format!(".{bot}.{operation}.{}.tmp", std::process::id());
         if let Err(error) = self
             .directory

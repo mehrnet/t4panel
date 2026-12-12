@@ -27,7 +27,11 @@ pub fn serve() -> Result<(), Box<dyn std::error::Error>> {
         .route("/v1/capabilities", get(get_capabilities))
         .route(
             "/v1/capabilities/session-transfer-fence",
-            get(get_session_fence),
+            get(crate::service_fence_capabilities::session),
+        )
+        .route(
+            "/v1/capabilities/journal-import-fence",
+            get(crate::service_fence_capabilities::journal_import),
         )
         .with_state(Arc::<str>::from(token));
     match (
@@ -87,7 +91,7 @@ fn listen(addr: SocketAddr, app: Router) -> std::io::Result<()> {
             .await
         })
 }
-async fn get_capabilities(
+pub(crate) async fn get_capabilities(
     State(token): State<Arc<str>>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, StatusCode> {
@@ -101,15 +105,6 @@ async fn get_capabilities(
     Ok(Json(capabilities()))
 }
 
-async fn get_session_fence(
-    state: State<Arc<str>>,
-    headers: HeaderMap,
-) -> Result<Json<Value>, StatusCode> {
-    let _ = get_capabilities(state, headers).await?;
-    Ok(Json(
-        serde_json::json!({"version": 1, "sessionGateRecheck": true}),
-    ))
-}
 async fn check_read(
     State(config): State<Arc<(String, [u8; 32])>>,
     Path((bot, view)): Path<(String, String)>,
