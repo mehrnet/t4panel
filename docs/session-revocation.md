@@ -36,8 +36,13 @@ enrollment seal remains. Cross-zone moves
 must transfer and fence the cutoff together with ownership before this feature
 can be considered safe for migration; that protocol is not implemented. A
 rollback to an agent that does not enforce this store can also revive revoked
-tokens. Fence browser access for affected bots before such a rollback and do
-not re-enable it until the replacement enforces the retained state. A
+tokens. The optional service drop-in pins the approved executable with a
+root-owned `sha256sum --check` file, so an accidental restart with an older
+binary fails closed. Keep that pin root-owned and unwritable by the agent;
+change it only with a reviewed compatible release. Removing the drop-in,
+rolling back the pin, or bypassing systemd also bypasses this protection.
+Fence browser access for affected bots before such a rollback and do not
+re-enable it until the replacement enforces the retained state. A
 password change or credential removal does **not** automatically update the
 zone cutoff. A coordinated credential change must fence new logins while the
 central credential and zone cutoff change; until that exists, operators must
@@ -45,7 +50,11 @@ not claim immediate revocation from password rotation alone.
 
 A live rollout also needs the browser Caddy route for `/v1/session/revoke`,
 all enrolled bots' state files, a checked agent and explicit recovery of the
-previous service configuration. The example drop-in is not installed merely
+previous service configuration. Its checksum file must contain the approved
+agent's SHA-256 followed by two spaces and the exact executable path
+`/opt/t4panel-agent/current/t4panel-agent`, then a newline. The file and its
+parent must be root-controlled; the service account needs read access. The
+example drop-in is not installed merely
 because it exists in source. It must not be applied to a shared customer zone
 or to a zone whose complete enrollment list has not been verified. Rehearse
 upgrade, failure recovery and preservation of existing sessions first.
