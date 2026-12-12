@@ -93,7 +93,7 @@ class Host:
             self.prior.enabled(current)
             if expected == NEW or self.existing_guard:
                 self.capability.verify(current.pid, 'journal')
-                self.start_guard.verify(current.identity.invocation, NEW, self.policy, self.guard.JOURNAL,
+                self.start_guard.verify(current.identity.invocation, expected, self.policy, self.guard.JOURNAL,
                                         self.owner, ATTESTATION)
             yield current
         finally:
