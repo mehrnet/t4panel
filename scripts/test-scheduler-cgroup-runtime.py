@@ -74,10 +74,19 @@ def switch_agent(source):
     candidate.chmod(0o755)
     os.replace(candidate, target)
     fixture.command(['systemctl', 'restart', fixture.UNIT])
-    pid = int(fixture.command(['systemctl', 'show', '-p', 'MainPID', '--value', fixture.UNIT]).stdout)
-    with open(f'/proc/{pid}/exe', 'rb') as running, open(source, 'rb') as expected:
-        if hashlib.file_digest(running, 'sha256').digest() != hashlib.file_digest(expected, 'sha256').digest():
-            raise RuntimeError('scheduler did not start the expected binary')
+    with open(source, 'rb') as expected:
+        digest = hashlib.file_digest(expected, 'sha256').digest()
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        pid = int(fixture.command(['systemctl', 'show', '-p', 'MainPID', '--value', fixture.UNIT]).stdout)
+        try:
+            with open(f'/proc/{pid}/exe', 'rb') as running:
+                if hashlib.file_digest(running, 'sha256').digest() == digest:
+                    return
+        except FileNotFoundError:
+            pass
+        time.sleep(0.1)
+    raise RuntimeError('scheduler did not start the expected binary')
 
 
 def exercise(baseline, candidate=None):
