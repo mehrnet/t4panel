@@ -95,9 +95,11 @@ that all runtime code uses that config, that other writers are fenced, or that
 a source is safe to hand off. No live account was locked by those rehearsals.
 See `docs/database-account-fence.md`.
 
-The public workspace runs `a63689e`, deployed from workspace CI run
-48973208453 as Worker version `7c355db5-fad1-40b4-ad92-cb18f2cbf9d9`.
-Its 119 current and retained static files and both test-bot routes matched.
+The public workspace runs `e02cc1a`, deployed from workspace CI run
+48995240672 as Worker version `f877e9c1-4dd1-42ba-8f59-82af3cdd766c`.
+Its 144 current and retained static files and both test-bot routes matched.
+It can show recent scheduler output from a compatible agent; the installed
+agent and cron runner have not yet been upgraded to provide that output.
 The browser can preserve unsaved edits and avoid replaying writes during a
 future session relocation, but the central exchange is disabled and was not
 deployed with this static update. The database workspace shows the last

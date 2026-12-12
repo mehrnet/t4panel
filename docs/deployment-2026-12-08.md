@@ -150,3 +150,15 @@ Its archive SHA-256 was
 The history-capacity state was separated from its presentation without changing
 the behavior. All 119 current and retained files and both test-bot routes
 matched over HTTPS. No central API Worker or zone service was changed.
+
+Later on 2026-12-12, the `e02cc1a` workspace was deployed as Worker version
+`f877e9c1-4dd1-42ba-8f59-82af3cdd766c` from the checksummed archive produced
+by [workspace CI run 48995240672](https://github.com/mehrnet/t4panel/actions/runs/48995240672).
+Its archive SHA-256 is
+`437e1ca2ff291b8da9b4aa122f26b132ab50c530163648034044227d42217d47`.
+It can show bounded scheduler output from a supporting agent and remains
+compatible with older agents. The deployed agent still predates that feature;
+the new panel section is therefore not yet visible on the test zone. The
+current and retained assets from prior verified workspace archives were
+assembled without a local build; all 144 files and both test-bot file-manager
+routes matched over HTTPS. No central API Worker or customer zone was changed.
