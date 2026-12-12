@@ -1080,6 +1080,13 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   read-only. No state was merged and no gate was enabled there. The command
   verifies the session receipt rather than the entire backup, never activates
   a target, and cannot prove that the source snapshot is fresh or complete.
+- [ ] Complete and rehearse a bot-scoped live journal import with a pinned
+  compatible agent and an independent startup guard. The candidate uses a
+  durable per-bot marker, preserves existing records and leaves peer journals
+  available. Older agents ignore that marker, so no live zone may use it until
+  the exact agent, guard, upgrade and rollback are rehearsed together. The
+  source snapshot is still point-in-time evidence, not proof of ownership or
+  safe activation. See [live journal imports](docs/live-journal-import.md).
 - [x] Add an opt-in tracked single-row insert/delete candidate for API
   consumers, with explicit confirmation, bot-scoped operation IDs and an
   InnoDB metadata lock. Focused

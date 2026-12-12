@@ -185,5 +185,5 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py scripts/t4panel_webhook_config.py \
   scripts/t4panel_telegram_state_install.py scripts/t4panel_telegram_install_journal.py scripts/t4panel_telegram_install_paths.py \
   scripts/t4panel_telegram_install_inspect.py \
-  deploy/t4panel-agent-journal-import-guard.conf.example docs/offline-backup-candidate.md docs/recovery-set.md docs/telegram-state-install.md docs/database-account-fence.md
+  deploy/t4panel-agent-journal-import-guard.conf.example docs/live-journal-import.md docs/offline-backup-candidate.md docs/recovery-set.md docs/telegram-state-install.md docs/database-account-fence.md
 (cd "$output" && sha256sum "$backup_archive" > "$backup_archive.sha256")

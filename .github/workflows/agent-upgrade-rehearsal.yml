@@ -43,6 +43,10 @@ on:
         description: Rehearse opt-in session revocation with these exact binaries
         type: boolean
         default: false
+      journal_import:
+        description: Rehearse guarded live journal import with these exact binaries
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -165,3 +169,10 @@ jobs:
           [[ "$task_state" = running || "$task_state" = degraded ]]
           docker exec "$task_container" python3 /src/scripts/test-session-revocation-systemd.py \
             /candidate/t4panel-agent /baseline/t4panel-agent
+      - name: Rehearse exact-binary guarded journal import and rollback
+        if: ${{ inputs.journal_import }}
+        shell: bash
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server nginx
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-upgrade.py \
+            "$RUNNER_TEMP/baseline-binary/t4panel-agent" "$RUNNER_TEMP/candidate-binary/t4panel-agent"

@@ -151,6 +151,15 @@ was enabled. It does not authenticate the entire backup, establish freshness
 or source ownership, or authorize opening the gate. See
 `docs/session-revocation.md`.
 
+A newer, uninstalled live-journal-import candidate uses a per-bot pending
+marker and requires an invocation-specific startup-guard attestation for a
+compatible agent. The installed `428c1e4` agent ignores that marker. Do not
+use the importer on a live zone, enable its guard, or roll an agent forward or
+backward until the exact artifacts, startup configuration, upgrade and rollback
+have been rehearsed together. The import does not establish a fresh source,
+fence PHP or direct database writers, or authorize opening the target gate.
+See `docs/live-journal-import.md`.
+
 The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.
 Full CI run 48935557523 and isolated upgrade/rollback runs 48937873610 and
