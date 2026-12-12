@@ -10,6 +10,7 @@ on:
       - 'scripts/t4panel_session_backup*.py'
       - 'scripts/t4panel_held_flock.py'
       - 'scripts/t4panel_sealed_backup*.py'
+      - 'scripts/public-router-readiness.py'
       - 'scripts/stopped-test-bot-backup.py'
       - 'scripts/test-stopped-backup*.py'
       - 'scripts/test_stopped_backup*.py'
@@ -35,23 +36,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48980806992" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
-          expected="$(printf 'CI\tcompleted\tsuccess\t819fc2e88a290ed24994f450ec8d8b61b2b9d9b1')"
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48998775878" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+          expected="$(printf 'CI\tcompleted\tsuccess\t4347ba6886a841d2520131850df41b064ed9943c')"
           [[ "$actual" = "$expected" ]]
       - uses: actions/download-artifact@v4
         with:
-          name: t4panel-agent-819fc2e88a290ed24994f450ec8d8b61b2b9d9b1
+          name: t4panel-agent-4347ba6886a841d2520131850df41b064ed9943c
           path: ${{ runner.temp }}/agent-artifact
-          run-id: 48980806992
+          run-id: 48998775878
           github-token: ${{ github.token }}
       - name: Verify the exact installed agent
         run: |
           archive="$(find "$RUNNER_TEMP/agent-artifact" -name 't4panel-agent-[0-9]*-x86_64-unknown-linux-musl.tar.gz' -print)"
           [[ -f "$archive" ]]
-          printf '%s  %s\n' 15d0ce7b4906e53a05f89c91f352a8962c2ae0a006a6d493fde6aad85e5033f5 "$archive" | sha256sum --check
+          printf '%s  %s\n' e5e969ee93a168957c4ffa41615fd98766c3c990eee5e44566bb4a1154849ae4 "$archive" | sha256sum --check
           mkdir "$RUNNER_TEMP/agent-binary"
           tar -xzf "$archive" -C "$RUNNER_TEMP/agent-binary"
-          printf '%s  %s\n' bc940020155a9d271dc4483021087cf29696b9bf591d285d64357cf6d63a6075 "$RUNNER_TEMP/agent-binary/t4panel-agent" | sha256sum --check
+          printf '%s  %s\n' a3b0a9c5d996eaa94a16464138638dbde6ec17dffa11c2f54244fea707001090 "$RUNNER_TEMP/agent-binary/t4panel-agent" | sha256sum --check
       - name: Install disposable MariaDB and encryption tool
         run: sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get -o Acquire::Retries=3 install -y -qq mariadb-server mariadb-client age
       - name: Package exact backup tools
@@ -65,6 +66,7 @@ jobs:
           cp "$GITHUB_WORKSPACE"/scripts/test-*.py "$GITHUB_WORKSPACE"/scripts/test_*.py backup-tools/scripts/
       - name: Test legacy and journal-aware backups against the installed agent
         run: |
+          sudo python3 "$RUNNER_TEMP/backup-tools/scripts/test-router-readiness-race.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/backup-tools/scripts/test-stopped-backup.py" "$RUNNER_TEMP/agent-binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/backup-tools/scripts/test-stopped-backup-journal.py" "$RUNNER_TEMP/agent-binary/t4panel-agent"
       - uses: actions/upload-artifact@v4
