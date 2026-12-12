@@ -52,7 +52,7 @@ a fresh drained reverse capture and a new Telegram ownership handoff. The
 source and target capture directories contain private data; see
 `docs/new-pizza-staging.md`. No customer bot or old Pizza domain was moved.
 
-The `pizza-next` panel agent now runs the exact `428c1e4` executable, SHA-256
+The previous `pizza-next` panel agent ran the exact `428c1e4` executable, SHA-256
 `4c9e7a9c3f277eb20162d1130c7d507e751661f28e4bfcbecf58eca38d8184ea`.
 Full CI run 48954952667 and the exact `198c126` to `428c1e4` upgrade,
 rollback and session-fence rehearsal 48961431145 passed. The one-off rollout
@@ -62,7 +62,7 @@ peer denial, both matching local webhooks and zero pending Telegram updates
 were observed afterwards. Its private journal is at
 `/root/t4panel-artifacts/session-relocation-428c1e4/agent-upgrade.json`;
 it records stages but does not automatically recover an interrupted switch.
-The immediately preceding `198c126` release supports the same session state;
+At that time the preceding `198c126` release supported the same session state;
 older agents must not bypass it. The original revocation rollout enrolled
 both bots with zero revocation cutoffs while
 the old agent was stopped, preserved their existing sessions, and restarted
@@ -151,32 +151,29 @@ was enabled. It does not authenticate the entire backup, establish freshness
 or source ownership, or authorize opening the gate. See
 `docs/session-revocation.md`.
 
-A newer, uninstalled live-journal-import candidate uses a per-bot pending
-marker and requires an invocation-specific startup-guard attestation for a
-compatible agent. The installed `428c1e4` agent ignores that marker. Do not
-use the importer on a live zone or enable its guard until exact-artifact
-deployment and recovery have been rehearsed. The exact `428c1e4` and
-`819fc2e` binaries passed upgrade and rollback rehearsal 48983227957. The
-checksum-verified candidate is staged under `/opt/t4panel-agent/releases/819fc2e`
-and `/root/t4panel-artifacts/agent-819fc2e-xqiITpOR` but is not running. Its
-executable SHA-256 is `bc940020155a9d271dc4483021087cf29696b9bf591d285d64357cf6d63a6075`.
-The verified `12d8d2d` guard tools from full CI 48983148290 are staged under
-`/opt/t4panel-agent/journal-import-guard` and
-`/root/t4panel-artifacts/journal-guard-12d8d2d-P9ygSBdl`; the service drop-in
-and policy are not enabled. A scratch-only probe accepted the staged binary,
-rejected the older binary, and checked the current journal without a service
-restart. The original archive extracts with non-root ownership by default;
-the staged tool tree was re-extracted with `--no-same-owner` and is root-owned.
-The focused reboot and guard tests passed in run 48983148287. The offline
-rollback inspection in run 48983822555 holds both test-bot fences only while
-its context remains open; exact-binary run 48984031178 also passed. It does not
-switch the agent. Focused run 48984300469 exercised a guarded-switch
-coordinator with a disposable systemd driver. Run 48984860709 also killed the
-coordinator during installation and recovered that fixture; run 48985275455
-covered seven interruption boundaries. No live deployment
-driver is installed. The import does not establish a fresh source,
-fence PHP or direct database writers, or authorize opening the target gate.
-See `docs/live-journal-import.md`.
+The `pizza-next` agent now runs the exact `819fc2e` executable, SHA-256
+`bc940020155a9d271dc4483021087cf29696b9bf591d285d64357cf6d63a6075`, with the
+`12d8d2d` journal-import startup guard and a root-owned policy permitting that
+binary. Full agent CI 48980806992 and the checksum-verified operator package
+and actual-binary systemd recovery rehearsal 48988724803 passed. The root-only
+operator and its checksum-verified archive are under
+`/root/t4panel-artifacts/guard-operator-2a5ab17-0QgolSZ0`; its durable operation
+record is `/root/t4panel-artifacts/guarded-upgrade-819fc2e/upgrade.json`.
+The 2026-12-12 switch held both bots' cooperating fences and preserved their
+journal, session cutoffs and existing grants. The scheduler, update receiver,
+Caddy and MariaDB kept their PIDs. Both bots reported running, reachable PHP,
+active scheduling, matching webhooks and zero pending updates; owner access
+and peer denial passed. Running the operator's `--recover` after the switch
+confirmed the settled candidate without changing it. This was not a live
+interrupted-switch rehearsal; interruptions were tested on disposable systemd
+with the exact binaries. No Telegram message was sent.
+
+Keep the startup guard, its policy, executable pin and journal intact. The
+previous `428c1e4` agent ignores per-bot import markers: never start it while
+an import marker or stage is unresolved. The access gate, epoch fence and
+live importer remain disabled, and the importer does not establish a fresh
+source, fence PHP or direct database writers, or authorize a migration. See
+`docs/live-journal-import.md`.
 
 The shared scheduler still runs the exact `824b603` executable, SHA-256
 `6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda`.

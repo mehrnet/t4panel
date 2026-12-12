@@ -562,6 +562,20 @@ pending updates, and owner Git and isolation checks passed. Session snapshots
 can become stale after capture, and Telegram-local state, external-writer
 fencing and a safe live handoff remain open.
 
+On 2026-12-12, a checksum-verified operator package switched the test-zone
+agent from `428c1e4` to `819fc2e` with the journal-import startup guard and a
+durable switch record. The exact binaries, packaged driver and interrupted
+recovery were exercised on disposable systemd in
+[run 48988724803](https://github.com/mehrnet/t4panel/actions/runs/48988724803).
+After the live switch, the settled recovery check passed, the scheduler,
+update receiver, Caddy and MariaDB kept their PIDs, and both bots reported
+running, reachable PHP, active schedules, matching webhooks and zero pending
+updates. Owner access, peer denial, existing sessions and retained journal
+records were checked. No Telegram message was sent; the importer, access gate
+and cross-zone activation are not enabled. The root-only operator and switch
+record paths and the older-agent restriction are in
+[live journal imports](live-journal-import.md).
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

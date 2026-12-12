@@ -4,7 +4,7 @@
 
 The journal is active on `pizza-next` for the two authorized test bots as of
 2026-12-12. [Isolated rehearsal 48970452160](https://github.com/mehrnet/t4panel/actions/runs/48970452160)
-used the exact installed `428c1e4` agent with disposable MariaDB: a timed-out
+used the then-installed `428c1e4` agent with disposable MariaDB: a timed-out
 write retained its mutation fence until completion, the switch rolled back
 before exposing tracked writes, and completed results survived a restart.
 The test-zone rollout held both bots' cooperating mutation and lifecycle locks,

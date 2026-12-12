@@ -559,9 +559,10 @@ staging zone is named explicitly.
   uninstalled session-aware capture, transfer, prepared package and fenced
   target merge passed isolated [capture and restore](https://github.com/mehrnet/t4panel/actions/runs/48951416672)
   and [two-agent session checks](https://github.com/mehrnet/t4panel/actions/runs/48951416096).
-  The deployed `428c1e4` agent contains the required fence recheck after
-  [exact-binary upgrade and rollback](https://github.com/mehrnet/t4panel/actions/runs/48961431145),
-  but the gate and session-aware transfer remain inactive. A disabled-by-default
+  The deployed `819fc2e` agent contains the required fence recheck; the
+  preceding `428c1e4` was tested in the earlier
+  [exact-binary upgrade and rollback](https://github.com/mehrnet/t4panel/actions/runs/48961431145).
+  The gate and session-aware transfer remain inactive. A disabled-by-default
   central exchange and browser recovery candidate passed isolated agent,
   worker and browser tests; trusted ownership and a complete browser-session
   migration are not yet established.
@@ -1101,11 +1102,20 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   [run 48985275455](https://github.com/mehrnet/t4panel/actions/runs/48985275455)
   checked seven interruption boundaries. Its test driver is not a live
   deployment driver.
+- [x] Package a dedicated two-test-bot deployment driver and rehearse its
+  durable recovery with the exact installed and candidate binaries on
+  disposable systemd in [run 48988724803](https://github.com/mehrnet/t4panel/actions/runs/48988724803).
+  The checksum-verified driver preflighted and switched `pizza-next` to
+  `819fc2e` with the startup guard on 2026-12-12. Its settled recovery check,
+  preserved sessions and journals, owner access and peer denial passed; both
+  bots reported healthy PHP, schedulers and webhooks with zero pending updates.
+  Scheduler, update receiver, Caddy and MariaDB PIDs did not change. Actual
+  live interruption recovery, imports and a complete handoff remain untested.
 - [ ] Integrate guarded agent deployment and recovery with a fresh, complete
   source fence and target activation. The existing journal importer and
   session merge do not transfer the database, fence all writers, establish
   snapshot freshness or authorize a live migration. Do not enable them on
-  `pizza-next` before an exact-artifact deployment and recovery rehearsal.
+  `pizza-next` without a complete source fence and target activation protocol.
 - [x] Add an opt-in tracked single-row insert/delete candidate for API
   consumers, with explicit confirmation, bot-scoped operation IDs and an
   InnoDB metadata lock. Focused

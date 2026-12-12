@@ -19,7 +19,7 @@ records; a failure after publication can leave the import applied without a
 success response. Never remove an unfamiliar marker or stage to force progress.
 Keep the gate denied and inspect the operation before retrying.
 
-Older agents, including the currently installed `428c1e4` test-zone agent, do
+Older agents, including the previously installed `428c1e4` test-zone agent, do
 not enforce the per-bot marker. The importer rejects them. Before using this
 candidate on a zone, deploy a verified compatible agent and the independent
 startup guard after rehearsing the exact deployment and recovery. The
@@ -43,8 +43,9 @@ The sample service drop-in uses a separate root-controlled guard tools tree
 under `/opt/t4panel-agent/journal-import-guard`, so installing it does not
 replace Python modules used by other services. Provision that tree from a
 checksum-verified artifact and retain it across restarts. The drop-in and
-operator command are candidates, not an installed production service. An interrupted
-startup can leave a root-owned `.startup-*` temporary file for inspection.
+operator command are limited to the two-bot test zone, not a production
+service. An interrupted startup can leave a root-owned `.startup-*` temporary
+file for inspection.
 
 The command authenticates the journal receipt and its binding to the backup
 header; it does not verify the entire backup, transfer the database or inbox,
@@ -56,7 +57,7 @@ remain necessary before customer migration.
 
 ## Rehearsal and staging
 
-The exact `428c1e4` installed agent and `819fc2e` candidate passed an isolated
+The previously installed `428c1e4` agent and `819fc2e` candidate passed an isolated
 [upgrade and rollback rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48983227957).
 Focused [run 48983148287](https://github.com/mehrnet/t4panel/actions/runs/48983148287)
 tested the shipped guard drop-in with service filesystem hardening, cleared
@@ -65,16 +66,14 @@ volatile state and unsafe paths. The verified candidate binary is staged under
 [full CI 48983148290](https://github.com/mehrnet/t4panel/actions/runs/48983148290)
 are staged separately under `/opt/t4panel-agent/journal-import-guard`, with
 root ownership. A scratch-only probe against the current journal accepted the
-candidate and rejected the older agent; no service was restarted. The
-installed agent and configuration remain unchanged. The guard and import tool
-have not been enabled there.
+candidate and rejected the older agent before the later rollout.
 
 The separate offline rollback inspection rejects unknown or unfinished journal
 stages while holding the journal and both authorized test bots' control and
 mutation locks. [Run 48983822555](https://github.com/mehrnet/t4panel/actions/runs/48983822555)
 and [exact-binary run 48984031178](https://github.com/mehrnet/t4panel/actions/runs/48984031178)
 tested it with real agents. Its observation ceases to be protected when the
-context exits; a future deployment driver must maintain the applicable fences
+context exits; the later deployment driver maintains the applicable fences
 through the switch and recovery. It does not establish a fresh source or
 authorize production migration.
 
@@ -84,6 +83,36 @@ and an injected installation failure in
 [Run 48984860709](https://github.com/mehrnet/t4panel/actions/runs/48984860709)
 also killed that coordinator during installation and recovered the baseline
 under the fixture's locks. [Run 48985275455](https://github.com/mehrnet/t4panel/actions/runs/48985275455)
-covered seven interruption points, including a verified candidate. That fixture
-is not a live deployment driver; a real driver must provide durable, validated
-operation records and maintain the required locks through deployment and recovery.
+covered seven interruption points, including a verified candidate.
+
+On 2026-12-12 the test-zone driver was packaged and rehearsed against the
+exact release binaries and disposable systemd in
+[run 48988724803](https://github.com/mehrnet/t4panel/actions/runs/48988724803),
+including killed-switch recovery. The checksum-verified package was staged at
+`/root/t4panel-artifacts/guard-operator-2a5ab17-0QgolSZ0`; its archive SHA-256
+is `c1434e42ece4bc1b5ad7fe5fb6aa2440bba6b8e1927a94d3045b4ea82bc2402e`.
+After a successful read-only preflight it switched `pizza-next` to `819fc2e`
+and installed the guard. The persistent record at
+`/root/t4panel-artifacts/guarded-upgrade-819fc2e/upgrade.json` is `verified`;
+`--recover` confirmed that settled state. Both test bots' owner sessions and
+journals were preserved, cross-bot access was denied, and both reported
+reachable PHP, active schedules, matching webhooks and zero pending updates.
+The scheduler, update receiver, Caddy and database processes were unchanged.
+The agent access gate and live importer were not enabled. Recovery from an
+actual live interruption was not attempted; the interruption tests used
+disposable infrastructure.
+
+For this exact test-zone operation, the root-only recovery command is:
+
+```sh
+python3 /root/t4panel-artifacts/guard-operator-2a5ab17-0QgolSZ0/runtime/scripts/t4panel-test-zone-guard-upgrade.py --recover
+```
+
+It rechecks its pinned files, both bot fences and the journal before resolving
+a recorded interruption. An unfamiliar or incomplete import requires separate
+inspection; do not remove its marker or override a refusal.
+
+Do not invoke the importer merely because the guard is installed: source
+freshness, all writers and the target's activation still require a coordinated
+handoff. Never bypass the policy or start the older agent with any unresolved
+import marker or stage.
