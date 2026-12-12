@@ -14,6 +14,8 @@ import time
 from unittest.mock import patch
 
 import t4panel_coordinated_recovery as coordinated
+import t4panel_database_credential_sql as dbsql
+import t4panel_db_account_fence as dbfence
 from t4panel_access_epoch import set_epoch
 from t4panel_access_gate import set_denied
 from t4panel_recovery_capture import verify_capture
@@ -103,6 +105,8 @@ def check_capture_result(result, paths, name, changed):
     if changed:
         if changed == 'gate':
             assert isinstance(result[0], FileNotFoundError)
+        elif changed == 'db-account':
+            assert isinstance(result[0], RuntimeError) and 'database account fence' in str(result[0])
         else:
             assert isinstance(result[0], ValueError) and str(result[0]) == 'held source lock was replaced'
         assert not (paths[3] / name).exists()
@@ -116,7 +120,7 @@ def check_capture_result(result, paths, name, changed):
     assert [entry['operationId'] for entry in json.loads(snapshot)['records']] == ['d' * 32]
 
 
-def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None):
+def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None, account_fence=None):
     started, release, result = Event(), Event(), []
     original = LIVE.live.capture.backup.create
     scheduler = manager.scheduler_lock_root / f't4panel-{BOT}-php.lock'
@@ -128,7 +132,7 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None):
         return original(*args, **kwargs)
     def task():
         try:
-            result.append(take(manager, root, binary_hash, paths, name))
+            result.append(take(manager, root, binary_hash, paths, name, account_fence=account_fence))
         except Exception as error:
             result.append(error)
     with patch.object(LIVE.live.capture.backup, 'create', side_effect=held):
@@ -150,8 +154,14 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None):
             elif changed == 'scheduler':
                 scheduler.rename(previous)
                 scheduler.touch(mode=0o600)
+            elif changed == 'db-account':
+                user = account_fence['accounts'][0]['username']
+                dbsql.command(account_fence['socket'], f"ALTER USER '{user}'@'localhost' ACCOUNT UNLOCK")
             else:
                 peer_write(base)
+                if account_fence is not None:
+                    assert all(dbfence.account_state(account_fence['socket'], row['username'])
+                               for row in account_fence['accounts'])
         finally:
             release.set()
             thread.join(timeout=30)
@@ -160,8 +170,23 @@ def run_capture(manager, root, base, binary_hash, paths, name, *, changed=None):
             elif changed == 'scheduler' and previous.exists():
                 scheduler.unlink(missing_ok=True)
                 previous.rename(scheduler)
+            elif changed == 'db-account':
+                user = account_fence['accounts'][0]['username']
+                dbsql.command(account_fence['socket'], f"ALTER USER '{user}'@'localhost' ACCOUNT LOCK")
     assert not thread.is_alive()
     check_capture_result(result, paths, name, changed)
+    if account_fence is not None and not changed:
+        assert result[0]['dedicatedAccountsFenced']
+
+
+def account_fixture(root, socket):
+    state = root / 'database-account-fence'
+    state.mkdir(mode=0o700)
+    accounts = [{'purpose': purpose, 'username': 't4' + BOT + suffix + 'a' * 12, 'password': password * 64}
+                for purpose, suffix, password in (('panel', 'p', 'a'), ('runtime', 'r', 'b'))]
+    for row in accounts:
+        dbsql.create(socket, 'fence_test', row['username'], row['password'])
+    return {'socket': socket, 'accounts': accounts, 'journalRoot': state}
 
 
 def main():
@@ -197,6 +222,11 @@ def main():
                 run_capture(manager, root, base, digest, paths, 'good')
                 run_capture(manager, root, base, digest, paths, 'changed-gate', changed='gate')
                 run_capture(manager, root, base, digest, paths, 'changed-scheduler', changed='scheduler')
+                account_fence = account_fixture(root, socket)
+                run_capture(manager, root, base, digest, paths, 'database-accounts', account_fence=account_fence)
+                run_capture(manager, root, base, digest, paths, 'account-unlocked', changed='db-account',
+                            account_fence=account_fence)
+                run_capture(manager, root, base, digest, paths, 'database-accounts-retry', account_fence=account_fence)
                 assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
         finally:
             database.terminate()

@@ -29,8 +29,9 @@ def verify_root(root, fd):
         raise ValueError('database fence journal directory changed')
 
 
-def lock(root, bot):
-    fd = os.open(bot + '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=root)
+def lock(root, bot, *, create=True):
+    flags = os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC | (os.O_CREAT if create else 0)
+    fd = os.open(bot + '.lock', flags, 0o600, dir_fd=root)
     try:
         info, current = os.fstat(fd), os.stat(bot + '.lock', dir_fd=root, follow_symlinks=False)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1

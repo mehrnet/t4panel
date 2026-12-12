@@ -62,7 +62,7 @@ def publish(stage, parent, destination):
 
 def capture(bot, source, target, epoch, operation, key_path, journal_path, owner,
             worktree, database, credentials, destination, *, open_journal=Journal, before_publish=lambda: None,
-            after_capture=lambda _result: None):
+            after_capture=lambda _result: None, before_capture=lambda: None):
     """The caller must fence PHP, cron, direct database and filesystem writers."""
     key = read_key(key_path)
     wire.identity(bot, source, target, epoch, operation, key)
@@ -83,6 +83,7 @@ def capture(bot, source, target, epoch, operation, key_path, journal_path, owner
         with open_journal(journal_path, owner) as journal:
             if journal.pending() is not None:
                 raise RuntimeError('a journal import is incomplete')
+            before_capture()
             records = journal.records(bot)
             backup.create(bot, worktree, database, credentials, key_path, directory / 'backup')
             if journal.records(bot) != records:

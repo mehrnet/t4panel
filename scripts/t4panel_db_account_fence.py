@@ -85,16 +85,55 @@ def verify_record(record, expected):
         raise ValueError('database fence belongs to another operation or identity')
 
 
+def active_sessions(socket, user):
+    rows = sql.command(socket, "SELECT COUNT(*) FROM information_schema.PROCESSLIST "
+                       f"WHERE BINARY USER=BINARY '{user}'")
+    if len(rows) != 1 or not rows[0].isascii() or not rows[0].isdigit():
+        raise ValueError('invalid database session count')
+    return int(rows[0])
+
+
 def drain(socket, user):
     if not account_state(socket, user):
         sql.command(socket, f"ALTER USER '{user}'@'localhost' ACCOUNT LOCK")
     if not account_state(socket, user):
         raise RuntimeError('database account was not locked')
     sql.command(socket, f"KILL USER '{user}'")
-    rows = sql.command(socket, "SELECT COUNT(*) FROM information_schema.PROCESSLIST "
-                       f"WHERE BINARY USER=BINARY '{user}'")
-    if rows != ['0'] or not account_state(socket, user):
+    if active_sessions(socket, user) != 0 or not account_state(socket, user):
         raise RuntimeError('database account still has active sessions')
+
+
+def verify(bot, operation, socket, database, accounts, root, *, confirm):
+    """Check a completed account fence without changing accounts or sessions."""
+    checked_bot(bot)
+    if (os.geteuid() != 0 or not isinstance(operation, str) or not OPERATION.fullmatch(operation)
+            or not isinstance(database, str) or not DATABASE.fullmatch(database) or not callable(confirm)):
+        raise ValueError('invalid database account fence request')
+    accounts, socket = checked_accounts(bot, accounts), Path(socket)
+    identity, root_fd = server.identity(socket), journal.open_root(root)
+    try:
+        lock_fd = journal.lock(root_fd, bot, create=False)
+        try:
+            guard(socket, identity, root, root_fd, confirm)
+            if not sql.exists(socket, database):
+                raise ValueError('database binding does not exist')
+            expected = snapshot(bot, operation, socket, identity, database, accounts)
+            record = journal.read(root_fd, bot)
+            verify_record(record, expected)
+            if record['stage'] != 'fenced':
+                raise RuntimeError('database account fence is incomplete')
+            for row in accounts:
+                if not account_state(socket, row['username']) or active_sessions(socket, row['username']) != 0:
+                    raise RuntimeError('database account fence is no longer active')
+            guard(socket, identity, root, root_fd, confirm)
+            if snapshot(bot, operation, socket, identity, database, accounts) != expected:
+                raise ValueError('database account grants changed')
+            return {'botId': bot, 'operation': operation, 'accountsFenced': 2,
+                    'schemaFenced': False, 'safeToActivate': False}
+        finally:
+            os.close(lock_fd)
+    finally:
+        os.close(root_fd)
 
 
 def fence(bot, operation, socket, database, accounts, root, *, confirm):

@@ -54,7 +54,7 @@ def finish(tree, manager, bot, source, target, epoch, operation, key, inbox_root
 def capture(manager, bot, source, target, epoch, operation, key_path, journal, owner,
             worktree, database, credentials, destination, *, unit, expected_agent, fences,
             gate_root, inbox_root, epoch_root, telegram_source, service_uid, service_gid, config_root,
-            session_root=None, session_seals=None):
+            session_root=None, session_seals=None, account_fence=None):
     """Keep local locks; external database writers and Telegram callers remain unverified."""
     checked_bot(bot)
     key = read_key(key_path)
@@ -88,7 +88,7 @@ def capture(manager, bot, source, target, epoch, operation, key_path, journal, o
                                  worktree, database, credentials, tree / 'source' / 'recovery', unit=unit,
                                  expected_agent=expected_agent, fences=fences, gate_root=gate_root,
                                  inbox_root=inbox_root, epoch_root=epoch_root, after_capture=finish_capture,
-                                 session_root=session_root)
+                                 session_root=session_root, account_fence=account_fence)
         return {**result, 'inboxIncluded': True, 'telegramStateIncluded': True,
                 'sessionStateIncluded': session_root is not None,
                 'sourceComplete': False, 'safeToActivate': False}

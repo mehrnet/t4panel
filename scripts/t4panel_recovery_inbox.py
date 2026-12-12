@@ -81,7 +81,7 @@ def verify_set(path, bot, source, target, epoch, operation, key):
 
 def capture_with_inbox(manager, bot, source, target, epoch, operation, key_path, journal, owner,
                        worktree, database, credentials, destination, *, unit, expected_agent,
-                       fences, gate_root, inbox_root, epoch_root):
+                       fences, gate_root, inbox_root, epoch_root, account_fence=None):
     """Publish one set while cooperating runtime, dispatcher and intake locks are held."""
     checked_bot(bot)
     key = read_key(key_path)
@@ -113,7 +113,8 @@ def capture_with_inbox(manager, bot, source, target, epoch, operation, key_path,
         result = capture_stopped(manager, bot, source, target, epoch, operation, key_path, journal, owner,
                                  worktree, database, credentials, tree / 'recovery', unit=unit,
                                  expected_agent=expected_agent, fences=fences, gate_root=gate_root,
-                                 inbox_root=inbox_root, epoch_root=epoch_root, after_capture=finish)
+                                 inbox_root=inbox_root, epoch_root=epoch_root, after_capture=finish,
+                                 account_fence=account_fence)
         result.update({'inboxIncluded': True, 'telegramStateIncluded': False})
         return result
     finally:

@@ -148,6 +148,7 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_metadata_validate.py scripts/t4panel_backup_metadata_capture.py \
   scripts/t4panel_backup_paths.py scripts/t4panel_backup_restore.py \
   scripts/t4panel_backup_sql.py scripts/t4panel_backup_read_lock.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
+  scripts/t4panel_database_credential_sql.py scripts/t4panel_db_account_fence.py scripts/t4panel_db_account_fence_journal.py scripts/t4panel_db_account_fence_server.py \
   scripts/t4panel_backup_agent_guard.py scripts/t4panel_backup_capacity.py scripts/t4panel_backup_transaction.py scripts/t4panel_stopped_backup.py scripts/t4panel_stopped_backup_set.py \
   scripts/stopped-test-bot-backup.py scripts/recover-test-bot-backup.py scripts/verify-test-bot-backup.py \
   scripts/t4panel_isolated_restore.py scripts/t4panel_verify_journal.py scripts/verify-test-bot-backup-container.py \

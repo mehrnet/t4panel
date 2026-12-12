@@ -83,13 +83,16 @@ def check_locks(manager, bot, state_fd, runtime_locks, intake_fd, dispatch_fd, i
 def capture_stopped(manager, bot, source, target, epoch, operation, key_path, journal, owner,
                     worktree, database, credentials, destination, *, unit, expected_agent,
                     fences, gate_root, inbox_root, epoch_root, after_capture=lambda _result: None,
-                    session_root=None):
+                    session_root=None, account_fence=None):
     """Retain local locks; external writers and Telegram remain unverified."""
     checked_bot(bot)
     key = read_key(key_path)
     identity(bot, source, target, epoch, operation, key)
     if os.geteuid() != 0 or manager.root_uid != 0 or epoch < 2:
         raise ValueError('coordinated capture requires a root-owned prepared source')
+    if account_fence is not None and (not isinstance(account_fence, dict)
+            or set(account_fence) != {'socket', 'accounts', 'journalRoot'}):
+        raise ValueError('invalid database account fence configuration')
     roots = {'T4PANEL_AGENT_ACCESS_GATE_ROOT': gate_root, 'T4PANEL_AGENT_ACCESS_EPOCH_ROOT': epoch_root}
     if session_root is not None:
         roots['T4PANEL_AGENT_REVOCATION_ROOT'] = session_root
@@ -106,17 +109,31 @@ def capture_stopped(manager, bot, source, target, epoch, operation, key_path, jo
                         raise RuntimeError('update dispatcher is busy')
                     try:
                         with intake_lock(bot, inbox_root, exclusive=True, owner=manager.root_uid) as intake:
-                            def verify():
+                            def verify_local():
                                 check_locks(manager, bot, state_fd, runtime, intake, dispatch, inbox_root)
                                 check_prepared(manager, bot, source, target, epoch, operation,
                                                gate_root, inbox_root, epoch_root)
-                            verify()
+                            def account_check(action):
+                                if account_fence is not None:
+                                    import t4panel_db_account_fence as accounts
+                                    return getattr(accounts, action)(bot, operation, account_fence['socket'], database,
+                                        account_fence['accounts'], account_fence['journalRoot'], confirm=verify_local)
+                            def prepare_capture():
+                                verify_local()
+                                account_check('fence')
+                            def verify():
+                                verify_local()
+                                account_check('verify')
+                            verify_local()
                             result = capture_live(bot, source, target, epoch, operation, key_path, journal, owner,
                                                   worktree, database, credentials, destination, unit=unit,
                                                   expected_agent=expected_agent, fences=fences, required_roots=roots,
                                                   required_zone=source if session_root is not None else None,
-                                                  before_publish=verify, after_capture=after_capture)
+                                                  before_publish=verify, after_capture=after_capture,
+                                                  before_capture=prepare_capture)
                             result['localFencesHeldDuringCapture'] = True
+                            if account_fence is not None:
+                                result['dedicatedAccountsFenced'] = True
                             return result
                     finally:
                         os.close(dispatch)

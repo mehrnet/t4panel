@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import selectors
+import socket as network
 import subprocess
 import tempfile
 from unittest.mock import patch
@@ -78,6 +79,8 @@ def exercise(root, socket):
         sql.create(socket, 'bot_b', entry['username'], entry['password'])
     state = root / 'journal'; state.mkdir(mode=0o700)
     action = lambda op=OPERATION: fence.fence(BOT, op, socket, 'bot_a', accounts, state, confirm=confirm)
+    check = lambda: fence.verify(BOT, OPERATION, socket, 'bot_a', accounts, state, confirm=confirm)
+    reject(check)
     reject(lambda: action('invalid'))
     reject(lambda: fence.fence(PEER, OPERATION, socket, 'bot_a', accounts, state, confirm=confirm))
     reject(lambda: fence.fence(BOT, OPERATION, socket, 'bot_a', accounts, state, confirm=lambda: 1 / 0), (ZeroDivisionError,))
@@ -96,6 +99,7 @@ def exercise(root, socket):
         result = action()
         assert result == {'botId': BOT, 'operation': OPERATION, 'accountsFenced': 2,
                           'schemaFenced': False, 'safeToActivate': False}
+        assert check() == result
         assert selected.wait(timeout=10) != 0
         assert other.poll() is None and connect(other_cfg, socket) == 0
         assert connect(selected_cfg, socket) != 0
@@ -106,6 +110,7 @@ def exercise(root, socket):
         reject(lambda: action('b' * 32))
         sql.command(socket, f"ALTER USER '{accounts[0]['username']}'@'localhost' ACCOUNT UNLOCK")
         reject(action, (RuntimeError,))
+        reject(check, (RuntimeError,))
         assert other.poll() is None and connect(other_cfg, socket) == 0
     finally:
         close(selected); close(other)
@@ -126,7 +131,9 @@ def interruption(root, socket):
         reject(action, (RuntimeError,))
     record = json.loads((state / (PEER + '.json')).read_text())
     assert record['stage'] == 'prepared' and all(fence.account_state(socket, item['username']) for item in accounts)
+    reject(lambda: fence.verify(PEER, 'c' * 32, socket, 'bot_b', accounts, state, confirm=confirm), (RuntimeError,))
     assert action()['accountsFenced'] == 2
+    assert fence.verify(PEER, 'c' * 32, socket, 'bot_b', accounts, state, confirm=confirm)['accountsFenced'] == 2
     assert json.loads((state / (PEER + '.json')).read_text())['stage'] == 'fenced'
     descriptor = journal.open_root(state)
     try:
@@ -172,6 +179,14 @@ def killed_owner(root, socket):
     assert action()['accountsFenced'] == 2
 
 
+def reject_fake_server(root):
+    path = root / 'not-mariadb.sock'
+    with network.socket(network.AF_UNIX, network.SOCK_STREAM) as listener:
+        listener.bind(str(path)); listener.listen(2)
+        reject(lambda: fence.server.identity(path))
+    path.unlink()
+
+
 def main():
     if os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('this fixture requires an isolated root CI runner')
@@ -179,6 +194,7 @@ def main():
         root = Path(name)
         server, socket = fixture.start_server(root, 'source')
         try:
+            reject_fake_server(root)
             exercise(root, socket)
             interruption(root, socket)
             killed_owner(root, socket)

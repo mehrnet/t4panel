@@ -67,7 +67,8 @@ class AgentJournal(Journal):
 
 def capture_live(bot, source, target, epoch, operation, key_path, journal_path, owner,
                  worktree, database, credentials, destination, *, unit, expected_agent, fences,
-                 required_roots=None, required_zone=None, before_publish=lambda: None, after_capture=lambda _result: None):
+                 required_roots=None, required_zone=None, before_publish=lambda: None, after_capture=lambda _result: None,
+                 before_capture=lambda: None):
     """The caller must fence PHP, cron, external writers and Telegram separately."""
     if bot not in APPROVED:
         raise ValueError('unsupported test bot')
@@ -79,15 +80,20 @@ def capture_live(bot, source, target, epoch, operation, key_path, journal_path, 
             result = AgentJournal(path, uid, identity)
             held['journal'] = result
             return result
-        def verify():
+        def verify_agent():
             verify_fence_root(fences, directory_fd)
             verify_seal(directory_fd, bot, os.fstat(fence), 0)
             identity.verify(held['journal'].lock)
             verify_fence_root(fences, directory_fd)
+        def verify():
+            verify_agent()
             before_publish()
+        def prepare():
+            verify_agent()
+            before_capture()
         return capture.capture(bot, source, target, epoch, operation, key_path, journal_path, owner,
                                worktree, database, credentials, destination, open_journal=open_journal,
-                               before_publish=verify, after_capture=after_capture)
+                               before_publish=verify, after_capture=after_capture, before_capture=prepare)
     finally:
         os.close(fence)
         os.close(directory_fd)
