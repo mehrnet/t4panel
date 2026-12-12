@@ -193,7 +193,7 @@ jobs:
         timeout-minutes: 3
         run: |
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y -qq acl mariadb-server nginx php-cli php-fpm php-mysql
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y -qq acl mariadb-server nginx php-cli php-fpm php-mysql age
           if ! php -r 'exit(extension_loaded("Zend OPcache") ? 0 : 1);'; then
             php_version="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
             sudo apt-get install -y -qq "php${php_version}-opcache"
@@ -256,6 +256,9 @@ jobs:
       - name: Capture one bot's journal without stopping the agent
         timeout-minutes: 3
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-journal-snapshot.py target/debug/t4panel-agent
+      - name: Include the live journal in a stopped test-bot backup
+        timeout-minutes: 4
+        run: sudo env GITHUB_ACTIONS=true python3 scripts/test-stopped-backup-journal.py target/debug/t4panel-agent
       - name: Capture a stopped bot while its peer remains available
         timeout-minutes: 3
         run: sudo env GITHUB_ACTIONS=true python3 scripts/test-live-recovery-coordinated.py target/debug/t4panel-agent
@@ -324,7 +327,7 @@ jobs:
           test -f runtime/deploy/t4panel-webhook-observe.socket
           test -f runtime/deploy/t4panel-webhook-observe@.service
           sudo apt-get update -qq
-          sudo apt-get install -y -qq acl mariadb-server nginx php-cli php-fpm php-mysql
+          sudo apt-get install -y -qq acl mariadb-server nginx php-cli php-fpm php-mysql age
           if ! php -r 'exit(extension_loaded("Zend OPcache") ? 0 : 1);'; then
             php_version="$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
             sudo apt-get install -y -qq "php${php_version}-opcache"
@@ -347,6 +350,7 @@ jobs:
              scripts/test-mutation-fence-http.py scripts/test-agent-worktrees.py scripts/test_worktree_owner_guard.py \
              scripts/test-router-policy-api.py scripts/test-t4panel-lifecycle.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-live-journal-snapshot.py scripts/test-live-recovery-systemd.py scripts/test-live-recovery-fixture.py scripts/test-live-recovery-boundaries.py scripts/test-live-recovery-coordinated.py scripts/test-live-recovery-db-registry.py scripts/test-live-recovery-runtime-binding.py scripts/test-live-recovery-cli.py scripts/test-live-recovery-inbox.py scripts/test_recovery_account_fence_support.py "$RUNNER_TEMP/agent/runtime/scripts/"
+          cp scripts/test-stopped-backup-journal.py scripts/test_stopped_backup_fixture.py scripts/test-sealed-test-backup.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-inbox-tls.py scripts/test-recovery-inbox-command.py scripts/test-recovery-inbox-crash.py scripts/test-recovery-closed-capture.py scripts/test-recovery-runtime-closed.py scripts/test-recovery-closed-tls.py scripts/test-recovery-closed-command.py scripts/test-recovery-closed-crash.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-recovery-full-restore.py scripts/test_recovery_workspace_fixture.py scripts/test_recovery_mapped_fixture.py scripts/test_recovery_complete_fixture.py scripts/test-recovery-identity-map.py scripts/test-recovery-target-identity.py scripts/test-recovery-target-command.py "$RUNNER_TEMP/agent/runtime/scripts/"
           cp scripts/test-provision-test-database-account.py scripts/test-dynamic-database-registry-http.py \
@@ -382,6 +386,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-recovery-closed-command.py"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-systemd.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-journal-snapshot.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
+          sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-stopped-backup-journal.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-coordinated.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-db-registry.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"
           sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-live-recovery-runtime-binding.py" "$RUNNER_TEMP/agent/binary/t4panel-agent"

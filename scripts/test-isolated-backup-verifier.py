@@ -16,6 +16,7 @@ import t4panel_stopped_backup_set as backup_set
 import t4panel_update_snapshot as snapshot
 import t4panel_verify_journal as journal
 import test_isolated_backup_key as key_checks
+import test_isolated_backup_journal as journal_checks
 from t4panel_update_store import UpdateStore
 
 BOT = '8863203143'
@@ -217,6 +218,7 @@ def exercise(root, image):
     assert KEY.decode() not in json.dumps(result)
     assert host_secret.read_text() == 'not mounted'
     assert [item.name for item in scratch.iterdir()] == ['.backup-capacity.lock']
+    journal_checks.exercise(source, key, scratch, image, BOT, OP, KEY, isolated)
     reject(lambda: isolated.verify(PEER, OP, source, key, scratch, image))
     reject(lambda: isolated.verify(BOT, OP, source, key, scratch, 'latest'))
     archive = source / 'backup' / 'backup.tar.gz'

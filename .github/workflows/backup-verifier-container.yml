@@ -10,6 +10,7 @@ on:
       - 'scripts/verify-test-bot-backup*.py'
       - 'scripts/test-isolated-backup-verifier.py'
       - 'scripts/test_isolated_backup_key.py'
+      - 'scripts/test_isolated_backup_journal.py'
       - 'scripts/test-backup-image-identity.py'
       - '.github/workflows/backup-verifier-container.yml'
   workflow_dispatch:
@@ -33,7 +34,7 @@ jobs:
       - name: Package the exact launcher
         run: |
           tar -czf "$RUNNER_TEMP/t4panel-contained-verifier-tools.tar.gz" \
-            scripts/t4panel_*.py scripts/verify-test-bot-backup*.py scripts/test-isolated-backup-verifier.py scripts/test_isolated_backup_key.py
+            scripts/t4panel_*.py scripts/verify-test-bot-backup*.py scripts/test-isolated-backup-verifier.py scripts/test_isolated_backup_key.py scripts/test_isolated_backup_journal.py
           cd "$RUNNER_TEMP"
           sha256sum t4panel-contained-verifier-tools.tar.gz > t4panel-contained-verifier-tools.tar.gz.sha256
           sha256sum --check t4panel-contained-verifier-tools.tar.gz.sha256

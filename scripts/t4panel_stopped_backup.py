@@ -3,7 +3,6 @@
 import hmac
 import os
 from pathlib import Path
-import re
 import secrets
 import shutil
 import time
@@ -17,12 +16,12 @@ import t4panel_backup_transaction as transaction
 import t4panel_migration_fence as migration_fence
 import t4panel_stopped_backup_set as backup_set
 from t4panel_coordinated_recovery import check_locks
-from t4panel_database_registry_validate import binding as validate_binding
 from t4panel_lifecycle import checked_bot
 from t4panel_live_recovery import open_fence, verify_fence_root
 from t4panel_mutation_fence_seal import verify as verify_seal
 from t4panel_recovery_capture import publish
 from t4panel_scheduler_control import control_lock
+from t4panel_stopped_backup_inputs import checked_binding, credentials
 from t4panel_telegram_install_paths import DIR, private_root
 from t4panel_update_dispatch import _lock as dispatch_lock
 from t4panel_update_intake import lock as intake_lock
@@ -67,18 +66,6 @@ def pin_tree(root, bot):
             os.close(descriptor)
     finally:
         os.close(parent)
-
-
-def checked_binding(bot, read_binding):
-    value = validate_binding(read_binding())
-    if value['botId'] != bot or not re.fullmatch(r'/[A-Za-z0-9_./-]{1,200}', value['socket'], re.ASCII):
-        raise ValueError('backup database binding does not match the bot')
-    return dict(value)
-
-
-def credentials(path, socket):
-    content = ('[client]\nuser=root\nprotocol=socket\nsocket=' + socket + '\n').encode('ascii')
-    _write(path, content)
 
 
 def check_stopped(manager, bot):

@@ -150,9 +150,10 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_sql.py scripts/t4panel_backup_read_lock.py scripts/t4panel_local_webhook.py scripts/t4panel_tls_transport.py \
   scripts/t4panel_database_credential_sql.py scripts/t4panel_db_account_fence.py scripts/t4panel_db_account_fence_journal.py scripts/t4panel_db_account_fence_server.py scripts/t4panel_db_account_fence_sql.py scripts/t4panel_db_panel_binding.py scripts/t4panel_db_runtime_binding.py \
   scripts/t4panel_pilot_php_config.py scripts/t4panel-pilot-config-tokens.php \
-  scripts/t4panel_backup_agent_guard.py scripts/t4panel_backup_journal_guard.py scripts/t4panel_backup_capacity.py scripts/t4panel_backup_transaction.py scripts/t4panel_stopped_backup.py scripts/t4panel_stopped_backup_set.py \
+  scripts/t4panel_backup_agent_guard.py scripts/t4panel_backup_journal_guard.py scripts/t4panel_backup_capacity.py scripts/t4panel_backup_transaction.py scripts/t4panel_stopped_backup.py scripts/t4panel_stopped_backup_inputs.py scripts/t4panel_stopped_backup_set.py \
   scripts/stopped-test-bot-backup.py scripts/recover-test-bot-backup.py scripts/verify-test-bot-backup.py \
   scripts/t4panel_isolated_restore.py scripts/t4panel_verify_journal.py scripts/verify-test-bot-backup-container.py \
+  scripts/seal-test-bot-backup.py scripts/t4panel_sealed_backup.py scripts/t4panel_sealed_backup_auth.py scripts/t4panel_sealed_backup_crypto.py scripts/t4panel_sealed_backup_frame.py scripts/t4panel_sealed_backup_storage.py \
   scripts/t4panel_access_epoch.py scripts/t4panel_access_gate.py scripts/t4panel_source_fence.py \
   scripts/t4panel_database_registry_validate.py scripts/t4panel_database_registry_writer.py scripts/t4panel_fastcgi.py \
   scripts/t4panel_lifecycle.py scripts/t4panel_migration_attestation.py scripts/t4panel_migration_fence.py \
