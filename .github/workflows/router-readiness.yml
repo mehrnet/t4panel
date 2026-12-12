@@ -1,0 +1,38 @@
+name: Public router readiness
+on:
+  push:
+    paths:
+      - scripts/public-router-readiness.py
+      - scripts/test-router-readiness-*.py
+      - scripts/test-router-systemd.py
+      - .github/workflows/router-readiness.yml
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify marker publication, repair, rollback and FPM readiness
+        run: |
+          sudo python3 scripts/test-router-readiness-race.py
+          sudo python3 scripts/test-router-readiness-socket.py
+      - name: Verify actual Nginx and Caddy ingress
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install -y --no-install-recommends nginx caddy acl
+          sudo systemctl stop caddy.service
+          sudo python3 scripts/test-router-systemd.py
+      - name: Checksum the tested helper
+        working-directory: scripts
+        run: sha256sum public-router-readiness.py > public-router-readiness.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: router-readiness-${{ github.sha }}
+          path: |
+            scripts/public-router-readiness.py
+            scripts/public-router-readiness.sha256
+          if-no-files-found: error

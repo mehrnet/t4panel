@@ -373,7 +373,10 @@ def verify_apply(port, caddy_port):
         raise AssertionError('readiness helper accepted the wrong PHP-FPM socket owner')
     os.chown(runtime_directory / 'web.sock', router.pw_uid, router_group.gr_gid)
     os.chmod(runtime_directory / 'web.sock', 0o660)
-    run([str(readiness), "enable", BOT])
+    run([str(readiness), "enable", BOT], umask=0o077)
+    assert marker.stat().st_mode & 0o777 == 0o644
+    marker.chmod(0o600)
+    run([str(readiness), "enable", BOT], umask=0o077)
     response = wait_response(direct, "/hello.txt", 200)
     if response[1] != b"router systemd fixture":
         raise AssertionError(f"unexpected public fixture response: {response!r}")
@@ -400,7 +403,7 @@ def verify_apply(port, caddy_port):
             env["PATH"] = str(failing_path) + os.pathsep + env["PATH"]
             failed_disable = subprocess.run(
                 [str(readiness), "disable", BOT], capture_output=True, text=True,
-                env=env,
+                env=env, umask=0o077,
             )
         if failed_disable.returncode == 0 or not marker.exists():
             raise AssertionError(

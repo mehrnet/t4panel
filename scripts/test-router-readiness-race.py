@@ -2,6 +2,7 @@
 """Exercise coalesced router applies and readiness rollback without systemd."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 
@@ -38,6 +39,10 @@ def main():
         apply, count = coalesced(True)
         readiness.set_readiness("enable", BOT, config, apply)
         assert marker.exists() and count() == 2 and readiness.applied_state(config, BOT)
+        assert marker.stat().st_mode & 0o777 == 0o644
+        marker.chmod(0o600)
+        readiness.set_readiness("enable", BOT, config, lambda: publish(True))
+        assert marker.stat().st_mode & 0o777 == 0o644
         apply, count = coalesced(False)
         readiness.set_readiness("disable", BOT, config, apply)
         assert not marker.exists() and count() == 2 and not readiness.applied_state(config, BOT)
@@ -60,4 +65,5 @@ def main():
 
 
 if __name__ == "__main__":
+    os.umask(0o077)
     main()

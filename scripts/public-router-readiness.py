@@ -30,11 +30,11 @@ def load_inventory():
     return module
 
 
-def checked_marker(directory_fd, name):
+def marker_mode(directory_fd, name):
     try:
-        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory_fd)
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
     except FileNotFoundError:
-        return False
+        return None
     try:
         metadata = os.fstat(descriptor)
         if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0
@@ -42,7 +42,7 @@ def checked_marker(directory_fd, name):
             raise ValueError("unsafe readiness marker")
     finally:
         os.close(descriptor)
-    return True
+    return stat.S_IMODE(metadata.st_mode)
 
 
 def write_marker(directory_fd, name, bot):
@@ -51,6 +51,8 @@ def write_marker(directory_fd, name, bot):
                          0o644, dir_fd=directory_fd)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            # Nginx opens this non-secret marker when disable_symlinks is on.
+            os.fchmod(output.fileno(), 0o644)
             json.dump({"schema": 1, "botId": bot}, output, separators=(",", ":"))
             output.write("\n")
             output.flush()
@@ -65,7 +67,7 @@ def write_marker(directory_fd, name, bot):
 
 
 def remove_marker(directory_fd, name):
-    if checked_marker(directory_fd, name):
+    if marker_mode(directory_fd, name) is not None:
         os.unlink(name, dir_fd=directory_fd)
         os.fsync(directory_fd)
 
@@ -154,11 +156,12 @@ def set_readiness(action, bot, config, apply=run_apply):
         ready_fd = inventory.secure_directory(Path(config["readyRoot"]))
         name = f"{bot}-public-ready"
         try:
-            previous = checked_marker(ready_fd, name)
+            mode = marker_mode(ready_fd, name)
+            previous = mode is not None
             if action == "enable":
                 verify_runtime(config, bot)
             try:
-                if action == "enable" and not previous:
+                if action == "enable" and mode != 0o644:
                     write_marker(ready_fd, name, bot)
                 elif action == "disable" and previous:
                     remove_marker(ready_fd, name)
