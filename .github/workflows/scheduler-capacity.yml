@@ -8,24 +8,24 @@ on:
       candidate_run:
         description: Successful full CI run containing the exact agent artifact
         required: true
-        default: '48818379911'
+        default: '48324413864'
       candidate_revision:
         description: Full commit for the candidate agent
         required: true
-        default: 'f88f9456dbc187e123af15eace1cf4b61202ac44'
+        default: '02816b3e34075485f876b3dda151ee52caba0750'
       candidate_sha256:
         description: SHA-256 of the candidate agent archive
         required: true
-        default: '21b42690f1234ad93ca827bafdef3b1701920d7b5552ac009c2925e112a40f28'
+        default: '2ad8109218ef6613e9ef1f1ae3e3f35283f9f9c27e7921d5e8920b0d9e79605a'
 
 permissions:
   actions: read
   contents: read
 
 env:
-  CANDIDATE_RUN: ${{ inputs.candidate_run || '48818379911' }}
-  CANDIDATE_REVISION: ${{ inputs.candidate_revision || 'f88f9456dbc187e123af15eace1cf4b61202ac44' }}
-  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || '21b42690f1234ad93ca827bafdef3b1701920d7b5552ac009c2925e112a40f28' }}
+  CANDIDATE_RUN: ${{ inputs.candidate_run || '48324413864' }}
+  CANDIDATE_REVISION: ${{ inputs.candidate_revision || '02816b3e34075485f876b3dda151ee52caba0750' }}
+  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || '2ad8109218ef6613e9ef1f1ae3e3f35283f9f9c27e7921d5e8920b0d9e79605a' }}
 
 jobs:
   capacity:
