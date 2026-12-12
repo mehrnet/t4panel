@@ -38,3 +38,15 @@ The scheduler polls children once per second, which can add up to one second
 between a short job finishing and a waiting job being dispatched. A future
 candidate should measure queue latency and CPU overhead together before changing
 that cadence; long-running jobs must not force a permanent high-frequency poll.
+
+A read-only process check showed that `pizza-next`'s still-running scheduler
+uses the earlier `02816b3` executable, even though its agent was upgraded.
+[Run 48935799065](https://github.com/mehrnet/t4panel/actions/runs/48935799065)
+used the exact checksum-verified running scheduler artifact and the same
+fixture. First-start to last-completion times were 4.96, 12.96 and 25.20
+seconds for 10, 25 and 50 bots. CPU time from scheduler startup through
+completion was 1.08, 2.83 and 5.62 seconds; peak container memory including
+setup was about 55–58 MiB. All first runs completed, observed concurrency
+peaked at four, and no capacity skips or coalesced ticks were recorded. CI
+runner variation means this is not a controlled comparison of the two
+executables or a measurement on `pizza-next` itself.
