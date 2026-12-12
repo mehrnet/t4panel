@@ -639,6 +639,9 @@ revocation and stale placement fail safely without affecting other bots.
   [run 48121808137](https://github.com/mehrnet/t4panel/actions/runs/48121808137),
   after separately checking the local Caddy proxy. Two earlier attempts could
   not establish public tunnel readiness; no live zone was changed.
+- [x] Repair the test zone's public readiness markers after restricted-umask
+  lifecycle operations and verify public static content and PHP-FPM through
+  both hostnames. See [the outage and live checks](docs/new-pizza-staging.md#public-web-route-after-a-restricted-umask-start).
 - [ ] Roll out the verified router only for the designated test bots after
   the isolated-zone Caddy/TLS rehearsal. Existing generated-router isolation
   tests passed [CI run 46337239236](https://github.com/mehrnet/t4panel/actions/runs/46337239236)
@@ -1757,6 +1760,10 @@ package upgrade plus recovery from a failed schema change.
   active on `pizza-next`; both test-bot workspaces and scoped authorization
   passed after the switch. The switch is not crash-journaled and this does not
   establish real workload capacity or customer migration readiness.
+- [x] Measure the installed scheduler with real tenant PHP CLI jobs against
+  private MariaDB databases. First-batch completion took 0.88, 2.95 and
+  5.60 seconds for 10, 25 and 50 tenants. Every tenant committed matching
+  subscription changes and receipts. See [measurements and scope](docs/scheduler-capacity.md#scheduled-php-and-mariadb).
 - [ ] Load-test the shared services with representative tenant and cron counts
   on isolated infrastructure, and establish resource and latency thresholds.
 
@@ -2112,13 +2119,12 @@ end to end without concurrent writers or lost accepted updates.
   zone with a fresh fenced snapshot and closed local Telegram state. The new
   webhook, shared scheduler, existing-session relay, owner workspace and
   scoped file operations were verified. Eleven incoming updates received
-  completion receipts; user-visible reply content and a write-aware reverse
-  migration still need an observed rehearsal. See
+  completion receipts. A write-aware reverse migration still needs a rehearsal. See
   [new Pizza staging](docs/new-pizza-staging.md#test-bot-cutover).
   The second test bot was subsequently cold-migrated with its fresh database,
   files, closed Telegram state and historical inbox markers. Both schedulers
-  have run on the new zone; real inbound delivery of the second bot and
-  write-aware recovery remain unverified.
+  have run on the new zone. The user confirmed both replied to `/start`.
+  Write-aware recovery remains unverified.
 - [ ] Migrate consumer clients and retire legacy credentials and services only
   after the appropriate observation window and a successful recovery exercise.
 

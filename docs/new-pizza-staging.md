@@ -606,6 +606,30 @@ webhooks and zero pending updates. Two simultaneous reads per bot succeeded.
 The operator also verified that shared processes kept their PIDs.
 The user confirmed that both bots replied to a real Telegram message.
 
+## Public web route after a restricted-umask start
+
+On 2026-12-12 both test hostnames returned HTTP 503. Nginx logged permission
+denied while opening existing root-owned readiness markers. Their mode was
+0600 after the previous lifecycle operations. The routing manifest listed
+both bots as ready, so that manifest alone could not detect the outage.
+
+Under the readiness lock, the operator checked each marker's identity,
+ownership, contents, lifecycle drain state and applied policy, then restored
+mode 0644. The deployed helper now explicitly sets this mode before atomic
+publication, including rollback, and repairs existing restrictive markers on
+enable. The installed helper SHA-256 is
+`ad40aaf88bc5a71267b0e40aeeca209c6107d286c2b6ddb15e74ded72c4ce964`.
+Its prior copy is under `/root/t4panel-artifacts/router-ready-U4ReZZse`.
+The [systemd ingress rehearsal](https://github.com/mehrnet/t4panel/actions/runs/49032978640)
+exercised restrictive umask, existing-marker repair, rollback, Nginx and Caddy.
+
+Both public `/app` paths redirected to `/app/` and returned HTTP 200 there.
+A public font from each host matched that tenant's on-disk file byte for
+byte. A temporary PHP probe per host returned the expected nonce and selected
+PHP-FPM version (8.5 for `8863203143`, 8.2 for `8973044179`); both probes
+were removed. Both shared cron jobs last exited zero. No DNS change or bot
+restart was required.
+
 ## Remaining work before customer migration
 
 Finish integrated fresh-bot provisioning, general per-bot PHP version control and

@@ -78,3 +78,26 @@ cron descendant while a peer continued. The candidate agent and scheduler were
 subsequently installed on the two-test-bot `pizza-next` zone. The live switch
 is not a crash-recoverable installer, and does not prove real workload capacity
 or customer migration readiness.
+
+## Scheduled PHP and MariaDB
+
+The `php-mariadb` workload uses real PHP 8.2 CLI processes and a local
+MariaDB instance in the same constrained container. Each synthetic tenant
+connects as its own Unix identity and processes 32 of 512 subscription rows
+in one transaction. The fixture checks that the committed updates and
+corresponding inserts agree for every tenant. Time starts at the first PHP
+job. Peak memory includes MariaDB and fixture setup.
+
+| Tenants | First start to last finish | P95 time inside PHP job | Peak container MiB |
+| ---: | ---: | ---: | ---: |
+| 10 | 0.88 s | 14.7 ms | 250.5 |
+| 25 | 2.95 s | 60.4 ms | 255.0 |
+| 50 | 5.60 s | 57.4 ms | 264.7 |
+
+All batches completed with four worker slots, zero capacity skips and zero
+coalesced ticks. The installed `824b603` scheduler ran in a network-isolated
+container with two vCPUs and 1 GiB RAM. These are first-batch observations.
+The Docker fixture disables per-job cgroup tracking and output capture. Mixed
+webhook traffic, production bot code, Telegram round trips, recurring load
+and log collection overhead still need separate measurements.
+[Capacity run 49032385504](https://github.com/mehrnet/t4panel/actions/runs/49032385504)

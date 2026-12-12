@@ -23,6 +23,15 @@ uses zone upload-session and cron-status endpoints. Migration must account for
 request and response semantics, authorization, idempotency, async status,
 retries and historical command records, not just endpoint names.
 
+For the test-zone cutover, the operator identified the Botsaz runtime services
+as the required consumers. Acceptance covers local Telegram webhook delivery,
+the tenant PHP handler and outgoing reply, scheduled PHP jobs, and the public
+web path. No external API client was identified. On 2026-12-12 a search of
+application source under the local `mehrnet` and `aedark` checkouts found the
+literal central API hostname only in the Botsaz UI and API repositories.
+The test-zone operator can evaluate these four paths directly without
+implementing legacy API aliases as a prerequisite.
+
 ## Capability comparison
 
 | Workflow | Source evidence and replacement gap |
