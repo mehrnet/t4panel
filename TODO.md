@@ -1080,13 +1080,30 @@ tree; public paths, Git metadata, secrets and peer trees remain protected.
   read-only. No state was merged and no gate was enabled there. The command
   verifies the session receipt rather than the entire backup, never activates
   a target, and cannot prove that the source snapshot is fresh or complete.
-- [ ] Complete and rehearse a bot-scoped live journal import with a pinned
-  compatible agent and an independent startup guard. The candidate uses a
-  durable per-bot marker, preserves existing records and leaves peer journals
-  available. Older agents ignore that marker, so no live zone may use it until
-  the exact agent, guard, upgrade and rollback are rehearsed together. The
-  source snapshot is still point-in-time evidence, not proof of ownership or
-  safe activation. See [live journal imports](docs/live-journal-import.md).
+- [x] Implement and rehearse a bot-scoped live journal import with a pinned
+  compatible agent and an independent startup guard. Focused
+  [run 48983148287](https://github.com/mehrnet/t4panel/actions/runs/48983148287)
+  exercised interruption, peer access, unsafe startup state and reconstruction
+  after a reboot. The exact installed and candidate binaries passed
+  [upgrade and rollback rehearsal 48983227957](https://github.com/mehrnet/t4panel/actions/runs/48983227957).
+  The candidate release is staged on `pizza-next` but is not active there.
+  See [live journal imports](docs/live-journal-import.md).
+- [x] Add an offline rollback inspection that holds both test-bot control and
+  mutation locks and the journal lock while rejecting incomplete or unfamiliar
+  journal files. [Run 48983822555](https://github.com/mehrnet/t4panel/actions/runs/48983822555)
+  and [exact-binary run 48984031178](https://github.com/mehrnet/t4panel/actions/runs/48984031178)
+  exercised it with real agents. The inspection is valid only while its locks
+  remain held; it is not itself a switch or recovery procedure. A separate
+  [focused run](https://github.com/mehrnet/t4panel/actions/runs/48984300469)
+  exercised the guarded switch coordinator with systemd and an injected
+  installation failure. [Run 48984860709](https://github.com/mehrnet/t4panel/actions/runs/48984860709)
+  also killed the coordinator mid-switch and recovered the baseline. Its test
+  driver is not a live deployment driver.
+- [ ] Integrate guarded agent deployment and recovery with a fresh, complete
+  source fence and target activation. The existing journal importer and
+  session merge do not transfer the database, fence all writers, establish
+  snapshot freshness or authorize a live migration. Do not enable them on
+  `pizza-next` before an exact-artifact deployment and recovery rehearsal.
 - [x] Add an opt-in tracked single-row insert/delete candidate for API
   consumers, with explicit confirmation, bot-scoped operation IDs and an
   InnoDB metadata lock. Focused

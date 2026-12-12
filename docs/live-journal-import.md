@@ -22,7 +22,7 @@ Keep the gate denied and inspect the operation before retrying.
 Older agents, including the currently installed `428c1e4` test-zone agent, do
 not enforce the per-bot marker. The importer rejects them. Before using this
 candidate on a zone, deploy a verified compatible agent and the independent
-startup guard, then rehearse the exact upgrade, restart and rollback. The
+startup guard after rehearsing the exact deployment and recovery. The
 example drop-in runs a root-owned startup guard before the agent; it records
 an invocation-specific attestation bound to the executable hash, journal inode
 and a root-owned compatibility policy. The importer checks that attestation,
@@ -53,3 +53,32 @@ writers, or establish ownership. It never opens the access gate or activates
 a bot. A stale snapshot cannot establish that later operation IDs did not run.
 A complete, independently fenced handoff and a compatible rollback protocol
 remain necessary before customer migration.
+
+## Rehearsal and staging
+
+The exact `428c1e4` installed agent and `819fc2e` candidate passed an isolated
+[upgrade and rollback rehearsal](https://github.com/mehrnet/t4panel/actions/runs/48983227957).
+Focused [run 48983148287](https://github.com/mehrnet/t4panel/actions/runs/48983148287)
+tested the shipped guard drop-in with service filesystem hardening, cleared
+volatile state and unsafe paths. The verified candidate binary is staged under
+`/opt/t4panel-agent/releases/819fc2e` on `pizza-next`; the installed agent and
+configuration remain unchanged. The guard and import tool have not been
+enabled there.
+
+The separate offline rollback inspection rejects unknown or unfinished journal
+stages while holding the journal and both authorized test bots' control and
+mutation locks. [Run 48983822555](https://github.com/mehrnet/t4panel/actions/runs/48983822555)
+and [exact-binary run 48984031178](https://github.com/mehrnet/t4panel/actions/runs/48984031178)
+tested it with real agents. Its observation ceases to be protected when the
+context exits; a future deployment driver must maintain the applicable fences
+through the switch and recovery. It does not establish a fresh source or
+authorize production migration.
+
+A guarded-switch coordinator was exercised with a disposable systemd driver
+and an injected installation failure in
+[run 48984300469](https://github.com/mehrnet/t4panel/actions/runs/48984300469).
+[Run 48984860709](https://github.com/mehrnet/t4panel/actions/runs/48984860709)
+also killed that coordinator during installation and recovered the baseline
+under the fixture's locks. That fixture is not a live deployment driver; a
+real driver must provide durable, validated operation records and maintain
+the required locks through deployment and recovery.

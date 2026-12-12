@@ -154,9 +154,19 @@ or source ownership, or authorize opening the gate. See
 A newer, uninstalled live-journal-import candidate uses a per-bot pending
 marker and requires an invocation-specific startup-guard attestation for a
 compatible agent. The installed `428c1e4` agent ignores that marker. Do not
-use the importer on a live zone, enable its guard, or roll an agent forward or
-backward until the exact artifacts, startup configuration, upgrade and rollback
-have been rehearsed together. The import does not establish a fresh source,
+use the importer on a live zone or enable its guard until exact-artifact
+deployment and recovery have been rehearsed. The exact `428c1e4` and
+`819fc2e` binaries passed upgrade and rollback rehearsal 48983227957. The
+checksum-verified candidate is staged under `/opt/t4panel-agent/releases/819fc2e`
+and `/root/t4panel-artifacts/agent-819fc2e-xqiITpOR` but is not running. Its
+executable SHA-256 is `bc940020155a9d271dc4483021087cf29696b9bf591d285d64357cf6d63a6075`.
+The focused reboot and guard tests passed in run 48983148287. The offline
+rollback inspection in run 48983822555 holds both test-bot fences only while
+its context remains open; exact-binary run 48984031178 also passed. It does not
+switch the agent. Focused run 48984300469 exercised a guarded-switch
+coordinator with a disposable systemd driver. Run 48984860709 also killed the
+coordinator during installation and recovered that fixture; no live deployment
+driver is installed. The import does not establish a fresh source,
 fence PHP or direct database writers, or authorize opening the target gate.
 See `docs/live-journal-import.md`.
 
