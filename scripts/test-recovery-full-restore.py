@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import pwd
 import shutil
 import subprocess
 import sys
@@ -125,6 +126,8 @@ def coordinated_package(manager, root, digest, paths):
     CLOSED.set_closure(manager, telegram[3])
     result = CLOSED.take(manager, root, digest, paths, telegram, 'closed-set')
     assert result['captured'] and result['telegramStateIncluded'] and not result['safeToActivate']
+    report = CLOSED.verify(paths[3] / 'closed-set', *CLOSED.COMMON, CLOSED.TOKEN)
+    assert report['sessionStateIncluded'] and not report['safeToActivate']
     certs, target = context / 'certs', context / 'incoming'
     certs.mkdir(mode=0o700)
     target.mkdir(mode=0o700)
@@ -136,6 +139,8 @@ def coordinated_package(manager, root, digest, paths):
     if isinstance(sent, Exception) or isinstance(received, Exception):
         raise RuntimeError('coordinated encrypted recovery transfer failed')
     assert sent['stored'] and received['stored'] and not received['safeToActivate']
+    report = CLOSED.verify(Path(received['path']), *CLOSED.COMMON, CLOSED.TOKEN)
+    assert report['sessionStateIncluded'] and not report['safeToActivate']
     package = CLOSED.commands(paths, telegram, context, captured=Path(received['path']))
     from t4panel_telegram_state_snapshot import restore_staged
     archive = package / 'telegram' / f'telegram-state-{BOT}-{PAIR.OPERATION}.tar.gz'
@@ -146,7 +151,20 @@ def coordinated_package(manager, root, digest, paths):
     return package
 
 
+def provision_sessions(root):
+    sessions, seals = root / 'sessions', root / 'session-seals'
+    sessions.mkdir(mode=0o700)
+    seals.mkdir(mode=0o700)
+    account = pwd.getpwnam('nobody')
+    os.chown(sessions, account.pw_uid, account.pw_gid)
+    for bot in (BOT, PEER):
+        CLOSED.SESSION_PROVISION.provision(sessions, bot, account.pw_uid, account.pw_gid, seals=seals)
+    (sessions / (BOT + '.cutoff')).write_text('123 456\n')
+    return sessions
+
+
 def exercise(root, source_socket, target_socket, binary, digest):
+    TRACKED.ZONE = PAIR.SOURCE
     paths = LIVE.inputs(root, source_socket)
     expected_head = prepare_tree(paths[0])
     with FIXTURE.agent(root, binary, source_socket, access_roots=True) as (base, pid):
@@ -168,6 +186,12 @@ def exercise(root, source_socket, target_socket, binary, digest):
         prepared = prepare_checks(received, root, paths[2])
         mapped = mapped_checks(received, root, paths[2])
         complete_checks(received, root, paths[2])
+        assert int(FIXTURE.command('show', FIXTURE.UNIT, '--property=MainPID', '--value').stdout) == pid
+    sessions = provision_sessions(root)
+    with FIXTURE.agent(root, binary, source_socket, access_roots=True, session_root=sessions) as (_base, pid):
+        COORD.reject(lambda: INBOX.capture(manager, root, digest, paths, 'missing-session'),
+                     RuntimeError, 'session revocation state is not included')
+        assert not (paths[3] / 'missing-session').exists()
         package = coordinated_package(manager, root, digest, paths)
         complete_mapped = package / 'workspace' / mapped.name
         restore_tree_and_sql(complete_mapped, target_socket, expected_head)
