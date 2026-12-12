@@ -1,0 +1,67 @@
+name: Test-zone journal enablement rehearsal
+
+on:
+  push:
+    branches: [codex/isolated-workspace-preview]
+    paths:
+      - scripts/test-journal-enable-systemd.py
+      - scripts/test_journal_enable_database.py
+      - scripts/test-agent-upgrade-systemd.py
+      - scripts/test_agent_upgrade_files.py
+      - scripts/provision-write-journal.py
+      - scripts/provision-mutation-fence.py
+      - scripts/t4panel-journal-enable.Dockerfile
+      - .github/workflows/test-zone-journal-enable.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Confirm installed-agent artifact provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48954952667" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+          expected="$(printf 'CI\tcompleted\tsuccess\t428c1e4d7f8fd53afd2440fe57087f5f1d7a0f9c')"
+          [[ "$actual" = "$expected" ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-428c1e4d7f8fd53afd2440fe57087f5f1d7a0f9c
+          path: ${{ runner.temp }}/agent-artifact
+          run-id: 48954952667
+          github-token: ${{ github.token }}
+      - name: Verify the exact installed agent
+        shell: bash
+        run: |
+          archive="$(find "$RUNNER_TEMP/agent-artifact" -name 't4panel-agent-[0-9]*-x86_64-unknown-linux-musl.tar.gz' -print)"
+          [[ -f "$archive" ]]
+          printf '%s  %s\n' 7741dbefd4eb0aa9e04baec7cc5484b076a501c173652959e5d1070b8f82cbf0 "$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/agent-binary"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/agent-binary"
+          printf '%s  %s\n' 4c9e7a9c3f277eb20162d1130c7d507e751661f28e4bfcbecf58eca38d8184ea "$RUNNER_TEMP/agent-binary/t4panel-agent" | sha256sum --check
+      - name: Build an isolated Debian systemd fixture
+        run: docker build -f scripts/t4panel-journal-enable.Dockerfile -t t4panel-journal-enable:ci .
+      - name: Rehearse first enablement without networking
+        shell: bash
+        run: |
+          task_container="$(docker run -d --privileged --cgroupns=private --network none \
+            --tmpfs /run --tmpfs /run/lock --tmpfs /tmp -e container=docker -e GITHUB_ACTIONS=true \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/agent-binary:/agent:ro" \
+            t4panel-journal-enable:ci /lib/systemd/systemd)"
+          trap 'docker logs "$task_container" || true; docker rm -f "$task_container" >/dev/null' EXIT
+          for attempt in $(seq 1 45); do
+            task_state="$(docker exec "$task_container" systemctl is-system-running 2>/dev/null || true)"
+            if [ "$task_state" = running ] || [ "$task_state" = degraded ]; then break; fi
+            sleep 1
+          done
+          [[ "$task_state" = running || "$task_state" = degraded ]]
+          docker exec "$task_container" python3 /src/scripts/test-journal-enable-systemd.py /agent/t4panel-agent
