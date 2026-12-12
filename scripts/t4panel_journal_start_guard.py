@@ -112,6 +112,33 @@ def document(invocation, digest, policy_digest, journal_identity):
             'journalDevice': journal_identity[0], 'journalInode': journal_identity[1]}
 
 
+def attestation_directory(path):
+    root = Path(path)
+    if not root.is_absolute() or root.name in ('', '.', '..'):
+        raise ValueError('unsafe startup attestation directory')
+    parent = directory(root.parent, 0)
+    try:
+        try:
+            os.mkdir(root.name, 0o700, dir_fd=parent)
+            os.fsync(parent)
+        except FileExistsError:
+            pass
+        named = os.stat(root.name, dir_fd=parent, follow_symlinks=False)
+        if not stat.S_ISDIR(named.st_mode) or named.st_uid != 0 or stat.S_IMODE(named.st_mode) != 0o700:
+            raise ValueError('unsafe startup attestation directory')
+        opened = os.open(root.name, DIR, dir_fd=parent)
+        try:
+            current, actual = root.lstat(), os.fstat(opened)
+            if (named.st_dev, named.st_ino) != (actual.st_dev, actual.st_ino) or (
+                    current.st_dev, current.st_ino) != (actual.st_dev, actual.st_ino):
+                raise ValueError('startup attestation directory changed')
+        finally:
+            os.close(opened)
+    finally:
+        os.close(parent)
+    return private_root(root, 0)
+
+
 def publish(root, value):
     root = private_root(Path(root), 0)
     parent = os.open(root, DIR)
@@ -148,6 +175,7 @@ def attest(invocation, agent, policy_path, journal_root, owner, attestation_root
         raise PermissionError('journal startup guard requires root')
     digest = executable(agent)
     value = document(invocation, digest, policy(policy_path, digest), journal(journal_root, owner))
+    attestation_directory(attestation_root)
     publish(attestation_root, value)
     return {'ready': True}
 

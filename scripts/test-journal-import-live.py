@@ -3,7 +3,9 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -175,6 +177,31 @@ def incompatible_restart(root, base, digest, backup, items):
     expected_records(root, items)
 
 
+def reboot_attestation(root, base, digest, backup):
+    attestation = root / 'attestation'
+    shutil.rmtree(attestation)
+    LIVE.denied(lambda: invoke(root, digest, backup, 'f' * 32))
+    attestation.symlink_to(root / 'policy', target_is_directory=True)
+    try:
+        assert FIXTURE.command('restart', FIXTURE.UNIT, check=False).returncode != 0
+    finally:
+        attestation.unlink()
+    attestation.mkdir(mode=0o755)
+    attestation.chmod(0o755)
+    try:
+        FIXTURE.command('reset-failed', FIXTURE.UNIT, check=False)
+        assert FIXTURE.command('start', FIXTURE.UNIT, check=False).returncode != 0
+        assert stat.S_IMODE(attestation.stat().st_mode) == 0o755
+    finally:
+        attestation.rmdir()
+    FIXTURE.command('reset-failed', FIXTURE.UNIT, check=False)
+    FIXTURE.command('start', FIXTURE.UNIT)
+    FIXTURE.wait_ready(int(base.rsplit(':', 1)[1]))
+    assert attestation.stat().st_uid == 0 and stat.S_IMODE(attestation.stat().st_mode) == 0o700
+    assert invoke(root, digest, backup, 'f' * 32)['imported'] == 0
+    LIVE.peer_write(base, '6' * 32)
+
+
 def command(root, digest, backup, key):
     args = [sys.executable, str(Path(__file__).with_name('import-live-test-journal.py')),
         '--bot-id', BOT, '--source-zone', PAIR.SOURCE, '--target-zone', PAIR.TARGET,
@@ -191,7 +218,7 @@ def main():
     if len(sys.argv) not in (2, 3) or os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and agent artifact')
     old = len(sys.argv) == 3 and sys.argv[2] == '--expect-old'
-    with tempfile.TemporaryDirectory(prefix='t4-live-import-') as name:
+    with tempfile.TemporaryDirectory(prefix='t4-live-import-', dir='/var/lib') as name:
         root = Path(name)
         binary, digest = fixture.setup(root, Path(sys.argv[1]).resolve())
         database, socket, _client = TRACKED.fixture.start_database(root)
@@ -199,7 +226,7 @@ def main():
             backup, key, items = fixture.backup(root, socket)
             if old:
                 fixture.reject_old_start(root, binary, socket)
-            with fixture.agent(root, binary, socket, guarded=not old) as (base, _pid):
+            with fixture.agent(root, binary, socket, guarded=not old, hardened=not old) as (base, _pid):
                 fixture.reset(root, items)
                 if old:
                     LIVE.denied(lambda: invoke(root, digest, backup, 'a' * 32))
@@ -222,6 +249,7 @@ def main():
                     incompatible_restart(root, base, digest, backup, items)
                     killed_import(root, base, digest, backup, items)
                     command(root, digest, backup, key)
+                    reboot_attestation(root, base, digest, backup)
             if not old:
                 with fixture.agent(root, binary, socket, guarded=False) as (base, _pid):
                     fixture.reset(root, items)

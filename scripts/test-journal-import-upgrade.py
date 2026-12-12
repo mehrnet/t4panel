@@ -80,7 +80,7 @@ def run(root, baseline, candidate, socket):
         assert_running(baseline)
         LIVE.denied(lambda: TEST.invoke(root, old_digest, backup, 'a' * 32))
         LIVE.peer_write(base, 'a' * 32)
-    with fixture.agent(root, binary, socket) as (base, _pid):
+    with fixture.agent(root, binary, socket, hardened=True) as (base, _pid):
         assert_running(candidate)
         assert [path.read_bytes() for path in session_paths] == session_state
         assert fixture.TRACKED.read(base, PEER, 'a' * 32, fixture.TRACKED.grant(PEER))['status'] == 'completed'
@@ -118,7 +118,7 @@ def main():
     if len(sys.argv) != 3 or os.geteuid() != 0 or os.getenv('GITHUB_ACTIONS') != 'true':
         raise RuntimeError('requires an isolated root CI runner and two agent artifacts')
     baseline, candidate = (Path(arg).resolve(strict=True) for arg in sys.argv[1:])
-    with tempfile.TemporaryDirectory(prefix='t4-live-import-upgrade-') as name:
+    with tempfile.TemporaryDirectory(prefix='t4-live-import-upgrade-', dir='/var/lib') as name:
         root = Path(name)
         root.chmod(0o755)
         database, socket, _client = fixture.TRACKED.fixture.start_database(root)

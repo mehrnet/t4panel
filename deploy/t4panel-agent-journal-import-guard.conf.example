@@ -1,4 +1,5 @@
-# Provision a root-owned 0700 policy directory and attestation directory first.
+# Provision a root-owned 0700 policy directory first. The guard recreates its
+# protected attestation directory under /run after a reboot.
 # Only list exact agent SHA-256 digests verified to enforce bot import barriers.
 # Keep this guard loaded during imports, restarts and upgrades; do not roll back
 # to an incompatible agent while any bot import marker is present.

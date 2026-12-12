@@ -77,7 +77,7 @@ def setup(root, binary):
 
 
 @contextmanager
-def agent(root, binary, socket, *, guarded=True):
+def agent(root, binary, socket, *, guarded=True, hardened=False):
     TRACKED.ZONE = PAIR.TARGET
     original = FIXTURE.configure
     def configure(*args, **kwargs):
@@ -89,8 +89,11 @@ def agent(root, binary, socket, *, guarded=True):
     prestart = (f'/usr/bin/python3 {script} --agent {binary} --agent-user nobody '
                 f'--policy {root / "policy" / "compatible.json"} --journal-root {root / "journal"} '
                 f'--attestation-root {root / "attestation"}') if guarded else None
+    extra = (f'ProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nNoNewPrivileges=yes\n'
+             f'ReadWritePaths={root / "journal"} {root / "sessions"}\n') if hardened else ''
     with patch.object(FIXTURE, 'configure', side_effect=configure):
-        with FIXTURE.agent(root, binary, socket, session_root=root / 'sessions', prestart=prestart) as running:
+        with FIXTURE.agent(root, binary, socket, session_root=root / 'sessions', prestart=prestart,
+                           service_extra=extra) as running:
             yield running
 
 
