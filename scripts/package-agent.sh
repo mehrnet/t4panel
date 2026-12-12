@@ -69,7 +69,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_database_credential_record.py scripts/check-staged-pilot-credential.py scripts/check-prepared-panel-sidecar.py \
   scripts/t4panel_pilot_php_render.py scripts/t4panel_pilot_php_preview.py scripts/t4panel_pilot_selected_php.py scripts/preview-static-pilot-config.py \
   scripts/t4panel_pilot_processes.py \
-  scripts/prepare-static-pilot-database-account.py scripts/t4panel_live_agent_identity.py \
+  scripts/prepare-static-pilot-database-account.py scripts/t4panel_live_agent_identity.py scripts/t4panel_session_transfer_capability.py \
   scripts/t4panel_scheduler_cgroup.py scripts/t4panel_scheduler_cli.py \
   scripts/t4panel_local_webhook.py scripts/t4panel_webhook_config.py scripts/t4panel_webhook_observe.py \
   scripts/t4panel_pilot_sidecar.py docs/pilot-sidecar-check.md \
@@ -163,7 +163,8 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_transfer.py scripts/t4panel_backup_transfer_auth.py scripts/t4panel_backup_transfer_command.py \
   scripts/t4panel_recovery_pair.py scripts/t4panel_recovery_pair_tls.py scripts/t4panel_recovery_pair_stages.py \
   scripts/t4panel_recovery_capture.py \
-  scripts/t4panel_live_recovery.py scripts/t4panel_live_agent_identity.py scripts/t4panel_coordinated_recovery.py scripts/t4panel_recovery_inbox.py scripts/t4panel_mutation_fence_seal.py \
+  scripts/t4panel_live_recovery.py scripts/t4panel_live_agent_identity.py scripts/t4panel_session_transfer_capability.py scripts/t4panel_coordinated_recovery.py scripts/t4panel_recovery_inbox.py scripts/t4panel_mutation_fence_seal.py \
+  scripts/t4panel_session_transfer_format.py scripts/t4panel_session_transfer_state.py \
   scripts/t4panel_recovery_inbox_tls.py scripts/t4panel_recovery_inbox_command.py scripts/t4panel_recovery_inbox_stages.py \
   scripts/t4panel_recovery_workspace.py scripts/t4panel_recovery_workspace_verify.py \
   scripts/t4panel_recovery_identity_map.py scripts/t4panel_recovery_identity_acl.py \
