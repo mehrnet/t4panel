@@ -4,10 +4,10 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import os
 from pathlib import Path
+import pwd
 import re
 import select
 import stat
-import threading
 import time
 
 
@@ -62,7 +62,7 @@ def flush(fd, data):
         pass
 
 
-def drain(reader, log, stop):
+def drain(reader, log):
     try:
         try:
             data = bytearray(os.pread(log, LIMIT, 0))
@@ -74,8 +74,11 @@ def drain(reader, log, stop):
         flush(log, data)
         next_flush = time.monotonic() + 1
         dirty = False
-        while not stop.is_set():
-            ready, _, _ = select.select([reader], [], [], 0.2)
+        while True:
+            try:
+                ready, _, _ = select.select([reader], [], [], 0.2)
+            except InterruptedError:
+                continue
             if ready:
                 try:
                     chunk = os.read(reader, 65536)
@@ -97,22 +100,57 @@ def drain(reader, log, stop):
         os.close(log)
 
 
+def collector(reader, writer, log, ready, account):
+    try:
+        os.close(writer)
+        null = os.open('/dev/null', os.O_RDWR | os.O_CLOEXEC)
+        for descriptor in (0, 1, 2):
+            os.dup2(null, descriptor)
+        keep = {reader, log, ready}
+        for name in os.listdir('/proc/self/fd'):
+            descriptor = int(name)
+            if descriptor > 2 and descriptor not in keep:
+                try:
+                    os.close(descriptor)
+                except OSError:
+                    pass
+        os.setgroups([])
+        os.setgid(account.pw_gid)
+        os.setuid(account.pw_uid)
+        os.write(ready, b'1')
+        os.close(ready)
+        drain(reader, log)
+    except BaseException:
+        os._exit(1)
+    os._exit(0)
+
+
 class Capture:
-    def __init__(self, bot, root):
+    def __init__(self, bot, root, collector_account):
         self.saved = []
-        self.stop = threading.Event()
-        self.thread = None
-        self.reader = self.writer = self.log = None
+        self.pid = None
+        self.reader = self.writer = self.log = self.ready_in = self.ready_out = None
         try:
+            account = pwd.getpwnam(collector_account)
+            if account.pw_uid == 0:
+                raise ValueError('scheduler output collector must be unprivileged')
             self.log = open_log(bot, root)
             self.saved.append(os.dup(1))
             self.saved.append(os.dup(2))
             self.reader, self.writer = os.pipe2(os.O_CLOEXEC | os.O_NONBLOCK)
+            self.ready_in, self.ready_out = os.pipe2(os.O_CLOEXEC)
             # Child output must block normally if the pipe is temporarily full.
             os.set_blocking(self.writer, True)
-            self.thread = threading.Thread(target=drain, args=(self.reader, self.log, self.stop), daemon=True)
-            self.thread.start()
-            self.reader = self.log = None  # The reader thread owns these descriptors.
+            self.pid = os.fork()
+            if self.pid == 0:
+                collector(self.reader, self.writer, self.log, self.ready_out, account)
+            os.close(self.reader); self.reader = None
+            os.close(self.log); self.log = None
+            os.close(self.ready_out); self.ready_out = None
+            ready, _, _ = select.select([self.ready_in], [], [], 2)
+            if not ready or os.read(self.ready_in, 1) != b'1':
+                raise RuntimeError('scheduler output collector did not start')
+            os.close(self.ready_in); self.ready_in = None
             os.dup2(self.writer, 1)
             os.dup2(self.writer, 2)
             os.close(self.writer)
@@ -131,22 +169,29 @@ class Capture:
         if self.writer is not None:
             os.close(self.writer)
             self.writer = None
-        if self.thread is not None:
-            self.thread.join(2)
-            if self.thread.is_alive():
-                self.stop.set()
-                self.thread.join(0.5)
-        for fd in (self.reader, self.log):
+        for fd in (self.reader, self.log, self.ready_in, self.ready_out):
             if fd is not None:
                 os.close(fd)
-        self.reader = self.log = None
+        self.reader = self.log = self.ready_in = self.ready_out = None
+        if self.pid:
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                try:
+                    if os.waitpid(self.pid, os.WNOHANG)[0]:
+                        break
+                except ChildProcessError:
+                    break
+                except InterruptedError:
+                    continue
+                time.sleep(.02)
+            self.pid = None
 
 
 @contextmanager
-def capture(bot, root=ROOT):
+def capture(bot, root=ROOT, *, collector_account='t4panel-agent'):
     try:
-        session = Capture(bot, root)
-    except (OSError, ValueError, RuntimeError):
+        session = Capture(bot, root, collector_account)
+    except (OSError, ValueError, RuntimeError, KeyError):
         yield
         return
     try:
