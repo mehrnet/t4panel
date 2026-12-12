@@ -19,6 +19,8 @@ on:
       - 'scripts/t4panel_test_guard_upgrade_host.py'
       - 'scripts/t4panel-test-zone-guard-upgrade.py'
       - 'scripts/test-test-zone-guard-host.py'
+      - 'scripts/test-test-zone-guard-systemd.py'
+      - 'scripts/test_test_zone_guard_fixture.py'
       - 'scripts/t4panel_guarded_upgrade_files.py'
       - 'scripts/t4panel_guarded_upgrade_stage.py'
       - 'scripts/test-guarded-upgrade-files.py'
@@ -48,6 +50,8 @@ on:
       - 'scripts/t4panel_test_guard_upgrade_host.py'
       - 'scripts/t4panel-test-zone-guard-upgrade.py'
       - 'scripts/test-test-zone-guard-host.py'
+      - 'scripts/test-test-zone-guard-systemd.py'
+      - 'scripts/test_test_zone_guard_fixture.py'
       - 'scripts/t4panel_guarded_upgrade_files.py'
       - 'scripts/t4panel_guarded_upgrade_stage.py'
       - 'scripts/test-guarded-upgrade-files.py'
@@ -119,4 +123,6 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-upgrade.py \
             "$RUNNER_TEMP/agent-binary/t4panel-agent" target/debug/t4panel-agent
           sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-systemd.py \
+            "$RUNNER_TEMP/agent-binary/t4panel-agent" target/debug/t4panel-agent
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-test-zone-guard-systemd.py \
             "$RUNNER_TEMP/agent-binary/t4panel-agent" target/debug/t4panel-agent
