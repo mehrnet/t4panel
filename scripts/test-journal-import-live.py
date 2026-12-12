@@ -21,7 +21,8 @@ def invoke(root, digest, backup, operation, **kwargs):
     return importer.import_backup(BOT, PAIR.SOURCE, PAIR.TARGET, fixture.BACKUP_OP, operation, KEY, backup,
         unit=FIXTURE.UNIT, expected_agent=digest, owner=FIXTURE.WRITES.UID, journal_root=root / 'journal',
         fences=root / 'fences', gate_root=root / 'gate', session_root=root / 'sessions',
-        control_root=root / 'control', **kwargs)
+        control_root=root / 'control', policy_path=root / 'policy' / 'compatible.json',
+        attestation_root=root / 'attestation', **kwargs)
 
 
 def expected_records(root, items):
@@ -140,6 +141,38 @@ def invalid_inputs(root, digest, backup, items):
         assert marker.read_bytes() == b'different operation'
     finally:
         marker.unlink()
+    attestation = root / 'attestation' / 'current.json'
+    hidden = root / 'attestation' / 'previous.json'
+    attestation.rename(hidden)
+    try:
+        LIVE.denied(lambda: invoke(root, digest, backup, operation))
+        assert not marker.exists()
+    finally:
+        hidden.rename(attestation)
+    fixture.changed_policy(root, digest, lambda: invoke(root, digest, backup, operation))
+    assert not marker.exists()
+
+
+def incompatible_restart(root, base, digest, backup, items):
+    fixture.reset(root, items)
+    operation = '7' * 32
+    def interrupt(stage):
+        if stage == 'marker_sealed':
+            raise RuntimeError('synthetic interruption')
+    LIVE.denied(lambda: invoke(root, digest, backup, operation, fault=interrupt))
+    policy = root / 'policy' / 'compatible.json'
+    original = policy.read_bytes()
+    policy.write_text(json.dumps({'schema': 1, 'compatibleSha256': ['0' * 64]}))
+    try:
+        assert FIXTURE.command('restart', FIXTURE.UNIT, check=False).returncode != 0
+    finally:
+        policy.write_bytes(original)
+        FIXTURE.command('start', FIXTURE.UNIT)
+        FIXTURE.wait_ready(int(base.rsplit(':', 1)[1]))
+    gate_check(root, base, operation, True)
+    LIVE.peer_write(base, '8' * 32)
+    assert invoke(root, digest, backup, operation)['records'] == len(items)
+    expected_records(root, items)
 
 
 def command(root, digest, backup, key):
@@ -148,7 +181,8 @@ def command(root, digest, backup, key):
         '--backup-operation', fixture.BACKUP_OP, '--operation', 'f' * 32, '--key-file', str(key),
         '--backup', str(backup), '--agent-unit', FIXTURE.UNIT, '--agent-sha256', digest,
         '--agent-user', 'nobody', '--journal-root', str(root / 'journal'), '--fences', str(root / 'fences'),
-        '--gate-root', str(root / 'gate'), '--session-root', str(root / 'sessions'), '--control-root', str(root / 'control')]
+        '--gate-root', str(root / 'gate'), '--session-root', str(root / 'sessions'), '--control-root', str(root / 'control'),
+        '--policy-path', str(root / 'policy' / 'compatible.json'), '--attestation-root', str(root / 'attestation')]
     value = json.loads(subprocess.run(args, check=True, capture_output=True, timeout=60).stdout)
     assert value['records'] == 3 and value['imported'] == 0 and not value['safeToActivate']
 
@@ -163,7 +197,9 @@ def main():
         database, socket, _client = TRACKED.fixture.start_database(root)
         try:
             backup, key, items = fixture.backup(root, socket)
-            with fixture.agent(root, binary, socket) as (base, _pid):
+            if old:
+                fixture.reject_old_start(root, binary, socket)
+            with fixture.agent(root, binary, socket, guarded=not old) as (base, _pid):
                 fixture.reset(root, items)
                 if old:
                     LIVE.denied(lambda: invoke(root, digest, backup, 'a' * 32))
@@ -183,8 +219,15 @@ def main():
                     for index, stage in enumerate(stages):
                         interruption(root, base, digest, backup, items, stage, index)
                     held_import(root, base, digest, backup, items)
+                    incompatible_restart(root, base, digest, backup, items)
                     killed_import(root, base, digest, backup, items)
                     command(root, digest, backup, key)
+            if not old:
+                with fixture.agent(root, binary, socket, guarded=False) as (base, _pid):
+                    fixture.reset(root, items)
+                    LIVE.denied(lambda: invoke(root, digest, backup, 'b' * 32))
+                    assert not (root / 'journal' / ('.import-pending-' + BOT)).exists()
+                    LIVE.peer_write(base)
         finally:
             database.terminate()
             database.wait(timeout=15)

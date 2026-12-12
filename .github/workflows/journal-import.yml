@@ -9,6 +9,10 @@ on:
       - 'scripts/test-journal-import*.py'
       - 'scripts/test_live_journal_import*.py'
       - 'scripts/import-live-test-journal.py'
+      - 'scripts/journal-import-start-guard.py'
+      - 'scripts/t4panel_journal_start_guard.py'
+      - 'scripts/test-live-recovery-fixture.py'
+      - 'deploy/t4panel-agent-journal-import-guard.conf.example'
       - '.github/workflows/journal-import.yml'
   pull_request:
     paths:
@@ -18,6 +22,10 @@ on:
       - 'scripts/test-journal-import*.py'
       - 'scripts/test_live_journal_import*.py'
       - 'scripts/import-live-test-journal.py'
+      - 'scripts/journal-import-start-guard.py'
+      - 'scripts/t4panel_journal_start_guard.py'
+      - 'scripts/test-live-recovery-fixture.py'
+      - 'deploy/t4panel-agent-journal-import-guard.conf.example'
       - '.github/workflows/journal-import.yml'
 
 permissions:

@@ -7,6 +7,7 @@ import os
 from t4panel_backup_auth import checked_key
 from t4panel_backup_transfer_auth import OPERATION, ZONE
 from t4panel_held_flock import verify as held_lock
+from t4panel_journal_start_guard import verify as verify_start
 from t4panel_live_agent_identity import AgentIdentity
 from t4panel_live_journal_backup import open_backup, snapshot
 from t4panel_live_journal_import_io import ImportJournal
@@ -57,7 +58,8 @@ def import_locked(journal, bot, operation, records, expected, verify, fault):
 
 
 def import_backup(bot, source, target, backup_operation, operation, key, backup, *, unit, expected_agent,
-                  owner, journal_root, fences, gate_root, session_root, control_root, fault=lambda _stage: None):
+                  owner, journal_root, fences, gate_root, session_root, control_root, policy_path,
+                  attestation_root, fault=lambda _stage: None):
     """The gate remains closed; this does not establish source freshness or ownership."""
     key = checked_key(key)
     wire.identity(bot, source, backup_operation, stopped.journal_key(key))
@@ -73,6 +75,7 @@ def import_backup(bot, source, target, backup_operation, operation, key, backup,
             identity = AgentIdentity(unit, expected_agent, journal_root, fences, owner,
                 {'T4PANEL_AGENT_ACCESS_GATE_ROOT': gate_root, 'T4PANEL_AGENT_REVOCATION_ROOT': session_root}, target)
             capability(identity.pid, 'journal')
+            verify_start(identity.invocation, expected_agent, policy_path, journal_root, owner, attestation_root)
             directory, fence = open_fence(fences, bot)
             try:
                 with ImportJournal(journal_root, owner, identity) as journal:
@@ -82,6 +85,8 @@ def import_backup(bot, source, target, backup_operation, operation, key, backup,
                         held_lock(fence)
                         journal.check_root()
                         capability(identity.pid, 'journal')
+                        verify_start(identity.invocation, expected_agent, policy_path, journal_root, owner,
+                                     attestation_root)
                         verify_gate(gate_root, bot)
                         if journal.pending() is not None:
                             raise RuntimeError('a global journal import is incomplete')

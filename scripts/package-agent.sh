@@ -166,7 +166,7 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_backup_transfer.py scripts/t4panel_backup_transfer_auth.py scripts/t4panel_backup_transfer_command.py \
   scripts/t4panel_recovery_pair.py scripts/t4panel_recovery_pair_tls.py scripts/t4panel_recovery_pair_stages.py \
   scripts/t4panel_recovery_capture.py \
-  scripts/t4panel_live_recovery.py scripts/t4panel_live_agent_identity.py scripts/live-write-journal.py scripts/import-live-test-journal.py scripts/t4panel_live_journal_format.py scripts/t4panel_live_journal_snapshot.py scripts/t4panel_live_journal_backup.py scripts/t4panel_live_journal_import.py scripts/t4panel_live_journal_import_io.py scripts/t4panel_session_transfer_capability.py scripts/t4panel_coordinated_recovery.py scripts/t4panel_recovery_inbox.py scripts/t4panel_mutation_fence_seal.py \
+  scripts/t4panel_live_recovery.py scripts/t4panel_live_agent_identity.py scripts/live-write-journal.py scripts/import-live-test-journal.py scripts/journal-import-start-guard.py scripts/t4panel_journal_start_guard.py scripts/t4panel_live_journal_format.py scripts/t4panel_live_journal_snapshot.py scripts/t4panel_live_journal_backup.py scripts/t4panel_live_journal_import.py scripts/t4panel_live_journal_import_io.py scripts/t4panel_session_transfer_capability.py scripts/t4panel_coordinated_recovery.py scripts/t4panel_recovery_inbox.py scripts/t4panel_mutation_fence_seal.py \
   scripts/t4panel_session_transfer_format.py scripts/t4panel_session_transfer_state.py \
   scripts/t4panel_session_transfer_agent.py scripts/t4panel_session_transfer_command.py scripts/provision-epoch-transition.py \
   scripts/t4panel_recovery_inbox_tls.py scripts/t4panel_recovery_inbox_command.py scripts/t4panel_recovery_inbox_stages.py \
@@ -185,5 +185,5 @@ tar -czf "$output/$backup_archive" \
   scripts/t4panel_telegram_state_snapshot.py scripts/t4panel_telegram_state_tls.py scripts/t4panel_webhook_config.py \
   scripts/t4panel_telegram_state_install.py scripts/t4panel_telegram_install_journal.py scripts/t4panel_telegram_install_paths.py \
   scripts/t4panel_telegram_install_inspect.py \
-  docs/offline-backup-candidate.md docs/recovery-set.md docs/telegram-state-install.md docs/database-account-fence.md
+  deploy/t4panel-agent-journal-import-guard.conf.example docs/offline-backup-candidate.md docs/recovery-set.md docs/telegram-state-install.md docs/database-account-fence.md
 (cd "$output" && sha256sum "$backup_archive" > "$backup_archive.sha256")

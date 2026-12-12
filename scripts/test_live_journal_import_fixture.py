@@ -3,10 +3,12 @@
 from contextlib import contextmanager
 import hashlib
 import importlib.util
+import json
 import os
 from pathlib import Path
 import pwd
 import shutil
+import subprocess
 from unittest.mock import patch
 
 import t4panel_live_journal_format as wire
@@ -56,6 +58,10 @@ def setup(root, binary):
     shutil.copyfile(binary, target)
     target.chmod(0o755)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    policy, attestation = root / 'policy', root / 'attestation'
+    policy.mkdir(mode=0o700); attestation.mkdir(mode=0o700)
+    (policy / 'compatible.json').write_text(json.dumps({'schema': 1, 'compatibleSha256': [digest]}))
+    (policy / 'compatible.json').chmod(0o600)
     FIXTURE.WRITES.journal(root / 'journal')
     FIXTURE.fences(root / 'fences')
     sessions, seals, gate, control = (root / name for name in ('sessions', 'seals', 'gate', 'control'))
@@ -71,7 +77,7 @@ def setup(root, binary):
 
 
 @contextmanager
-def agent(root, binary, socket):
+def agent(root, binary, socket, *, guarded=True):
     TRACKED.ZONE = PAIR.TARGET
     original = FIXTURE.configure
     def configure(*args, **kwargs):
@@ -79,8 +85,12 @@ def agent(root, binary, socket):
         with env.open('a') as output:
             output.write(f"T4PANEL_AGENT_ACCESS_GATE_ROOT='{root / 'gate'}'\n")
         return port, env
+    script = Path(__file__).with_name('journal-import-start-guard.py').resolve()
+    prestart = (f'/usr/bin/python3 {script} --agent {binary} --agent-user nobody '
+                f'--policy {root / "policy" / "compatible.json"} --journal-root {root / "journal"} '
+                f'--attestation-root {root / "attestation"}') if guarded else None
     with patch.object(FIXTURE, 'configure', side_effect=configure):
-        with FIXTURE.agent(root, binary, socket, session_root=root / 'sessions') as running:
+        with FIXTURE.agent(root, binary, socket, session_root=root / 'sessions', prestart=prestart) as running:
             yield running
 
 
@@ -90,3 +100,27 @@ def reset(root, items):
     for path in journal.glob(BOT + '.*.json'):
         path.unlink()
     FIXTURE.WRITES.populate(journal, items[0])
+
+
+def changed_policy(root, digest, callback):
+    policy = root / 'policy' / 'compatible.json'
+    original = policy.read_bytes()
+    policy.write_text(json.dumps({'schema': 1, 'compatibleSha256': sorted({digest, 'f' * 64})}))
+    try:
+        LIVE.denied(callback)
+    finally:
+        policy.write_bytes(original)
+
+
+def reject_old_start(root, binary, socket):
+    policy = root / 'policy' / 'compatible.json'
+    original = policy.read_bytes()
+    policy.write_text(json.dumps({'schema': 1, 'compatibleSha256': ['0' * 64]}))
+    try:
+        try:
+            with agent(root, binary, socket):
+                raise AssertionError('incompatible agent unexpectedly started')
+        except subprocess.CalledProcessError:
+            pass
+    finally:
+        policy.write_bytes(original)

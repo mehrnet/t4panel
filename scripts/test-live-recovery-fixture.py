@@ -79,13 +79,15 @@ def wait_ready(port):
 
 
 @contextmanager
-def agent(root, binary, socket_path, access_roots=False, session_root=None, database_registry=None, worktrees=None):
+def agent(root, binary, socket_path, access_roots=False, session_root=None, database_registry=None, worktrees=None,
+          prestart=None):
     existing = command('show', UNIT, '--property=LoadState', '--value', check=False)
     if os.path.lexists(UNIT_PATH) or (existing.returncode == 0 and existing.stdout.strip() != 'not-found'):
         raise RuntimeError('refusing to replace an existing agent service')
     port, env = configure(root, socket_path, access_roots, session_root, database_registry, worktrees)
+    guard = '' if prestart is None else f'ExecStartPre=+{prestart}\n'
     UNIT_PATH.write_text(f'[Unit]\nDescription=Disposable test agent\n[Service]\nUser=nobody\n'
-                         f'EnvironmentFile={env}\nExecStart={binary} serve\n')
+                         f'EnvironmentFile={env}\n{guard}ExecStart={binary} serve\n')
     UNIT_PATH.chmod(0o644)
     try:
         command('daemon-reload')
