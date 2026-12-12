@@ -6,6 +6,7 @@ use std::{
     os::unix::fs::MetadataExt,
     path::Path,
     sync::atomic::{AtomicU64, Ordering},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 const LIFETIME: u64 = 8 * 3600;
@@ -71,7 +72,9 @@ fn read(directory: &File, bot: &str) -> io::Result<State> {
     let (cutoff, latest_issued) = content
         .strip_suffix('\n')
         .and_then(|value| value.split_once(' '))
-        .and_then(|(cutoff, latest)| Some((cutoff.parse::<u64>().ok()?, latest.parse::<u64>().ok()?)))
+        .and_then(|(cutoff, latest)| {
+            Some((cutoff.parse::<u64>().ok()?, latest.parse::<u64>().ok()?))
+        })
         .filter(|(cutoff, latest)| *cutoff <= u64::MAX - LIFETIME && *latest <= u64::MAX - LIFETIME)
         .ok_or_else(|| io::Error::other("invalid session cutoff"))?;
     if content != format!("{cutoff} {latest_issued}\n") {
@@ -133,6 +136,20 @@ fn publish(directory: &File, bot: &str, state: State) -> io::Result<()> {
 }
 
 pub(crate) fn observe(path: &Path, bot: &str, deadline: u64) -> io::Result<bool> {
+    observe_with_clock(path, bot, deadline, || {
+        Ok(SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_secs())
+    })
+}
+
+fn observe_with_clock(
+    path: &Path,
+    bot: &str,
+    deadline: u64,
+    clock: impl FnOnce() -> io::Result<u64>,
+) -> io::Result<bool> {
     if !crate::bot_id::valid(bot) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -158,6 +175,10 @@ pub(crate) fn observe(path: &Path, bot: &str, deadline: u64) -> io::Result<bool>
         return Ok(false);
     }
     if issued > state.latest_issued {
+        // The wall clock may have stepped backwards since token validation.
+        if issued > clock()? {
+            return Ok(false);
+        }
         state.latest_issued = issued;
         publish(&directory, bot, state)?;
     }

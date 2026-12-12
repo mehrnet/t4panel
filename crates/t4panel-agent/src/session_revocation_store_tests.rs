@@ -80,6 +80,7 @@ fn revocation_keeps_its_cutoff_after_the_clock_moves_backwards() {
     let older = 100 + LIFETIME;
     let newer = 200 + LIFETIME;
     assert!(observe(&path, FIRST, older).unwrap());
+    assert!(!observe_with_clock(&path, FIRST, newer, || Ok(150)).unwrap());
     assert!(observe(&path, FIRST, newer).unwrap());
     assert!(revoke(&path, FIRST, 150, older).unwrap());
     assert!(!allowed(&path, FIRST, newer).unwrap());
