@@ -15,6 +15,8 @@ on:
       - 'scripts/t4panel_journal_rollback_safety.py'
       - 'scripts/t4panel_guarded_agent_upgrade.py'
       - 'scripts/test-guarded-agent-upgrade.py'
+      - 'scripts/test-guarded-upgrade-systemd.py'
+      - 'scripts/test_guarded_upgrade_fixture.py'
       - 'scripts/test-live-recovery-fixture.py'
       - 'deploy/t4panel-agent-journal-import-guard.conf.example'
       - '.github/workflows/journal-import.yml'
@@ -32,6 +34,8 @@ on:
       - 'scripts/t4panel_journal_rollback_safety.py'
       - 'scripts/t4panel_guarded_agent_upgrade.py'
       - 'scripts/test-guarded-agent-upgrade.py'
+      - 'scripts/test-guarded-upgrade-systemd.py'
+      - 'scripts/test_guarded_upgrade_fixture.py'
       - 'scripts/test-live-recovery-fixture.py'
       - 'deploy/t4panel-agent-journal-import-guard.conf.example'
       - '.github/workflows/journal-import.yml'
@@ -88,4 +92,6 @@ jobs:
       - name: Rehearse guarded upgrade, interruption and clean rollback
         run: |
           sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-upgrade.py \
+            "$RUNNER_TEMP/agent-binary/t4panel-agent" target/debug/t4panel-agent
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-systemd.py \
             "$RUNNER_TEMP/agent-binary/t4panel-agent" target/debug/t4panel-agent

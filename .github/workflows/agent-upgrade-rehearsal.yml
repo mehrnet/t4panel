@@ -176,3 +176,5 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-server nginx
           sudo env GITHUB_ACTIONS=true python3 scripts/test-journal-import-upgrade.py \
             "$RUNNER_TEMP/baseline-binary/t4panel-agent" "$RUNNER_TEMP/candidate-binary/t4panel-agent"
+          sudo env GITHUB_ACTIONS=true python3 scripts/test-guarded-upgrade-systemd.py \
+            "$RUNNER_TEMP/baseline-binary/t4panel-agent" "$RUNNER_TEMP/candidate-binary/t4panel-agent"
