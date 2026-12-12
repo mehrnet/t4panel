@@ -72,18 +72,22 @@ async function connect() {
 }
 
 const setup = `
+  const expiryFixture = sessionStorage.getItem('t4panel-test-expiry') === '1';
   const fixtureSession = (botId) => ({botId, zoneId:'pizza', zoneEndpoint:'https://zone.invalid',
-    accessToken:'fixture', expiresAt:Date.now()+3600000});
+    accessToken:'fixture', expiresAt:Date.now()+(expiryFixture ? 60000 : 3600000)});
   sessionStorage.setItem('t4panel.zone-sessions', JSON.stringify({
-    accounts:[fixtureSession('8863203143'), fixtureSession('12345')], activeBot:'8863203143'}));
+    accounts:expiryFixture?[fixtureSession('8863203143')]:[fixtureSession('8863203143'), fixtureSession('12345')], activeBot:'8863203143'}));
   window.__mode='ready'; window.__calls=[]; window.__fileWrites=0;
   window.__confirmResult=false; window.__confirmCalls=0;
   window.confirm=()=>{ window.__confirmCalls++; return window.__confirmResult; };
+  const realInterval=window.setInterval.bind(window);
+  window.setInterval=(callback, delay, ...args)=>{ if(delay===30000) window.__refreshTick=callback; return realInterval(callback,delay,...args); };
   const normalFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
     if (url.hostname !== 'zone.invalid') return normalFetch(input, init);
     window.__calls.push(url.pathname + url.search);
+    if (url.pathname === '/v1/session/refresh') return new Response('{}', {status:window.__mode === 'expired' ? 401 : 503});
     if (url.pathname.endsWith('/runtime')) {
       if (window.__mode === 'expired') return new Response('{}', {status:401});
       if (window.__mode === 'malformed-health') return Response.json({lifecycle:null});
@@ -284,6 +288,19 @@ try {
   await client.evaluate("document.querySelector('.desktop-nav a[href$=\"/filemanager\"]').click()");
   await until(() => client.evaluate("location.pathname.endsWith('/filemanager') && !location.search"), "clean navigation");
   assert.equal(await client.evaluate("window.__confirmCalls"), 4, "clean navigation must not prompt");
+  await client.evaluate("sessionStorage.setItem('t4panel-test-expiry','1')");
+  await client.send("Page.navigate", { url: `http://127.0.0.1:${port}/8863203143/filemanager?path=config.php` });
+  await until(() => client.evaluate("!!document.querySelector('.cm-content[contenteditable=true]') && !!window.__refreshTick"), "expiry fixture editor");
+  await client.evaluate("document.querySelector('.cm-content').focus()");
+  await client.send("Input.insertText", { text: " unsaved" });
+  await until(() => client.evaluate("!document.querySelector('.file-editor button[type=submit]').disabled"), "expiry fixture edit");
+  await client.evaluate("window.__mode='expired'; window.__refreshTick()");
+  await until(() => client.evaluate("document.querySelector('.session-expired-notice')?.textContent.includes('session expired')"), "session-expiry warning");
+  assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('unsaved')"));
+  await client.evaluate("document.querySelector('.session-expired-notice button').click()");
+  assert.ok(await client.evaluate("document.querySelector('.cm-content').textContent.includes('unsaved')"), "cancelled sign-in preserves edits");
+  await client.evaluate("window.__confirmResult=true; document.querySelector('.session-expired-notice button').click()");
+  await until(() => client.evaluate("document.querySelector('h1')?.textContent === 'Sign in'"), "sign in after expiry");
   console.log("browser history dialog, pagination, escaping, pilot scope and mobile scrolling passed");
 } finally {
   client?.socket.close();
