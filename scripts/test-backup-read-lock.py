@@ -53,10 +53,12 @@ def block_one_bot(root, socket, client):
             writer = subprocess.Popen(client + ['-e', 'INSERT INTO backup_a.items VALUES (2)'],
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             sequence_writer = subprocess.Popen(client + ['-e', 'SELECT NEXT VALUE FOR backup_a.fixture_sequence'],
-                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             time.sleep(.3)
             assert writer.poll() is None, 'selected bot write was not blocked'
-            assert sequence_writer.poll() is None, 'selected bot sequence was not read-locked'
+            if sequence_writer.poll() is not None:
+                stdout, stderr = sequence_writer.communicate()
+                raise AssertionError(f'sequence lock probe exited {sequence_writer.returncode}: {stdout!r} {stderr!r}')
             command(client, 'INSERT INTO backup_b.items VALUES (2)')
             backup_sql.dump('backup_a', credentials, snapshot)
             fence.verify()
