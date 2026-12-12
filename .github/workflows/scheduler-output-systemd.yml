@@ -1,0 +1,50 @@
+name: Scheduler output with installed binary
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/isolated-workspace-preview]
+    paths:
+      - 'deploy/shared-scheduler/run-cron.py'
+      - 'scripts/t4panel_scheduler_output.py'
+      - 'scripts/test-scheduler-output.py'
+      - 'scripts/test-shared-scheduler-systemd.py'
+      - 'scripts/test-scheduler-cgroup-runtime.py'
+      - '.github/workflows/scheduler-output-systemd.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Confirm the installed scheduler's CI provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48935557523" --jq '[.name,.status,.conclusion,.head_sha] | @tsv')"
+          [[ "$actual" = "$(printf 'CI\tcompleted\tsuccess\t824b603e66cbea12a8e009304413565e3337223d')" ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: t4panel-agent-824b603e66cbea12a8e009304413565e3337223d
+          path: ${{ runner.temp }}/baseline
+          run-id: 48935557523
+          github-token: ${{ github.token }}
+      - name: Verify the installed scheduler binary
+        run: |
+          (cd "$RUNNER_TEMP/baseline" && sha256sum --check ./*.sha256)
+          mkdir "$RUNNER_TEMP/binary"
+          tar -xzf "$RUNNER_TEMP/baseline/t4panel-agent-0.1.0-x86_64-unknown-linux-musl.tar.gz" -C "$RUNNER_TEMP/binary"
+          printf '%s  %s\n' 6f5256d661efd01c661654195b5f3dca6ebfb5675385f8209b43831f4266cbda "$RUNNER_TEMP/binary/t4panel-agent" | sha256sum --check
+      - name: Install disposable PHP CLI
+        run: sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get install -y -qq php-cli
+      - name: Test real PHP output and bot isolation under systemd
+        run: sudo python3 scripts/test-shared-scheduler-systemd.py "$RUNNER_TEMP/binary/t4panel-agent"
+      - name: Test surviving cron output after a killed supervisor and scheduler restart
+        run: sudo python3 scripts/test-scheduler-cgroup-runtime.py "$RUNNER_TEMP/binary/t4panel-agent"

@@ -93,9 +93,14 @@ def exercise(baseline, candidate=None):
     script = Path("/t4panel") / BOT / "cron/cron.php"
     starts = script.parent / "detached-starts"
     script.write_text("<?php\nfile_put_contents(__DIR__ . '/detached-starts', \"start\\n\", FILE_APPEND | LOCK_EX);\n"
-                      "exec('/usr/bin/sleep 90 >/dev/null 2>&1 &');\n")
+                      "$out = '/proc/' . getmypid() . '/fd/1';\n"
+                      "$cmd = '/bin/sh -c ' . escapeshellarg('sleep 90; printf surviving-child-output') "
+                      ". ' >' . escapeshellarg($out) . ' 2>&1 &';\nexec($cmd);\nusleep(300000);\n")
     fixture.command(["systemctl", "start", fixture.UNIT])
     wait_for(lambda: starts.is_file() and cgroup.active(BOT), 80, "detached cron did not start")
+    output = Path('/run/t4panel-scheduler') / f'{BOT}.cron.log'
+    wait_for(output.is_file, 10, 'cron output collector did not start')
+    output_fd = os.open(output, os.O_RDONLY | os.O_CLOEXEC)
     start_minute = int(time.time()) // 60
     pid = runner_pid()
     os.kill(pid, signal.SIGKILL)
@@ -123,6 +128,11 @@ def exercise(baseline, candidate=None):
     if not cgroup.active(BOT) or len(starts.read_text().splitlines()) != 1:
         raise AssertionError("scheduler overlapped or lost the detached child")
     wait_for(lambda: not cgroup.active(BOT), 40, "detached child did not drain")
+    try:
+        wait_for(lambda: b'surviving-child-output' in os.pread(output_fd, 16384, 0), 5,
+                 'surviving cron could not write after its supervisor was killed')
+    finally:
+        os.close(output_fd)
     if control.runner_active(BOT, require_present=True):
         raise AssertionError("drained child retained scheduler ownership")
     print("orphaned cron remained fenced through scheduler restart; peer continued")
