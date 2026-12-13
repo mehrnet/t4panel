@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+from contextlib import ExitStack
 from pathlib import Path
 import shutil
 import socket
@@ -17,7 +18,9 @@ from t4panel_legacy_transfer_credentials import tls_context
 from t4panel_recovery_closed_verify import receipt as closed_receipt, verify
 from t4panel_recovery_inbox import receipt as inbox_receipt
 from t4panel_telegram_state_snapshot import capture as capture_telegram
-from t4panel_update_snapshot import _copy, _write
+from t4panel_update_intake import set_paused
+from t4panel_update_snapshot import export, _write
+import test_recovery_handoff_runtime as runtime
 from t4panel_update_store import UpdateStore
 import t4panel_session_transfer_format as sessions
 
@@ -45,7 +48,7 @@ def settings(root):
     return config
 
 
-def inbox(root, destination):
+def inbox(root, destination, manager):
     active = root / 'inbox'
     active.mkdir(mode=0o700)
     UpdateStore.provision(PAIR.BOT, active)
@@ -57,20 +60,20 @@ def inbox(root, destination):
         assert store.enqueue({'update_id': 10}) and store.enqueue({'update_id': 11})
         lease, rows = store.claim(limit=1)
         assert rows[0][0] == 10 and store.mark_started(lease, 10) and store.mark_uncertain(lease, 10)
-        destination.mkdir(mode=0o700)
-        _copy(store, destination)
+        set_paused(PAIR.BOT, active, True)
+        Path(export(store, manager, destination.parent)['path']).rename(destination)
     finally:
         store.close()
 
 
-def assemble(root, pair):
+def assemble(root, pair, manager):
     closed = root / 'closed-set'
     closed.mkdir(mode=0o700)
     source, telegram, state = closed / 'source', closed / 'telegram', root / 'telegram-state'
     for path in (source, telegram, state):
         path.mkdir(mode=0o700)
     shutil.copytree(pair, source / 'recovery')
-    inbox(root, source / 'inbox')
+    inbox(root, source / 'inbox', manager)
     _write(source / 'set.json', inbox_receipt(source, *COMMON))
     tree = state / TOKEN
     tree.mkdir(mode=0o700)
@@ -84,8 +87,8 @@ def assemble(root, pair):
     return closed
 
 
-def interrupt(closed, address):
-    context = tls_context('/credentials/ca.pem', '/credentials/client.pem', '/credentials/client.key', server=False)
+def interrupt(closed, address, credentials):
+    context = tls_context(credentials / 'ca.pem', credentials / 'client.pem', credentials / 'client.key', server=False)
     saved = (closed / 'closed.json').read_bytes()
     with socket.create_connection((address, 45679), timeout=10) as connection:
         with context.wrap_socket(connection, server_hostname='zone.test') as secure:
@@ -94,15 +97,16 @@ def interrupt(closed, address):
             secure.sendall(struct.pack('!Q', 300) + b'partial')
 
 
-def send(closed, config, address, pin):
+def send(closed, config, address, pin, common=COMMON, credentials=Path('/credentials')):
+    bot, source, target, epoch, operation, _ = common
     args = [sys.executable, '/t4/scripts/transfer-recovery-pair.py', 'send-closed-complete',
-            '--bot-id', PAIR.BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET,
-            '--operation', PAIR.OPERATION, '--epoch', str(PAIR.EPOCH), '--key-file', '/credentials/backup.key',
-            '--ca', '/credentials/ca.pem', '--certificate', '/credentials/client.pem',
-            '--private-key', '/credentials/client.key', '--peer-sha256', pin, '--address', address,
+            '--bot-id', bot, '--source', source, '--target', target,
+            '--operation', operation, '--epoch', str(epoch), '--key-file', '/credentials/backup.key',
+            '--ca', str(credentials / 'ca.pem'), '--certificate', str(credentials / 'client.pem'),
+            '--private-key', str(credentials / 'client.key'), '--peer-sha256', pin, '--address', address,
             '--port', '45679', '--timeout', '90', '--server-name', 'zone.test',
             '--capture-dir', str(closed), '--webhook-config-dir', str(config)]
-    interrupt(closed, address)
+    interrupt(closed, address, credentials)
     for _ in range(30):
         result = subprocess.run(args, text=True, capture_output=True, timeout=100)
         if result.returncode == 0:
@@ -114,7 +118,7 @@ def send(closed, config, address, pin):
 
 
 def main():
-    if len(sys.argv) != 3 or os.geteuid() != 0:
+    if len(sys.argv) != 4 or os.geteuid() != 0:
         raise RuntimeError('requires an isolated root source zone, address and pin')
     private = Path('/tmp/zone-private')
     private.mkdir(mode=0o700)
@@ -123,10 +127,27 @@ def main():
         root = Path(name)
         server, socket_path = DB.start_server(root, 'source')
         try:
-            client, pair = BASE.prepare(root, socket_path)
-            send(assemble(root, pair), settings(root), sys.argv[1], sys.argv[2])
-            assert DB.command(client + ['--batch', '--skip-column-names', 'source_db', '-e',
-                                        'SELECT COUNT(*) FROM items']).stdout.strip() == b'2'
+            with ExitStack() as stack:
+                def stage_tree(tree, client):
+                    shutil.copyfile(Path(__file__).with_name('test-recovery-handoff.php'), tree / 'runtime.php')
+                    nonlocal manager
+                    manager = stack.enter_context(runtime.runtime(root, socket_path, tree, client))
+                    manager.start(PAIR.BOT, 2)
+                    assert runtime.post(PAIR.BOT, runtime.TREE.parent, runtime.SOCKETS,
+                                        'runtime.php', {'update_id': 0}, timeout=5) == 200
+                    manager.stop(PAIR.BOT, 2)
+                    runtime.stopped(manager)
+                    return runtime.TREE
+
+                manager = None
+                seed = root / 'initial'
+                seed.mkdir(mode=0o700)
+                client, pair = BASE.prepare(seed, socket_path, stage_tree=stage_tree)
+                config = settings(root)
+                send(assemble(seed, pair, manager), config, sys.argv[1], sys.argv[2])
+                assert runtime.events(client) == []
+                reverse = module('reverse_fixture', 'test-recovery-handoff-return.py')
+                reverse.resume(root, config, sys.argv[3], manager, client)
         finally:
             DB.stop_server(server)
     assert not (private / 'target-only').exists()

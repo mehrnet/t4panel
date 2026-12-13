@@ -28,24 +28,32 @@ def run():
     image = 't4panel-closed-fixture:' + token
     with tempfile.TemporaryDirectory(prefix='t4-closed-zones-') as name:
         source_credentials, target_credentials, pins = BASE.credentials(Path(name))
+        reverse = Path(name) / 'reverse'
+        reverse.mkdir(mode=0o700)
+        reverse_client, reverse_server, reverse_pins = BASE.credentials(reverse)
         BASE.docker('build', '-f', BASE.REPO / 'scripts/test-backup-two-zone.Dockerfile', '-t', image,
                     BASE.REPO / 'scripts', timeout=360)
         BASE.docker('network', 'create', '--internal', network)
         try:
             assert json.loads(BASE.docker('network', 'inspect', network).stdout)[0]['Internal'] is True
-            BASE.docker('run', '-d', '--name', target, *BASE.base(network, target_credentials), '--cap-add', 'FOWNER', image,
-                        'python', '/t4/scripts/test-recovery-closed-zone-target.py', pins[1])
+            BASE.docker('run', '-d', '--name', target, *BASE.base(network, target_credentials), '--cap-add', 'FOWNER',
+                        '--mount', BASE.mount(reverse_client, '/reverse'), image,
+                        'python', '/t4/scripts/test-recovery-closed-zone-target.py', pins[1], source, reverse_pins[0])
             BASE.wait_ready(target)
             networks = json.loads(BASE.docker('inspect', target).stdout)[0]['NetworkSettings']['Networks']
             address = networks[network]['IPAddress']
-            result = BASE.docker('run', '--rm', '--name', source, *BASE.base(network, source_credentials), image,
-                                 'python', '/t4/scripts/test-recovery-closed-zone-source.py', address, pins[0], timeout=180)
+            result = BASE.docker('run', '--rm', '--name', source, *BASE.base(network, source_credentials),
+                                 '--cap-add', 'FOWNER', '--mount', BASE.mount(reverse_server, '/reverse'), image,
+                                 'python', '/t4/scripts/test-recovery-closed-zone-source.py', address, pins[0], reverse_pins[1], timeout=240, check=False)
+            if result.returncode:
+                logs = BASE.docker('logs', target)
+                raise RuntimeError(result.stderr + logs.stderr + logs.stdout)
             assert 'T4_CLOSED_SOURCE_VERIFIED' in result.stdout
             status = BASE.docker('wait', target, timeout=120).stdout.strip()
             logs = BASE.docker('logs', target)
             if status != '0' or 'T4_CLOSED_TARGET_VERIFIED' not in logs.stdout:
                 raise RuntimeError('closed target recovery failed: ' + logs.stdout + logs.stderr)
-            print('two isolated zones restored Git, MariaDB, retained writes, inbox, session and synthetic Telegram state')
+            print('Forward handoff, interrupted dispatch, fresh reverse capture and resumed PHP webhook and cron passed')
         finally:
             BASE.docker('rm', '-f', source, check=False)
             BASE.docker('rm', '-f', target, check=False)

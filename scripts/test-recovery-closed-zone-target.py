@@ -27,12 +27,13 @@ SOURCE = module('closed_source_fixture', 'test-recovery-closed-zone-source.py')
 DB, PAIR, TOKEN, COMMON = SOURCE.DB, SOURCE.PAIR, SOURCE.TOKEN, SOURCE.COMMON
 
 
-def receive(destination, config, pin):
+def receive(destination, config, pin, common=COMMON, credentials=Path('/credentials')):
+    bot, source, target, epoch, operation, _ = common
     args = [sys.executable, '/t4/scripts/transfer-recovery-pair.py', 'receive-closed-complete',
-            '--bot-id', PAIR.BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET,
-            '--operation', PAIR.OPERATION, '--epoch', str(PAIR.EPOCH), '--key-file', '/credentials/backup.key',
-            '--ca', '/credentials/ca.pem', '--certificate', '/credentials/server.pem',
-            '--private-key', '/credentials/server.key', '--peer-sha256', pin, '--address', '0.0.0.0',
+            '--bot-id', bot, '--source', source, '--target', target,
+            '--operation', operation, '--epoch', str(epoch), '--key-file', '/credentials/backup.key',
+            '--ca', str(credentials / 'ca.pem'), '--certificate', str(credentials / 'server.pem'),
+            '--private-key', str(credentials / 'server.key'), '--peer-sha256', pin, '--address', '0.0.0.0',
             '--port', '45679', '--timeout', '90', '--destination-dir', str(destination),
             '--webhook-config-dir', str(config)]
     for attempt in range(2):
@@ -46,7 +47,7 @@ def receive(destination, config, pin):
             assert TOKEN not in output + error
             if attempt == 0:
                 assert process.returncode != 0
-                assert not (destination / f'closed-recovery-{PAIR.BOT}-{PAIR.OPERATION}').exists()
+                assert not (destination / f'closed-recovery-{bot}-{operation}').exists()
             else:
                 if process.returncode:
                     raise RuntimeError('closed receive failed: ' + error)
@@ -57,17 +58,19 @@ def receive(destination, config, pin):
                 process.communicate(timeout=5)
 
 
-def prepare(root, captured, config):
+def prepare(root, captured, config, identity=COMMON, *, tenant_owned=False):
+    bot, source, target, epoch, operation, _ = identity
     import t4panel_recovery_workspace_command as workspace_command
     workspace = root / 'workspace'
     workspace.mkdir(mode=0o700)
     tenant = pwd.getpwnam('t4b' + PAIR.BOT)
     mapping = workspace / 'mapping.json'
-    mapping.write_text(json.dumps({'schema': 1, 'users': {'0': tenant.pw_uid}, 'groups': {'0': tenant.pw_gid}}))
+    mapping.write_text(json.dumps({'schema': 1, 'users': {str(tenant.pw_uid if tenant_owned else 0): tenant.pw_uid},
+                                   'groups': {str(tenant.pw_gid if tenant_owned else 0): tenant.pw_gid}}))
     mapping.chmod(0o600)
     base = [sys.executable, '/t4/scripts/transfer-recovery-pair.py']
-    common = ['--bot-id', PAIR.BOT, '--source', PAIR.SOURCE, '--target', PAIR.TARGET,
-              '--operation', PAIR.OPERATION, '--epoch', str(PAIR.EPOCH), '--key-file', '/credentials/backup.key',
+    common = ['--bot-id', bot, '--source', source, '--target', target,
+              '--operation', operation, '--epoch', str(epoch), '--key-file', '/credentials/backup.key',
               '--webhook-config-dir', str(config), '--workspace-dir', str(workspace)]
     arguments = ['prepare-from-closed'] + common + ['--capture-dir', str(captured), '--mapping-file', str(mapping)]
     parser = module('recovery_command', 'transfer-recovery-pair.py').argument_parser()
@@ -116,10 +119,11 @@ def restore(root, package, socket_path):
     target = staging / f'telegram-state-{PAIR.BOT}-{PAIR.OPERATION}'
     assert restore_staged(PAIR.BOT, TOKEN, PAIR.OPERATION, PAIR.KEY, tag, archive, target)['staged']
     assert (target / 'tree' / 'td.binlog').read_bytes() == b'synthetic closed Telegram state'
+    return mapped, target / 'tree', journal
 
 
 def main():
-    if len(sys.argv) != 2 or os.geteuid() != 0:
+    if len(sys.argv) != 4 or os.geteuid() != 0:
         raise RuntimeError('requires an isolated root target zone and pin')
     private = Path('/tmp/zone-private')
     private.mkdir(mode=0o700)
@@ -135,7 +139,10 @@ def main():
             receive(destination, config, sys.argv[1])
             captured = destination / f'closed-recovery-{PAIR.BOT}-{PAIR.OPERATION}'
             assert verify(captured, *COMMON, TOKEN)['verified']
-            restore(root, prepare(root, captured, config), socket_path)
+            package = prepare(root, captured, config, tenant_owned=True)
+            mapped, state, journal = restore(root, package, socket_path)
+            reverse = module('reverse_fixture', 'test-recovery-handoff-return.py')
+            reverse.run_target(root, mapped, state, journal, socket_path, config, sys.argv[2], sys.argv[3])
         finally:
             DB.stop_server(server)
     assert not (private / 'source-only').exists()

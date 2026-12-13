@@ -28,7 +28,7 @@ DB = module('backup_database_fixture', 'test-backup-mariadb.py')
 PAIR = module('recovery_pair_fixture', 'test-recovery-pair.py')
 
 
-def prepare(root, socket):
+def prepare(root, socket, *, stage_tree=None):
     client = ['mariadb', '--no-defaults', f'--socket={socket}', '-uroot']
     DB.create_database(client)
     tree = root / 'worktree'
@@ -42,6 +42,8 @@ def prepare(root, socket):
     (tree / 'expected-head').write_bytes(head)
     (tree / 'config.php').write_text('modified private config\n')
     (tree / 'secret.txt').write_text('untracked private file\n')
+    if stage_tree:
+        tree = stage_tree(tree, client)
     journal = PAIR.WRITES.journal(root / 'journal')
     PAIR.WRITES.populate(journal, PAIR.WRITES.entry(PAIR.BOT, '1' * 32, 'completed', 7))
     PAIR.WRITES.populate(journal, PAIR.WRITES.entry(PAIR.BOT, '2' * 32, 'indeterminate', None))
