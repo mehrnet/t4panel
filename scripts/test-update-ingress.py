@@ -48,6 +48,25 @@ def request(server, bot, secret, body):
         connection.close()
 
 
+def check_intake_timing(config, inbox):
+    now = 1_800_000_000
+    def accept(update):
+        return ingress.accept(BOTS[0], SECRETS[0], json.dumps(update).encode(),
+                              config_root=config, inbox_root=inbox, owner=os.geteuid())
+
+    with patch.object(ingress.time, 'time', return_value=now), patch.object(ingress.LOG, 'warning') as log:
+        delayed = {'update_id': 900, 'message': {'date': now - 301, 'text': 'private'}}
+        assert accept(delayed) == accept(delayed) == 200
+        assert accept({'update_id': 901, 'message': {'date': now - 1}}) == 200
+        assert accept({'update_id': 902, 'callback_query': {'message': {'date': now - 9999}}}) == 200
+        assert accept({'update_id': 903, 'edited_message': {'date': now - 9999}}) == 200
+        assert accept({'update_id': 904, 'message': {'date': now + 5}}) == 200
+        log.assert_called_once_with('Late Telegram message bot=%s update=%d age_at_intake_seconds=%d',
+                                    BOTS[0], 900, 301)
+        assert accept({'update_id': 905, 'channel_post': {'date': now - 30}}) == 200
+        assert log.call_count == 2
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix='t4panel-ingress-') as name:
         root = Path(name)
@@ -106,6 +125,7 @@ def run():
             assert store.stats()['total'] == 0
         finally:
             store.close()
+        check_intake_timing(config, inbox)
     print('isolated authenticated ingress, commit-before-ack, failure and retry checks passed')
 
 

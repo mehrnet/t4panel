@@ -2,7 +2,9 @@
 """Isolated webhook ingestion: authenticate and commit before success."""
 import hmac
 import json
+import logging
 import sqlite3
+import time
 
 from t4panel_lifecycle import checked_bot
 from t4panel_local_webhook import SECRET
@@ -31,11 +33,26 @@ def authorize(bot, supplied_secret, *, config_root, owner=0):
     return 200
 
 
+# Telegram message dates have one-second resolution. Other update types can
+# reference much older messages (for example a callback on an old keyboard).
+LATE_MESSAGE_SECONDS = 30
+LOG = logging.getLogger(__name__)
+
+
+def report_late_message(bot, update, received_at):
+    message = update.get('message') or update.get('channel_post')
+    sent_at = message.get('date') if isinstance(message, dict) else None
+    if type(sent_at) is int and 0 < sent_at <= received_at - LATE_MESSAGE_SECONDS:
+        LOG.warning('Late Telegram message bot=%s update=%d age_at_intake_seconds=%d',
+                    bot, update['update_id'], received_at - sent_at)
+
+
 def accept(bot, supplied_secret, body, *, config_root, inbox_root, owner=0):
     """Return an HTTP status; 200 means the update or its receipt is durable.
 
     The caller must enforce request framing, size and loopback-only transport.
     """
+    received_at = int(time.time())
     status = authorize(bot, supplied_secret, config_root=config_root, owner=owner)
     if status != 200:
         return status
@@ -48,11 +65,13 @@ def accept(bot, supplied_secret, body, *, config_root, inbox_root, owner=0):
                             parse_constant=_invalid_constant)
         store = UpdateStore(bot, inbox_root, owner=owner)
         try:
-            store.enqueue(update, quarantine_legacy=True)
+            inserted = store.enqueue(update, quarantine_legacy=True)
         finally:
             store.close()
     except (ValueError, TypeError, UnicodeError, RecursionError):
         return 400
     except (InboxError, IdentityError, sqlite3.Error, OSError):
         return 503
+    if inserted:
+        report_late_message(bot, update, received_at)
     return 200
