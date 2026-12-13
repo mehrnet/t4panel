@@ -49,6 +49,7 @@ def run():
                 logs = BASE.docker('logs', target)
                 raise RuntimeError(result.stderr + logs.stderr + logs.stdout)
             assert 'T4_CLOSED_SOURCE_VERIFIED' in result.stdout
+            BASE.docker('exec', target, 'touch', '/run/return-verified')
             status = BASE.docker('wait', target, timeout=120).stdout.strip()
             logs = BASE.docker('logs', target)
             if status != '0' or 'T4_CLOSED_TARGET_VERIFIED' not in logs.stdout:

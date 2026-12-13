@@ -3,6 +3,7 @@ from contextlib import closing
 import json
 from pathlib import Path
 import shutil
+import time
 
 import test_recovery_handoff_runtime as runtime
 from t4panel_update_snapshot import export
@@ -61,6 +62,12 @@ def run_target(root, mapped, state, journal, socket, config, address, pin):
         runtime.exercise_target(manager, mapped / 'inbox', inbox, client)
         closed = recapture(root, manager, inbox, state, journal, socket)
         source.send(closed, config, address, pin, reverse, credentials)
+        # The runner signals only after the returned webhook and cron both succeed.
+        deadline = time.monotonic() + 90
+        while not Path('/run/return-verified').exists():
+            if time.monotonic() >= deadline:
+                raise TimeoutError('return zone did not confirm resumption')
+            time.sleep(.2)
         runtime.stopped(manager)
         assert runtime.events(client) == target_events
 

@@ -99,6 +99,8 @@ def interrupt(closed, address, credentials):
 
 def send(closed, config, address, pin, common=COMMON, credentials=Path('/credentials')):
     bot, source, target, epoch, operation, _ = common
+    # Docker names the reverse peer; the transfer CLI accepts a literal IP.
+    address = socket.gethostbyname(address)
     args = [sys.executable, '/t4/scripts/transfer-recovery-pair.py', 'send-closed-complete',
             '--bot-id', bot, '--source', source, '--target', target,
             '--operation', operation, '--epoch', str(epoch), '--key-file', '/credentials/backup.key',
@@ -129,8 +131,8 @@ def main():
         try:
             with ExitStack() as stack:
                 def stage_tree(tree, client):
-                    shutil.copyfile(Path(__file__).with_name('test-recovery-handoff.php'), tree / 'runtime.php')
                     nonlocal manager
+                    shutil.copyfile(Path(__file__).with_name('test-recovery-handoff.php'), tree / 'runtime.php')
                     manager = stack.enter_context(runtime.runtime(root, socket_path, tree, client))
                     manager.start(PAIR.BOT, 2)
                     assert runtime.post(PAIR.BOT, runtime.TREE.parent, runtime.SOCKETS,
