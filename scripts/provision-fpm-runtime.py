@@ -215,11 +215,18 @@ def provision(bot, run_root=RUN_ROOT, lock_root=Path("/run/lock")):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bot_id")
+    parser.add_argument("--create-worktree", action="store_true",
+                        help="also provision the private non-bare Git tree for a fresh tenant")
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error("runtime provisioning must run as root")
     try:
-        print(json.dumps(provision(args.bot_id), separators=(",", ":")))
+        result = provision(args.bot_id)
+        if args.create_worktree:
+            helper = Path(__file__).with_name("provision-tenant-worktree.py")
+            output = subprocess.check_output([sys.executable, str(helper), args.bot_id], text=True)
+            result["worktree"] = json.loads(output)
+        print(json.dumps(result, separators=(",", ":")))
     except Exception as error:
         print(f"t4panel FPM runtime provision: {error}", file=sys.stderr)
         raise SystemExit(1)

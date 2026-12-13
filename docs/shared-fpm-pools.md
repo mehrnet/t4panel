@@ -158,3 +158,23 @@ including real PHP-FPM switching, peer-bot availability, injected rollback
 failures and recovery after an interrupted operation. The artifact for commit
 `3358d86` has digest
 `sha256:8605d73a5ec880e96dfa732c9daa79f66582c835ed11174c8c8e28973510ab1d`.
+
+### Fresh Git worktree
+
+On an assigned zone with the agent and router identities installed and a
+root-owned, protected `/t4panel` parent, the operator can provision a new PHP
+runtime identity and its non-bare Git tree together.
+
+```sh
+python3 scripts/provision-fpm-runtime.py "$bot_id" --create-worktree
+```
+
+The command stages the empty repository and its inherited ACLs in a root-only
+directory on the worktree filesystem. It publishes the tree at
+`/t4panel/<botId>` and records its filesystem identity under
+`/t4panel/.provision/<botId>`. Repeating the command preserves tenant edits.
+If an existing tree belongs to a different provisioning operation, inspect
+its ownership and recovery history. The provisioning command refuses to
+adopt or replace it. Reboot-time runtime restoration uses the existing
+runtime-only invocation. Package installation, database binding, public
+routing, webhook admission and scheduling are separate steps.

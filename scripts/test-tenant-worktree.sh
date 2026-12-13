@@ -45,4 +45,25 @@ if create "$bot"; then exit 1; fi
 mkdir "$tree"
 if create "$bot"; then exit 1; fi
 test -z "$(ls -A "$tree")"
+
+# Exercise the packaged operator entry point with the real default paths.
+# Use a fresh synthetic identity; this job runs on a disposable runner.
+fresh=7654321101
+[[ ! -e /t4panel/$fresh ]] && ! getent passwd "t4b$fresh" >/dev/null || exit 1
+mkdir -p /t4panel
+accounts+=("t4b$fresh")
+for attempt in new retry; do
+  python3 "$scripts/provision-fpm-runtime.py" "$fresh" --create-worktree > "$root/$attempt"
+done
+python3 - "$root" <<'PYVERIFY'
+import json, sys
+from pathlib import Path
+first, retry = (json.loads((Path(sys.argv[1]) / name).read_bytes()) for name in ('new','retry'))
+assert first['created']['user'] and first['worktree']['created']
+assert not any(retry['created'].values()) and not retry['worktree']['created']
+assert first['worktree']['path'] == retry['worktree']['path'] == '/t4panel/7654321101'
+PYVERIFY
+runuser -u "t4b$fresh" -- git -C "/t4panel/$fresh" rev-parse --is-inside-work-tree | grep -qx true
+rm -rf -- "/t4panel/$fresh" "/t4panel/.provision/$fresh" "/run/t4panel-$fresh" "/run/t4panel-runtime/$fresh"
+rm -f -- "/run/lock/t4panel-$fresh-php.lock"
 echo 'Verified two isolated Git worktrees, concurrent provisioning, preserved edits and refusal to replace existing data'
