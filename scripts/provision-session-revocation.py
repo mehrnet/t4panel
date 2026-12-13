@@ -10,13 +10,13 @@ import stat
 import sys
 import time
 
-from t4panel_scheduler_roster import APPROVED_BOTS, BOT_ID
+from t4panel_scheduler_roster import enrolled_bots, BOT_ID
 
 SEAL_CONTENT = b't4-session-seal-v1\n'
 
 
 def checked_bot(bot):
-    if not isinstance(bot, str) or bot not in APPROVED_BOTS or not BOT_ID.fullmatch(bot):
+    if not isinstance(bot, str) or bot not in enrolled_bots() or not BOT_ID.fullmatch(bot):
         raise ValueError('session enrollment is limited to the two approved test bots')
 
 

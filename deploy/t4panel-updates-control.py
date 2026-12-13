@@ -10,7 +10,7 @@ import sys
 
 from t4panel_update_status import STATES
 
-ALLOWED = frozenset(('8863203143', '8973044179'))
+from t4panel_scheduler_roster import enrolled_bots
 ADMIN = '/usr/local/libexec/t4panel/t4panel_update_admin.py'
 UPDATE_ID = re.compile(r'(?:0|[1-9][0-9]{0,18})\Z', re.ASCII)
 
@@ -89,7 +89,7 @@ def serve(sock):
     if len(line) > 256 or not line.endswith(b'\n') or trailing:
         raise ValueError('invalid request size')
     request = json.loads(line, object_pairs_hook=unique)
-    if not isinstance(request, dict) or request.get('botId') not in ALLOWED:
+    if not isinstance(request, dict) or request.get('botId') not in enrolled_bots():
         raise ValueError('invalid bot')
     action, bot = request.get('action'), request['botId']
     if action in ('status', 'list') and set(request) == {'action', 'botId'}:

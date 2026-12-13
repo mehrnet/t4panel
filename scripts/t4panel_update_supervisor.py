@@ -4,11 +4,12 @@ from concurrent.futures import ThreadPoolExecutor
 import time
 
 from t4panel_lifecycle import checked_bot
+from t4panel_scheduler_roster import MAX_BOTS
 
 
 class Supervisor:
     def __init__(self, bots, dispatch, *, concurrency=4, clock=time.monotonic):
-        if (not isinstance(bots, (tuple, list)) or not bots or len(bots) > 2
+        if (not isinstance(bots, (tuple, list)) or not bots or len(bots) > MAX_BOTS
                 or len(set(bots)) != len(bots) or type(concurrency) is not int
                 or not 1 <= concurrency <= 16):
             raise ValueError('invalid update worker roster')
@@ -29,7 +30,7 @@ class Supervisor:
         for bot in bots:
             checked_bot(bot)
         combined = tuple(dict.fromkeys((*self.bots, *bots)))
-        if len(combined) > 2:
+        if len(combined) > MAX_BOTS:
             raise ValueError('invalid update supervisor addition')
         self.bots = combined
 

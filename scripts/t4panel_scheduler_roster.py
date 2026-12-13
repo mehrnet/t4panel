@@ -15,7 +15,37 @@ LOCK = Path("/var/lib/t4panel-lifecycle/scheduler-roster.lock")
 MAX_BYTES = 256 * 1024
 MAX_BOTS = 2048
 BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
-APPROVED_BOTS = frozenset(("8863203143", "8973044179"))
+PILOT_BOTS = frozenset(("8863203143", "8973044179"))
+
+
+def enrolled_bots(path=Path("/etc/t4panel/tenants.json")):
+    """Read the operator's enrollment list. Older zones retain their pilot roster."""
+    if os.path.realpath(path.parent) != str(path.parent):
+        raise ValueError("unsafe enrollment directory")
+    try:
+        directory = path.parent.stat()
+    except FileNotFoundError:
+        return PILOT_BOTS
+    if directory.st_uid != 0 or directory.st_mode & 0o022:
+        raise ValueError("unsafe enrollment directory")
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return PILOT_BOTS
+    with os.fdopen(fd, "rb") as source:
+        info = os.fstat(source.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or info.st_mode & 0o022 or info.st_size > MAX_BYTES):
+            raise ValueError("unsafe enrollment file")
+        data = source.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValueError("oversized enrollment file")
+    bots = json.loads(data)
+    if (not isinstance(bots, list) or len(bots) > MAX_BOTS
+            or any(not isinstance(b, str) or not BOT_ID.fullmatch(b) for b in bots)
+            or len(set(bots)) != len(bots)):
+        raise ValueError("invalid zone enrollment")
+    return frozenset(bots)
 
 
 class Roster:
@@ -94,9 +124,9 @@ class Roster:
         return self._document(missing_ok=True)["revisions"].get(bot)
 
     def set_enabled(self, bot, enabled):
-        if (not isinstance(bot, str) or bot not in APPROVED_BOTS or not BOT_ID.fullmatch(bot)
+        if (not isinstance(bot, str) or bot not in enrolled_bots() or not BOT_ID.fullmatch(bot)
                 or type(enabled) is not bool):
-            raise ValueError("scheduler control is limited to the approved test bots")
+            raise ValueError("scheduler control is limited to enrolled bots")
         self._directory(self.lock_path.parent)
         descriptor = os.open(
             self.lock_path,
@@ -129,7 +159,7 @@ class Roster:
             os.close(descriptor)
 
     def retire_revision(self, bot, revision):
-        if (bot not in APPROVED_BOTS or not isinstance(revision, str)
+        if (bot not in enrolled_bots() or not isinstance(revision, str)
                 or not re.fullmatch(r"[0-9a-f]{32}", revision)):
             raise ValueError("invalid scheduler revision retirement")
         self._directory(self.lock_path.parent)

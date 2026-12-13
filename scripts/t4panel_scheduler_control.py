@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-from t4panel_scheduler_roster import APPROVED_BOTS, Roster
+from t4panel_scheduler_roster import enrolled_bots, Roster
 from t4panel_scheduler_owner import owner_for
 from t4panel_scheduler_external import require_botsaz_absent
 import t4panel_scheduler_cgroup as cgroup
@@ -138,7 +138,7 @@ def wait_report(bot, enabled, timeout=12, revision=None):
 
 
 def check_bot_ready(bot):
-    if bot not in APPROVED_BOTS:
+    if bot not in enrolled_bots():
         raise ValueError("scheduler control is limited to the approved test bots")
     if os.geteuid() != 0:
         raise PermissionError("scheduler control must run as root")
@@ -173,7 +173,7 @@ def check_bot_ready(bot):
 
 
 def control(action, bot, roster=None):
-    if action not in ("enable", "disable", "status") or bot not in APPROVED_BOTS:
+    if action not in ("enable", "disable", "status") or bot not in enrolled_bots():
         raise ValueError("invalid scheduler request")
     with control_lock(bot):
         return control_locked(action, bot, roster)

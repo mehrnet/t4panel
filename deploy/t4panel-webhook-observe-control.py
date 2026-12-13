@@ -10,7 +10,7 @@ from t4panel_webhook_config import unique_fields
 from t4panel_webhook_observe import observe
 
 
-ALLOWED = frozenset(('8863203143', '8973044179'))
+from t4panel_scheduler_roster import enrolled_bots
 MAX_SAFE_INTEGER = 9007199254740991
 
 
@@ -25,7 +25,7 @@ def serve(sock, *, observer=observe):
         raise ValueError('invalid request')
     request = json.loads(line, object_pairs_hook=unique_fields)
     if (not isinstance(request, dict) or set(request) != {'botId'}
-            or request['botId'] not in ALLOWED):
+            or request['botId'] not in enrolled_bots()):
         raise ValueError('invalid bot')
     bot = request['botId']
     data = observer(bot)

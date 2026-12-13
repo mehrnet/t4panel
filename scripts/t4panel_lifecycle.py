@@ -21,7 +21,7 @@ import t4panel_webhook_journal as webhook_journal
 import t4panel_migration_fence as migration_fence
 
 
-TEST_BOTS = frozenset(("8863203143", "8973044179"))
+from t4panel_scheduler_roster import enrolled_bots
 BOT_ID = re.compile(r"^[1-9][0-9]{0,19}$")
 STATE_ROOT = Path("/var/lib/t4panel-lifecycle")
 RUNTIME_ROOT = Path("/run/t4panel-runtime")
@@ -31,8 +31,8 @@ STATES = frozenset(("starting", "running", "stopping", "stopped"))
 
 
 def checked_bot(bot):
-    if bot not in TEST_BOTS or not BOT_ID.fullmatch(bot):
-        raise ValueError("lifecycle operations are limited to the two approved test bots")
+    if not isinstance(bot, str) or bot not in enrolled_bots() or not BOT_ID.fullmatch(bot):
+        raise ValueError("lifecycle operations are limited to enrolled bots")
     return bot
 
 

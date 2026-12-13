@@ -8,7 +8,7 @@ import stat
 from t4panel_lifecycle import checked_bot
 from t4panel_webhook_config import unique_fields
 
-MAX_BYTES = 4096
+from t4panel_scheduler_roster import MAX_BOTS, MAX_BYTES
 
 
 def read(path, *, owner=0):
@@ -42,7 +42,7 @@ def read(path, *, owner=0):
     document = json.loads(content, object_pairs_hook=unique_fields)
     if (not isinstance(document, dict) or set(document) != {'schema', 'botIds'}
             or type(document['schema']) is not int or document['schema'] != 1
-            or not isinstance(document['botIds'], list) or not 1 <= len(document['botIds']) <= 2):
+            or not isinstance(document['botIds'], list) or not 1 <= len(document['botIds']) <= MAX_BOTS):
         raise ValueError('invalid update roster')
     bots = document['botIds']
     for bot in bots:

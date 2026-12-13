@@ -6,6 +6,8 @@ on:
       - codex/isolated-workspace-preview
     paths:
       - scripts/t4panel_update_roster.py
+      - scripts/t4panel_scheduler_roster.py
+      - scripts/test-enrolled-receiver.py
       - scripts/t4panel_update_runtime.py
       - scripts/t4panel_update_server.py
       - scripts/t4panel_update_supervisor.py
@@ -29,6 +31,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - run: sudo python3 scripts/test-enrolled-receiver.py
       - run: python3 scripts/test-update-supervisor.py
       - run: python3 scripts/test-update-runtime.py
       - run: python3 scripts/test-update-status.py
@@ -40,6 +43,9 @@ jobs:
           tar -czf "$RUNNER_TEMP/t4panel-update-roster.tar.gz" \
             scripts/t4panel_update_roster.py scripts/t4panel_update_runtime.py \
             scripts/t4panel_update_server.py scripts/t4panel_update_supervisor.py scripts/t4panel_update_status.py \
+            scripts/t4panel_scheduler_roster.py scripts/t4panel_scheduler_control.py scripts/t4panel_lifecycle.py \
+            scripts/provision-mutation-fence.py scripts/provision-session-revocation.py \
+            deploy/t4panel-lifecycle-control.py deploy/t4panel-webhook-observe-control.py \
             deploy/t4panel-updates-control.py \
             deploy/t4panel-updates-roster.env.example
           cd "$RUNNER_TEMP"

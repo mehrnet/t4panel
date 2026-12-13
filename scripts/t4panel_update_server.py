@@ -9,7 +9,7 @@ from threading import BoundedSemaphore, Timer
 import time
 
 from t4panel_local_webhook import loopback_host
-from t4panel_lifecycle import TEST_BOTS
+from t4panel_scheduler_roster import PILOT_BOTS, enrolled_bots
 from t4panel_update_ingress import accept, authorize
 from t4panel_update_intake import lock as intake_lock, paused
 from t4panel_update_identity import IdentityError
@@ -42,7 +42,7 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = True
 
     def __init__(self, address, config_root, inbox_root, *, owner=0, concurrency=16,
-                 connection_deadline=20, bots=TEST_BOTS, on_accepted=None):
+                 connection_deadline=20, bots=PILOT_BOTS, on_accepted=None):
         host, port = address
         if loopback_host(host) != '127.0.0.1' or type(port) is not int or not 0 <= port <= 65535:
             raise ValueError('receiver must use an IPv4 loopback address')
@@ -50,7 +50,7 @@ class Server(ThreadingHTTPServer):
             raise ValueError('invalid receiver concurrency')
         if type(connection_deadline) not in (int, float) or not 0 < connection_deadline <= 60:
             raise ValueError('invalid receiver deadline')
-        if not isinstance(bots, (set, frozenset)) or not bots or not bots <= TEST_BOTS:
+        if not isinstance(bots, (set, frozenset)) or not bots or not bots <= enrolled_bots():
             raise ValueError('invalid receiver bot roster')
         self.config_root, self.inbox_root, self.owner = config_root, inbox_root, owner
         self.bots = frozenset(bots)
@@ -61,7 +61,7 @@ class Server(ThreadingHTTPServer):
 
     def add_bots(self, bots):
         combined = self.bots | frozenset(bots)
-        if not combined <= TEST_BOTS:
+        if not combined <= enrolled_bots():
             raise ValueError('invalid receiver bot addition')
         self.bots = combined
 

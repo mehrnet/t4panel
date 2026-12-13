@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 
-ALLOWED = frozenset(("8863203143", "8973044179"))
+from t4panel_scheduler_roster import enrolled_bots
 MANAGER = "/usr/local/libexec/t4panel/t4panel_lifecycle.py"
 SCHEDULER = "/usr/local/libexec/t4panel/t4panel_scheduler_control.py"
 SCHEDULER_ACTIONS = {
@@ -31,7 +31,7 @@ def serve(sock):
     request = json.loads(line)
     if (not isinstance(request, dict) or set(request) != {"action", "botId"}
             or request["action"] not in ("start", "stop", "status", *SCHEDULER_ACTIONS)
-            or request["botId"] not in ALLOWED):
+            or request["botId"] not in enrolled_bots()):
         raise ValueError("invalid lifecycle request")
     sock.settimeout(340)
     scheduler_action = SCHEDULER_ACTIONS.get(request["action"])

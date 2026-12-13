@@ -9,12 +9,12 @@ import stat
 import t4panel_mutation_fence_seal as seal
 
 
-APPROVED = {"8863203143", "8973044179"}
+from t4panel_scheduler_roster import enrolled_bots
 ROOT = Path("/var/lib/t4panel-mutation-fences")
 
 
 def provision(bot, root=ROOT, group="t4panel-agent", *, sealed=False):
-    if os.geteuid() != 0 or bot not in APPROVED:
+    if os.geteuid() != 0 or bot not in enrolled_bots():
         raise ValueError("mutation fence provisioning requires an approved test bot and root")
     gid = grp.getgrnam(group).gr_gid
     root = Path(root)
