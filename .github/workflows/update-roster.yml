@@ -32,6 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo python3 scripts/test-enrolled-receiver.py
+      - run: python3 scripts/provision-mutation-fence.py --help
       - run: python3 scripts/test-update-supervisor.py
       - run: python3 scripts/test-update-runtime.py
       - run: python3 scripts/test-update-status.py

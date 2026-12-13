@@ -63,7 +63,7 @@ def provision(bot, root=ROOT, group="t4panel-agent", *, sealed=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bot_id", choices=sorted(APPROVED))
+    parser.add_argument("bot_id", choices=sorted(enrolled_bots()))
     parser.add_argument("--sealed", action="store_true", help="require a protected lock identity")
     args = parser.parse_args()
     print(provision(args.bot_id, sealed=args.sealed))
