@@ -449,6 +449,11 @@ jobs:
              "$GITHUB_WORKSPACE/scripts/test-recovery-zone-source.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-closed-zone-source.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-closed-zone-target.py" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-handoff.php" \
+             "$GITHUB_WORKSPACE/scripts/test-recovery-handoff-return.py" \
+             "$GITHUB_WORKSPACE/scripts/test_recovery_handoff_runtime.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-zone-runtime.py" \
+             "$GITHUB_WORKSPACE/scripts/test-backup-zone-cron.py" \
              "$GITHUB_WORKSPACE/scripts/test-recovery-closed-two-zones.py" runtime/scripts/
       - name: Transfer and restore the packaged candidate across two isolated zones
         run: sudo env GITHUB_ACTIONS=true python3 "$RUNNER_TEMP/agent/runtime/scripts/test-recovery-closed-two-zones.py"
@@ -960,6 +965,8 @@ jobs:
         run: sudo python3 scripts/test-public-router.py
       - name: Test atomic router apply and rollback
         run: sudo python3 scripts/test-router-apply.py
+      - name: Provision isolated tenant Git worktrees
+        run: sudo env GITHUB_ACTIONS=true bash scripts/test-tenant-worktree.sh
       - name: Test bot worktree ACL handoff
         run: sudo bash scripts/test-worktree-acl.sh
       - name: Rehearse installed shared scheduler systemd unit

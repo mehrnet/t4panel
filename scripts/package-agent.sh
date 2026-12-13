@@ -44,7 +44,7 @@ tar -czf "$output/$runtime_archive" \
   scripts/t4panel_php_control.py deploy/t4panel-php-control.py deploy/t4panel-php-control.socket deploy/t4panel-php-control@.service \
   deploy/t4panel-agent-shared-php.conf.example \
   scripts/t4panel_lifecycle.py scripts/t4panel_migration_fence.py scripts/t4panel_migration_attestation.py scripts/t4panel_source_fence.py scripts/t4panel_access_gate.py scripts/t4panel_access_epoch.py scripts/check-t4panel-lifecycle.py \
-  scripts/enable-dynamic-worktrees.sh scripts/provision-worktree-acl.sh scripts/provision-file-staging.sh \
+  scripts/enable-dynamic-worktrees.sh scripts/provision-worktree-acl.sh scripts/provision-tenant-worktree.py scripts/provision-file-staging.sh \
   deploy/t4panel-agent.service deploy/t4panel-agent-dynamic-worktrees.conf deploy/t4panel-agent-write-journal.conf.example \
   deploy/t4panel-agent-session-revocation.conf.example deploy/Caddyfile.zone-browser \
   scripts/provision-session-revocation.py docs/session-revocation.md \
