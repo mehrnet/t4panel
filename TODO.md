@@ -71,6 +71,13 @@ staging zone is named explicitly.
   passed interruption and concurrency checks for `3f906ae`; the verified
   helper is installed on `pizza-next` and both test bots completed subsequent
   scheduler runs. It is not evidence of full scheduler handoff readiness.
+- [x] Log the age of a new Telegram message or channel post when the zone first
+  accepts it durably and it is at least 30 seconds old. Retries, edits and
+  callbacks were covered in [CI run 49077733376](https://github.com/mehrnet/t4panel/actions/runs/49077733376).
+  On December 13 the receiver module from that artifact was installed on
+  `pizza-next`. Both registered webhook targets matched and both authenticated
+  health checks returned 204. Telegram and local pending counts were zero before
+  and after the receiver restart. See [delivery timing](docs/update-delivery-timing.md).
 - [x] Measure and show the last confirmed update processing time per bot.
   [Full CI run 48601558335](https://github.com/mehrnet/t4panel/actions/runs/48601558335)
   and [focused run 48601558304](https://github.com/mehrnet/t4panel/actions/runs/48601558304)
@@ -679,6 +686,12 @@ revocation and stale placement fail safely without affecting other bots.
   `5638c1be3a6a57da0bde3d0e7163f086b86ceb47e4396ec388b1b12566afffce`.
   This does not test remote untrusted origins, update/merge behavior or live
   provisioning.
+- [x] Provision a fresh tenant identity and private non-bare Git tree through
+  the operator command. Concurrent creation, idempotent retries after edits,
+  router read access, agent write access, peer denial and refusal to recreate
+  a missing published tree passed the `tenant-worktree` job in
+  [CI run 49077733376](https://github.com/mehrnet/t4panel/actions/runs/49077733376).
+  See [fresh Git worktree](docs/shared-fpm-pools.md#fresh-git-worktree).
 - [ ] Finish general bot-scoped working-tree provisioning and ownership. Verify
   PHP, cron, the file manager and the public route all use the same live tree,
   reconcile runtime-user ACLs automatically, and prove peer filesystem and
@@ -2065,6 +2078,9 @@ resume and each database restored in isolation. See [the capture record](docs/te
   returning zone handled new work while the former owner rejected webhook and
   cron execution. Telegram state and routing were synthetic in this rehearsal.
   [GitHub Actions run 49074720301](https://github.com/mehrnet/t4panel/actions/runs/49074720301)
+  The rehearsal also passed using the extracted runtime package and packaged fixture dependencies
+  in the `closed-recovery-two-zones-packaged` job of
+  [full CI run 49077733376](https://github.com/mehrnet/t4panel/actions/runs/49077733376).
 - [ ] Test interruptions and loss of connectivity at each transfer step using
   two disposable zones; verify one active writer, retained updates and matching
   data before attempting either live test bot.
