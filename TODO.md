@@ -2057,6 +2057,14 @@ resume and each database restored in isolation. See [the capture record](docs/te
   passed checksum verification; the runtime archive SHA-256 is
   `652a9b89687d7b20b39a8c1fe5bbeccf9ea5146c1f280e8c7bf942a93358d3ed`.
   No live handoff or complete bot rollback is established by this rehearsal.
+- [x] Rehearse a cold return after the target has accepted writes. Two isolated
+  zones ran PHP-FPM, the shared cron runner and MariaDB. The dispatcher died
+  after PHP committed update 11. Dispatch stayed blocked until the fixture
+  checked the effect and acknowledged the update. A fresh reverse capture
+  restored the target's database, private tree and inbox receipts. The
+  returning zone handled new work while the former owner rejected webhook and
+  cron execution. Telegram state and routing were synthetic in this rehearsal.
+  [GitHub Actions run 49074720301](https://github.com/mehrnet/t4panel/actions/runs/49074720301)
 - [ ] Test interruptions and loss of connectivity at each transfer step using
   two disposable zones; verify one active writer, retained updates and matching
   data before attempting either live test bot.
